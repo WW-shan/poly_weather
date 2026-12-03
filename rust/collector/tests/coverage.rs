@@ -284,6 +284,7 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
                 trades_written: 2,
                 invalid_rows: 0,
                 complete: true,
+                truncated: false,
             }),
             220,
             220,
@@ -298,6 +299,69 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
     assert_eq!(scan.facts.expected_public_trades, 2);
     assert_eq!(scan.facts.trade_sweeps_total, 1);
     assert_eq!(scan.facts.trade_sweeps_complete, 1);
+}
+
+#[test]
+fn false_truncated_field_is_omitted_to_preserve_old_journal_hashes() {
+    let event = TradeSweepEvent {
+        started_at_ms: 100,
+        ended_at_ms: 220,
+        conditions: 1,
+        succeeded: 1,
+        failed: 0,
+        pages: 1,
+        trades_written: 2,
+        invalid_rows: 0,
+        complete: true,
+        truncated: false,
+    };
+    let encoded = serde_json::to_string(&event).expect("serialize");
+    assert!(!encoded.contains("truncated"));
+    let truncated = TradeSweepEvent {
+        truncated: true,
+        ..event
+    };
+    let encoded = serde_json::to_string(&truncated).expect("serialize truncated");
+    assert!(encoded.contains("\"truncated\":true"));
+}
+
+#[test]
+fn truncated_trade_sweep_never_counts_as_complete() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("truncated-sweep.jsonl");
+    let mut writer = JournalWriter::create(&path, "truncated-sweep-session").expect("writer");
+    let epoch = MembershipJournal::new("truncated-sweep-session", 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 100,
+                ended_at_ms: 220,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 2,
+                trades_written: 2_000,
+                invalid_rows: 0,
+                complete: true,
+                truncated: true,
+            }),
+            220,
+            220,
+            None,
+            1,
+        )
+        .expect("sweep");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.trade_sweeps_total, 1);
+    assert_eq!(scan.facts.trade_sweeps_complete, 0);
 }
 
 #[test]
@@ -326,6 +390,40 @@ fn storage_measurement_calculates_ratio_for_compressed_journal() {
     assert!(storage.logical_bytes > storage.compressed_bytes);
     assert!(storage.compressed_bytes > 0);
     assert!(storage.growth_bytes_per_day > 0);
+}
+
+#[test]
+fn fast_storage_measurement_matches_full_scan_on_a_gzip_journal() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("fast-storage.jsonl.gz");
+    let mut writer =
+        JournalWriter::create_compressed(&path, "fast-storage-session").expect("writer");
+    for n in 0..200 {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("condition-{n}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: 100 + n,
+                    source: "fast-storage".to_string(),
+                }),
+                100 + n,
+                100 + n,
+                None,
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    let full = measure_storage(std::slice::from_ref(&path), 200, 3_600_000).expect("full");
+    let fast = polyweather_collector::coverage::measure_storage_fast(
+        &[path],
+        200,
+        3_600_000,
+        writer.logical_bytes(),
+    )
+    .expect("fast");
+    assert_eq!(fast, full);
 }
 
 #[test]

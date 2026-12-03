@@ -99,8 +99,8 @@ pub struct ReadinessReport {
 pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> ReadinessReport {
     let mut reasons = Vec::new();
     let duration_ms = (facts.session_ended_at_ms - facts.session_started_at_ms).max(0) as u64;
-    let duration_hours = duration_ms / (60 * 60 * 1_000);
-    let duration_days = duration_ms / (24 * 60 * 60 * 1_000);
+    let pilot_min_ms = policy.pilot_min_hours.saturating_mul(60 * 60 * 1_000);
+    let full_min_ms = policy.full_min_days.saturating_mul(24 * 60 * 60 * 1_000);
 
     let metadata_coverage = if facts.admitted_legs == 0 {
         Decimal::ZERO
@@ -143,9 +143,9 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     if !facts.replay_pass {
         reasons.push("replay gate failed".to_string());
     }
-    if duration_hours < policy.pilot_min_hours {
+    if duration_ms < pilot_min_ms {
         reasons.push(format!(
-            "pilot duration {duration_hours}h is below {}h",
+            "pilot duration {duration_ms}ms is below {}h",
             policy.pilot_min_hours
         ));
     }
@@ -191,7 +191,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         reasons.push("pilot storage metrics are missing".to_string());
     }
 
-    let pilot_pass = duration_hours >= policy.pilot_min_hours
+    let pilot_pass = duration_ms >= pilot_min_ms
         && metadata_coverage >= Decimal::ONE
         && facts.membership_monotonic
         && facts.replay_pass
@@ -205,9 +205,9 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && lifecycle_coverage >= Decimal::ONE
         && facts.storage.is_some();
 
-    if duration_days < policy.full_min_days {
+    if duration_ms < full_min_ms {
         reasons.push(format!(
-            "full duration {duration_days}d is below {}d",
+            "full duration {duration_ms}ms is below {}d",
             policy.full_min_days
         ));
     }
@@ -230,7 +230,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         ));
     }
     let mm_pass = pilot_pass
-        && duration_days >= policy.full_min_days
+        && duration_ms >= full_min_ms
         && facts.active_event_clusters >= policy.full_min_active_events
         && facts.public_trades >= policy.full_min_public_trades
         && facts.settled_legs >= policy.full_min_settled_legs;

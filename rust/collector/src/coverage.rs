@@ -345,7 +345,7 @@ where
             EventPayload::TradeSweep(sweep) => {
                 trade_sweeps_total += 1;
                 sweep_trades_written = sweep_trades_written.saturating_add(sweep.trades_written);
-                if sweep.complete {
+                if sweep.complete && !sweep.truncated {
                     trade_sweeps_complete += 1;
                 }
             }
@@ -636,6 +636,47 @@ pub fn measure_storage(
             compressed_bytes += counter.count;
         }
     }
+    Ok(build_storage_metrics(
+        logical_bytes,
+        compressed_bytes,
+        events,
+        duration_ms,
+    ))
+}
+
+/// Compute storage growth from an already-known logical byte count. Session
+/// finalization uses this O(1) path; the full `measure_storage` scan remains
+/// available for post-run coverage reports.
+pub fn measure_storage_fast(
+    paths: &[PathBuf],
+    events: u64,
+    duration_ms: u64,
+    logical_bytes: u64,
+) -> Result<StorageMetrics, CoverageError> {
+    let compressed_bytes = paths
+        .iter()
+        .map(|path| {
+            std::fs::metadata(path)
+                .map(|metadata| metadata.len())
+                .map_err(|error| CoverageError::Io(error.to_string()))
+        })
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .sum();
+    Ok(build_storage_metrics(
+        logical_bytes,
+        compressed_bytes,
+        events,
+        duration_ms,
+    ))
+}
+
+fn build_storage_metrics(
+    logical_bytes: u64,
+    compressed_bytes: u64,
+    events: u64,
+    duration_ms: u64,
+) -> StorageMetrics {
     let bytes_per_event = if events == 0 {
         Decimal::ZERO
     } else {
@@ -647,7 +688,7 @@ pub fn measure_storage(
         ((compressed_bytes as u128) * 86_400_000u128 / duration_ms as u128).min(u64::MAX as u128)
             as u64
     };
-    Ok(StorageMetrics {
+    StorageMetrics {
         logical_bytes,
         compressed_bytes,
         events,
@@ -655,7 +696,7 @@ pub fn measure_storage(
         growth_bytes_per_day,
         projected_7d_bytes: growth_bytes_per_day.saturating_mul(7),
         projected_14d_bytes: growth_bytes_per_day.saturating_mul(14),
-    })
+    }
 }
 
 #[derive(Default)]

@@ -51,6 +51,10 @@ enum Command {
         proxy: Option<String>,
         #[arg(long)]
         ws_url: Option<String>,
+        /// Stop cleanly when free space on the output filesystem falls below
+        /// this reserve. Zero disables the guard.
+        #[arg(long, default_value_t = 0)]
+        min_free_gib: u64,
     },
     /// Fetch public Gamma resolution evidence for 1..=20 conditions.
     Resolution {
@@ -111,12 +115,68 @@ enum Command {
         #[arg(long)]
         entry_at_ms: Option<i64>,
     },
+    /// Replay one condition's legs through a shared queue/fill portfolio.
+    SimulatePortfolio {
+        #[arg(long, required = true)]
+        events: Vec<PathBuf>,
+        /// Repeatable order spec: <token_id>:<buy|sell>:<price>:<size>
+        #[arg(long = "order", required = true, value_parser = parse_order_arg)]
+        orders: Vec<SimulationOrderArg>,
+        #[arg(long, value_parser = parse_decimal_arg, default_value = "1")]
+        participation: rust_decimal::Decimal,
+        #[arg(long, default_value_t = 0)]
+        latency_ms: u64,
+        #[arg(long)]
+        entry_at_ms: Option<i64>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum SideArg {
     Buy,
     Sell,
+}
+
+#[derive(Debug, Clone)]
+struct SimulationOrderArg {
+    token_id: String,
+    side: polyweather_collector::model::Side,
+    price: rust_decimal::Decimal,
+    size: rust_decimal::Decimal,
+}
+
+fn parse_order_arg(raw: &str) -> Result<SimulationOrderArg, String> {
+    let parts = raw.split(':').collect::<Vec<_>>();
+    if parts.len() != 4 {
+        return Err("order must be <token_id>:<buy|sell>:<price>:<size>".to_string());
+    }
+    let token_id = parts[0].trim();
+    if token_id.is_empty() {
+        return Err("order token id must be non-empty".to_string());
+    }
+    let side = match parts[1].trim().to_ascii_lowercase().as_str() {
+        "buy" => polyweather_collector::model::Side::Buy,
+        "sell" => polyweather_collector::model::Side::Sell,
+        other => {
+            return Err(format!(
+                "invalid order side {other:?}; expected buy or sell"
+            ))
+        }
+    };
+    let price = parts[2]
+        .trim()
+        .parse::<rust_decimal::Decimal>()
+        .map_err(|_| format!("invalid order price {:?}", parts[2]))?;
+    let size = parts[3]
+        .trim()
+        .parse::<rust_decimal::Decimal>()
+        .map_err(|_| format!("invalid order size {:?}", parts[3]))?;
+    Ok(SimulationOrderArg {
+        token_id: token_id.to_string(),
+        side,
+        price,
+        size,
+    })
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -165,12 +225,15 @@ async fn main() -> Result<()> {
             max_markets,
             proxy,
             ws_url,
+            min_free_gib,
         } => {
             let mut options = CollectorOptions::new(profile, out);
             options.duration = duration;
             options.max_events = max_events;
             options.max_markets = max_markets;
             options.proxy = proxy;
+            options.min_free_bytes =
+                (min_free_gib > 0).then(|| min_free_gib.saturating_mul(1024 * 1024 * 1024));
             if let Some(ws_url) = ws_url {
                 options.ws_url = ws_url;
             }
@@ -408,21 +471,67 @@ async fn main() -> Result<()> {
             latency_ms,
             entry_at_ms,
         } => {
-            let records = load_records(&events)?;
-            let report = polyweather_collector::execution::simulate_records(
-                polyweather_collector::execution::SimulationSpec {
-                    records: &records,
-                    token_id: &token,
-                    side: match side {
-                        SideArg::Buy => polyweather_collector::model::Side::Buy,
-                        SideArg::Sell => polyweather_collector::model::Side::Sell,
-                    },
+            let side = match side {
+                SideArg::Buy => polyweather_collector::model::Side::Buy,
+                SideArg::Sell => polyweather_collector::model::Side::Sell,
+            };
+            let report = if events.len() == 1 && events[0].is_file() {
+                polyweather_collector::execution::simulate_journal_path(
+                    &events[0],
+                    &token,
+                    side,
                     price,
                     size,
                     participation,
                     latency_ms,
                     entry_at_ms,
-                },
+                )?
+            } else {
+                let records = load_records(&events)?;
+                polyweather_collector::execution::simulate_records(
+                    polyweather_collector::execution::SimulationSpec {
+                        records: &records,
+                        token_id: &token,
+                        side,
+                        price,
+                        size,
+                        participation,
+                        latency_ms,
+                        entry_at_ms,
+                    },
+                )?
+            };
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::SimulatePortfolio {
+            events,
+            orders,
+            participation,
+            latency_ms,
+            entry_at_ms,
+        } => {
+            if events.len() != 1 || !events[0].is_file() {
+                bail!("portfolio simulation currently requires exactly one journal file");
+            }
+            let orders = orders
+                .into_iter()
+                .enumerate()
+                .map(
+                    |(index, order)| polyweather_collector::execution::SimulationOrderSpec {
+                        order_id: format!("simulated-order-{index}-{}", order.token_id),
+                        token_id: order.token_id,
+                        side: order.side,
+                        price: order.price,
+                        size: order.size,
+                    },
+                )
+                .collect::<Vec<_>>();
+            let report = polyweather_collector::execution::simulate_journal_path_orders(
+                &events[0],
+                &orders,
+                participation,
+                latency_ms,
+                entry_at_ms,
             )?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }

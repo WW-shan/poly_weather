@@ -45,8 +45,15 @@ Status date: 2026-12-03.
 - Coverage/readiness evaluator and gzip/storage-growth report. Readiness uses
   maximum unresolved gap per leg, complete trade-sweep evidence, and exact
   lifecycle/settlement denominators rather than a summed startup gap.
+- O(1) session finalization using the writer's successful-append count and
+  incremental logical-byte counter; startup and periodic disk-reserve guard
+  (`--min-free-gib`). Trade sweeps mark page-cap truncation and cannot report
+  a truncated pass as complete.
+- Streaming single-leg and portfolio execution replay; the portfolio CLI
+  accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
+  multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 41 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 51 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
@@ -72,6 +79,22 @@ soft touch-mismatch repair gate and 240-second full-depth REST resync.
 - Readiness: `DATA_INCOMPLETE`; duration, complete trade-sweep, lifecycle,
   settlement, and 7-day gates remain open. PnL remains `PNL_PENDING` and
   production remains `NO-GO`.
+
+## Portfolio replay checkpoint
+
+`data/research/rust_collector/2026-12-03_portfolio_replay_checkpoint.json`
+records a hash-bound point-in-time clone of the live 24-hour pilot journal
+(3,185,456,624 bytes, SHA-256
+`ba4a0f473e93a546e5c4a01b719e2ec5cc6790f153d1ef71cd23193687c41512`) replayed
+through `simulate-portfolio`. The selected Toronto 12°C condition received
+fills on both outcome legs: one 5.0 YES sell fill and a 4.15 + 0.85 NO sell
+fill, producing `-5` inventory on each leg, `own_fill_exact=false` on every
+fill, public maker fees of zero, and `PNL_PENDING`. The scan took 114.8 s at
+121 MB peak RSS, proving the streaming portfolio path works on a multi-million
+record live journal. It is an in-progress checkpoint, not MM-readiness
+evidence; Data API prints can arrive after their exchange timestamp, so fills
+reflect receive-order PIT visibility rather than hindsight exchange-time
+execution.
 
 ## Historical canary evidence
 
@@ -143,6 +166,21 @@ not completed pilot evidence. The saved one-hour checkpoint
 12.68M records, 7 complete trade sweeps, 20 lifecycle closes, 40 settled legs,
 a 239-second longest gap, 0.955 ready fraction during warm-up, and about
 31.3 GB/day projected growth; it is `DATA_INCOMPLETE`.
+
+Latest stable-snapshot scan at `2026-12-03T17:20+08:00` (latest release binary,
+1h33m into the session): 19,136,919 records; 2.06 GB compressed / 13.10 GB
+logical; 5,618 admitted and metadata-complete legs; 36 lifecycle closes and 72
+settled legs; 11/11 complete trade sweeps; 7,810 Data API trades; 0.161%
+touch-mismatch ratio; 239-second longest gap; 159 MB peak scan RSS in 97 s.
+Projected 7-day storage is 223.6 GB, leaving usable headroom on the current
+317 GB free volume.
+
+The running process was launched before ADR-014's O(1) finalization fix. It may
+be killed by the host during finalization because the old binary re-reads the
+whole journal into memory. Its last synced heartbeat and all preceding journal
+records remain valid; the completed window must be scanned and replayed with
+the fixed streaming binary. The 7-day run will use the fixed release and will
+not have this failure mode.
 
 ## Deliberately still open
 

@@ -118,6 +118,12 @@ the same result from the same journal regardless of wall-clock timing.
 8. A reconstructed touch that disagrees with the exchange BBO sets
    `repair_required`; the simulator refuses to submit or fill that token until
    the next full-depth REST snapshot clears the flag.
+9. Single-leg and multi-leg execution replay stream the journal in receive
+   order and keep only the target tokens' books and the target condition's
+   settlement. The `simulate-portfolio` command applies the same queue model
+   across repeated `<token>:<buy|sell>:<price>:<size>` orders and reports
+   per-token inventory. Marketable orders that would cross the public touch
+   are rejected because this model only simulates resting maker fills.
 
 The simulator is a counterfactual research tool. It must not claim an exact own
 fill, exact queue position, or realized PnL.
@@ -171,7 +177,12 @@ PnL or production statement.
   events, bytes/event, daily on-disk growth, and projected 7-day storage
   (the 14-day figure remains a diagnostic only).
 - Retention is decided from measured compressed pilot growth; no raw tape is
-  committed.
+  committed. `collect --min-free-gib` stops a live session before the volume is
+  exhausted and records `stop_reason=disk_reserve`; no journal is silently
+  pruned.
+- Session finalization uses the writer's successful-append count rather than
+  re-reading the journal, so stopping a multi-day session is O(1) in journal
+  size.
 
 ## Explicit blocked facts
 

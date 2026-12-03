@@ -44,6 +44,25 @@ find data/rust/pilot -name status.json -exec cat {} \;
 The collector writes one session directory under `data/rust/pilot/weather/`;
 the latest `status.json` is the live heartbeat, not a completed pilot report.
 
+## 7-day full-MM window
+
+Start only after the 24-hour pilot has been scanned with the latest release
+binary and its measured storage projection fits the volume with the reserve.
+
+```bash
+mkdir -p data/rust/full
+tmux new-session -d -s polyweather-full-7d \
+  "caffeinate -i ./rust/collector/target/release/polyweather-collector collect \
+   --profile rust/profiles/weather.toml --out data/rust/full --duration 7d \
+   --min-free-gib 40 --proxy socks5://127.0.0.1:10808 \
+   > data/rust/full/collector.log 2>&1; echo EXIT=\$? >> data/rust/full/collector.log"
+```
+
+The fixed release uses O(1) finalization (record count and logical bytes are
+tracked by the writer) and stops with `stop_reason=disk_reserve` instead of
+exhausting the filesystem. Do not reuse the 24-hour pilot binary for this
+window.
+
 ## systemd example
 
 ```ini
@@ -78,6 +97,12 @@ this unit. Use a separate reviewed change for any additional source.
   --profile rust/profiles/weather.toml \
   --expected-trades <independent-public-trade-count> \
   --lifecycle-expected <observed-close-denominator>
+
+./rust/collector/target/release/polyweather-collector simulate-portfolio \
+  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --order '<yes-token>:sell:<price>:<size>' \
+  --order '<no-token>:sell:<price>:<size>' \
+  --participation 1 --latency-ms 0
 ```
 
 The raw session journal stays under `data/rust/` and must not be committed.

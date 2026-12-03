@@ -21,6 +21,7 @@ clap = { version = "4", features = ["derive", "env"] }
 flate2 = "1"
 futures-util = "0.3"
 hex = "0.4"
+libc = "0.2"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "socks", "gzip", "brotli", "deflate"] }
 rust_decimal = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

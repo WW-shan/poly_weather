@@ -1016,6 +1016,7 @@ dependencies = [
  "flate2",
  "futures-util",
  "hex",
+ "libc",
  "reqwest",
  "rust_decimal",
  "serde",

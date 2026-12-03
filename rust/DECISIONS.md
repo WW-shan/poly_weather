@@ -250,3 +250,42 @@ Consequences: the projected full window is about 210 GB, leaving headroom on
 the current 318 GB free volume. The collector does not silently prune raw
 journals; retention remains an explicit operator decision, and any future
 longer window still requires external storage or a reviewed retention policy.
+
+## ADR-014: O(1) session finalization, streamed execution replay, and disk reserve
+
+Status: accepted (2026-12-03)
+
+Context: the first live pilot exposed three operational risks that do not show
+up in short canaries. Finalization called `read_journal()` and materialized the
+entire journal just to report a record count, which cannot survive a 24-hour
+or 7-day session on a 16 GiB host. The `simulate` command loaded all records
+before replay, so the same session would fail even if collection succeeded. A
+7-day run at the measured ~31 GB/day also leaves limited filesystem headroom.
+
+Decision:
+
+1. Session finalization uses the writer's monotonic successful-append count
+   (`JournalWriter::sequence`) and incremental logical-byte counter, and never
+   re-reads or decompresses the journal. The final heartbeat is appended and
+   synced first, so both values include the terminal record.
+2. `simulate` and the new `simulate-portfolio` command stream a journal through
+   `OrderedJournalReader` and retain only target-token books, public trades,
+   gaps, tick changes, and the target condition's settlements. The portfolio
+   command accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and
+   reports multi-leg inventory plus exact-settlement clearing.
+3. `collect --min-free-gib N` checks free space at startup and every 60
+   seconds. If free space falls below the reserve, the session stops with
+   `stop_reason=disk_reserve` and records the condition in `last_error` and
+   the manifest. It never prunes journals silently.
+4. Readiness duration gates compare exact milliseconds, not truncated integer
+   days, so an exactly 7-day journal passes without an off-by-one boundary.
+5. Trade sweeps that exhaust the per-condition page cap are marked
+   `truncated=true` and never counted as complete; the weather profile raises
+   the cap from 2 to 10 pages while retaining the completeness guard.
+
+Consequences: operator memory is bounded by the book cache and reorder window,
+not journal size; the 7-day run can stop safely before exhausting the volume;
+and a full session report remains valid even when the journal is far larger
+than RAM. The already-running 24-hour pilot was launched before this fix and
+may fail only during finalization; its synced journal remains valid and must
+be evaluated with the fixed streaming binary.

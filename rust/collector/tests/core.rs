@@ -1,7 +1,8 @@
 use polyweather_collector::book::BookCache;
 use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
 use polyweather_collector::execution::{
-    fee_for_fill, simulate_records, ExecutionSimulator, OrderIntent, QueueModel, SimulationSpec,
+    fee_for_fill, simulate_journal_path, simulate_records, ExecutionSimulator, OrderIntent,
+    QueueModel, SimulationSpec,
 };
 use polyweather_collector::journal::{
     read_journal, EventPayload, JournalOrder, JournalWriter, OrderedJournalReader,
@@ -560,6 +561,71 @@ fn compressed_journal_round_trips_hash_chain() {
 }
 
 #[test]
+fn compressed_writer_sequence_is_the_streamed_record_count_for_large_finalization() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("finalization-count.jsonl.gz");
+    let mut writer =
+        JournalWriter::create_compressed(&path, "finalization-session").expect("writer");
+    let total = 4_000u64;
+    for sequence in 1..=total {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("condition-{sequence}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: sequence as i64,
+                    source: "finalization-test".to_string(),
+                }),
+                sequence as i64,
+                sequence as i64,
+                Some(0),
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    // The finalizer reports `writer.sequence()` instead of materializing the
+    // journal. That is only sound if it matches the streamed record count
+    // across every flushed gzip member.
+    assert_eq!(writer.sequence(), total);
+    let streamed = read_journal(&path).expect("stream journal").len() as u64;
+    assert_eq!(streamed, total);
+}
+
+#[test]
+fn compressed_writer_tracks_logical_bytes_across_flushed_members() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("logical-bytes.jsonl.gz");
+    let mut writer =
+        JournalWriter::create_compressed(&path, "logical-bytes-session").expect("writer");
+    for sequence in 1..=4_000u64 {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("condition-{sequence}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: sequence as i64,
+                    source: "logical-bytes-test".to_string(),
+                }),
+                sequence as i64,
+                sequence as i64,
+                None,
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    let measured = polyweather_collector::coverage::measure_storage(
+        std::slice::from_ref(&path),
+        writer.sequence(),
+        1_000,
+    )
+    .expect("measure");
+    assert_eq!(writer.logical_bytes(), measured.logical_bytes);
+    assert!(writer.logical_bytes() > 256 * 1024);
+}
+
+#[test]
 fn ordered_reader_sorts_a_bounded_receive_time_window() {
     let dir = tempdir().expect("temp dir");
     let path = dir.path().join("ordered.jsonl");
@@ -656,6 +722,28 @@ fn replay_never_uses_future_membership() {
 }
 
 #[test]
+fn disk_reserve_gate_stops_before_exhausting_the_filesystem() {
+    assert!(polyweather_collector::collector::disk_reserve_breached(
+        10_000, 20_000
+    ));
+    assert!(!polyweather_collector::collector::disk_reserve_breached(
+        20_000, 20_000
+    ));
+    assert!(!polyweather_collector::collector::disk_reserve_breached(
+        30_000, 20_000
+    ));
+}
+
+#[cfg(unix)]
+#[test]
+fn available_bytes_reports_a_positive_value_for_a_writable_directory() {
+    let dir = tempdir().expect("tempdir");
+    let free = polyweather_collector::collector::available_bytes(dir.path())
+        .expect("statvfs should report free bytes");
+    assert!(free > 0);
+}
+
+#[test]
 fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     let policy = ReadinessPolicy {
         pilot_min_hours: 24,
@@ -714,6 +802,15 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     assert_eq!(
         evaluate_readiness(&policy, &full).status,
         ReadinessStatus::MmBacktestReady
+    );
+
+    let just_under_seven_days = CoverageFacts {
+        session_ended_at_ms: 7 * 24 * 60 * 60 * 1_000 - 1,
+        ..full
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &just_under_seven_days).status,
+        ReadinessStatus::DataComplete
     );
 
     let blocked = CoverageFacts {
@@ -821,6 +918,32 @@ fn execution_enforces_public_min_size_and_tick_alignment() {
     off_tick.size = d("5");
     off_tick.price = d("0.405");
     assert!(sim.submit_order(off_tick).is_err());
+}
+
+#[test]
+fn marketable_orders_are_rejected_by_the_maker_queue_model() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-marketable", "marketable-token"));
+    sim.apply_snapshot(&snapshot("marketable-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    let base = OrderIntent {
+        order_id: "marketable".to_string(),
+        condition_id: "c-marketable".to_string(),
+        token_id: "marketable-token".to_string(),
+        side: Side::Buy,
+        price: d("0.46"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    };
+    assert!(sim.submit_order(base.clone()).is_err());
+    let sell_through = OrderIntent {
+        side: Side::Sell,
+        price: d("0.39"),
+        ..base
+    };
+    assert!(sim.submit_order(sell_through).is_err());
 }
 
 #[test]
@@ -1063,6 +1186,169 @@ fn execution_stops_filling_after_a_gap_invalidates_the_book() {
         )
         .expect("trade");
     assert!(fills.is_empty());
+}
+
+#[test]
+fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("portfolio-execution.jsonl.gz");
+    let mut writer =
+        JournalWriter::create_compressed(&path, "portfolio-execution-session").expect("writer");
+    let mut membership = MembershipJournal::new("portfolio-execution-session", 100_000);
+    let epoch = membership
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-1", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-1-no"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(snapshot(token, 110_000, Some(1))),
+                110_000,
+                110_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    for token in ["token-1", "token-1-no"] {
+        writer
+            .append(
+                EventPayload::PublicTrade(PublicTrade {
+                    token_id: token.to_string(),
+                    exchange_ts_ms: 120_000,
+                    price: d("0.40"),
+                    size: d("10"),
+                    side: Side::Sell,
+                    trade_id: Some(format!("portfolio-trade-{token}")),
+                    source: polyweather_collector::model::PublicTradeSource::DataApi,
+                }),
+                120_000,
+                120_000,
+                Some(0),
+                1,
+            )
+            .expect("trade");
+    }
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition-1".to_string(),
+                winning_token_id: "token-1".to_string(),
+                resolved_at_ms: 200_000,
+                source: "test".to_string(),
+            }),
+            200_000,
+            200_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.sync().expect("sync");
+
+    let orders = [
+        polyweather_collector::execution::SimulationOrderSpec {
+            order_id: "leg-1".to_string(),
+            token_id: "token-1".to_string(),
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+        },
+        polyweather_collector::execution::SimulationOrderSpec {
+            order_id: "leg-2".to_string(),
+            token_id: "token-1-no".to_string(),
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+        },
+    ];
+    let report = polyweather_collector::execution::simulate_journal_path_orders(
+        &path,
+        &orders,
+        d("1"),
+        0,
+        None,
+    )
+    .expect("portfolio simulate");
+    assert_eq!(report.fills.len(), 2);
+    assert_eq!(report.inventory.get("token-1"), Some(&Decimal::ZERO));
+    assert_eq!(report.inventory.get("token-1-no"), Some(&Decimal::ZERO));
+    assert_eq!(report.unresolved_positions, 0);
+    assert_eq!(report.cash, d("1"));
+    assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn replay_execution_streams_a_journal_path_without_materializing_all_records() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("stream-execution.jsonl.gz");
+    let mut writer =
+        JournalWriter::create_compressed(&path, "stream-execution-session").expect("writer");
+    let mut membership = MembershipJournal::new("stream-execution-session", 100_000);
+    let epoch = membership
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-stream", "stream-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("stream-token", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "stream-token".to_string(),
+                exchange_ts_ms: 120_000,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("stream-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer.sync().expect("sync");
+
+    let report = simulate_journal_path(
+        &path,
+        "stream-token",
+        Side::Buy,
+        d("0.40"),
+        d("5"),
+        d("1"),
+        0,
+        None,
+    )
+    .expect("stream simulate");
+    assert_eq!(report.fills.len(), 1);
+    assert_eq!(report.fills[0].size, d("5"));
+    assert_eq!(report.inventory.get("stream-token").copied(), Some(d("5")));
+    assert_eq!(report.pnl_status, "PNL_PENDING");
 }
 
 #[test]

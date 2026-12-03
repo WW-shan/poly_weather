@@ -133,6 +133,11 @@ pub struct TradeSweepEvent {
     pub trades_written: u64,
     pub invalid_rows: u64,
     pub complete: bool,
+    /// True when the per-condition page cap was reached before the checkpoint
+    /// boundary. A truncated sweep cannot establish trade completeness.
+    /// Omitted while false so old journal records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -184,4 +189,8 @@ pub struct SettlementEvent {
     pub winning_token_id: String,
     pub resolved_at_ms: TimestampMs,
     pub source: String,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }

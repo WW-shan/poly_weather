@@ -38,6 +38,7 @@ pub struct CollectorOptions {
     pub duration: Option<Duration>,
     pub max_events: Option<u64>,
     pub max_markets: Option<usize>,
+    pub min_free_bytes: Option<u64>,
 }
 
 impl CollectorOptions {
@@ -50,6 +51,7 @@ impl CollectorOptions {
             duration: None,
             max_events: None,
             max_markets: None,
+            min_free_bytes: None,
         }
     }
 }
@@ -146,6 +148,36 @@ impl From<JournalError> for CollectorError {
     }
 }
 
+pub fn disk_reserve_breached(free_bytes: u64, reserve_bytes: u64) -> bool {
+    free_bytes < reserve_bytes
+}
+
+#[cfg(unix)]
+pub fn available_bytes(path: &Path) -> Option<u64> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    let path_bytes = CString::new(path.as_os_str().as_bytes()).ok()?;
+    // SAFETY: `path_bytes` is a valid NUL-terminated path and `stat` points to
+    // zeroed storage owned by this function. `statvfs` only writes into it on
+    // success.
+    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers are valid for the duration of the call.
+    if unsafe { libc::statvfs(path_bytes.as_ptr(), &mut stat) } != 0 {
+        return None;
+    }
+    let block_size = if stat.f_frsize > 0 {
+        stat.f_frsize
+    } else {
+        stat.f_bsize
+    };
+    Some((stat.f_bavail as u64).saturating_mul(block_size as u64))
+}
+
+#[cfg(not(unix))]
+pub fn available_bytes(_path: &Path) -> Option<u64> {
+    None
+}
+
 pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport, CollectorError> {
     let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
     let profile_text = std::fs::read_to_string(&options.profile_path)
@@ -172,6 +204,15 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let journal_path = session_dir.join("events.jsonl.gz");
     let status_path = session_dir.join("status.json");
     let manifest_path = session_dir.join("manifest.json");
+    if let Some(reserve) = options.min_free_bytes {
+        if let Some(free) = available_bytes(&session_dir) {
+            if disk_reserve_breached(free, reserve) {
+                return Err(CollectorError::Message(format!(
+                    "free space {free} bytes is below disk reserve {reserve} bytes"
+                )));
+            }
+        }
+    }
 
     let market_limit = options.max_markets;
     let mut initial_catalog = client.fetch_catalog(&profile, started_at_ms).await?;
@@ -311,6 +352,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         tokio::time::interval(Duration::from_secs(profile.catalog_poll_seconds.max(1)));
     let _ = catalog_interval.tick().await;
     let mut status_interval = tokio::time::interval(Duration::from_secs(2));
+    let mut disk_interval = tokio::time::interval(Duration::from_secs(60));
+    let _ = disk_interval.tick().await;
     let deadline = options
         .duration
         .map(|duration| tokio::time::Instant::now() + duration);
@@ -332,6 +375,19 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 final_reason = "duration_complete".to_string();
                 stop.store(true, Ordering::SeqCst);
                 break;
+            }
+            _ = disk_interval.tick(), if options.min_free_bytes.is_some() => {
+                let reserve = options.min_free_bytes.unwrap_or(0);
+                if let Some(free) = available_bytes(&session_dir) {
+                    if disk_reserve_breached(free, reserve) {
+                        final_reason = "disk_reserve".to_string();
+                        *last_error.lock().await = Some(format!(
+                            "free space {free} bytes is below disk reserve {reserve} bytes"
+                        ));
+                        stop.store(true, Ordering::SeqCst);
+                        break;
+                    }
+                }
             }
             _ = catalog_interval.tick() => {
                 let observed = now_ms();
@@ -489,7 +545,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let ended_at_ms = now_ms();
     let registered_count = active_tokens.read().await.len();
     let ready_count_at_end = ready_tokens.read().await.len();
-    {
+    // Session finalization must stay O(1) in journal size. The writer already
+    // owns the exact successful-append count and hash-chain state; streaming
+    // the whole journal here would turn a normal 24-hour stop into an OOM.
+    let records_count = {
         let mut writer = writer.lock().await;
         let _ = writer.append(
             EventPayload::Heartbeat(Heartbeat {
@@ -503,13 +562,15 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             0,
         );
         writer.sync()?;
-    }
-    let records = crate::journal::read_journal(&journal_path)?;
+        writer.sequence()
+    };
     let ready_count = ready_tokens.read().await.len();
-    let storage = crate::coverage::measure_storage(
+    let logical_bytes = writer.lock().await.logical_bytes();
+    let storage = crate::coverage::measure_storage_fast(
         std::slice::from_ref(&journal_path),
-        records.len() as u64,
+        records_count,
         (ended_at_ms - started_at_ms).max(0) as u64,
+        logical_bytes,
     )
     .ok();
     let status = if ready_count == 0 {
@@ -525,7 +586,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         manifest_path: manifest_path.to_string_lossy().to_string(),
         started_at_ms,
         ended_at_ms,
-        records: records.len() as u64,
+        records: records_count,
         membership_epochs: membership.epochs().len(),
         registered_tokens: active_tokens.read().await.len(),
         ready_tokens: ready_count,
@@ -542,7 +603,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         "started_at_ms": started_at_ms,
         "ended_at_ms": ended_at_ms,
         "journal_path": journal_path,
-        "records": records.len(),
+        "records": records_count,
         "membership_epochs": membership.epochs().len(),
         "registered_tokens": report.registered_tokens,
         "ready_tokens": ready_count,
@@ -550,6 +611,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         "stop_reason": report.stop_reason,
         "last_error": report.last_error,
         "storage": storage,
+        "disk_reserve_bytes": options.min_free_bytes,
         "readiness_boundary": {
             "public_l2_only": true,
             "private_lifecycle": crate::PRIVATE_LIFECYCLE_STATUS,
@@ -1155,6 +1217,7 @@ struct TradeSweepResult {
     invalid_rows: usize,
     pages: usize,
     max_exchange_ts_ms: Option<TimestampMs>,
+    truncated: bool,
 }
 
 async fn trade_loop(
@@ -1216,6 +1279,7 @@ async fn trade_loop(
         let mut pass_pages = 0u64;
         let mut pass_trades_written = 0u64;
         let mut pass_invalid_rows = 0u64;
+        let mut pass_truncated = 0usize;
         let chunk_size = (workers * 4).max(1);
         for chunk in jobs.chunks(chunk_size) {
             if stop.load(Ordering::SeqCst) {
@@ -1256,6 +1320,7 @@ async fn trade_loop(
                 pass_succeeded += 1;
                 pass_pages += result.pages as u64;
                 pass_invalid_rows += result.invalid_rows as u64;
+                pass_truncated += usize::from(result.truncated);
                 if result.invalid_rows > 0 {
                     *last_error.lock().await = Some(format!(
                         "trade sweep {}: {} malformed rows",
@@ -1284,11 +1349,13 @@ async fn trade_loop(
                     event_count.fetch_add(1, Ordering::SeqCst);
                     pass_trades_written += 1;
                 }
-                if let Some(max_exchange_ts_ms) = result.max_exchange_ts_ms {
-                    last_seen
-                        .entry(result.condition_id)
-                        .and_modify(|current| *current = (*current).max(max_exchange_ts_ms))
-                        .or_insert(max_exchange_ts_ms);
+                if !result.truncated {
+                    if let Some(max_exchange_ts_ms) = result.max_exchange_ts_ms {
+                        last_seen
+                            .entry(result.condition_id)
+                            .and_modify(|current| *current = (*current).max(max_exchange_ts_ms))
+                            .or_insert(max_exchange_ts_ms);
+                    }
                 }
             }
         }
@@ -1303,8 +1370,17 @@ async fn trade_loop(
             pages: pass_pages,
             trades_written: pass_trades_written,
             invalid_rows: pass_invalid_rows,
-            complete: !stop.load(Ordering::SeqCst) && pass_failed == 0 && pass_invalid_rows == 0,
+            complete: !stop.load(Ordering::SeqCst)
+                && pass_failed == 0
+                && pass_invalid_rows == 0
+                && pass_truncated == 0,
+            truncated: pass_truncated > 0,
         };
+        if pass_truncated > 0 {
+            *last_error.lock().await = Some(format!(
+                "trade sweep: {pass_truncated} condition(s) hit the per-sweep page cap"
+            ));
+        }
         let append_result = writer.lock().await.append(
             EventPayload::TradeSweep(sweep_event),
             pass_ended_at_ms,
@@ -1354,6 +1430,7 @@ async fn sweep_condition_trades(
     let mut invalid_rows = 0usize;
     let mut pages = 0usize;
     let mut max_exchange_ts_ms = None;
+    let mut reached_boundary = false;
     for _page in 0..max_pages.max(1) {
         if stop.load(Ordering::SeqCst) {
             break;
@@ -1385,10 +1462,12 @@ async fn sweep_condition_trades(
             }
         }
         if !page.has_more || oldest_ts.is_some_and(|oldest| oldest < since_ms) {
+            reached_boundary = true;
             break;
         }
         cursor = page.next_cursor;
         if cursor.is_none() {
+            reached_boundary = true;
             break;
         }
     }
@@ -1398,6 +1477,7 @@ async fn sweep_condition_trades(
         invalid_rows,
         pages,
         max_exchange_ts_ms,
+        truncated: !reached_boundary,
     })
 }
 

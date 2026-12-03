@@ -60,6 +60,7 @@ pub struct JournalWriter {
     sink: JournalSink,
     session_id: String,
     sequence: u64,
+    logical_bytes: u64,
     last_hash: Option<String>,
 }
 
@@ -112,6 +113,7 @@ impl JournalWriter {
             sink,
             session_id: session_id.to_string(),
             sequence: 0,
+            logical_bytes: 0,
             last_hash: None,
         })
     }
@@ -156,6 +158,7 @@ impl JournalWriter {
                 }
             }
         }
+        self.logical_bytes = self.logical_bytes.saturating_add(line.len() as u64 + 1);
         self.sequence = sequence;
         self.last_hash = Some(record.record_hash.clone());
         Ok(record)
@@ -176,6 +179,10 @@ impl JournalWriter {
 
     pub fn sequence(&self) -> u64 {
         self.sequence
+    }
+
+    pub fn logical_bytes(&self) -> u64 {
+        self.logical_bytes
     }
 
     pub fn last_hash(&self) -> Option<&str> {

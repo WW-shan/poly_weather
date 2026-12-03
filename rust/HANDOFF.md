@@ -1,38 +1,74 @@
 # Handoff
 
-Current state: deterministic core, public REST/WSS transport, condition-scoped
-public trade sweeps, exact Gamma settlement polling, compressed streaming WAL,
-replay/coverage, BBO integrity accounting, periodic full-depth REST resync, and
-multi-leg execution simulation are implemented and canary-verified. The old
-Python collector has not been restarted. The first 24-hour attempt was killed
-by its launching shell after about 16 minutes and is historical evidence only.
+Current state: generic public Rust collector, deterministic replay/book core,
+condition-scoped public trade sweeps, exact Gamma settlement polling, compressed
+streaming WAL, coverage/readiness evaluator, streaming single-leg and multi-leg
+execution replay, and append-only membership are implemented and verified. The
+old Python collector has not been restarted.
 
-Next checkpoints:
-1. Keep `cargo fmt`, `clippy -D warnings`, and `cargo test` green.
-2. The real 24-hour full-universe pilot is running under `data/rust/pilot`
-   in tmux session `polyweather-pilot-24h` with the release binary, final
-   gzip level-9 writer, and 240-second full-depth REST resync. Session
-   `df16ff5b45364a08b6af073ca71beab4`, started `2026-12-03T15:47:17+08:00`;
-   expected end `2026-12-04T15:47:17+08:00`.
-3. After the pilot, run `coverage` and `replay` with the streaming commands;
-   measure growth, trade-sweep completion, lifecycle closes, settled legs, and
-   retention headroom.
-4. Only then consider `DATA_COMPLETE`; a 7-day window, 20+ event clusters,
-   500+ public trades, and 100+ settled legs are still required for
-   `MM_BACKTEST_READY`.
-5. Never claim MM backtest readiness from old d40/b272 manifests alone. Those
-   are historical admission evidence, not a complete current MM data set.
+The first 24-hour attempt (`b0c5af35...`) was killed by its launching shell
+after about 16 minutes and is historical evidence only.
 
-## 2026-12-03 checkpoint
+## Live 24-hour pilot
 
-The post-fix five-minute full-universe canary recorded 1,081,794 records,
-5,772 metadata-complete legs, zero catalog-absence lifecycle events, 1,422
-touch-mismatch repair signals (0.133%), 58 successful periodic REST repairs,
-and an arbitrary-leg replay in 4.38 seconds / 136 MB peak RSS. It projected
-about 30 GB/day; the 7-day policy window is about 210 GB and fits the
-current host budget. See `data/research/rust_collector/2026-12-03_post_fix_canary.json`.
-The next required step is completing the 24-hour pilot, not another
-architecture rewrite.
+- tmux: `polyweather-pilot-24h`
+- PID: `7008`
+- session: `df16ff5b45364a08b6af073ca71beab4`
+- started: `2026-12-03T15:47:17+08:00`
+- expected end: `2026-12-04T15:47:17+08:00`
+- journal: `data/rust/pilot/weather/df16ff5b45364a08b6af073ca71beab4/events.jsonl.gz`
+
+At `2026-12-03T18:20:29+08:00`: 30,139,081 events, 5,926 registered/ready
+tokens (new listings were appended after the initial 5,618), 3.1 GB compressed,
+PID RSS about 177 MB, `last_error: null`. A stable-clone scan at 17:20 observed
+19.1M records, 36 lifecycle closes, 72 settled legs, 11/11 complete trade
+sweeps, 7,810 Data API trades, 0.161% touch-mismatch ratio, a 239-second
+longest gap, 159 MB peak scan RSS in 97 s, and a 7-day projection of 223.6 GB.
+
+The pilot process was launched before ADR-014. It may die during finalization
+because the old binary re-reads the whole journal into memory. Its last synced
+heartbeat and all prior records remain valid; evaluate the completed window
+with the fixed streaming release binary. Do not restart or stop the process
+before its deadline.
+
+## Late 2026-12-03 implementation checkpoint
+
+- Session finalization is O(1): record count comes from the writer sequence and
+  logical bytes from an incremental counter; it no longer re-reads or
+  decompresses the multi-day journal.
+- `simulate` and `simulate-portfolio` stream journals with bounded memory. A
+  real point-in-time clone of the live pilot produced two-leg fills with
+  partial-fill aggregation and `own_fill_exact=false`; see
+  `data/research/rust_collector/2026-12-03_portfolio_replay_checkpoint.json`.
+- The new `truncated` trade-sweep flag is omitted while false so old journal
+  record hashes remain valid; a page-cap-truncated pass can never count as a
+  complete audit sweep.
+- Readiness duration gates use exact milliseconds, avoiding a 7-day boundary
+  off-by-one.
+- `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
+  before the output volume is exhausted.
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 51 Rust tests,
+  and the Python `BookCache` oracle pass.
+
+## Next checkpoints
+
+1. Keep fmt/clippy/test green.
+2. Let the confirmed live pilot reach `2026-12-04T15:47:17+08:00`; then run
+   `coverage`, arbitrary-leg `replay`, and hash-bound `simulate-portfolio`
+   against the completed journal with the latest release binary.
+3. Measure final compressed growth, coverage, trade sweeps, lifecycle closes,
+   settled legs, trade coverage, touch mismatch, longest gap, and retention
+   headroom. Save a compact reviewed report under
+   `data/research/rust_collector/`.
+4. Decide retention explicitly. The 7-day window projects about 224 GB; current
+   free space is about 315 GB, and the 24-hour raw journal plus existing data
+   consume about 45 GB. If headroom is tight, preserve compact evidence and a
+   hash-bound replay sample before deleting a raw journal; never prune silently.
+5. Rebuild the release binary from the latest source, then start the real 7-day
+   full-MM window with `--duration 7d --min-free-gib 40` (see `rust/DEPLOY.md`).
+6. Only a completed 7-day window that satisfies every readiness gate may be
+   called `MM_BACKTEST_READY`. The current status remains `DATA_INCOMPLETE`.
+7. Never claim MM readiness from old d40/b272 manifests alone.
 
 Public-only boundaries remain: private lifecycle/queue/fee evidence is
 `DATA_BLOCKED`, PnL is `PNL_PENDING`, production is `NO-GO`.

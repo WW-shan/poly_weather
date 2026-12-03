@@ -18,3 +18,10 @@ pilot and the 7-day MM window are not yet complete.
 `2026-12-03_pilot2_hour1.json` is an in-progress checkpoint for the live
 session. It is intentionally labelled `IN_PROGRESS_NOT_COMPLETE` and must not
 be used as a completed pilot or MM-readiness claim.
+
+`2026-12-03_portfolio_replay_checkpoint.json` records a hash-bound
+point-in-time replay of the live pilot through the streaming multi-leg
+portfolio simulator. It demonstrates two-leg public fills, partial fill
+aggregation, inventory, and the `own_fill_exact=false` / `PNL_PENDING`
+boundary. It is an in-progress checkpoint and must not be read as a completed
+pilot or 7-day MM window.

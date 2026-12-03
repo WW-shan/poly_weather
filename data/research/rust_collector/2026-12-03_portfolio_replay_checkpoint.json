@@ -1,0 +1,95 @@
+{
+  "captured_at_local": "2026-12-03T18:18:00+08:00",
+  "condition": {
+    "condition_id": "0x02031fa85c37ac646c8f75184e0f1896a8000b00000000000000000000000500",
+    "question": "Will the highest temperature in Toronto be 12\u00b0C on December 3?"
+  },
+  "limitations": [
+    "This is an in-progress 24h pilot snapshot, not a completed pilot or 7-day MM window.",
+    "Public Data API trades can arrive long after their exchange timestamp; the simulator used receive-order PIT visibility, not a hindsight exchange-time fill.",
+    "Every fill is a public-L2 queue-model proxy with own_fill_exact=false; private queue position and exact fills remain DATA_BLOCKED.",
+    "Fees are the public maker schedule; private rebates and fee receipts remain DATA_BLOCKED.",
+    "PnL is PNL_PENDING and production is NO-GO."
+  ],
+  "orders": [
+    {
+      "price": "0.08",
+      "side": "sell",
+      "size": "5",
+      "token_id": "910144731480292063406400822587890610278244537975285320845365625953615611136"
+    },
+    {
+      "price": "0.95",
+      "side": "sell",
+      "size": "5",
+      "token_id": "910144731480292063406400822587890610278244537975285320845365625953615611137"
+    }
+  ],
+  "performance": {
+    "peak_rss_bytes": 120979456,
+    "records_scanned": "not separately recorded",
+    "wall_seconds": 114.8
+  },
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "schema": "polyweather.portfolio_replay_evidence.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "simulation": {
+    "cash": "5.1500",
+    "fees": "0",
+    "fills": [
+      {
+        "exchange_ts_ms": 1796284248000,
+        "fee": "0",
+        "order_id": "simulated-order-910144731480292063406400822587890610278244537975285320845365625953615611136",
+        "own_fill_exact": false,
+        "price": "0.08",
+        "queue_ahead_consumed": "0",
+        "received_ts_ms": 1796284539506,
+        "side": "SELL",
+        "size": "5",
+        "token_id": "910144731480292063406400822587890610278244537975285320845365625953615611136"
+      },
+      {
+        "exchange_ts_ms": 1796284805000,
+        "fee": "0",
+        "order_id": "simulated-order-910144731480292063406400822587890610278244537975285320845365625953615611137",
+        "own_fill_exact": false,
+        "price": "0.95",
+        "queue_ahead_consumed": "0",
+        "received_ts_ms": 1796285014283,
+        "side": "SELL",
+        "size": "4.15",
+        "token_id": "910144731480292063406400822587890610278244537975285320845365625953615611137"
+      },
+      {
+        "exchange_ts_ms": 1796285568000,
+        "fee": "0",
+        "order_id": "simulated-order-910144731480292063406400822587890610278244537975285320845365625953615611137",
+        "own_fill_exact": false,
+        "price": "0.95",
+        "queue_ahead_consumed": "0",
+        "received_ts_ms": 1796285989594,
+        "side": "SELL",
+        "size": "0.85",
+        "token_id": "910144731480292063406400822587890610278244537975285320845365625953615611137"
+      }
+    ],
+    "inventory": {
+      "910144731480292063406400822587890610278244537975285320845365625953615611136": "-5",
+      "910144731480292063406400822587890610278244537975285320845365625953615611137": "-5.00"
+    },
+    "pnl_status": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "queue_model": "public_l2_touch_conservative_v1",
+    "unresolved_positions": 2
+  },
+  "source": {
+    "bytes": 3185456624,
+    "kind": "point_in_time_apfs_clone_of_live_pilot_journal",
+    "note": "The live journal continued growing after this clone; the hash binds only the cloned bytes.",
+    "sha256": "ba4a0f473e93a546e5c4a01b719e2ec5cc6790f153d1ef71cd23193687c41512"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

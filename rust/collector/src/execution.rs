@@ -1,5 +1,7 @@
 use crate::book::BookCache;
-use crate::journal::{EventPayload, JournalRecord};
+use crate::journal::{
+    EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
+};
 use crate::model::{
     BookSnapshot, FeeSchedule, MarketMetadata, PublicTrade, SettlementEvent, Side, TickSizeChange,
     TimestampMs,
@@ -130,6 +132,18 @@ impl ExecutionSimulator {
         Ok(())
     }
 
+    pub fn apply_delta(
+        &mut self,
+        delta: &crate::model::BookDelta,
+        received_ts_ms: TimestampMs,
+        shard: u32,
+        generation: u64,
+    ) -> Result<crate::book::ApplyResult, ExecutionError> {
+        self.book
+            .apply_delta(delta, received_ts_ms, shard, generation)
+            .map_err(|error| ExecutionError::Message(error.to_string()))
+    }
+
     pub fn submit_order(&mut self, order: OrderIntent) -> Result<(), ExecutionError> {
         if order.size <= Decimal::ZERO {
             return Err(ExecutionError::Message(
@@ -196,6 +210,21 @@ impl ExecutionSimulator {
                 "order size {} is below public minimum {}",
                 order.size, min_order_size
             )));
+        }
+        match order.side {
+            Side::Buy if view.best_ask.is_some_and(|ask| order.price >= ask) => {
+                return Err(ExecutionError::Message(
+                    "marketable buy would cross the public ask; the maker queue model does not simulate taker fills"
+                        .to_string(),
+                ))
+            }
+            Side::Sell if view.best_bid.is_some_and(|bid| order.price <= bid) => {
+                return Err(ExecutionError::Message(
+                    "marketable sell would cross the public bid; the maker queue model does not simulate taker fills"
+                        .to_string(),
+                ))
+            }
+            _ => {}
         }
         let queue_ahead = match order.side {
             Side::Buy => view
@@ -470,6 +499,48 @@ pub struct SimulationSpec<'a> {
     pub entry_at_ms: Option<TimestampMs>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SimulationOrderSpec {
+    pub order_id: String,
+    pub token_id: String,
+    pub side: Side,
+    pub price: Decimal,
+    pub size: Decimal,
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_journal_path(
+    path: &std::path::Path,
+    token_id: &str,
+    side: Side,
+    price: Decimal,
+    size: Decimal,
+    participation: Decimal,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
+    let orders = vec![SimulationOrderSpec {
+        order_id: format!("simulated-order-{token_id}"),
+        token_id: token_id.to_string(),
+        side,
+        price,
+        size,
+    }];
+    simulate_journal_path_orders(path, &orders, participation, latency_ms, entry_at_ms)
+}
+
+pub fn simulate_journal_path_orders(
+    path: &std::path::Path,
+    orders: &[SimulationOrderSpec],
+    participation: Decimal,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
+    let reader = OrderedJournalReader::open(path, JournalOrder::Receive, 100_000)
+        .map_err(|error| ExecutionError::Message(error.to_string()))?;
+    simulate_stream(reader, orders, participation, latency_ms, entry_at_ms)
+}
+
 pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, ExecutionError> {
     let SimulationSpec {
         records,
@@ -483,85 +554,177 @@ pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, Exe
     } = spec;
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
+    let orders = vec![SimulationOrderSpec {
+        order_id: format!("simulated-order-{token_id}"),
+        token_id: token_id.to_string(),
+        side,
+        price,
+        size,
+    }];
+    simulate_stream(
+        ordered.into_iter().map(Ok::<_, JournalError>),
+        &orders,
+        participation,
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
+fn simulate_stream<I, E>(
+    records: I,
+    orders: &[SimulationOrderSpec],
+    participation: Decimal,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError>
+where
+    I: IntoIterator<Item = Result<JournalRecord, E>>,
+    E: std::fmt::Display,
+{
+    if orders.is_empty() {
+        return Err(ExecutionError::Message(
+            "at least one simulation order is required".to_string(),
+        ));
+    }
+    let target_tokens = orders
+        .iter()
+        .map(|order| order.token_id.clone())
+        .collect::<std::collections::BTreeSet<_>>();
     let mut simulator =
         ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(participation));
     let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
-    let mut submitted = false;
+    let mut submitted = std::collections::BTreeSet::new();
 
-    for record in &ordered {
+    for item in records {
+        let record = item.map_err(|error| ExecutionError::Message(error.to_string()))?;
         match &record.payload {
             EventPayload::Membership(epoch) => {
                 for market in &epoch.markets {
+                    if market
+                        .outcomes
+                        .iter()
+                        .any(|leg| target_tokens.contains(&leg.token_id))
+                    {
+                        simulator.register_market(market);
+                        for leg in &market.outcomes {
+                            token_markets.insert(leg.token_id.clone(), market.clone());
+                        }
+                    }
+                }
+            }
+            EventPayload::MarketMetadata(market) => {
+                if market
+                    .outcomes
+                    .iter()
+                    .any(|leg| target_tokens.contains(&leg.token_id))
+                {
                     simulator.register_market(market);
                     for leg in &market.outcomes {
                         token_markets.insert(leg.token_id.clone(), market.clone());
                     }
                 }
             }
-            EventPayload::MarketMetadata(market) => {
-                simulator.register_market(market);
-                for leg in &market.outcomes {
-                    token_markets.insert(leg.token_id.clone(), market.clone());
-                }
-            }
             EventPayload::BookSnapshot(snapshot) => {
+                if !target_tokens.contains(&snapshot.token_id) {
+                    continue;
+                }
                 let _ = simulator.apply_snapshot(
                     snapshot,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
                 );
-                if !submitted
-                    && snapshot.token_id == token_id
-                    && entry_at_ms.is_none_or(|entry| record.received_at_ms >= entry)
-                {
-                    let market = token_markets.get(token_id).ok_or_else(|| {
-                        ExecutionError::Message(
-                            "target token is not in journal membership".to_string(),
-                        )
-                    })?;
-                    simulator.submit_order(OrderIntent {
-                        order_id: "simulated-order".to_string(),
-                        condition_id: market.condition_id.clone(),
-                        token_id: token_id.to_string(),
-                        side,
-                        price,
-                        size,
-                        created_at_ms: record.received_at_ms,
-                        latency_ms,
-                        cancel_at_ms: None,
-                    })?;
-                    submitted = true;
+                if entry_at_ms.is_none_or(|entry| record.received_at_ms >= entry) {
+                    let eligible = orders
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, order)| {
+                            order.token_id == snapshot.token_id
+                                && !submitted.contains(&order.order_id)
+                        })
+                        .map(|(index, _)| index)
+                        .collect::<Vec<_>>();
+                    for index in eligible {
+                        let order = &orders[index];
+                        let market = token_markets.get(&order.token_id).ok_or_else(|| {
+                            ExecutionError::Message(format!(
+                                "target token {} is not in journal membership",
+                                order.token_id
+                            ))
+                        })?;
+                        simulator.submit_order(OrderIntent {
+                            order_id: order.order_id.clone(),
+                            condition_id: market.condition_id.clone(),
+                            token_id: order.token_id.clone(),
+                            side: order.side,
+                            price: order.price,
+                            size: order.size,
+                            created_at_ms: record.received_at_ms,
+                            latency_ms,
+                            cancel_at_ms: None,
+                        })?;
+                        submitted.insert(order.order_id.clone());
+                    }
                 }
             }
-            EventPayload::PublicTrade(trade) => {
-                let _ = simulator.on_public_trade(trade, record.received_at_ms)?;
-            }
-            EventPayload::Gap(gap) if gap.token_id == token_id => {
-                simulator.invalidate_token(&gap.token_id, &gap.reason);
-            }
-            EventPayload::TickSizeChange(change) => {
-                let _ = simulator.apply_tick_size_change(
-                    change,
+            EventPayload::BookDelta(delta) => {
+                if !target_tokens.contains(&delta.token_id) {
+                    continue;
+                }
+                if let Ok(result) = simulator.apply_delta(
+                    delta,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
-                );
-            }
-            EventPayload::Settlement(settlement) => {
-                if let Some(market) = token_markets.get(token_id) {
-                    if market.condition_id == settlement.condition_id {
-                        let _ = simulator.settle(settlement);
+                ) {
+                    if result.gap.is_some() {
+                        simulator.invalidate_token(
+                            &delta.token_id,
+                            result.reason.as_deref().unwrap_or("delta_gap"),
+                        );
                     }
                 }
+            }
+            EventPayload::PublicTrade(trade) => {
+                if target_tokens.contains(&trade.token_id) {
+                    let _ = simulator.on_public_trade(trade, record.received_at_ms)?;
+                }
+            }
+            EventPayload::Gap(gap) => {
+                if target_tokens.contains(&gap.token_id) {
+                    simulator.invalidate_token(&gap.token_id, &gap.reason);
+                }
+            }
+            EventPayload::TickSizeChange(change) => {
+                if target_tokens.contains(&change.token_id) {
+                    let _ = simulator.apply_tick_size_change(
+                        change,
+                        record.received_at_ms,
+                        record.shard.unwrap_or(0),
+                        record.generation,
+                    );
+                }
+            }
+            EventPayload::Settlement(settlement)
+                if token_markets
+                    .values()
+                    .any(|market| market.condition_id == settlement.condition_id) =>
+            {
+                let _ = simulator.settle(settlement);
             }
             _ => {}
         }
     }
-    if !submitted {
-        return Err(ExecutionError::Message(
-            "no eligible book snapshot for simulated order".to_string(),
-        ));
+    let missing = orders
+        .iter()
+        .filter(|order| !submitted.contains(&order.order_id))
+        .map(|order| order.token_id.clone())
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        return Err(ExecutionError::Message(format!(
+            "no eligible book snapshot for simulated order tokens: {}",
+            missing.join(",")
+        )));
     }
     Ok(simulator.report())
 }
