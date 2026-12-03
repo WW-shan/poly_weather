@@ -420,6 +420,10 @@ async fn main() -> Result<()> {
                     "reason": scan.max_gap_reason,
                     "seconds": scan.facts.unresolved_gap_seconds,
                 },
+                "diagnostics": {
+                    "gap_reason_counts": scan.gap_reason_counts,
+                    "unready_tokens": scan.unready_tokens,
+                },
                 "replay": {
                     "records": scan.replay.records,
                     "out_of_scope_events": scan.replay.out_of_scope_events,

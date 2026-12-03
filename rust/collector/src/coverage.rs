@@ -23,6 +23,8 @@ pub struct CoverageScan {
     pub max_gap_token: Option<String>,
     pub max_gap_reason: Option<String>,
     pub logical_bytes: u64,
+    pub gap_reason_counts: BTreeMap<String, u64>,
+    pub unready_tokens: Vec<String>,
 }
 
 #[derive(Debug, Error)]
@@ -167,6 +169,10 @@ pub fn scan_journal_path(
     Ok(scan)
 }
 
+fn note_gap_reason(counts: &mut BTreeMap<String, u64>, reason: &str) {
+    *counts.entry(reason.to_string()).or_insert(0) += 1;
+}
+
 pub fn scan_journal_iter<I>(
     records: I,
     expected_public_trades: u64,
@@ -204,6 +210,7 @@ where
     let mut sweep_trades_written = 0u64;
     let mut gaps = 0u64;
     let mut book_delta_events = 0u64;
+    let mut gap_reason_counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut reconnects = 0u64;
     let mut out_of_scope = 0u64;
     let mut settled_tokens = BTreeSet::new();
@@ -287,19 +294,18 @@ where
                         );
                         if result.gap.is_some() {
                             gaps += 1;
-                            coverage.mark_gap(
-                                record.received_at_ms,
-                                result.reason.as_deref().unwrap_or("snapshot_gap"),
-                            );
+                            let reason = result.reason.as_deref().unwrap_or("snapshot_gap");
+                            note_gap_reason(&mut gap_reason_counts, reason);
+                            coverage.mark_gap(record.received_at_ms, reason);
                         } else if !stale {
-                            coverage.mark_gap(
-                                record.received_at_ms,
-                                result.reason.as_deref().unwrap_or("snapshot_gap"),
-                            );
+                            let reason = result.reason.as_deref().unwrap_or("snapshot_gap");
+                            note_gap_reason(&mut gap_reason_counts, reason);
+                            coverage.mark_gap(record.received_at_ms, reason);
                         }
                     }
                     Err(_) => {
                         replay_ok = false;
+                        note_gap_reason(&mut gap_reason_counts, "snapshot_error");
                         coverage.mark_gap(record.received_at_ms, "snapshot_error");
                     }
                 }
@@ -318,24 +324,32 @@ where
                 ) {
                     Ok(result) if result.applied && result.gap.is_none() => {
                         if let Some(view) = books.snapshot(&delta.token_id) {
-                            if view.ready && !view.repair_required {
+                            // A touch mismatch is a repair/execution signal, not a
+                            // missing-data gap: the full-depth book and all deltas
+                            // are still present. Execution refuses repair_required
+                            // books, and the separate mismatch ratio gate remains.
+                            if view.ready {
                                 coverage.mark_ready(record.received_at_ms);
                             } else {
-                                coverage.mark_gap(record.received_at_ms, "touch_mismatch");
+                                note_gap_reason(&mut gap_reason_counts, "delta_not_ready");
+                                coverage.mark_gap(record.received_at_ms, "delta_not_ready");
                             }
                         }
                     }
                     Ok(result) => {
                         if result.gap.is_some() {
                             gaps += 1;
+                            let reason = result.reason.as_deref().unwrap_or("delta_gap");
+                            note_gap_reason(&mut gap_reason_counts, reason);
+                            coverage.mark_gap(record.received_at_ms, reason);
                         }
-                        coverage.mark_gap(
-                            record.received_at_ms,
-                            result.reason.as_deref().unwrap_or("delta_gap"),
-                        );
+                        // Stale or idempotent public deltas do not invalidate
+                        // the existing full-depth book. They are retained in
+                        // BookCache stats but are not a readiness gap.
                     }
                     Err(_) => {
                         replay_ok = false;
+                        note_gap_reason(&mut gap_reason_counts, "delta_error");
                         coverage.mark_gap(record.received_at_ms, "delta_error");
                     }
                 }
@@ -408,6 +422,7 @@ where
             EventPayload::Gap(gap) => {
                 gaps += 1;
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
+                    note_gap_reason(&mut gap_reason_counts, &gap.reason);
                     coverage.mark_gap(record.received_at_ms, &gap.reason);
                 }
             }
@@ -473,6 +488,11 @@ where
     } else {
         expected_public_trades
     };
+    let unready_tokens = token_coverage
+        .iter()
+        .filter(|(_, coverage)| coverage.active_end_ms.is_none() && !coverage.ready)
+        .map(|(token, _)| token.clone())
+        .collect::<Vec<_>>();
     let replay = ReplaySummary {
         records: record_count,
         out_of_scope_events: out_of_scope,
@@ -515,6 +535,8 @@ where
         max_gap_token,
         max_gap_reason,
         logical_bytes: 0,
+        gap_reason_counts,
+        unready_tokens,
     })
 }
 
@@ -552,6 +574,8 @@ fn empty_coverage(
         max_gap_token: None,
         max_gap_reason: None,
         logical_bytes: 0,
+        gap_reason_counts: BTreeMap::new(),
+        unready_tokens: Vec::new(),
     }
 }
 

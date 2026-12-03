@@ -39,9 +39,11 @@ Status date: 2026-12-03.
   future membership excluded.
 - Full-depth book cache with snapshot/delta/gap/generation/REST-repair logic.
   A touch mismatch is retained as `repair_required` evidence rather than a
-  fabricated hard gap; execution refuses that token until a fresh full-depth
-  snapshot clears it. Readiness reports the longest single gap segment and a
-  touch-mismatch ratio (default max 0.5%).
+  fabricated hard gap; stale/idempotent deltas do not invalidate an existing
+  book. Data readiness counts a full-depth book as ready; execution separately
+  refuses `repair_required` tokens until a fresh full-depth snapshot clears
+  them. Readiness reports the longest single gap segment and a touch-mismatch
+  ratio (default max 0.5%).
 - Explicit public-L2 queue proxy, multi-leg inventory, latency,
   cancel/replace, partial fills, public fee curve, minimum-size/tick
   enforcement, and exact settlement hooks. Every simulated fill is
@@ -64,7 +66,7 @@ Status date: 2026-12-03.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 55 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 57 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
@@ -90,6 +92,20 @@ soft touch-mismatch repair gate and 240-second full-depth REST resync.
 - Readiness: `DATA_INCOMPLETE`; duration, complete trade-sweep, lifecycle,
   settlement, and 7-day gates remain open. PnL remains `PNL_PENDING` and
   production remains `NO-GO`.
+
+## 5-hour readiness diagnostic
+
+The 4-hour checkpoint initially reported a 96.3% ready-leg fraction because
+the coverage evaluator conflated two different things: `repair_required` touch
+mismatches and stale/idempotent deltas were being treated as missing-data
+gaps. A hash-bound 5-hour diagnostic after separating those semantics
+(`2026-12-03_pilot2_5h_readiness_diag.json`) reports 89.47B ms active leg-time,
+88.90B ms data-ready (0.99366), 65,111 touch-mismatch episodes out of 48.7M
+book deltas (0.134%), only `delta_before_snapshot` and
+`server_time_regression` gap reasons, 239-second longest gap, and 70 unready
+tokens at the snapshot boundary. At 24 hours the startup gaps amortize; the
+remaining `repair_required` evidence is kept as a separate execution and
+touch-ratio gate. This is still `DATA_INCOMPLETE`, not a pilot pass.
 
 ## Portfolio replay checkpoint
 

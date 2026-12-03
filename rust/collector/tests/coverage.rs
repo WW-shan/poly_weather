@@ -530,6 +530,150 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     // represented by the ready fraction.
     assert_eq!(scan.facts.unresolved_gap_seconds, 4);
     assert_eq!(scan.facts.leg_ready_ms, 34_000);
+    assert_eq!(scan.gap_reason_counts.get("test"), Some(&2));
+    assert!(scan.unready_tokens.is_empty());
+}
+
+#[test]
+fn stale_deltas_do_not_invalidate_an_existing_book() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("stale-delta.jsonl");
+    let mut writer = JournalWriter::create(&path, "stale-delta-session").expect("writer");
+    let epoch = MembershipJournal::new("stale-delta-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 110_000)),
+                110_000,
+                110_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 109_000,
+                sequence: None,
+                hash: Some("stale".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.40"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            109_000,
+            Some(0),
+            1,
+        )
+        .expect("stale delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            130_000,
+            130_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.leg_ready_ms, 40_000);
+    assert!(scan.gap_reason_counts.is_empty());
+    assert!(scan.unready_tokens.is_empty());
+}
+
+#[test]
+fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("touch-repair.jsonl");
+    let mut writer = JournalWriter::create(&path, "touch-repair-session").expect("writer");
+    let epoch = MembershipJournal::new("touch-repair-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 110_000)),
+                110_000,
+                110_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("mismatch".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.50"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            130_000,
+            130_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.touch_mismatch_events, 1);
+    assert_eq!(scan.facts.leg_ready_ms, 40_000);
+    assert!(scan.unready_tokens.is_empty());
 }
 
 #[test]

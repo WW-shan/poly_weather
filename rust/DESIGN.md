@@ -139,8 +139,9 @@ days creates profitability.
 
 Pilot (`pilot`):
 - at least 24 hours of continuous session time;
-- every admitted leg has a fresh full-depth snapshot at least 99.5% of its
-  active leg-time;
+- every admitted leg has a full-depth book present at least 99.5% of its active
+  leg-time; this is a data-presence measure, while `repair_required` touch
+  mismatches and stale/idempotent deltas are reported separately;
 - all membership changes are append-only and time-ordered;
 - zero unresolved gap segments longer than 5 minutes;
   the longest segment, not the sum of many short outages, is the gate;
@@ -161,7 +162,10 @@ Full MM backtest data (`mm_ready`):
 - exact settlement timestamps for the settlement coverage being claimed;
 - no unresolved gap in any leg used by the simulation;
 - explicit public fee/tick/min-size history at every simulated quote time.
-- touch-mismatch ratio at or below the profile threshold (default 0.5%).
+- touch-mismatch ratio at or below the profile threshold (default 0.5%);
+  stale/idempotent deltas never create data-readiness gaps, while real
+  `delta_before_snapshot`, sequence, generation, and server-time-regression
+  gaps still do.
 
 These thresholds are profile-overridable and are recorded in the report. A
 session below them is `DATA_INCOMPLETE`; missing required source evidence is

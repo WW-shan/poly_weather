@@ -333,3 +333,28 @@ metadata were actually observed. Initial readiness warm-up is measured from
 actual availability, and a new listing's coverage window starts when it is
 subscribable. The session deadline is computed after setup, so an exactly
 7-day run still exceeds the 7-day gate.
+
+## ADR-017: Separate data-readiness from execution eligibility for touch mismatches
+
+Status: accepted (2026-12-03)
+
+Context: the 4-hour live scan reported 96.3% ready leg-time while the live
+collector reported all 5,926 legs ready. Diagnostics showed the replay counted
+`repair_required` touch mismatches and stale/idempotent deltas as hard
+missing-data gaps. The public feed can split one exchange batch across several
+`price_change` frames and can retransmit stale deltas; a transient touch
+mismatch does not mean the full-depth book is absent.
+
+Decision: coverage readiness measures full-depth data presence. A book with a
+snapshot and all observed deltas is ready even while `repair_required` is set;
+touch mismatches remain a separate ratio gate. Execution and queue simulation
+continue to refuse `repair_required` books until a fresh full-depth snapshot
+clears the flag. Stale/idempotent deltas are ignored for readiness; actual
+`delta_before_snapshot`, sequence gap, generation change, and
+`server_time_regression` events remain readiness gaps.
+
+Consequences: the same journal yields a data-readiness statement and an
+execution-eligibility statement instead of conflating them. A 5-hour
+hash-bound diagnostic after the change reported 99.37% data-ready leg-time and
+only startup/server-time gap reasons, with 0.134% touch mismatches. This does
+not claim exact exchange state or private queue/fill facts.

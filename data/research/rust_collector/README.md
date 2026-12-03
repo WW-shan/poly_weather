@@ -34,3 +34,10 @@ lifecycle closes, 72 settled legs, a 239-second longest gap, and a 213.4 GB
 7-day storage projection. It is `IN_PROGRESS_NOT_COMPLETE`; the duplicate
 settlement records in this old-binary journal are retained as historical
 evidence of the defect fixed by ADR-015.
+
+`2026-12-03_pilot2_5h_readiness_diag.json` is a hash-bound in-progress
+diagnostic that separates full-depth data readiness from execution
+eligibility: touch-mismatch repair signals and stale deltas no longer create
+false coverage gaps, while real sequence/time gaps remain. It reports 99.37%
+data-ready leg-time at the 5-hour snapshot and still marks the pilot
+`IN_PROGRESS_NOT_COMPLETE`.
