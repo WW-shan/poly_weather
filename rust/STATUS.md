@@ -46,7 +46,7 @@ Status date: 2026-12-03.
   maximum unresolved gap per leg, complete trade-sweep evidence, and exact
   lifecycle/settlement denominators rather than a summed startup gap.
 - Python `BookCache` differential oracle fixture.
-- 38 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 41 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
@@ -61,7 +61,7 @@ soft touch-mismatch repair gate and 240-second full-depth REST resync.
 - 1,081,794 records: 1,069,090 `book_delta`, 12,018 `book_snapshot`, 598
   public trades, 58 successful periodic `rest_repair`, 16 tick changes.
 - 0 lifecycle events; no catalog-absence `Inactive`/`Active` pairs.
-- 1,422 touch-mismatch events out of 1,069,090 deltas (0.133%, below the 0.5%
+- 1,412 touch-mismatch events out of 1,069,090 deltas (0.132%, below the 0.5%
   policy); those are repair signals, not fabricated gaps.
 - Replay processed the whole journal in 4.38 seconds with 136 MB peak RSS and
   reached a ready full-depth snapshot for the sampled arbitrary leg.

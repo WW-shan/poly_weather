@@ -20,6 +20,8 @@ pub struct CoverageScan {
     pub replay: ReplaySummary,
     pub membership_epochs: usize,
     pub event_types: BTreeMap<String, u64>,
+    pub max_gap_token: Option<String>,
+    pub max_gap_reason: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -40,6 +42,8 @@ struct TokenCoverage {
     gap_start_ms: Option<TimestampMs>,
     gap_ms: u64,
     max_gap_ms: u64,
+    gap_reason: Option<String>,
+    max_gap_reason: Option<String>,
     metadata_complete: bool,
 }
 
@@ -54,6 +58,8 @@ impl TokenCoverage {
             gap_start_ms: None,
             gap_ms: 0,
             max_gap_ms: 0,
+            gap_reason: None,
+            max_gap_reason: None,
             metadata_complete,
         }
     }
@@ -71,18 +77,24 @@ impl TokenCoverage {
             if now_ms > gap_start {
                 let gap = (now_ms - gap_start) as u64;
                 self.gap_ms += gap;
-                self.max_gap_ms = self.max_gap_ms.max(gap);
+                if gap > self.max_gap_ms {
+                    self.max_gap_ms = gap;
+                    self.max_gap_reason = self.gap_reason.take();
+                } else {
+                    self.gap_reason = None;
+                }
             }
         }
         self.ready = true;
         self.last_accounted_ms = now_ms;
     }
 
-    fn mark_gap(&mut self, now_ms: TimestampMs) {
+    fn mark_gap(&mut self, now_ms: TimestampMs, reason: &str) {
         self.settle_ready(now_ms);
         self.ready = false;
         if self.gap_start_ms.is_none() {
             self.gap_start_ms = Some(now_ms);
+            self.gap_reason = Some(reason.to_string());
         }
         self.last_accounted_ms = now_ms;
     }
@@ -103,7 +115,12 @@ impl TokenCoverage {
             if gap_end > gap_start {
                 let gap = (gap_end - gap_start) as u64;
                 self.gap_ms += gap;
-                self.max_gap_ms = self.max_gap_ms.max(gap);
+                if gap > self.max_gap_ms {
+                    self.max_gap_ms = gap;
+                    self.max_gap_reason = self.gap_reason.take();
+                } else {
+                    self.gap_reason = None;
+                }
             }
         }
     }
@@ -261,14 +278,26 @@ where
                         coverage.mark_ready(record.received_at_ms);
                     }
                     Ok(result) => {
+                        let stale = matches!(
+                            result.reason.as_deref(),
+                            Some("stale_snapshot") | Some("stale_generation_snapshot")
+                        );
                         if result.gap.is_some() {
                             gaps += 1;
+                            coverage.mark_gap(
+                                record.received_at_ms,
+                                result.reason.as_deref().unwrap_or("snapshot_gap"),
+                            );
+                        } else if !stale {
+                            coverage.mark_gap(
+                                record.received_at_ms,
+                                result.reason.as_deref().unwrap_or("snapshot_gap"),
+                            );
                         }
-                        coverage.mark_gap(record.received_at_ms);
                     }
                     Err(_) => {
                         replay_ok = false;
-                        coverage.mark_gap(record.received_at_ms);
+                        coverage.mark_gap(record.received_at_ms, "snapshot_error");
                     }
                 }
             }
@@ -289,7 +318,7 @@ where
                             if view.ready && !view.repair_required {
                                 coverage.mark_ready(record.received_at_ms);
                             } else {
-                                coverage.mark_gap(record.received_at_ms);
+                                coverage.mark_gap(record.received_at_ms, "touch_mismatch");
                             }
                         }
                     }
@@ -297,11 +326,14 @@ where
                         if result.gap.is_some() {
                             gaps += 1;
                         }
-                        coverage.mark_gap(record.received_at_ms);
+                        coverage.mark_gap(
+                            record.received_at_ms,
+                            result.reason.as_deref().unwrap_or("delta_gap"),
+                        );
                     }
                     Err(_) => {
                         replay_ok = false;
-                        coverage.mark_gap(record.received_at_ms);
+                        coverage.mark_gap(record.received_at_ms, "delta_error");
                     }
                 }
             }
@@ -373,7 +405,7 @@ where
             EventPayload::Gap(gap) => {
                 gaps += 1;
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
-                    coverage.mark_gap(record.received_at_ms);
+                    coverage.mark_gap(record.received_at_ms, &gap.reason);
                 }
             }
             EventPayload::Reconnect(_) => {
@@ -417,6 +449,11 @@ where
         .map(|coverage| coverage.max_gap_ms / 1_000)
         .max()
         .unwrap_or(0);
+    let (max_gap_token, max_gap_reason) = token_coverage
+        .iter()
+        .max_by_key(|(_, coverage)| coverage.max_gap_ms)
+        .map(|(token, coverage)| (Some(token.clone()), coverage.max_gap_reason.clone()))
+        .unwrap_or((None, None));
     let active_event_clusters = markets_by_token
         .values()
         .map(|market| market.event_slug.clone())
@@ -472,6 +509,8 @@ where
         replay,
         membership_epochs,
         event_types,
+        max_gap_token,
+        max_gap_reason,
     })
 }
 
@@ -506,6 +545,8 @@ fn empty_coverage(
         replay: ReplaySummary::default(),
         membership_epochs: 0,
         event_types: BTreeMap::new(),
+        max_gap_token: None,
+        max_gap_reason: None,
     }
 }
 

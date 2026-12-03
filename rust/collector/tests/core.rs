@@ -338,6 +338,75 @@ fn empty_side_bbo_sentinels_do_not_create_false_gaps() {
 }
 
 #[test]
+fn zero_one_bbo_sentinels_clear_both_empty_sides() {
+    let mut cache = BookCache::new(8);
+    cache.register("empty-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("empty-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("snapshot");
+
+    let mut empty = delta("empty-token", 1_010, None);
+    empty.changes[0].side = Side::Buy;
+    empty.changes[0].price = d("0.40");
+    empty.changes[0].size = Decimal::ZERO;
+    empty.best_bid = Some(Decimal::ZERO);
+    empty.best_ask = Some(Decimal::ONE);
+    let result = cache
+        .apply_delta(&empty, 1_010, 0, 1)
+        .expect("empty book sentinel");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
+    let view = cache.snapshot("empty-token").expect("view");
+    assert!(!view.repair_required);
+    assert!(view.bids.is_empty());
+    assert!(view.asks.is_empty());
+}
+
+#[test]
+fn repair_snapshot_can_replace_a_diverged_book_even_with_an_older_exchange_timestamp() {
+    let mut cache = BookCache::new(8);
+    cache.register("repair-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("repair-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("initial snapshot");
+
+    let mut divergent = delta("repair-token", 2_000, None);
+    divergent.changes[0].price = d("0.45");
+    divergent.changes[0].size = d("8");
+    divergent.best_bid = Some(d("0.40"));
+    divergent.best_ask = Some(d("0.46"));
+    let result = cache
+        .apply_delta(&divergent, 2_000, 0, 1)
+        .expect("divergent delta");
+    assert!(result.gap.is_none());
+    assert!(
+        cache
+            .snapshot("repair-token")
+            .expect("view")
+            .repair_required
+    );
+
+    let mut repaired = snapshot("repair-token", 1_500, Some(2));
+    repaired.bids = vec![Level {
+        price: d("0.41"),
+        size: d("4"),
+    }];
+    repaired.asks = vec![Level {
+        price: d("0.46"),
+        size: d("6"),
+    }];
+    let result = cache
+        .apply_snapshot(&repaired, 3_000, 0, 1)
+        .expect("repair snapshot");
+    assert!(result.applied);
+    let view = cache.snapshot("repair-token").expect("view");
+    assert!(view.ready);
+    assert!(!view.repair_required);
+    assert_eq!(view.best_bid, Some(d("0.41")));
+    assert_eq!(view.best_ask, Some(d("0.46")));
+}
+
+#[test]
 fn tick_size_changes_update_tick_metadata_and_are_replayable() {
     let mut cache = BookCache::new(8);
     cache.register("tick-token", 0, 1, Some(d("0.01")), Some(d("5")), None);

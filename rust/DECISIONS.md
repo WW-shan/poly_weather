@@ -205,6 +205,11 @@ full-depth snapshot. The readiness report gates on the longest single gap
 segment and on a profile-configured touch-mismatch ratio (default 0.5%), and
 operators must not describe public-feed replay as sequence-proven.
 
+The bid=0 / ask=1 sentinel is treated as authoritative empty-side state and
+clears that side; stale snapshots are ignored rather than counted as gaps,
+while a repair-required book accepts a later full-depth snapshot even if its
+exchange timestamp is older than the last live delta.
+
 ## ADR-012: Catalog absence is a resolution candidate, not a lifecycle event
 
 Status: accepted (2026-12-03)

@@ -343,6 +343,11 @@ async fn main() -> Result<()> {
                 "schema": "polyweather.coverage_report.v1",
                 "membership_epochs": scan.membership_epochs,
                 "event_types": scan.event_types,
+                "max_gap": {
+                    "token_id": scan.max_gap_token,
+                    "reason": scan.max_gap_reason,
+                    "seconds": scan.facts.unresolved_gap_seconds,
+                },
                 "replay": {
                     "records": scan.replay.records,
                     "out_of_scope_events": scan.replay.out_of_scope_events,

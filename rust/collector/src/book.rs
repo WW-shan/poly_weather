@@ -179,6 +179,7 @@ impl BookCache {
             && state
                 .exchange_ts_ms
                 .is_some_and(|last| snapshot.exchange_ts_ms < last)
+            && !state.repair_required
         {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {
@@ -342,6 +343,17 @@ impl BookCache {
 
         let (bids, asks) = (&mut state.bids, &mut state.asks);
         apply_changes_to_maps(bids, asks, &delta.changes)?;
+        // The exchange uses bid=0 and ask=1 as the explicit empty-side
+        // sentinels. A grouped price_change can contain removals that are
+        // split across websocket frames, so trust the sentinel and clear the
+        // side instead of leaving stale levels behind and creating a false
+        // touch mismatch.
+        if delta.best_bid == Some(Decimal::ZERO) {
+            state.bids.clear();
+        }
+        if delta.best_ask == Some(Decimal::ONE) {
+            state.asks.clear();
+        }
         if let Some(expected) = normalize_best_bid(delta.best_bid) {
             let actual = state.bids.keys().next_back().copied();
             if actual != Some(expected) {

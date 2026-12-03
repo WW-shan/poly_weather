@@ -404,3 +404,61 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     assert_eq!(scan.facts.unresolved_gap_seconds, 4);
     assert_eq!(scan.facts.leg_ready_ms, 34_000);
 }
+
+#[test]
+fn stale_snapshot_is_ignored_instead_of_creating_a_coverage_gap() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("stale-snapshot.jsonl");
+    let mut writer = JournalWriter::create(&path, "stale-snapshot-session").expect("writer");
+    let epoch = MembershipJournal::new("stale-snapshot-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 100_000)),
+                100_000,
+                100_000,
+                Some(0),
+                1,
+            )
+            .expect("initial snapshot");
+    }
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 99_000)),
+            100_100,
+            99_000,
+            Some(0),
+            1,
+        )
+        .expect("stale snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 100_200,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            100_200,
+            100_200,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.unresolved_gap_seconds, 0);
+    assert_eq!(scan.facts.leg_ready_ms, 400);
+}
