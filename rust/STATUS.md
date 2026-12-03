@@ -14,7 +14,9 @@ Status date: 2026-12-03.
   metadata/lifecycle journal. New conditions discovered by catalog polling are
   appended and subscribed without rewriting old membership. Admission
   timestamps are captured after catalog fetch/enrichment, so membership is not
-  backdated by network work.
+  backdated by network work. Known metadata is reused before retrying the
+  public CLOB enrichment endpoint, avoiding repeated blocking requests for the
+  same still-missing field.
 - Public CLOB market-channel WebSocket with full aggregated depth, snapshot,
   delta, trade, tick-size, heartbeat, reconnect, and REST `/books` repair.
   The public feed has no per-delta exchange sequence; the collector persists
@@ -62,7 +64,7 @@ Status date: 2026-12-03.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 54 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 55 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary

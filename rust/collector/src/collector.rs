@@ -219,7 +219,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     if let Some(limit) = market_limit {
         initial_catalog.markets.truncate(limit);
     }
-    enrich_missing_catalog_metadata(&client, &mut initial_catalog.markets).await;
+    enrich_missing_catalog_metadata(&client, &mut initial_catalog.markets, &BTreeMap::new()).await;
     if initial_catalog.markets.is_empty() {
         return Err(CollectorError::Message(
             "profile admitted no active markets".to_string(),
@@ -403,7 +403,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         if let Some(limit) = market_limit {
                             page.markets.truncate(limit);
                         }
-                        enrich_missing_catalog_metadata(&client, &mut page.markets).await;
+                        let known = latest_markets.read().await.clone();
+                        enrich_missing_catalog_metadata(&client, &mut page.markets, &known).await;
                         let observed = now_ms();
                         let mut new_tokens = Vec::new();
                         let mut new_epoch = None;
@@ -1533,8 +1534,28 @@ fn trade_identity_key(trade: &PublicTrade) -> String {
     )
 }
 
-async fn enrich_missing_catalog_metadata(client: &PublicClient, markets: &mut [MarketMetadata]) {
+fn fill_missing_metadata_from_known(
+    market: &mut MarketMetadata,
+    known: &BTreeMap<String, MarketMetadata>,
+) {
+    let Some(previous) = known.get(&market.condition_id) else {
+        return;
+    };
+    if market.tick_size.is_none() {
+        market.tick_size = previous.tick_size;
+    }
+    if market.min_order_size.is_none() {
+        market.min_order_size = previous.min_order_size;
+    }
+}
+
+async fn enrich_missing_catalog_metadata(
+    client: &PublicClient,
+    markets: &mut [MarketMetadata],
+    known: &BTreeMap<String, MarketMetadata>,
+) {
     for market in markets {
+        fill_missing_metadata_from_known(market, known);
         if market.tick_size.is_some() && market.min_order_size.is_some() {
             continue;
         }
@@ -1661,8 +1682,8 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 #[cfg(test)]
 mod tests {
     use super::{
-        mark_settled, queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
-        ConnectGate,
+        fill_missing_metadata_from_known, mark_settled, queue_resolution_candidate,
+        reconcile_catalog, resolution_matches_market, ConnectGate,
     };
     use crate::model::{MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
@@ -1734,6 +1755,20 @@ mod tests {
         // live trade sweep for that condition.
         assert!(latest[&market.condition_id].active);
         assert!(!latest[&market.condition_id].closed);
+    }
+
+    #[test]
+    fn known_metadata_fills_missing_tick_and_min_size_without_network() {
+        let mut previous = test_market("0xknown");
+        previous.tick_size = Some(Decimal::new(5, 3));
+        previous.min_order_size = Some(Decimal::new(10, 0));
+        let known = BTreeMap::from([(previous.condition_id.clone(), previous)]);
+        let mut market = test_market("0xknown");
+        market.tick_size = None;
+        market.min_order_size = None;
+        fill_missing_metadata_from_known(&mut market, &known);
+        assert_eq!(market.tick_size, Some(Decimal::new(5, 3)));
+        assert_eq!(market.min_order_size, Some(Decimal::new(10, 0)));
     }
 
     #[test]
