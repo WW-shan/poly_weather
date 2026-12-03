@@ -1,0 +1,63 @@
+{
+  "buffer_drops": [
+    0
+  ],
+  "buffer_pending_total": [
+    0
+  ],
+  "events_written": {
+    "first": 23,
+    "last": 33,
+    "values": [
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33
+    ]
+  },
+  "family_rss_kib": {
+    "first": 203584,
+    "last": 207936,
+    "max": 207936,
+    "median": 203888.0,
+    "min": 203584
+  },
+  "l2_rss_kib": {
+    "first": 87280,
+    "last": 87280,
+    "max": 87280,
+    "median": 87280.0,
+    "min": 87280
+  },
+  "market_event_types": [
+    "None"
+  ],
+  "missing_fee_schedule_tokens": [
+    4
+  ],
+  "pids": [
+    11839,
+    11842,
+    11843,
+    11844
+  ],
+  "ready_tokens": [
+    0
+  ],
+  "samples": 24,
+  "status_values": [
+    "error",
+    "starting"
+  ],
+  "swap": {
+    "first": "total = 2048.00M  used = 870.50M  free = 1177.50M  (encrypted)",
+    "last": "total = 2048.00M  used = 870.50M  free = 1177.50M  (encrypted)"
+  }
+}

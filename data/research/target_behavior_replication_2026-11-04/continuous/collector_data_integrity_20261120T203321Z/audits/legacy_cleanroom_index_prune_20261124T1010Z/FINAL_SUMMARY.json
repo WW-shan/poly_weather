@@ -1,0 +1,47 @@
+{
+  "captured_at_utc": "2026-11-23T04:53:10Z",
+  "cleanup": {
+    "actual_reclaimed_bytes": 5117998641,
+    "actual_reclaimed_gib": 4.7665,
+    "disk_free_gib": 327,
+    "disk_used_gib": 106,
+    "l2_bytes_mib": 528,
+    "tape_bytes": null,
+    "tmp_bytes_mib": 43
+  },
+  "collector": {
+    "cache_buffer_drops": 0,
+    "l2_status": "running",
+    "missing_token_count": 0,
+    "ready_tokens": 824,
+    "registered_tokens": 824,
+    "repair_required_tokens": 0,
+    "session_id": "4c64a3230d754f38ac2cabde0c1b79ca",
+    "startup_events_dropped": null,
+    "startup_events_spooled": 830,
+    "status": "fresh",
+    "updated_at_utc": "2026-11-23T04:53:09Z"
+  },
+  "data_state": "DATA_INCOMPLETE",
+  "limitations": [
+    "Private own-order queue/fill/partial-fill/maker-taker/fee receipts require authenticated user-channel evidence.",
+    "Server-book provenance gate remains below 95% (21,380/39,663 available; 1,660 top mismatches).",
+    "Current L2 session is open; terminal session_complete must be checked at its stop boundary.",
+    "Old L2 sessions removed because their manifest token/universe objects were accidentally deleted during cleanup; no replacement snapshots were fabricated."
+  ],
+  "market_scope": {
+    "conditions": 412,
+    "family": "highest-temperature",
+    "min_vol24": 503.00208,
+    "non_family": 0,
+    "tokens": 824,
+    "under_500": 0
+  },
+  "preflight": "PREFLIGHT: OK",
+  "production": "NO-GO",
+  "schema": "poly_weather_cleanroom_final_20261123T035700Z",
+  "tests": {
+    "collector_focused": "216 passed, 12 skipped",
+    "full_suite": "3640 passed, 52 skipped"
+  }
+}

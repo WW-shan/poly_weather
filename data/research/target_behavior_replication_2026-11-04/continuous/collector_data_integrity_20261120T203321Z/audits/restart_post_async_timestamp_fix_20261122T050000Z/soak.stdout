@@ -1,0 +1,163 @@
+1 222944 82432 starting 0 814.5
+2 222960 82448 error 0 814.5
+3 229552 88800 starting 0 814.5
+4 229696 88800 starting 0 814.5
+5 229760 88800 starting 0 814.5
+6 229760 88800 starting 0 814.5
+7 229760 88800 error 0 814.5
+8 230416 89456 starting 0 814.5
+9 230416 89456 starting 0 814.5
+10 233776 89456 starting 0 814.5
+11 233600 89456 error 0 814.5
+12 233680 89456 starting 0 814.5
+13 233680 89456 starting 0 814.5
+14 233680 89456 starting 0 814.5
+15 233680 89456 starting 0 814.5
+16 233680 89456 error 0 814.5
+17 235328 91104 starting 0 814.5
+18 235600 91376 starting 0 814.5
+19 235600 91376 starting 0 814.5
+20 235600 91376 starting 0 814.5
+21 235776 91376 error 0 814.5
+22 237888 93472 starting 0 814.5
+23 237920 93472 starting 0 814.5
+24 237920 93472 starting 0 814.5
+25 237920 93472 error 0 814.5
+26 239088 94640 starting 0 814.5
+27 239136 94688 starting 0 814.5
+28 239280 94832 starting 0 814.5
+29 239280 94832 starting 0 814.5
+30 239280 94832 error 0 814.5
+31 239664 95216 starting 0 814.5
+32 239664 95216 starting 0 814.5
+33 239664 95216 starting 0 814.5
+34 239664 95216 starting 0 814.5
+35 239776 95216 error 0 814.5
+36 244144 95216 starting 0 814.5
+37 244144 95216 starting 0 814.5
+38 244144 95216 starting 0 814.5
+39 244288 95216 error 0 814.5
+40 244304 95216 starting 0 814.5
+41 244304 95216 starting 0 814.5
+42 244320 95216 starting 0 814.5
+43 244320 95216 starting 0 814.5
+44 244336 95216 error 0 814.5
+45 244352 95216 starting 0 814.5
+46 244352 95216 starting 0 814.5
+47 244352 95216 starting 0 814.5
+48 244352 95216 starting 0 814.5
+49 244352 95216 error 0 814.5
+50 244368 95232 starting 0 814.5
+51 244368 95232 starting 0 814.5
+52 244368 95232 starting 0 814.5
+53 244368 95232 error 0 814.5
+54 244368 95232 starting 0 814.5
+55 244368 95232 starting 0 814.5
+56 244368 95232 starting 0 814.5
+57 244368 95232 starting 0 814.5
+58 244512 95232 error 0 814.5
+59 247888 95232 starting 0 814.5
+60 247888 95232 starting 0 814.5
+{
+  "bounded": true,
+  "buffer_drops": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "buffer_pending_total": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "errors_last": [
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294508.793053
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294509.402001
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294510.226487
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294510.762976
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294512.582253
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294513.128154
+    }
+  ],
+  "event_types_last": {},
+  "family_rss_kb": {
+    "first": 222944,
+    "last": 247888,
+    "max": 247888,
+    "median": 239472.0,
+    "min": 222944
+  },
+  "l2_footprint_bytes": null,
+  "l2_rss_kb": {
+    "first": 82432,
+    "last": 95232,
+    "max": 95232,
+    "median": 95024.0,
+    "min": 82432
+  },
+  "pid_sets": [
+    [
+      29644,
+      29646,
+      29647,
+      29648,
+      30265
+    ]
+  ],
+  "pid_stable": true,
+  "pids_changed": false,
+  "ready_tokens": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "recorded_sha256": "95de93a6a5d5d3bc3a30643e82368963c5014646888a0bb56faafa7a203a1a4f",
+  "samples": 60,
+  "status_bytes": {
+    "first": 4020,
+    "last": 3767,
+    "max": 4022,
+    "median": 3779.0,
+    "min": 2989
+  },
+  "status_last": "starting",
+  "swap_used_mib": {
+    "first": 814.5,
+    "last": 814.5,
+    "max": 814.5,
+    "median": 814.5,
+    "min": 814.5
+  }
+}

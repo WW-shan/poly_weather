@@ -1,0 +1,43 @@
+-- old session stop boundary --
+[
+ {
+  "boundary": "start",
+  "cache_stats": null,
+  "errors": null,
+  "missing_token_count": null,
+  "ready_tokens": null,
+  "received_ts": 1795310699.3114948,
+  "registered_tokens": 2656,
+  "session_complete": null,
+  "session_id": "b2992f92ed99455fb4157fda24a6f3ea"
+ },
+ {
+  "boundary": "stop",
+  "cache_stats": {
+   "buffer_drops": 0,
+   "buffer_order_entries": 0,
+   "buffer_pending_total": 0,
+   "buffer_token_cap_drops": 0,
+   "buffer_total_cap_drops": 0,
+   "invalidations": 2,
+   "max_buffered_events_per_token": 5000,
+   "max_buffered_events_total": 100000,
+   "ready_tokens": 2656,
+   "registered_tokens": 2656,
+   "server_time_regressions": 931,
+   "shard_generations": {
+    "0": 3,
+    "1": 1
+   },
+   "shards": 2,
+   "stale_changes": 0
+  },
+  "errors": null,
+  "missing_token_count": 0,
+  "ready_tokens": 2656,
+  "received_ts": 1795312502.73865,
+  "registered_tokens": 2656,
+  "session_complete": false,
+  "session_id": "b2992f92ed99455fb4157fda24a6f3ea"
+ }
+]

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Target Behavior Research"
+  short_description: "Auditable target-wallet behavior replication"
+  default_prompt: "Use $target-behavior-research to recover or start a durable target-behavior research mission, advance one audited cycle, record the evidence, and continue until the stated effect or stop condition is reached."

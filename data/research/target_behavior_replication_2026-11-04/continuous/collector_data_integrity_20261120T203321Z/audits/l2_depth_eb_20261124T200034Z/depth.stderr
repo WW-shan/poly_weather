@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "/Users/ww/Project/poly_weather/scripts/build_l2_depth_tape.py", line 1134, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/build_l2_depth_tape.py", line 1121, in main
+    summary = build_depth_tape(
+              ^^^^^^^^^^^^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/build_l2_depth_tape.py", line 765, in build_depth_tape
+    advance_to(ts, server_ms=(row_server_ms(row, ts)
+  File "/Users/ww/Project/poly_weather/scripts/build_l2_depth_tape.py", line 729, in advance_to
+    replay.summary().get('pending_deltas_dropped_changes', 0))
+    ^^^^^^^^^^^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/clob_l2_replay.py", line 1585, in summary
+    },
+      
+  File "/Users/ww/Project/poly_weather/scripts/clob_l2_replay.py", line 1587, in <genexpr>
+    'implicit_session_boundaries', 0),
+           ^^^^^^^^^^^^^^^^^^
+KeyboardInterrupt

@@ -1,0 +1,125 @@
+{
+  "duration_seconds": 907.7,
+  "generated_at_utc": "2026-11-21T03:34:11Z",
+  "interval_seconds": 10,
+  "l2_last": {
+    "errors": [
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "event_types": {},
+    "events_written": 90,
+    "files": [
+      "events_20261121.jsonl"
+    ],
+    "pid": 70216,
+    "ready_tokens": 0,
+    "registered_tokens": 2204,
+    "schema": "clob_l2_collector_status_v1",
+    "shards": 2,
+    "started_at_utc": "2026-11-21T03:15:05Z",
+    "status": "error",
+    "updated_at_epoch": 1795232050.8190038,
+    "updated_at_utc": "2026-11-21T03:34:10Z"
+  },
+  "metrics": {
+    "free_pct": {
+      "first": 80.0,
+      "last": 80.0,
+      "max": 80.0,
+      "median": 80.0,
+      "min": 78.0
+    },
+    "l2_buffer_drops": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "l2_pending_total": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "l2_rss_kb": {
+      "first": 83152.0,
+      "last": 93792.0,
+      "max": 93792.0,
+      "median": 93520.0,
+      "min": 83152.0
+    },
+    "parent_rss_kb": {
+      "first": 68736.0,
+      "last": 68784.0,
+      "max": 68784.0,
+      "median": 68752.0,
+      "min": 68736.0
+    },
+    "recorder_rss_kb": {
+      "first": 31312.0,
+      "last": 32352.0,
+      "max": 32352.0,
+      "median": 32072.0,
+      "min": 31312.0
+    },
+    "resolution_rss_kb": {
+      "first": 66144.0,
+      "last": 66208.0,
+      "max": 66208.0,
+      "median": 66176.0,
+      "min": 66144.0
+    },
+    "swap_used_mb": {
+      "first": 1072.25,
+      "last": 1032.19,
+      "max": 1072.25,
+      "median": 1064.19,
+      "min": 1032.19
+    },
+    "sweeper_rss_kb": {
+      "first": 38240.0,
+      "last": 42640.0,
+      "max": 43920.0,
+      "median": 40560.0,
+      "min": 36640.0
+    },
+    "tree_rss_sum_kb": {
+      "first": 293040.0,
+      "last": 309232.0,
+      "max": 344720.0,
+      "median": 303824.0,
+      "min": 288848.0
+    }
+  },
+  "observed_parent_pids": [
+    70207
+  ],
+  "parent_footprint": {
+    "70207": {
+      "phys_footprint_mb": 42.0,
+      "phys_footprint_peak_mb": 78.0
+    }
+  },
+  "pid_changes": {
+    "l2": [
+      "70216"
+    ],
+    "parent": [
+      "70207"
+    ],
+    "recorder": [
+      "70214"
+    ],
+    "resolution": [
+      "70391"
+    ],
+    "sweeper": [
+      "70215"
+    ]
+  },
+  "sample_count": 90,
+  "schema": "collector_memory_soak_v2",
+  "verdict": "observed; no unbounded-growth conclusion until deltas are reviewed"
+}

@@ -1,0 +1,15 @@
+{
+  "new_roots": [
+    "77298     1 77298  54368    00:01 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run"
+  ],
+  "new_service_pid": 77298,
+  "old_exit_s": 0.009,
+  "old_pid": 70207,
+  "samples": [
+    {
+      "new_pid": 77298,
+      "old_alive": false,
+      "t": 0.009
+    }
+  ]
+}

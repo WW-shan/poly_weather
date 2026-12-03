@@ -1,0 +1,268 @@
+{
+ "collector_pid": 59726,
+ "schema": "research_collector_state_v1",
+ "sources": {
+  "books": {
+   "age_seconds": 55.647,
+   "error": null,
+   "exists": true,
+   "last_ts": 1795327113,
+   "last_ts_utc": "2026-11-22T05:58:33Z",
+   "mtime": 1795327113.8801813,
+   "mtime_utc": "2026-11-22T05:58:33Z",
+   "name": "books",
+   "path": "/Users/ww/Project/poly_weather/data/tape/books.jsonl",
+   "size": 4006078057,
+   "status": "fresh"
+  },
+  "l2_events": {
+   "age_seconds": 0.0,
+   "error": null,
+   "exists": true,
+   "last_event_type": "price_change",
+   "last_record_schema": "poly_weather.clob_market_event_v1",
+   "last_ts": 1795327169.5483232,
+   "last_ts_utc": "2026-11-22T05:59:29Z",
+   "mtime": 1795327169.5484104,
+   "mtime_utc": "2026-11-22T05:59:29Z",
+   "name": "l2_events",
+   "path": "/Users/ww/Project/poly_weather/data/tape/l2/events_20261122.jsonl",
+   "size": 12402702898,
+   "status": "fresh"
+  },
+  "l2_status": {
+   "age_seconds": 1.503,
+   "bootstrapped_tokens": 1250,
+   "cache_stats": {
+    "buffer_drops": 0,
+    "buffer_order_entries": 0,
+    "buffer_pending_total": 0,
+    "buffer_token_cap_drops": 0,
+    "buffer_total_cap_drops": 0,
+    "invalidations": 0,
+    "max_buffered_events_per_token": 5000,
+    "max_buffered_events_total": 100000,
+    "ready_tokens": 2710,
+    "registered_tokens": 2710,
+    "server_time_regressions": 719,
+    "shard_generations": {
+     "0": 1,
+     "1": 1
+    },
+    "shards": 2,
+    "stale_changes": 0
+   },
+   "empty_tokens": 0,
+   "error": null,
+   "events_written": 5559226,
+   "exists": true,
+   "fee_schedule_status": "complete",
+   "fee_schedule_tokens": 2710,
+   "l2_status": "running",
+   "missing_fee_schedule_tokens": 0,
+   "mtime": 1795327168.0238354,
+   "mtime_utc": "2026-11-22T05:59:28Z",
+   "name": "l2_status",
+   "path": "/Users/ww/Project/poly_weather/data/lake/l2_status.json",
+   "ready_tokens": 2710,
+   "registered_tokens": 2710,
+   "size": 1389,
+   "status": "fresh"
+  },
+  "print_history": {
+   "age_seconds": 3.393,
+   "error": null,
+   "exists": true,
+   "last_ts": 1795326959,
+   "last_ts_utc": "2026-11-22T05:55:59Z",
+   "mtime": 1795327166.134035,
+   "mtime_utc": "2026-11-22T05:59:26Z",
+   "name": "print_history",
+   "path": "/Users/ww/Project/poly_weather/data/tape/gt.jsonl",
+   "size": 591903302,
+   "status": "fresh"
+  },
+  "realtime_trades": {
+   "age_seconds": 11.043,
+   "error": null,
+   "exists": true,
+   "last_ts": 1795326904,
+   "last_ts_utc": "2026-11-22T05:55:04Z",
+   "mtime": 1795327158.4846566,
+   "mtime_utc": "2026-11-22T05:59:18Z",
+   "name": "realtime_trades",
+   "path": "/Users/ww/Project/poly_weather/data/tape/trades.jsonl",
+   "size": 95733299,
+   "status": "fresh"
+  },
+  "resolution_times": {
+   "age_seconds": 3329.353,
+   "conditions": 33971,
+   "error": null,
+   "exists": true,
+   "missing_settled": 0,
+   "missing_settled_conditions": [],
+   "mtime": 1795323840.1742654,
+   "mtime_utc": "2026-11-22T05:04:00Z",
+   "name": "resolution_times",
+   "path": "/Users/ww/Project/poly_weather/data/lake/resolution_times.json",
+   "resolved": 31043,
+   "scan_error_messages": [],
+   "scan_errors": 0,
+   "size": 2589804,
+   "status": "fresh"
+  },
+  "universe": {
+   "age_seconds": 18.812,
+   "error": null,
+   "exists": true,
+   "mtime": 1795327150.715216,
+   "mtime_utc": "2026-11-22T05:59:10Z",
+   "name": "universe",
+   "path": "/Users/ww/Project/poly_weather/data/tape/universe.json",
+   "size": 1015250,
+   "status": "fresh"
+  },
+  "wallet:hightemptation": {
+   "age_seconds": 348.141,
+   "error": null,
+   "exists": true,
+   "mtime": 1795326821.3861496,
+   "mtime_utc": "2026-11-22T05:53:41Z",
+   "name": "wallet:hightemptation",
+   "path": "/Users/ww/Project/poly_weather/data/lake/wallets/hightemptation/activity.receipt.json",
+   "size": 965,
+   "status": "fresh"
+  },
+  "wallet:target": {
+   "age_seconds": 351.924,
+   "error": null,
+   "exists": true,
+   "mtime": 1795326817.603635,
+   "mtime_utc": "2026-11-22T05:53:37Z",
+   "name": "wallet:target",
+   "path": "/Users/ww/Project/poly_weather/data/lake/wallets/target/activity.receipt.json",
+   "size": 966,
+   "status": "fresh"
+  },
+  "weather": {
+   "age_seconds": 979.131,
+   "error": null,
+   "exists": true,
+   "mtime": 1795326190.395958,
+   "mtime_utc": "2026-11-22T05:43:10Z",
+   "name": "weather",
+   "path": "/Users/ww/Project/poly_weather/data/weather/probs_1795326190.json",
+   "size": 502210,
+   "status": "fresh"
+  }
+ },
+ "started_at_epoch": 1795312559,
+ "started_at_utc": "2026-11-22T01:55:59Z",
+ "status": "fresh",
+ "strategy_order": [
+  "collect_tape",
+  "collect_print_history",
+  "annotate_weather",
+  "sync_resolutions",
+  "sync_wallets",
+  "run_historical_backtest"
+ ],
+ "tasks": {
+  "resolution_times": {
+   "label": "resolution_times",
+   "started_at_utc": "2026-11-22T05:56:27Z",
+   "status": "running",
+   "submitted_at_utc": "2026-11-22T05:56:27Z",
+   "updated_at_utc": "2026-11-22T05:59:29Z"
+  },
+  "wallet:hightemptation": {
+   "label": "wallet:hightemptation",
+   "started_at_utc": null,
+   "status": "queued",
+   "submitted_at_utc": "2026-11-22T05:58:21Z",
+   "updated_at_utc": "2026-11-22T05:59:29Z"
+  },
+  "wallet:target": {
+   "label": "wallet:target",
+   "started_at_utc": null,
+   "status": "queued",
+   "submitted_at_utc": "2026-11-22T05:58:21Z",
+   "updated_at_utc": "2026-11-22T05:59:29Z"
+  },
+  "weather": {
+   "label": "weather",
+   "started_at_utc": null,
+   "status": "queued",
+   "submitted_at_utc": "2026-11-22T05:56:53Z",
+   "updated_at_utc": "2026-11-22T05:59:29Z"
+  }
+ },
+ "updated_at_epoch": 1795327169,
+ "updated_at_utc": "2026-11-22T05:59:29Z",
+ "workers": {
+  "l2": {
+   "command": [
+    "/opt/homebrew/opt/python@3.11/bin/python3.11",
+    "/Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py",
+    "--output-dir",
+    "/Users/ww/Project/poly_weather/data/tape/l2",
+    "--status-path",
+    "/Users/ww/Project/poly_weather/data/lake/l2_status.json",
+    "--period-seconds",
+    "1800",
+    "--ready-timeout",
+    "45",
+    "--max-assets-per-shard",
+    "2000"
+   ],
+   "last_exit_code": null,
+   "log": "data/lake/logs/l2.log",
+   "pid": 59730,
+   "restarts": 0,
+   "started_at_epoch": 1795312559,
+   "started_at_utc": "2026-11-22T01:55:59Z"
+  },
+  "recorder": {
+   "command": [
+    "/opt/homebrew/opt/python@3.11/bin/python3.11",
+    "/Users/ww/Project/poly_weather/scripts/recorder.py",
+    "--minutes",
+    "10000000",
+    "--book-every",
+    "60",
+    "--trade-every",
+    "4",
+    "--refresh-every",
+    "1800"
+   ],
+   "last_exit_code": null,
+   "log": "data/lake/logs/recorder.log",
+   "pid": 59728,
+   "restarts": 0,
+   "started_at_epoch": 1795312559,
+   "started_at_utc": "2026-11-22T01:55:59Z"
+  },
+  "sweeper": {
+   "command": [
+    "/opt/homebrew/opt/python@3.11/bin/python3.11",
+    "/Users/ww/Project/poly_weather/scripts/sweeper.py",
+    "--minutes",
+    "10000000",
+    "--workers",
+    "4",
+    "--hours",
+    "6",
+    "--refresh-every",
+    "1800",
+    "--reuse-universe"
+   ],
+   "last_exit_code": null,
+   "log": "data/lake/logs/sweeper.log",
+   "pid": 59729,
+   "restarts": 0,
+   "started_at_epoch": 1795312559,
+   "started_at_utc": "2026-11-22T01:55:59Z"
+  }
+ }
+}

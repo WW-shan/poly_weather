@@ -1,0 +1,91 @@
+{
+  "generated_at_utc": "2026-11-21T12:04:18Z",
+  "inputs": [
+    {
+      "bad_json": 0,
+      "bad_json_samples": [],
+      "book": {
+        "ask_levels": 0,
+        "bid_levels": 0,
+        "levels": {
+          "count": 0,
+          "max": null,
+          "min": null,
+          "zero": 0
+        },
+        "rows": 0,
+        "with_hash": 0,
+        "with_tick_size": 0,
+        "with_timestamp": 0
+      },
+      "boundaries": {
+        "manifest_refs": 2327,
+        "session_complete_false": 1161,
+        "session_complete_true": 0,
+        "starts": 1704,
+        "stops": 1695,
+        "universe_fresh_false": 1492,
+        "universe_fresh_true": 786
+      },
+      "elapsed_seconds": 0.025,
+      "empty_lines": 0,
+      "envelope_keys": {
+        "boundary,cache_stats,health,manifest_path,manifest_sha256,missing_token_count,missing_tokens_sample,ready_tokens,received_ts,registered_tokens,schema,session_complete,session_id,universe_age_seconds,universe_fresh,universe_max_age_seconds,written_ts": 1137,
+        "boundary,cache_stats,health,manifest_path,manifest_sha256,missing_token_count,missing_tokens_sample,ready_tokens,received_ts,registered_tokens,schema,session_complete,session_id,written_ts": 10,
+        "boundary,cache_stats,health,manifest_path,manifest_sha256,missing_tokens,ready_tokens,received_ts,registered_tokens,schema,session_complete,session_id,written_ts": 14,
+        "boundary,health,received_ts,schema,session_id,written_ts": 534,
+        "boundary,manifest_path,manifest_sha256,received_ts,registered_tokens,schema,session_id,shard_count,universe_age_seconds,universe_fresh,universe_max_age_seconds,written_ts": 1141,
+        "boundary,manifest_path,manifest_sha256,received_ts,registered_tokens,schema,session_id,shard_count,written_ts": 25,
+        "boundary,received_ts,schema,session_id,written_ts": 538
+      },
+      "event_keys": {},
+      "event_types": {
+        "boundary:start": 1704,
+        "boundary:stop": 1695
+      },
+      "lines": 3399,
+      "max_line_bytes": 178081,
+      "max_lines": null,
+      "maxrss_kib": 18808832,
+      "path": "data/tape/l2/events_20261121.jsonl",
+      "price_change": {
+        "changes": 0,
+        "currencies": {},
+        "rows": 0,
+        "sides": {},
+        "with_best_ask": 0,
+        "with_best_bid": 0,
+        "with_hash": 0
+      },
+      "received_ts": {
+        "count": 3399,
+        "max": 1795262646.7701042,
+        "min": 1795219200.141595,
+        "nonpositive": 0
+      },
+      "sample_complete": true,
+      "sampled_bytes": 7483666,
+      "server_timestamp": {
+        "count": 0,
+        "invalid": 0,
+        "max": null,
+        "min": null,
+        "nonpositive": 0
+      },
+      "size_bytes": 7483666,
+      "status": {
+        "events": {},
+        "rows": 0
+      },
+      "unique_tokens_seen": 0,
+      "unknown_samples": [],
+      "written_ts": {
+        "count": 3399,
+        "max": 1795262646.770111,
+        "min": 1795219200.141599,
+        "nonpositive": 0
+      }
+    }
+  ],
+  "schema": "clob_l2_stream_audit_v1"
+}

@@ -1,0 +1,76 @@
+{
+  "children": [
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/weather.py",
+      "etime": "01:39",
+      "pgid": 69507,
+      "pid": 69507,
+      "ppid": 69312,
+      "rss_kb": 30496,
+      "state": "Ss"
+    },
+    {
+      "command": "curl -s --max-time 25 https://aviationweather.gov/api/data/metar?ids=KBKF&hours=26&format=json",
+      "etime": "00:00",
+      "pgid": 69507,
+      "pid": 69772,
+      "ppid": 69507,
+      "rss_kb": 6400,
+      "state": "S"
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000",
+      "etime": "02:04",
+      "pgid": 69322,
+      "pid": 69322,
+      "ppid": 69312,
+      "rss_kb": 68096,
+      "state": "Ss"
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "etime": "02:04",
+      "pgid": 69321,
+      "pid": 69321,
+      "ppid": 69312,
+      "rss_kb": 32848,
+      "state": "Ss"
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "etime": "02:04",
+      "pgid": 69320,
+      "pid": 69320,
+      "ppid": 69312,
+      "rss_kb": 31136,
+      "state": "Ss"
+    },
+    {
+      "command": "curl -s -f --compressed --max-time 20 -x socks5h://127.0.0.1:10808 -H Accept: application/json -H Accept-Encoding: gzip -o /tmp/pm_books_69320_0aaa.json.69320.051f2cd8.fetch.tmp -X POST -H Content-Type: application/json --data [{\"token_id\": \"18442712667451008090310496897696333904786769665676520678296154390793889362581\"}, {\"token_id\": \"44994755703663241457658069401181771675599334873170019162073142612883245757776\"}, {\"token_id\": \"97245002935253706812687259526285094487878939309307819059195851626054458129978\"}, {\"token_id\": \"81060595248888204929484192904736359906477726110360082274377898266533574225001\"}, {\"token_id\": \"48301530233957846804224915570383812186735116555119020171716880101626148997767\"}, {\"token_id\": \"20365177100182817458684623313568039901812643693133267753441049721280929335860\"}, {\"token_id\": \"68250770789491065346132401367903430358950292449891070395873610339839214519553\"}, {\"token_id\": \"75823390285532883106310187589144450496665196823242979381639682484538990845448\"}, {\"token_id\": \"32631751706962256611763885647419197511696047512918582766378167013008225710358\"}, {\"token_id\": \"42588599191128400870980398658438588784345072501332288830167791621045955884665\"}, {\"token_id\": \"108911641054182382371255314307696281713656069492473630881025978064260184994070\"}, {\"token_id\": \"93607807741525935204900093881234780872435245917646480977396602248599168841367\"}] https://clob.polymarket.com/books",
+      "etime": "00:00",
+      "pgid": 69320,
+      "pid": 69773,
+      "ppid": 69320,
+      "rss_kb": 5536,
+      "state": "S"
+    }
+  ],
+  "launchd_pid": 69312,
+  "parent_alive": true,
+  "parent_row": {
+    "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+    "etime": "02:04",
+    "pgid": 69312,
+    "pid": 69312,
+    "ppid": 1,
+    "rss_kb": 68544,
+    "state": "S"
+  },
+  "paths": {
+    "data/lake/COLLECTOR.lock": "/Users/ww/Project/poly_weather/data/lake/COLLECTOR.lock",
+    "data/lake/HEARTBEAT": "/Users/ww/Project/poly_weather/data/lake/HEARTBEAT",
+    "data/lake/STATE.json": "/Users/ww/Project/poly_weather/data/lake/STATE.json",
+    "data/lake/l2_status.json": "/Users/ww/Project/poly_weather/data/lake/l2_status.json"
+  },
+  "utc": "2026-11-21T03:14:00Z"
+}

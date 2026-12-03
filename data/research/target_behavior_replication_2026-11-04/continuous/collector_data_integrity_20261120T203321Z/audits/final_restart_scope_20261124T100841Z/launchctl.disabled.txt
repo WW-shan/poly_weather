@@ -1,0 +1,32 @@
+
+	disabled services = {
+		"com.docker.helper" => enabled
+		"poly_strategy_realtime_discovery_refresh" => enabled
+		"com.apple.ManagedClientAgent.enrollagent" => disabled
+		"com.tencent.Lemon.trash" => enabled
+		"v2rayN-LaunchAgent" => enabled
+		"poly_strategy_data_rotation" => enabled
+		"com.apple.Siri.agent" => disabled
+		"com.macpaw.CleanMyMac5.Updater" => enabled
+		"com.microsoft.update.agent" => enabled
+		"poly_strategy_realtime_alerts_60s" => enabled
+		"poly_strategy_realtime_analysis_15m" => enabled
+		"poly_strategy_realtime_monitor_24h" => enabled
+		"com.macpaw.CleanMyMac5.Menu" => enabled
+		"com.apple.weather.menu" => enabled
+		"com.oplus.dsp.rc" => enabled
+		"com.apple.FolderActionsDispatcher" => disabled
+		"com.polyweather.target-v4-checkpoint" => enabled
+		"poly_strategy_external_signals_refresh" => enabled
+		"com.macpaw.CleanMyMac5.HealthMonitor" => enabled
+		"com.nektony.App-Cleaner-SIII-Monitor" => enabled
+		"com.polyweather.research-collector" => enabled
+		"com.google.GoogleUpdater.wake" => enabled
+		"com.apple.appleseed.seedusaged.postinstall" => disabled
+		"poly_strategy_alert_execution_dry_run_60s" => enabled
+		"poly_strategy_alert_notifications_60s" => enabled
+		"poly_strategy_rule_promotion_15m" => enabled
+		"com.apple.ScriptMenuApp" => disabled
+		"com.nektony.App-Cleaner-SIII-UIHelper" => enabled
+		"com.logi.cp-dev-mgr" => enabled
+	}

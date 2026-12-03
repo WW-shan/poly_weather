@@ -1,0 +1,175 @@
+{
+  "manifest_digest_matches_boundary": true,
+  "manifest_path": "data/tape/l2/session_manifests/853ce397231a481cb3fbcd9cdea57898.json",
+  "manifest_schema": "poly_weather.clob_l2_session_manifest_v2",
+  "manifest_sha256": "639c110e5021e9ac8929d8b2582fb9780659da475556b546731855f6648a9905",
+  "manifest_size": 1014,
+  "new_pid": 78917,
+  "old_exit_s": 3.148,
+  "old_pid": 77298,
+  "session_id": "853ce397231a481cb3fbcd9cdea57898",
+  "shard_count": 2,
+  "shard_ranges": [
+    [
+      0,
+      2000
+    ],
+    [
+      2000,
+      2204
+    ]
+  ],
+  "start_boundary": {
+    "boundary": "start",
+    "manifest_path": "session_manifests/853ce397231a481cb3fbcd9cdea57898.json",
+    "manifest_sha256": "639c110e5021e9ac8929d8b2582fb9780659da475556b546731855f6648a9905",
+    "received_ts": 1795233257.266696,
+    "registered_tokens": 2204,
+    "schema": "poly_weather.clob_l2_session_boundary_v1",
+    "session_id": "853ce397231a481cb3fbcd9cdea57898",
+    "shard_count": 2,
+    "written_ts": 1795233257.2667031
+  },
+  "stop_boundary": {
+    "boundary": "stop",
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "invalidations": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 2204,
+      "server_time_regressions": 0,
+      "shard_generations": {
+        "0": 1,
+        "1": 1
+      },
+      "shards": 2,
+      "stale_changes": 0
+    },
+    "health": {
+      "errors": [
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795233257.815209
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795233258.808081
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795233259.2410119
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795233260.411499
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795233261.6691031
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795233262.961161
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795233266.0536299
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795233267.348661
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795233274.497628
+        },
+        {
+          "error": "",
+          "kind": "connection",
+          "shard": 1,
+          "ts": 1795233275.7892852
+        },
+        {
+          "error": "shard did not start",
+          "kind": "startup",
+          "shard": 0,
+          "ts": 1795233277.867998
+        },
+        {
+          "error": "shard did not start",
+          "kind": "startup",
+          "shard": 1,
+          "ts": 1795233277.8680131
+        }
+      ],
+      "ready_tokens": 0
+    },
+    "manifest_path": "session_manifests/853ce397231a481cb3fbcd9cdea57898.json",
+    "manifest_sha256": "639c110e5021e9ac8929d8b2582fb9780659da475556b546731855f6648a9905",
+    "missing_token_count": 2204,
+    "missing_tokens_sample": [
+      "100001983092186791456652312430989586218728301742344914728829049991840827119191",
+      "100052563039343550408364586507506112589764539895167581458415104032912797916355",
+      "100164429743717183636104631440528069848065321637355228370474072681794189342480",
+      "100184074340595391814915848250474683549769273692890064089501453823332938624800",
+      "100207903905295099179723092568115790678872239136372177533440743094075417471328",
+      "100213175044492826925172035070210311622583835965106074236181339695388404302189",
+      "100234782524830961672489200590742863256519371076546117762391608074652451906476",
+      "100247837909897975052071970387886797671391386884719083794074623049647957833263",
+      "100265010344700938824624217026747886605801714246723709683374879128561039359028",
+      "100381003166406704808141434395907369711087098043455561119735955146808736573916",
+      "100555623557397783560362811159004484339138506864524701814970328576509676727204",
+      "100598572980559260394981201086697591291682723780646568151051174617513731524337",
+      "100741832747592554959130542559556915681459479736620633114572356011743597357352",
+      "100753336796197337763350167899615887849394763723152761590802684717184687471205",
+      "100761018035678102894124408543802659801440930266402974242965828566339205177636",
+      "100783214775308059890179618772784445143222529726320944754478201213870368764644",
+      "100821477662366838987623385874756526076154060499844847750252916181212169986693",
+      "100830894412052252126474210679586760999398120653687309086983729387070830149789",
+      "100844080841331702110819471362081114463111002437397658924876553422318127322350",
+      "100857354293116065237186757263743657630542330403305610657917669477442617732414"
+    ],
+    "ready_tokens": 0,
+    "received_ts": 1795233277.8748128,
+    "registered_tokens": 2204,
+    "schema": "poly_weather.clob_l2_session_boundary_v1",
+    "session_complete": false,
+    "session_id": "853ce397231a481cb3fbcd9cdea57898",
+    "written_ts": 1795233277.874827
+  },
+  "stop_has_full_missing_tokens": false,
+  "stop_line_bytes": 3311,
+  "stop_missing_count": 2204,
+  "stop_missing_sample_len": 20,
+  "token_count": 2204,
+  "token_set_path": "data/tape/l2/session_manifests/token_sets/1d36f212b41797adb17f78c021ac6d2c3f60c91cd63959730df9aeebf51a6f90.json",
+  "token_set_sha_ok": true,
+  "token_set_size": 176487,
+  "universe_snapshot_path": "data/tape/l2/session_manifests/universe_snapshots/6577f6d9d077bbcd231532e7c8e45e3a1673f1c55be6fb54d4b7d6c3b38c54fc.json",
+  "universe_snapshot_sha_ok": true,
+  "universe_snapshot_size": 813637
+}

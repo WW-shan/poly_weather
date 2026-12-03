@@ -1,0 +1,136 @@
+{
+  "code_fix_status": "IMPLEMENTED_AND_REGRESSION_TESTED",
+  "environment_root_cause": "Clash subscription reload temporarily interrupted every proxied WebSocket transport",
+  "observed_timeline_cst": [
+    "2026-11-25 00:44:43-00:44:52 Clash Verge completed multiple subscription updates",
+    "2026-11-25 00:44:49/50 all ten L2 transports dropped and session 93ed wrote its stop boundary",
+    "2026-11-25 00:44:51 the old process raised on a stale REST book overlap and then stopped updating status",
+    "2026-11-25 00:55:20 supervisor started session 0756 with 868 tokens after the old process exited"
+  ],
+  "old_session": {
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "integrity_epoch": 10,
+      "invalidations": 10,
+      "large_server_time_regressions": 1,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 816,
+      "registered_tokens": 980,
+      "rejected_large_server_updates": 1,
+      "repair_required_tokens": 0,
+      "server_time_regressions": 3,
+      "shard_generations": {
+        "0": 2,
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 2,
+        "5": 2,
+        "6": 2,
+        "7": 2,
+        "8": 2,
+        "9": 2
+      },
+      "shards": 10,
+      "stale_changes": 3
+    },
+    "disposition": "NON-CLEAN; excluded from exact backtest evidence",
+    "errors": [
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 9,
+        "ts": 1795538672.236567
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 3,
+        "ts": 1795538672.2412748
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 7,
+        "ts": 1795538672.2455869
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795538672.249364
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795538672.2544692
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 8,
+        "ts": 1795538672.2571452
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 5,
+        "ts": 1795538672.260625
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 4,
+        "ts": 1795538672.266102
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 2,
+        "ts": 1795538672.272671
+      },
+      {
+        "error": "no close frame received or sent (code=None)",
+        "kind": "connection",
+        "shard": 6,
+        "ts": 1795538672.279055
+      }
+    ],
+    "gaps": 10,
+    "missing_token_count": 164,
+    "ready_tokens": 816,
+    "reconnects": 10,
+    "registered_tokens": 980,
+    "session_clean": false,
+    "session_complete": false,
+    "session_id": "93ed9fa644f64097821d893644ab85b8"
+  },
+  "post_recovery": {
+    "errors": [],
+    "gaps": 0,
+    "pid": 6916,
+    "ready_tokens": 868,
+    "reconnects": 0,
+    "registered_tokens": 868,
+    "session_id": "075676fa3e4140bfa48aefd777dc728b",
+    "status": "running",
+    "updated_at_utc": "2026-11-24T16:56:43Z"
+  },
+  "production_state_at_capture": "PUBLIC_VERIFIED_PENDING_NEW_NATURAL_CLEAN_SESSION",
+  "schema": "live_proxy_reload_stall_recovery_audit_v1",
+  "software_root_cause": [
+    "stale REST snapshot overlap was treated as fatal instead of a non-clean stale skip",
+    "terminal cleanup had no deadline unless SIGTERM had already initialized one"
+  ],
+  "stall_duration_seconds_approx": 630,
+  "tests": [
+    "scripts/test_clob_l2_recorder.py: 58 passed",
+    "related cache/replay/depth/recorder suite: 226 passed"
+  ]
+}

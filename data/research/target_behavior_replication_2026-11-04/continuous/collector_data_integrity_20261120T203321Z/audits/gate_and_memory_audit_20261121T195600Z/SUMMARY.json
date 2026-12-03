@@ -1,0 +1,47 @@
+{
+  "buffer_drops": [
+    0
+  ],
+  "buffer_pending_total": [
+    0
+  ],
+  "events_written": {
+    "first": 217,
+    "last": 221
+  },
+  "family_rss_kib": {
+    "first": 280224,
+    "last": 280432,
+    "max": 280432,
+    "median": 280240.0,
+    "min": 280224
+  },
+  "l2_rss_kib": {
+    "first": 92560,
+    "last": 92752,
+    "max": 92752,
+    "median": 92576.0,
+    "min": 92560
+  },
+  "missing_fee_schedule_tokens": [
+    4
+  ],
+  "pids": [
+    11839,
+    11842,
+    11843,
+    11844
+  ],
+  "ready_tokens": [
+    0
+  ],
+  "samples": 12,
+  "status_values": [
+    "error",
+    "starting"
+  ],
+  "swap": {
+    "first": "total = 2048.00M  used = 846.50M  free = 1201.50M  (encrypted)",
+    "last": "total = 2048.00M  used = 838.50M  free = 1209.50M  (encrypted)"
+  }
+}

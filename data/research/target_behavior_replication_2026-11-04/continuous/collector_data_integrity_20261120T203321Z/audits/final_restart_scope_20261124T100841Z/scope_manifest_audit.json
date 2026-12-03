@@ -1,0 +1,19 @@
+{
+  "bad_legs": 0,
+  "condition_rows": 440,
+  "event_count": 89,
+  "manifest_digest_matches_status": true,
+  "manifest_sha256": "1b0e1dac1868a35ad69cd5bc4751bcc1cb52d7e5a49eb004c529d583c2751bb7",
+  "max_vol24": 29788.232738,
+  "min_vol24": 500.585491,
+  "non_target_family": 0,
+  "note": "fixed 2026-11-24T10:08Z audit; later successor manifests may legitimately use a newer universe snapshot",
+  "session_id": "9d71ec4ad93c49979d07b3b684dc058d",
+  "token_count_manifest": 880,
+  "token_set_count": 880,
+  "token_set_digest_match": true,
+  "token_set_exact_match": true,
+  "under_500": 0,
+  "universe_sha256": "12c36480ea28366894280ee72f613dea90f0986b77889d38be9103117293bd17",
+  "universe_sha256_now": "6cf85d2efa65df7eb5fa87d35f6b0fc9e5b39ef4a4bf0db5fd3b9d38611cf37d"
+}

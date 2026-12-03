@@ -1,0 +1,87 @@
+{
+  "buffer_drops_values": [
+    0
+  ],
+  "core_process_count_values": [
+    3
+  ],
+  "duration_seconds": 91.546,
+  "event_types_values": [
+    "{}"
+  ],
+  "family_rss_kb": {
+    "first": 277088,
+    "last": 232816,
+    "max": 277088,
+    "median": 238240,
+    "min": 231952
+  },
+  "free_pct": {
+    "first": 80,
+    "last": 80,
+    "max": 80,
+    "min": 80
+  },
+  "legacy_missing_tokens_seen": false,
+  "missing_token_sample_counts": [
+    20
+  ],
+  "observed_events_written_first_last": [
+    31,
+    39
+  ],
+  "observed_status_event_types": [
+    "{}"
+  ],
+  "observed_status_sessions": [
+    "412ed83c953e45d58560b04dbc7dd796",
+    "48cae606cf034eee864d80d3a16b4281",
+    "83aa8316f58a40c5bc927f3716674ad7",
+    "852990a7cc854216a3028375bebeee00",
+    "d3a45f0fe9f943b18addab930f1e8bb2"
+  ],
+  "parent_pid": 84288,
+  "parent_present_all": true,
+  "parent_rss_kb_distinct": [
+    68752,
+    68768
+  ],
+  "pending_total_values": [
+    0
+  ],
+  "pytest_like_false_positive_pids": [
+    86169
+  ],
+  "pytest_like_false_positive_reason": "audit harness process carried the sampling command text outside the collector family; it exited with the audit and contributed zero family RSS",
+  "pytest_like_seen": false,
+  "ready_tokens_values": [
+    0
+  ],
+  "registered_tokens_values": [
+    2204
+  ],
+  "rss_delta_kb_last_minus_first": -44272,
+  "samples": 19,
+  "schema": "live_memory_recheck_v1",
+  "status_bytes": {
+    "first": 3604,
+    "last": 2838,
+    "max": 3605,
+    "min": 2837
+  },
+  "status_status_values": [
+    "error",
+    "starting"
+  ],
+  "swap_used_mib": {
+    "delta_last_minus_first": 0.0,
+    "first": 1024.19,
+    "last": 1024.19,
+    "max": 1024.19,
+    "min": 1024.19
+  },
+  "universe_fresh_values": [
+    false
+  ],
+  "verdict": "PASS_MEMORY_BOUNDED"
+}

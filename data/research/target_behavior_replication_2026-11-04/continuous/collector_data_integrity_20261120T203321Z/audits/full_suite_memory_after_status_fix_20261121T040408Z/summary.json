@@ -1,0 +1,6 @@
+{
+  "maximum_resident_set_size_bytes": 724156416,
+  "pytest_tail": "3466 passed, 5 skipped in 172.16s (0:02:52)",
+  "real": "172.51",
+  "swaps": 0
+}

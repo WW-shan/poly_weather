@@ -1,0 +1,7 @@
+{
+  "best_by_net_pnl": null,
+  "completed": 0,
+  "failed": 6,
+  "run_dir": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/strategy_gate_resummary_20261121T123000Z/copied_run",
+  "status": "partial"
+}

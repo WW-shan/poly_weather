@@ -1,0 +1,2085 @@
+{
+  "events": 34,
+  "mean_coverage": 0.8262032085561495,
+  "target_contiguous_rate": 1.0,
+  "topk": {
+    "events": 33,
+    "exact_rate": 0.7878787878787878,
+    "mean_iou": 0.9287157287157288,
+    "mean_target_overlap": 0.9570707070707072
+  },
+  "center": {
+    "events": 27,
+    "exact_rate": 0.6666666666666666,
+    "mean_iou": 0.8807760141093475,
+    "mean_target_overlap": 0.9271604938271606
+  },
+  "top5": {
+    "events": 33,
+    "exact_rate": 0.2727272727272727,
+    "mean_iou": 0.82972582972583,
+    "mean_target_overlap": 0.9408369408369409
+  },
+  "mass50": {
+    "events": 5,
+    "exact_rate": 0.0,
+    "mean_iou": 0.3466666666666667,
+    "mean_target_overlap": 0.3466666666666667
+  },
+  "by_target_size": {
+    "3": {
+      "events": 1,
+      "topk_events": 1,
+      "topk_exact_rate": 1.0,
+      "topk_mean_iou": 1.0
+    },
+    "4": {
+      "events": 13,
+      "topk_events": 13,
+      "topk_exact_rate": 0.9230769230769231,
+      "topk_mean_iou": 0.9692307692307692
+    },
+    "5": {
+      "events": 15,
+      "topk_events": 14,
+      "topk_exact_rate": 0.6428571428571429,
+      "topk_mean_iou": 0.8809523809523807
+    },
+    "6": {
+      "events": 4,
+      "topk_events": 4,
+      "topk_exact_rate": 0.75,
+      "topk_mean_iou": 0.9285714285714286
+    },
+    "7": {
+      "events": 1,
+      "topk_events": 1,
+      "topk_exact_rate": 1.0,
+      "topk_mean_iou": 1.0
+    }
+  },
+  "rows": [
+    {
+      "event": "highest-temperature-in-amsterdam-on-october-23-2026",
+      "target_size": 5,
+      "target": [
+        "0x21adefb226ed0e2f491d9c383ce9e515425a7cbc14c625bcd71fe13918e17ba8",
+        "0x3351a3bc6b648d199c59c20169dc366cced4636a34c82b4c79f3ead6f2193802",
+        "0x3a1887c96b1e494eff39657d45e53b92ba8dbc9a88f8aad7653552e30b4c1d83",
+        "0x7f6a7e30bf3b9868c538faff9359757a44f93a56e0c036f756cc5de58620e7a4",
+        "0xfb9943af41d623d0626235b7c7dfcbaa0ebb25b455da98e059c2a0a5f466fd77"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x21adefb226ed0e2f491d9c383ce9e515425a7cbc14c625bcd71fe13918e17ba8",
+            "0x3a1887c96b1e494eff39657d45e53b92ba8dbc9a88f8aad7653552e30b4c1d83",
+            "0xfb9943af41d623d0626235b7c7dfcbaa0ebb25b455da98e059c2a0a5f466fd77",
+            "0x7f6a7e30bf3b9868c538faff9359757a44f93a56e0c036f756cc5de58620e7a4",
+            "0x3351a3bc6b648d199c59c20169dc366cced4636a34c82b4c79f3ead6f2193802"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x21adefb226ed0e2f491d9c383ce9e515425a7cbc14c625bcd71fe13918e17ba8",
+            "0x3a1887c96b1e494eff39657d45e53b92ba8dbc9a88f8aad7653552e30b4c1d83",
+            "0xfb9943af41d623d0626235b7c7dfcbaa0ebb25b455da98e059c2a0a5f466fd77",
+            "0x7f6a7e30bf3b9868c538faff9359757a44f93a56e0c036f756cc5de58620e7a4",
+            "0x3351a3bc6b648d199c59c20169dc366cced4636a34c82b4c79f3ead6f2193802"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x21adefb226ed0e2f491d9c383ce9e515425a7cbc14c625bcd71fe13918e17ba8",
+            "0x3a1887c96b1e494eff39657d45e53b92ba8dbc9a88f8aad7653552e30b4c1d83",
+            "0xfb9943af41d623d0626235b7c7dfcbaa0ebb25b455da98e059c2a0a5f466fd77",
+            "0x7f6a7e30bf3b9868c538faff9359757a44f93a56e0c036f756cc5de58620e7a4",
+            "0x3351a3bc6b648d199c59c20169dc366cced4636a34c82b4c79f3ead6f2193802"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-october-16-2026",
+      "target_size": 4,
+      "target": [
+        "0x53bbb1542177a9b2bb4dd38791d5979a26f11fe2959f51b24919edc707f40023",
+        "0x75d65be8ed19089ed00b890314cd3886f6a11f87ca1567a9defde26f8d86b2b7",
+        "0x7610b129c53d4c6e869157eb796db5e252c9185a80638a54682f1769dd0b39ba",
+        "0xd324fe7deca9d8f28b33cb337723bc032ae5b66fa607940e81087d80bbb026b4"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x53bbb1542177a9b2bb4dd38791d5979a26f11fe2959f51b24919edc707f40023",
+            "0x7610b129c53d4c6e869157eb796db5e252c9185a80638a54682f1769dd0b39ba",
+            "0x75d65be8ed19089ed00b890314cd3886f6a11f87ca1567a9defde26f8d86b2b7",
+            "0xd324fe7deca9d8f28b33cb337723bc032ae5b66fa607940e81087d80bbb026b4"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x53bbb1542177a9b2bb4dd38791d5979a26f11fe2959f51b24919edc707f40023",
+            "0x7610b129c53d4c6e869157eb796db5e252c9185a80638a54682f1769dd0b39ba",
+            "0x75d65be8ed19089ed00b890314cd3886f6a11f87ca1567a9defde26f8d86b2b7",
+            "0xd324fe7deca9d8f28b33cb337723bc032ae5b66fa607940e81087d80bbb026b4"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x53bbb1542177a9b2bb4dd38791d5979a26f11fe2959f51b24919edc707f40023",
+            "0x7610b129c53d4c6e869157eb796db5e252c9185a80638a54682f1769dd0b39ba",
+            "0x75d65be8ed19089ed00b890314cd3886f6a11f87ca1567a9defde26f8d86b2b7",
+            "0xd324fe7deca9d8f28b33cb337723bc032ae5b66fa607940e81087d80bbb026b4",
+            "0x58289a05c26ff8a33ae4a880e9b61768778c339992b3ca6c818de52f4403e283"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-october-17-2026",
+      "target_size": 4,
+      "target": [
+        "0x155b4a7db4afc3a48ef7463f1673d0ca4e74dc783978c0505c8842543041d363",
+        "0x46aa33d0fdc081d2228157e9daf3840260257c9b166c0d1fe87dfd4796c263ab",
+        "0xa8d68e8fdbd62d8fcadab1c6bfeb1dd6162e41330e4a4049aec366d172940a51",
+        "0xbf96bf439d2a0f577e078c5ca34586098a660a848a133218cd92a96b83ba2beb"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.8181818181818182,
+      "present_conditions": 9,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xa8d68e8fdbd62d8fcadab1c6bfeb1dd6162e41330e4a4049aec366d172940a51",
+            "0x155b4a7db4afc3a48ef7463f1673d0ca4e74dc783978c0505c8842543041d363",
+            "0xbf96bf439d2a0f577e078c5ca34586098a660a848a133218cd92a96b83ba2beb",
+            "0x46aa33d0fdc081d2228157e9daf3840260257c9b166c0d1fe87dfd4796c263ab"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xa8d68e8fdbd62d8fcadab1c6bfeb1dd6162e41330e4a4049aec366d172940a51",
+            "0x155b4a7db4afc3a48ef7463f1673d0ca4e74dc783978c0505c8842543041d363",
+            "0xbf96bf439d2a0f577e078c5ca34586098a660a848a133218cd92a96b83ba2beb",
+            "0x46aa33d0fdc081d2228157e9daf3840260257c9b166c0d1fe87dfd4796c263ab"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xa8d68e8fdbd62d8fcadab1c6bfeb1dd6162e41330e4a4049aec366d172940a51",
+            "0x155b4a7db4afc3a48ef7463f1673d0ca4e74dc783978c0505c8842543041d363",
+            "0xbf96bf439d2a0f577e078c5ca34586098a660a848a133218cd92a96b83ba2beb",
+            "0x46aa33d0fdc081d2228157e9daf3840260257c9b166c0d1fe87dfd4796c263ab",
+            "0x34158f6cbdfb27aeac752d5116ac0dd7c0d4ee77669709fdadacbcf80a3b2f78"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-atlanta-on-october-19-2026",
+      "target_size": 5,
+      "target": [
+        "0x5d4003d853e08416a0b246399cf6367a112c289b6ecf1a892083231e11da8682",
+        "0x9fdfc3fa9140cd551b7babfa106929973531cde6acb129ff6a1a296ec1e4becb",
+        "0xc7f3ae6e68e0bfe2d3171f7e8bf75d9f86a4479d85d00066119fb14134af3355",
+        "0xd2ef5a592e4bfcd591bf8207f01937ee29dc1021cb23725aacbb0d20a419d9d0",
+        "0xddbc6a8c5aa1dd8f6719fed0fa96b31c2a7003b38733f21e4e262a7e5d989f13"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.8181818181818182,
+      "present_conditions": 9,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xddbc6a8c5aa1dd8f6719fed0fa96b31c2a7003b38733f21e4e262a7e5d989f13",
+            "0xc7f3ae6e68e0bfe2d3171f7e8bf75d9f86a4479d85d00066119fb14134af3355",
+            "0xd2ef5a592e4bfcd591bf8207f01937ee29dc1021cb23725aacbb0d20a419d9d0",
+            "0x5d4003d853e08416a0b246399cf6367a112c289b6ecf1a892083231e11da8682",
+            "0x9fdfc3fa9140cd551b7babfa106929973531cde6acb129ff6a1a296ec1e4becb"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xc7f3ae6e68e0bfe2d3171f7e8bf75d9f86a4479d85d00066119fb14134af3355",
+            "0xd2ef5a592e4bfcd591bf8207f01937ee29dc1021cb23725aacbb0d20a419d9d0",
+            "0x5d4003d853e08416a0b246399cf6367a112c289b6ecf1a892083231e11da8682",
+            "0x9fdfc3fa9140cd551b7babfa106929973531cde6acb129ff6a1a296ec1e4becb",
+            "0xc8bcfbe50527d3acd6e9e035c0219d1878a7c13c2b32a98fe6bd414a4298c272"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xddbc6a8c5aa1dd8f6719fed0fa96b31c2a7003b38733f21e4e262a7e5d989f13",
+            "0xc7f3ae6e68e0bfe2d3171f7e8bf75d9f86a4479d85d00066119fb14134af3355",
+            "0xd2ef5a592e4bfcd591bf8207f01937ee29dc1021cb23725aacbb0d20a419d9d0",
+            "0x5d4003d853e08416a0b246399cf6367a112c289b6ecf1a892083231e11da8682",
+            "0x9fdfc3fa9140cd551b7babfa106929973531cde6acb129ff6a1a296ec1e4becb"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-austin-on-october-17-2026",
+      "target_size": 4,
+      "target": [
+        "0x933604f4244506de64728881a81013bb7269e77ab7ea5081be389f5f37d34d7d",
+        "0xcec68c7fb04a96d0137aefd041ef7738f1ca33692856bdf8a0cb888d0a31694f",
+        "0xdfab6cba22d860f52a18150999446fdcf182519fc22bf0199a7f3067fd38cab2",
+        "0xf05a3a536fe9ae05b7ac6b5ab6f7a74f269398643a2e9f8d3f349ea7d2f170b8"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x933604f4244506de64728881a81013bb7269e77ab7ea5081be389f5f37d34d7d",
+            "0xcec68c7fb04a96d0137aefd041ef7738f1ca33692856bdf8a0cb888d0a31694f",
+            "0xdfab6cba22d860f52a18150999446fdcf182519fc22bf0199a7f3067fd38cab2",
+            "0xf05a3a536fe9ae05b7ac6b5ab6f7a74f269398643a2e9f8d3f349ea7d2f170b8"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 0.75,
+          "candidate": [
+            "0x641cc97c4b877b376b3b043610ef76e255dd67bee8bfe567805c33ed173f517f",
+            "0x933604f4244506de64728881a81013bb7269e77ab7ea5081be389f5f37d34d7d",
+            "0xcec68c7fb04a96d0137aefd041ef7738f1ca33692856bdf8a0cb888d0a31694f",
+            "0xdfab6cba22d860f52a18150999446fdcf182519fc22bf0199a7f3067fd38cab2"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x641cc97c4b877b376b3b043610ef76e255dd67bee8bfe567805c33ed173f517f",
+            "0x933604f4244506de64728881a81013bb7269e77ab7ea5081be389f5f37d34d7d",
+            "0xcec68c7fb04a96d0137aefd041ef7738f1ca33692856bdf8a0cb888d0a31694f",
+            "0xdfab6cba22d860f52a18150999446fdcf182519fc22bf0199a7f3067fd38cab2",
+            "0xf05a3a536fe9ae05b7ac6b5ab6f7a74f269398643a2e9f8d3f349ea7d2f170b8"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-austin-on-october-21-2026",
+      "target_size": 6,
+      "target": [
+        "0x2490a260222637425f8748f02517b80c4d17df28e84c1f54f76dca49235fa4d3",
+        "0x38906c1b4e75e29aa13a825037d436472819aa18c613612c952801ba2bdd9aec",
+        "0x61c7b3873af94364e5b97ff5f2455902cbdbb56d9eaa75fb8818306a1eaf4878",
+        "0x9a09aacbc20de53efab0c5d50046577edc8acfc13d6211691878ee60b02efb38",
+        "0xb3d79396ec83be68a93a36c930cfd267f2d65688424f04e38d748b03e7080e9c",
+        "0xcec1cf1e0d16fe775b9f48e7edd0e61f6eb4ad0f1f90ba93de4900c2c0843682"
+      ],
+      "target_positions": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.8181818181818182,
+      "present_conditions": 9,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.7142857142857143,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0x9a09aacbc20de53efab0c5d50046577edc8acfc13d6211691878ee60b02efb38",
+            "0x61c7b3873af94364e5b97ff5f2455902cbdbb56d9eaa75fb8818306a1eaf4878",
+            "0x2490a260222637425f8748f02517b80c4d17df28e84c1f54f76dca49235fa4d3",
+            "0x38906c1b4e75e29aa13a825037d436472819aa18c613612c952801ba2bdd9aec",
+            "0xb3d79396ec83be68a93a36c930cfd267f2d65688424f04e38d748b03e7080e9c",
+            "0xea2453a01f569bb007ffd85f4d3f0053ccc57303226b4be8edd776feb523fda2"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.8333333333333334,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0x9a09aacbc20de53efab0c5d50046577edc8acfc13d6211691878ee60b02efb38",
+            "0x61c7b3873af94364e5b97ff5f2455902cbdbb56d9eaa75fb8818306a1eaf4878",
+            "0x2490a260222637425f8748f02517b80c4d17df28e84c1f54f76dca49235fa4d3",
+            "0x38906c1b4e75e29aa13a825037d436472819aa18c613612c952801ba2bdd9aec",
+            "0xb3d79396ec83be68a93a36c930cfd267f2d65688424f04e38d748b03e7080e9c"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-beijing-on-october-23-2026",
+      "target_size": 5,
+      "target": [
+        "0x2e806c5a6a5fd7f9cd4856066b2ba61ab9275ccbc6fa871844703e97b64941e3",
+        "0x32f97045e4a6619a833bc5bcbaaf93b158cec3db46f4672e12ad32379cf41ea1",
+        "0x46d9aca01c16215fefe151df21a11944a12767801e0fca373bd94b8e9590b520",
+        "0x70434062c98f0bf21aafd34f6c5cd32925381300db1eed87b085b42db5544f30",
+        "0xe568891dc45e22d91d583c0d7c81ec55160a6116b84cebd772cf4bf60df03e4d"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0x2e806c5a6a5fd7f9cd4856066b2ba61ab9275ccbc6fa871844703e97b64941e3",
+            "0xe568891dc45e22d91d583c0d7c81ec55160a6116b84cebd772cf4bf60df03e4d",
+            "0x32f97045e4a6619a833bc5bcbaaf93b158cec3db46f4672e12ad32379cf41ea1",
+            "0x46d9aca01c16215fefe151df21a11944a12767801e0fca373bd94b8e9590b520",
+            "0x11d4907b1629e327ea56e6f9ae80016714554473050c2bd167dcfe2c614bb714"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0x2e806c5a6a5fd7f9cd4856066b2ba61ab9275ccbc6fa871844703e97b64941e3",
+            "0xe568891dc45e22d91d583c0d7c81ec55160a6116b84cebd772cf4bf60df03e4d",
+            "0x32f97045e4a6619a833bc5bcbaaf93b158cec3db46f4672e12ad32379cf41ea1",
+            "0x46d9aca01c16215fefe151df21a11944a12767801e0fca373bd94b8e9590b520",
+            "0x11d4907b1629e327ea56e6f9ae80016714554473050c2bd167dcfe2c614bb714"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-chicago-on-october-20-2026",
+      "target_size": 6,
+      "target": [
+        "0x8bed9ea23b984330570d7b96f4a0e426fd4e6a019fd6c2ae3e527b7a1abd32dc",
+        "0xc76451be18426d68c93477c249a47e3455a539bc25f37f508c0dee74ca4dd7b5",
+        "0xc88a13bfa274378266f45aed087876cca3a3485cd04f4a9353fec7c54e888bea",
+        "0xf4c710289a9991953ba493cbc3d060a13c2e9117a7b8c84bbf5d7d78ea63b2c1",
+        "0xf561a2427a15df1a373547caab5619a61dedf9fbcfee5d96ed37972c602fba8b",
+        "0xf841be7741fceb53ff89a5a09c5631a63e7972d4dc4d1a2e689ca839adeeb051"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 1.0,
+      "present_conditions": 11,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf561a2427a15df1a373547caab5619a61dedf9fbcfee5d96ed37972c602fba8b",
+            "0xf841be7741fceb53ff89a5a09c5631a63e7972d4dc4d1a2e689ca839adeeb051",
+            "0xc76451be18426d68c93477c249a47e3455a539bc25f37f508c0dee74ca4dd7b5",
+            "0x8bed9ea23b984330570d7b96f4a0e426fd4e6a019fd6c2ae3e527b7a1abd32dc",
+            "0xf4c710289a9991953ba493cbc3d060a13c2e9117a7b8c84bbf5d7d78ea63b2c1",
+            "0xc88a13bfa274378266f45aed087876cca3a3485cd04f4a9353fec7c54e888bea"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf561a2427a15df1a373547caab5619a61dedf9fbcfee5d96ed37972c602fba8b",
+            "0xf841be7741fceb53ff89a5a09c5631a63e7972d4dc4d1a2e689ca839adeeb051",
+            "0xc76451be18426d68c93477c249a47e3455a539bc25f37f508c0dee74ca4dd7b5",
+            "0x8bed9ea23b984330570d7b96f4a0e426fd4e6a019fd6c2ae3e527b7a1abd32dc",
+            "0xf4c710289a9991953ba493cbc3d060a13c2e9117a7b8c84bbf5d7d78ea63b2c1",
+            "0xc88a13bfa274378266f45aed087876cca3a3485cd04f4a9353fec7c54e888bea"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8333333333333334,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0xf841be7741fceb53ff89a5a09c5631a63e7972d4dc4d1a2e689ca839adeeb051",
+            "0xc76451be18426d68c93477c249a47e3455a539bc25f37f508c0dee74ca4dd7b5",
+            "0x8bed9ea23b984330570d7b96f4a0e426fd4e6a019fd6c2ae3e527b7a1abd32dc",
+            "0xf4c710289a9991953ba493cbc3d060a13c2e9117a7b8c84bbf5d7d78ea63b2c1",
+            "0xc88a13bfa274378266f45aed087876cca3a3485cd04f4a9353fec7c54e888bea"
+          ]
+        },
+        "mass50": {
+          "exact": false,
+          "iou": 0.16666666666666666,
+          "target_overlap": 0.16666666666666666,
+          "candidate": [
+            "0x8bed9ea23b984330570d7b96f4a0e426fd4e6a019fd6c2ae3e527b7a1abd32dc"
+          ]
+        }
+      }
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-october-15-2026",
+      "target_size": 6,
+      "target": [
+        "0x400db76e456dbadc354c83c39552cce4b1b1ed8e19da37c414635c2bdedf5404",
+        "0x4555b430c6b4ed3ad603d76c622ad09a4143f83f81271a7b2f1d5db5a78be765",
+        "0x734b49a2c32bf4a121b6a3639b4f6be1b97cc44667e99439090a416afc8424b9",
+        "0xac490441e5e9eb9bfae4aaf9ed40c2d15dc0c5145e9e9dac9459add55c503163",
+        "0xc03fabf0ca1b6e5fae85c9de9b54943e3b03ba62890d70191e8c03cf9c1c81ab",
+        "0xc04263b1d3913ed2f48c9b158d8ec7e7572ae9532b3905b5a5f24f98dabd0e0b"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 1.0,
+      "present_conditions": 11,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc03fabf0ca1b6e5fae85c9de9b54943e3b03ba62890d70191e8c03cf9c1c81ab",
+            "0x734b49a2c32bf4a121b6a3639b4f6be1b97cc44667e99439090a416afc8424b9",
+            "0x4555b430c6b4ed3ad603d76c622ad09a4143f83f81271a7b2f1d5db5a78be765",
+            "0xac490441e5e9eb9bfae4aaf9ed40c2d15dc0c5145e9e9dac9459add55c503163",
+            "0x400db76e456dbadc354c83c39552cce4b1b1ed8e19da37c414635c2bdedf5404",
+            "0xc04263b1d3913ed2f48c9b158d8ec7e7572ae9532b3905b5a5f24f98dabd0e0b"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc03fabf0ca1b6e5fae85c9de9b54943e3b03ba62890d70191e8c03cf9c1c81ab",
+            "0x734b49a2c32bf4a121b6a3639b4f6be1b97cc44667e99439090a416afc8424b9",
+            "0x4555b430c6b4ed3ad603d76c622ad09a4143f83f81271a7b2f1d5db5a78be765",
+            "0xac490441e5e9eb9bfae4aaf9ed40c2d15dc0c5145e9e9dac9459add55c503163",
+            "0x400db76e456dbadc354c83c39552cce4b1b1ed8e19da37c414635c2bdedf5404",
+            "0xc04263b1d3913ed2f48c9b158d8ec7e7572ae9532b3905b5a5f24f98dabd0e0b"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8333333333333334,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0x734b49a2c32bf4a121b6a3639b4f6be1b97cc44667e99439090a416afc8424b9",
+            "0x4555b430c6b4ed3ad603d76c622ad09a4143f83f81271a7b2f1d5db5a78be765",
+            "0xac490441e5e9eb9bfae4aaf9ed40c2d15dc0c5145e9e9dac9459add55c503163",
+            "0x400db76e456dbadc354c83c39552cce4b1b1ed8e19da37c414635c2bdedf5404",
+            "0xc04263b1d3913ed2f48c9b158d8ec7e7572ae9532b3905b5a5f24f98dabd0e0b"
+          ]
+        },
+        "mass50": {
+          "exact": false,
+          "iou": 0.3333333333333333,
+          "target_overlap": 0.3333333333333333,
+          "candidate": [
+            "0x4555b430c6b4ed3ad603d76c622ad09a4143f83f81271a7b2f1d5db5a78be765",
+            "0xac490441e5e9eb9bfae4aaf9ed40c2d15dc0c5145e9e9dac9459add55c503163"
+          ]
+        }
+      }
+    },
+    {
+      "event": "highest-temperature-in-chongqing-on-october-19-2026",
+      "target_size": 6,
+      "target": [
+        "0x0c7dcbb433947fa75b4a3db98909ac6a0dfb46bf0ba90c718bdaa68ed98edc73",
+        "0x3b25611f1d0b3cf1786dfdafa8ef2fd2d2a92ef1df589ef721a4d21e0a6b467b",
+        "0x58f1ffd6ad83ee1b595c6308624f33221114001f0cee6931f054a5ec0eff8fe1",
+        "0xd919ab99ea8f881a0c06b856fc0928c6889abded7c2f5bdc9d7c3991d0ceb357",
+        "0xd9257dbbf7e07aaaea5ebe0e18de4c0ce1b76d4af77e79a742cb3994a7382b73",
+        "0xe0a5f96ec3c0468439e27d6118f6c7e37567a4b472ca1d799939a33578d7073a"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 1.0,
+      "present_conditions": 11,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xe0a5f96ec3c0468439e27d6118f6c7e37567a4b472ca1d799939a33578d7073a",
+            "0xd9257dbbf7e07aaaea5ebe0e18de4c0ce1b76d4af77e79a742cb3994a7382b73",
+            "0x0c7dcbb433947fa75b4a3db98909ac6a0dfb46bf0ba90c718bdaa68ed98edc73",
+            "0x3b25611f1d0b3cf1786dfdafa8ef2fd2d2a92ef1df589ef721a4d21e0a6b467b",
+            "0xd919ab99ea8f881a0c06b856fc0928c6889abded7c2f5bdc9d7c3991d0ceb357",
+            "0x58f1ffd6ad83ee1b595c6308624f33221114001f0cee6931f054a5ec0eff8fe1"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.7142857142857143,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0xb3d9b0a0a9021848617864b7b2aa3b86eda4aed5a035dcc0f78d1f87d8763a00",
+            "0xe0a5f96ec3c0468439e27d6118f6c7e37567a4b472ca1d799939a33578d7073a",
+            "0xd9257dbbf7e07aaaea5ebe0e18de4c0ce1b76d4af77e79a742cb3994a7382b73",
+            "0x0c7dcbb433947fa75b4a3db98909ac6a0dfb46bf0ba90c718bdaa68ed98edc73",
+            "0x3b25611f1d0b3cf1786dfdafa8ef2fd2d2a92ef1df589ef721a4d21e0a6b467b",
+            "0xd919ab99ea8f881a0c06b856fc0928c6889abded7c2f5bdc9d7c3991d0ceb357"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8333333333333334,
+          "target_overlap": 0.8333333333333334,
+          "candidate": [
+            "0xe0a5f96ec3c0468439e27d6118f6c7e37567a4b472ca1d799939a33578d7073a",
+            "0xd9257dbbf7e07aaaea5ebe0e18de4c0ce1b76d4af77e79a742cb3994a7382b73",
+            "0x0c7dcbb433947fa75b4a3db98909ac6a0dfb46bf0ba90c718bdaa68ed98edc73",
+            "0x3b25611f1d0b3cf1786dfdafa8ef2fd2d2a92ef1df589ef721a4d21e0a6b467b",
+            "0xd919ab99ea8f881a0c06b856fc0928c6889abded7c2f5bdc9d7c3991d0ceb357"
+          ]
+        },
+        "mass50": {
+          "exact": false,
+          "iou": 0.3333333333333333,
+          "target_overlap": 0.3333333333333333,
+          "candidate": [
+            "0x0c7dcbb433947fa75b4a3db98909ac6a0dfb46bf0ba90c718bdaa68ed98edc73",
+            "0x3b25611f1d0b3cf1786dfdafa8ef2fd2d2a92ef1df589ef721a4d21e0a6b467b"
+          ]
+        }
+      }
+    },
+    {
+      "event": "highest-temperature-in-dallas-on-october-15-2026",
+      "target_size": 5,
+      "target": [
+        "0x1ef42d513acb950b0dc2e665814fa0dda44bb58ca6afcd744fa618fd94f23c1c",
+        "0x2f14eddcfe82af9b2629f3a644492c70298b0d101d4732a25e42f2b890754bd8",
+        "0x46aaed63a7e9d6036f7d52b40e3620ca6bd875935ab8ff4f35b65778e59a9a53",
+        "0x6c7367597794ae3e5f7a051947e2c799adbcad36943434584bbda30d480df2bb",
+        "0xf68cdd2e609b603427d04a15be34f2950d1c59a9d414b1386777b322f80dfc75"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": null,
+        "center": null,
+        "top5": null,
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-helsinki-on-october-21-2026",
+      "target_size": 4,
+      "target": [
+        "0x2ae9bbde8c4c7fec7e7065e543c7adda82efda17d82dc1baf6aa3979f4b5d1c4",
+        "0x5d1aaf56438e6346c734ed6556fbe1169d8025ddf7844206950ad595c543b768",
+        "0x9f6987daeb964b9bb3835641b0a0c21da752094c581788a147c32de1e392c569",
+        "0xdfd59565d30b284e7903228d79cd6db1e681d6d460e69cf284ba63cea21aa764"
+      ],
+      "target_positions": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5d1aaf56438e6346c734ed6556fbe1169d8025ddf7844206950ad595c543b768",
+            "0xdfd59565d30b284e7903228d79cd6db1e681d6d460e69cf284ba63cea21aa764",
+            "0x9f6987daeb964b9bb3835641b0a0c21da752094c581788a147c32de1e392c569",
+            "0x2ae9bbde8c4c7fec7e7065e543c7adda82efda17d82dc1baf6aa3979f4b5d1c4"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5d1aaf56438e6346c734ed6556fbe1169d8025ddf7844206950ad595c543b768",
+            "0xdfd59565d30b284e7903228d79cd6db1e681d6d460e69cf284ba63cea21aa764",
+            "0x9f6987daeb964b9bb3835641b0a0c21da752094c581788a147c32de1e392c569",
+            "0x2ae9bbde8c4c7fec7e7065e543c7adda82efda17d82dc1baf6aa3979f4b5d1c4"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5d1aaf56438e6346c734ed6556fbe1169d8025ddf7844206950ad595c543b768",
+            "0xdfd59565d30b284e7903228d79cd6db1e681d6d460e69cf284ba63cea21aa764",
+            "0x9f6987daeb964b9bb3835641b0a0c21da752094c581788a147c32de1e392c569",
+            "0x2ae9bbde8c4c7fec7e7065e543c7adda82efda17d82dc1baf6aa3979f4b5d1c4",
+            "0x59fb3fe27cf49ad4a331578183e448a4f36ab0eabab4042a6d11337748d6fce3"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-helsinki-on-october-23-2026",
+      "target_size": 3,
+      "target": [
+        "0x46228bedd863bfee0f556194dc01ff641d598923f90d796dedbeb31c76e535f6",
+        "0x8bbb76906f604f56ced6846edc9b04221ba91c11331680d40438b25588afeb42",
+        "0x91b17901fc39e1f1e551462e7ee9fbd56af5f2e4c3fc4ea837a5702e11a2bf82"
+      ],
+      "target_positions": [
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x91b17901fc39e1f1e551462e7ee9fbd56af5f2e4c3fc4ea837a5702e11a2bf82",
+            "0x46228bedd863bfee0f556194dc01ff641d598923f90d796dedbeb31c76e535f6",
+            "0x8bbb76906f604f56ced6846edc9b04221ba91c11331680d40438b25588afeb42"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x91b17901fc39e1f1e551462e7ee9fbd56af5f2e4c3fc4ea837a5702e11a2bf82",
+            "0x46228bedd863bfee0f556194dc01ff641d598923f90d796dedbeb31c76e535f6",
+            "0x8bbb76906f604f56ced6846edc9b04221ba91c11331680d40438b25588afeb42"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x56f715f2338d5e924686eef8c0c94c78c07b3af419a1b0bd49c924f122e4333a",
+            "0x91b17901fc39e1f1e551462e7ee9fbd56af5f2e4c3fc4ea837a5702e11a2bf82",
+            "0x46228bedd863bfee0f556194dc01ff641d598923f90d796dedbeb31c76e535f6",
+            "0x8bbb76906f604f56ced6846edc9b04221ba91c11331680d40438b25588afeb42",
+            "0xc826252b1b7c2d14746b260535f07c617a3dfdb547f760a31b0998b03848ee2c"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-houston-on-october-20-2026",
+      "target_size": 5,
+      "target": [
+        "0x15632921a5ccbbc70fa5bbb974c7297ee7f76574e02f7568aa9ba6dbb0b10643",
+        "0x501324fe42484c11b423d098960fe09a6eec874499b2ced9a0c27b367c36dfee",
+        "0x9b37b2134772e6c4fc69b4612ac340e31a03e937b0282f1bd8d3b50f36a5ceed",
+        "0xb25d7169c0bea614af28275424dddd6fec4d4f7fff351f18306e28fa135f642c",
+        "0xed3034cba37a9438a0b4333b894c2332cd4d256d3cb7a43bc608a746109e9227"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xed3034cba37a9438a0b4333b894c2332cd4d256d3cb7a43bc608a746109e9227",
+            "0x9b37b2134772e6c4fc69b4612ac340e31a03e937b0282f1bd8d3b50f36a5ceed",
+            "0x501324fe42484c11b423d098960fe09a6eec874499b2ced9a0c27b367c36dfee",
+            "0x15632921a5ccbbc70fa5bbb974c7297ee7f76574e02f7568aa9ba6dbb0b10643",
+            "0xb25d7169c0bea614af28275424dddd6fec4d4f7fff351f18306e28fa135f642c"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xeb8c9cbfbe88c6467c759890885fefcfe7ef44a7cd3b68925aabb787dd25eea0",
+            "0xed3034cba37a9438a0b4333b894c2332cd4d256d3cb7a43bc608a746109e9227",
+            "0x9b37b2134772e6c4fc69b4612ac340e31a03e937b0282f1bd8d3b50f36a5ceed",
+            "0x501324fe42484c11b423d098960fe09a6eec874499b2ced9a0c27b367c36dfee",
+            "0x15632921a5ccbbc70fa5bbb974c7297ee7f76574e02f7568aa9ba6dbb0b10643"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xed3034cba37a9438a0b4333b894c2332cd4d256d3cb7a43bc608a746109e9227",
+            "0x9b37b2134772e6c4fc69b4612ac340e31a03e937b0282f1bd8d3b50f36a5ceed",
+            "0x501324fe42484c11b423d098960fe09a6eec874499b2ced9a0c27b367c36dfee",
+            "0x15632921a5ccbbc70fa5bbb974c7297ee7f76574e02f7568aa9ba6dbb0b10643",
+            "0xb25d7169c0bea614af28275424dddd6fec4d4f7fff351f18306e28fa135f642c"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-jeddah-on-october-17-2026",
+      "target_size": 5,
+      "target": [
+        "0x16cc8433e563cb5e5effb3fbd44140c4ad1bcc240fedb4b75a40ea7b13cf9b85",
+        "0x61980cb4ec364c8e66ab7b8dc20fc536ffad9e76b3bf26793793634b6548b13c",
+        "0x655166728c297563eb1079324f7200eb09708f6574e092611ab5a24e2b7d3c3f",
+        "0xc25d80f44d7b43ffc51388d12de7a0f32236e8dcec8772fe2ff57b01b2e0a449",
+        "0xcdec710ea426b491ec8caf78341372a6050b940bee904b96ae9bd5f9210c01fb"
+      ],
+      "target_positions": [
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xc25d80f44d7b43ffc51388d12de7a0f32236e8dcec8772fe2ff57b01b2e0a449",
+            "0x16cc8433e563cb5e5effb3fbd44140c4ad1bcc240fedb4b75a40ea7b13cf9b85",
+            "0x61980cb4ec364c8e66ab7b8dc20fc536ffad9e76b3bf26793793634b6548b13c",
+            "0xcdec710ea426b491ec8caf78341372a6050b940bee904b96ae9bd5f9210c01fb",
+            "0x174c18f492e20135fe94428f7c88b976a95b663a306fde6a64fab0d7a4c3e219"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x655166728c297563eb1079324f7200eb09708f6574e092611ab5a24e2b7d3c3f",
+            "0xc25d80f44d7b43ffc51388d12de7a0f32236e8dcec8772fe2ff57b01b2e0a449",
+            "0x16cc8433e563cb5e5effb3fbd44140c4ad1bcc240fedb4b75a40ea7b13cf9b85",
+            "0x61980cb4ec364c8e66ab7b8dc20fc536ffad9e76b3bf26793793634b6548b13c",
+            "0xcdec710ea426b491ec8caf78341372a6050b940bee904b96ae9bd5f9210c01fb"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xc25d80f44d7b43ffc51388d12de7a0f32236e8dcec8772fe2ff57b01b2e0a449",
+            "0x16cc8433e563cb5e5effb3fbd44140c4ad1bcc240fedb4b75a40ea7b13cf9b85",
+            "0x61980cb4ec364c8e66ab7b8dc20fc536ffad9e76b3bf26793793634b6548b13c",
+            "0xcdec710ea426b491ec8caf78341372a6050b940bee904b96ae9bd5f9210c01fb",
+            "0x174c18f492e20135fe94428f7c88b976a95b663a306fde6a64fab0d7a4c3e219"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-kuala-lumpur-on-october-17-2026",
+      "target_size": 4,
+      "target": [
+        "0x0b5574d4679e3c315c6abe7ef5252c7c5fa9cb3af3533012c1d7ab41227b350a",
+        "0x1927f505d4ccaf914091cacc79948566ca9fa0bf1c88ad9b2a7c69d49cac5403",
+        "0xc248876747206e84ad51b54f79f1830ea4b64c8cc330848bd1bd7494ac49c3e8",
+        "0xe9dae57295acadf8a0fbdffeee3c0852bbdb1e1fa28ce2f29dad6add72cc4060"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x0b5574d4679e3c315c6abe7ef5252c7c5fa9cb3af3533012c1d7ab41227b350a",
+            "0xe9dae57295acadf8a0fbdffeee3c0852bbdb1e1fa28ce2f29dad6add72cc4060",
+            "0xc248876747206e84ad51b54f79f1830ea4b64c8cc330848bd1bd7494ac49c3e8",
+            "0x1927f505d4ccaf914091cacc79948566ca9fa0bf1c88ad9b2a7c69d49cac5403"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x0b5574d4679e3c315c6abe7ef5252c7c5fa9cb3af3533012c1d7ab41227b350a",
+            "0xe9dae57295acadf8a0fbdffeee3c0852bbdb1e1fa28ce2f29dad6add72cc4060",
+            "0xc248876747206e84ad51b54f79f1830ea4b64c8cc330848bd1bd7494ac49c3e8",
+            "0x1927f505d4ccaf914091cacc79948566ca9fa0bf1c88ad9b2a7c69d49cac5403"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x1d07df84feca7b39e0e0ed0505c777f636cb2890e0584f877e8d901802e75120",
+            "0x0b5574d4679e3c315c6abe7ef5252c7c5fa9cb3af3533012c1d7ab41227b350a",
+            "0xe9dae57295acadf8a0fbdffeee3c0852bbdb1e1fa28ce2f29dad6add72cc4060",
+            "0xc248876747206e84ad51b54f79f1830ea4b64c8cc330848bd1bd7494ac49c3e8",
+            "0x1927f505d4ccaf914091cacc79948566ca9fa0bf1c88ad9b2a7c69d49cac5403"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-london-on-october-14-2026",
+      "target_size": 4,
+      "target": [
+        "0x320ed9fb5a2dc6e55ef29cf82fcec67ea6396751a9494f1ff9292f45542c0912",
+        "0x3759d937d11070c9bf8d82399af164079e77d0bb1d0e04bf1547b4a57c0d062f",
+        "0x5f1c0a758aa0f3b3e187473222632676ff049728a623e98e77932ee19d0d9d0d",
+        "0xe72aea68b42d30ff7759cf0d05ef00eb24b51d4a44f732c278dcdaa7a8d99d99"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x3759d937d11070c9bf8d82399af164079e77d0bb1d0e04bf1547b4a57c0d062f",
+            "0xe72aea68b42d30ff7759cf0d05ef00eb24b51d4a44f732c278dcdaa7a8d99d99",
+            "0x5f1c0a758aa0f3b3e187473222632676ff049728a623e98e77932ee19d0d9d0d",
+            "0x320ed9fb5a2dc6e55ef29cf82fcec67ea6396751a9494f1ff9292f45542c0912"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 0.75,
+          "candidate": [
+            "0x2c152548aa313f1bc3e0424c421f9ce24efafa22702aa3fe6525446de3bd1943",
+            "0x3759d937d11070c9bf8d82399af164079e77d0bb1d0e04bf1547b4a57c0d062f",
+            "0xe72aea68b42d30ff7759cf0d05ef00eb24b51d4a44f732c278dcdaa7a8d99d99",
+            "0x5f1c0a758aa0f3b3e187473222632676ff049728a623e98e77932ee19d0d9d0d"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x2c152548aa313f1bc3e0424c421f9ce24efafa22702aa3fe6525446de3bd1943",
+            "0x3759d937d11070c9bf8d82399af164079e77d0bb1d0e04bf1547b4a57c0d062f",
+            "0xe72aea68b42d30ff7759cf0d05ef00eb24b51d4a44f732c278dcdaa7a8d99d99",
+            "0x5f1c0a758aa0f3b3e187473222632676ff049728a623e98e77932ee19d0d9d0d",
+            "0x320ed9fb5a2dc6e55ef29cf82fcec67ea6396751a9494f1ff9292f45542c0912"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-london-on-october-17-2026",
+      "target_size": 4,
+      "target": [
+        "0x44c2ce95f9353400eac375a7ce2ef6d2fddff43bdcdb80ff78150a1cc356cb17",
+        "0x91018581dcda30cdb32bd02c13e2afeba7c1e6abd72b78ddad9828233be1f921",
+        "0xb202112cfb86fdfe5c3fd59e1c06b9e8fe45e9d5a38d8117134870a042447c5b",
+        "0xe9930d5e153e2830b0963d8d53aff510a365962956b61ba1b86b8158073fe69b"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xe9930d5e153e2830b0963d8d53aff510a365962956b61ba1b86b8158073fe69b",
+            "0x91018581dcda30cdb32bd02c13e2afeba7c1e6abd72b78ddad9828233be1f921",
+            "0xb202112cfb86fdfe5c3fd59e1c06b9e8fe45e9d5a38d8117134870a042447c5b",
+            "0x44c2ce95f9353400eac375a7ce2ef6d2fddff43bdcdb80ff78150a1cc356cb17"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 0.75,
+          "candidate": [
+            "0x534b200f8e10fe5769715b9434d6c4ba08235f0e9c9d67a4aa3fc47bb2bda6ee",
+            "0xe9930d5e153e2830b0963d8d53aff510a365962956b61ba1b86b8158073fe69b",
+            "0x91018581dcda30cdb32bd02c13e2afeba7c1e6abd72b78ddad9828233be1f921",
+            "0xb202112cfb86fdfe5c3fd59e1c06b9e8fe45e9d5a38d8117134870a042447c5b"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x534b200f8e10fe5769715b9434d6c4ba08235f0e9c9d67a4aa3fc47bb2bda6ee",
+            "0xe9930d5e153e2830b0963d8d53aff510a365962956b61ba1b86b8158073fe69b",
+            "0x91018581dcda30cdb32bd02c13e2afeba7c1e6abd72b78ddad9828233be1f921",
+            "0xb202112cfb86fdfe5c3fd59e1c06b9e8fe45e9d5a38d8117134870a042447c5b",
+            "0x44c2ce95f9353400eac375a7ce2ef6d2fddff43bdcdb80ff78150a1cc356cb17"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-madrid-on-october-23-2026",
+      "target_size": 5,
+      "target": [
+        "0x1b43f812f3dadf375b43593b0ed26f2e6be46ffb4a12247cc41639f53d764df6",
+        "0x342ca59cbb327f973a0e2075438241729bbba1c750fb0642b26ce5788a4fe454",
+        "0x75b99c8866cd82989c4cff4e3f98396a43b3eec9f3c208097ba442f34e7ee264",
+        "0xaa975163e1cc9825d69d41e9857094fd186d1f2d1480067b3b9bddbe2ccabfda",
+        "0xca92d1c29602ccfcd35c27f76b00245e888d70a2533079fc3b14ef944bf9b65c"
+      ],
+      "target_positions": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xca92d1c29602ccfcd35c27f76b00245e888d70a2533079fc3b14ef944bf9b65c",
+            "0x1b43f812f3dadf375b43593b0ed26f2e6be46ffb4a12247cc41639f53d764df6",
+            "0x342ca59cbb327f973a0e2075438241729bbba1c750fb0642b26ce5788a4fe454",
+            "0x75b99c8866cd82989c4cff4e3f98396a43b3eec9f3c208097ba442f34e7ee264",
+            "0xaa975163e1cc9825d69d41e9857094fd186d1f2d1480067b3b9bddbe2ccabfda"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xca92d1c29602ccfcd35c27f76b00245e888d70a2533079fc3b14ef944bf9b65c",
+            "0x1b43f812f3dadf375b43593b0ed26f2e6be46ffb4a12247cc41639f53d764df6",
+            "0x342ca59cbb327f973a0e2075438241729bbba1c750fb0642b26ce5788a4fe454",
+            "0x75b99c8866cd82989c4cff4e3f98396a43b3eec9f3c208097ba442f34e7ee264",
+            "0xaa975163e1cc9825d69d41e9857094fd186d1f2d1480067b3b9bddbe2ccabfda"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xca92d1c29602ccfcd35c27f76b00245e888d70a2533079fc3b14ef944bf9b65c",
+            "0x1b43f812f3dadf375b43593b0ed26f2e6be46ffb4a12247cc41639f53d764df6",
+            "0x342ca59cbb327f973a0e2075438241729bbba1c750fb0642b26ce5788a4fe454",
+            "0x75b99c8866cd82989c4cff4e3f98396a43b3eec9f3c208097ba442f34e7ee264",
+            "0xaa975163e1cc9825d69d41e9857094fd186d1f2d1480067b3b9bddbe2ccabfda"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-mexico-city-on-october-15-2026",
+      "target_size": 5,
+      "target": [
+        "0x5a98dc9655a68b3758e71d77ecd19ae83a1502f8c66c73c09a4c9eb0fbcbf6ff",
+        "0x5fec6a8ac65053ac7ce7c5f7a88bf0e04993423325f897afdd27b18811b3021f",
+        "0x6fd6603cb3261ac5031f0deb78d14fccdfe81a7bf051ca17c56d2087f8d948ab",
+        "0x889e6dabe6a73647531468a0ae85ec4f23f8962d22ef1b3b460427b9bc8171b2",
+        "0xf90a62c2245fbbe3b88d4a7ec480d61af38905569b8fac7242d919674a9bf80c"
+      ],
+      "target_positions": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5fec6a8ac65053ac7ce7c5f7a88bf0e04993423325f897afdd27b18811b3021f",
+            "0xf90a62c2245fbbe3b88d4a7ec480d61af38905569b8fac7242d919674a9bf80c",
+            "0x6fd6603cb3261ac5031f0deb78d14fccdfe81a7bf051ca17c56d2087f8d948ab",
+            "0x889e6dabe6a73647531468a0ae85ec4f23f8962d22ef1b3b460427b9bc8171b2",
+            "0x5a98dc9655a68b3758e71d77ecd19ae83a1502f8c66c73c09a4c9eb0fbcbf6ff"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5fec6a8ac65053ac7ce7c5f7a88bf0e04993423325f897afdd27b18811b3021f",
+            "0xf90a62c2245fbbe3b88d4a7ec480d61af38905569b8fac7242d919674a9bf80c",
+            "0x6fd6603cb3261ac5031f0deb78d14fccdfe81a7bf051ca17c56d2087f8d948ab",
+            "0x889e6dabe6a73647531468a0ae85ec4f23f8962d22ef1b3b460427b9bc8171b2",
+            "0x5a98dc9655a68b3758e71d77ecd19ae83a1502f8c66c73c09a4c9eb0fbcbf6ff"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5fec6a8ac65053ac7ce7c5f7a88bf0e04993423325f897afdd27b18811b3021f",
+            "0xf90a62c2245fbbe3b88d4a7ec480d61af38905569b8fac7242d919674a9bf80c",
+            "0x6fd6603cb3261ac5031f0deb78d14fccdfe81a7bf051ca17c56d2087f8d948ab",
+            "0x889e6dabe6a73647531468a0ae85ec4f23f8962d22ef1b3b460427b9bc8171b2",
+            "0x5a98dc9655a68b3758e71d77ecd19ae83a1502f8c66c73c09a4c9eb0fbcbf6ff"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-miami-on-october-14-2026",
+      "target_size": 4,
+      "target": [
+        "0x4eac4f2b0f138ae9c4442fee09edab432c06103789aa6dec23e21b180d98e326",
+        "0x5dc2eda8acf2cbca435d56e5413cce2c518046cd130b5f542d854614f4a5ba36",
+        "0x6874fe65887d83d2c95800617942aefa4a98dc5e89f46f4a0b5af912d33163c1",
+        "0x84a8000e0f27344e9c7ab3b748e4781d2b671d456058f1c71583bdbba86b46b9"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5dc2eda8acf2cbca435d56e5413cce2c518046cd130b5f542d854614f4a5ba36",
+            "0x84a8000e0f27344e9c7ab3b748e4781d2b671d456058f1c71583bdbba86b46b9",
+            "0x6874fe65887d83d2c95800617942aefa4a98dc5e89f46f4a0b5af912d33163c1",
+            "0x4eac4f2b0f138ae9c4442fee09edab432c06103789aa6dec23e21b180d98e326"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5dc2eda8acf2cbca435d56e5413cce2c518046cd130b5f542d854614f4a5ba36",
+            "0x84a8000e0f27344e9c7ab3b748e4781d2b671d456058f1c71583bdbba86b46b9",
+            "0x6874fe65887d83d2c95800617942aefa4a98dc5e89f46f4a0b5af912d33163c1",
+            "0x4eac4f2b0f138ae9c4442fee09edab432c06103789aa6dec23e21b180d98e326"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x5dc2eda8acf2cbca435d56e5413cce2c518046cd130b5f542d854614f4a5ba36",
+            "0x84a8000e0f27344e9c7ab3b748e4781d2b671d456058f1c71583bdbba86b46b9",
+            "0x6874fe65887d83d2c95800617942aefa4a98dc5e89f46f4a0b5af912d33163c1",
+            "0x4eac4f2b0f138ae9c4442fee09edab432c06103789aa6dec23e21b180d98e326",
+            "0xa909747a6fa46a097472ec743e99bcb50752d85436dfc6ce224ce11044b8bc35"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-miami-on-october-19-2026",
+      "target_size": 4,
+      "target": [
+        "0x5642949faf61b0077b00ad6ef05f12b55840ebd9d7ffaba14140e8adb2cbe3fc",
+        "0xb1610344ba94b5aa25d947d79f0401d1a2b4de491b7af98f0fd85fe212aa5810",
+        "0xfa492130875a32854bace5a7ee588deaebf6049f5cd4adfc8c6be5d6b757fde4",
+        "0xfda9101277ba606021fcf9be062e75d3dd5ecb8eb58b877abeed5a702099de74"
+      ],
+      "target_positions": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 1.0,
+      "present_conditions": 11,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xfda9101277ba606021fcf9be062e75d3dd5ecb8eb58b877abeed5a702099de74",
+            "0xfa492130875a32854bace5a7ee588deaebf6049f5cd4adfc8c6be5d6b757fde4",
+            "0x5642949faf61b0077b00ad6ef05f12b55840ebd9d7ffaba14140e8adb2cbe3fc",
+            "0xb1610344ba94b5aa25d947d79f0401d1a2b4de491b7af98f0fd85fe212aa5810"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 0.75,
+          "candidate": [
+            "0xf7c93c7f321fe23dbec147d5542c156014cf7e92464c6807666b48e85c21a3ea",
+            "0xfda9101277ba606021fcf9be062e75d3dd5ecb8eb58b877abeed5a702099de74",
+            "0xfa492130875a32854bace5a7ee588deaebf6049f5cd4adfc8c6be5d6b757fde4",
+            "0x5642949faf61b0077b00ad6ef05f12b55840ebd9d7ffaba14140e8adb2cbe3fc"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf7c93c7f321fe23dbec147d5542c156014cf7e92464c6807666b48e85c21a3ea",
+            "0xfda9101277ba606021fcf9be062e75d3dd5ecb8eb58b877abeed5a702099de74",
+            "0xfa492130875a32854bace5a7ee588deaebf6049f5cd4adfc8c6be5d6b757fde4",
+            "0x5642949faf61b0077b00ad6ef05f12b55840ebd9d7ffaba14140e8adb2cbe3fc",
+            "0xb1610344ba94b5aa25d947d79f0401d1a2b4de491b7af98f0fd85fe212aa5810"
+          ]
+        },
+        "mass50": {
+          "exact": false,
+          "iou": 0.5,
+          "target_overlap": 0.5,
+          "candidate": [
+            "0xfa492130875a32854bace5a7ee588deaebf6049f5cd4adfc8c6be5d6b757fde4",
+            "0x5642949faf61b0077b00ad6ef05f12b55840ebd9d7ffaba14140e8adb2cbe3fc"
+          ]
+        }
+      }
+    },
+    {
+      "event": "highest-temperature-in-miami-on-october-22-2026",
+      "target_size": 5,
+      "target": [
+        "0x035ddebaf7726886e7a36ce9f992e68fc034fe035e52690c0343b7ab1cb75778",
+        "0x0e5f5396cfb893dc5daa0c51b2a6f38317c4898764dfccdcddbc894e63b41d15",
+        "0x70146fb2d4e7044ac8d59047de2a6c49624cc02e84c556a7fda59df474541a67",
+        "0xcb45e0de00a00e71c62576a6fd69e0e71baf8611377f67e12e1b3951a70f8689",
+        "0xdd1251125594c62fa99120a123570632254771b17367cb9abd4ac47b82a70e08"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xcb45e0de00a00e71c62576a6fd69e0e71baf8611377f67e12e1b3951a70f8689",
+            "0x035ddebaf7726886e7a36ce9f992e68fc034fe035e52690c0343b7ab1cb75778",
+            "0xdd1251125594c62fa99120a123570632254771b17367cb9abd4ac47b82a70e08",
+            "0x0e5f5396cfb893dc5daa0c51b2a6f38317c4898764dfccdcddbc894e63b41d15",
+            "0x70146fb2d4e7044ac8d59047de2a6c49624cc02e84c556a7fda59df474541a67"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xcb45e0de00a00e71c62576a6fd69e0e71baf8611377f67e12e1b3951a70f8689",
+            "0x035ddebaf7726886e7a36ce9f992e68fc034fe035e52690c0343b7ab1cb75778",
+            "0xdd1251125594c62fa99120a123570632254771b17367cb9abd4ac47b82a70e08",
+            "0x0e5f5396cfb893dc5daa0c51b2a6f38317c4898764dfccdcddbc894e63b41d15",
+            "0x70146fb2d4e7044ac8d59047de2a6c49624cc02e84c556a7fda59df474541a67"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xcb45e0de00a00e71c62576a6fd69e0e71baf8611377f67e12e1b3951a70f8689",
+            "0x035ddebaf7726886e7a36ce9f992e68fc034fe035e52690c0343b7ab1cb75778",
+            "0xdd1251125594c62fa99120a123570632254771b17367cb9abd4ac47b82a70e08",
+            "0x0e5f5396cfb893dc5daa0c51b2a6f38317c4898764dfccdcddbc894e63b41d15",
+            "0x70146fb2d4e7044ac8d59047de2a6c49624cc02e84c556a7fda59df474541a67"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-nyc-on-october-18-2026",
+      "target_size": 5,
+      "target": [
+        "0x29e224b9c98713dac5503c71f0ae46b35f29340215fabc271e1252e27cbaf4d0",
+        "0x77fcc6cddbd5118303c7a89c796a8a65e1fa4dc9f1f82c179b78ec5c5513cc3e",
+        "0x973602344171f777a562bd9c00e9fba4c75af05340bedbcfe7e693cb358dd306",
+        "0xf6c75b5a74b8208bd046207b84bb814e0c387257b991bf7ce004d7ef6d116932",
+        "0xf7fdb17381dc5bb45db99dc0826859fb7335e01468c9ebfbcbbc2f15863d8d52"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf6c75b5a74b8208bd046207b84bb814e0c387257b991bf7ce004d7ef6d116932",
+            "0x77fcc6cddbd5118303c7a89c796a8a65e1fa4dc9f1f82c179b78ec5c5513cc3e",
+            "0xf7fdb17381dc5bb45db99dc0826859fb7335e01468c9ebfbcbbc2f15863d8d52",
+            "0x29e224b9c98713dac5503c71f0ae46b35f29340215fabc271e1252e27cbaf4d0",
+            "0x973602344171f777a562bd9c00e9fba4c75af05340bedbcfe7e693cb358dd306"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf6c75b5a74b8208bd046207b84bb814e0c387257b991bf7ce004d7ef6d116932",
+            "0x77fcc6cddbd5118303c7a89c796a8a65e1fa4dc9f1f82c179b78ec5c5513cc3e",
+            "0xf7fdb17381dc5bb45db99dc0826859fb7335e01468c9ebfbcbbc2f15863d8d52",
+            "0x29e224b9c98713dac5503c71f0ae46b35f29340215fabc271e1252e27cbaf4d0",
+            "0x973602344171f777a562bd9c00e9fba4c75af05340bedbcfe7e693cb358dd306"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xf6c75b5a74b8208bd046207b84bb814e0c387257b991bf7ce004d7ef6d116932",
+            "0x77fcc6cddbd5118303c7a89c796a8a65e1fa4dc9f1f82c179b78ec5c5513cc3e",
+            "0xf7fdb17381dc5bb45db99dc0826859fb7335e01468c9ebfbcbbc2f15863d8d52",
+            "0x29e224b9c98713dac5503c71f0ae46b35f29340215fabc271e1252e27cbaf4d0",
+            "0x973602344171f777a562bd9c00e9fba4c75af05340bedbcfe7e693cb358dd306"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-nyc-on-october-21-2026",
+      "target_size": 5,
+      "target": [
+        "0x31ae3b8de3f2c72cc20b4a331746fc4a995bb90774f2d5ef3fa14498492e6b22",
+        "0x61c2f3b45247addd767cb732a537bfabd5cba0150e9d2068e83837e2d35ec0aa",
+        "0x7e9978cbbca3494f60242fe90c81967ca88c09964b94042793159927748d7907",
+        "0xaa254407d50884298892cbee27773445651cf2137ce5c68d0521ffbfc0326a6a",
+        "0xb40e450ae257743f9b2797a1e49f9508041273b1a733c826528b3b92d3abc595"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xaf8d7042d751a61504e82c40c173f556397cae8d96f0068746d47bf2339102d4",
+            "0x61c2f3b45247addd767cb732a537bfabd5cba0150e9d2068e83837e2d35ec0aa",
+            "0xb40e450ae257743f9b2797a1e49f9508041273b1a733c826528b3b92d3abc595",
+            "0x31ae3b8de3f2c72cc20b4a331746fc4a995bb90774f2d5ef3fa14498492e6b22",
+            "0x7e9978cbbca3494f60242fe90c81967ca88c09964b94042793159927748d7907"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xaf8d7042d751a61504e82c40c173f556397cae8d96f0068746d47bf2339102d4",
+            "0x61c2f3b45247addd767cb732a537bfabd5cba0150e9d2068e83837e2d35ec0aa",
+            "0xb40e450ae257743f9b2797a1e49f9508041273b1a733c826528b3b92d3abc595",
+            "0x31ae3b8de3f2c72cc20b4a331746fc4a995bb90774f2d5ef3fa14498492e6b22",
+            "0x7e9978cbbca3494f60242fe90c81967ca88c09964b94042793159927748d7907"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xaf8d7042d751a61504e82c40c173f556397cae8d96f0068746d47bf2339102d4",
+            "0x61c2f3b45247addd767cb732a537bfabd5cba0150e9d2068e83837e2d35ec0aa",
+            "0xb40e450ae257743f9b2797a1e49f9508041273b1a733c826528b3b92d3abc595",
+            "0x31ae3b8de3f2c72cc20b4a331746fc4a995bb90774f2d5ef3fa14498492e6b22",
+            "0x7e9978cbbca3494f60242fe90c81967ca88c09964b94042793159927748d7907"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-paris-on-october-21-2026",
+      "target_size": 4,
+      "target": [
+        "0xb957b51b192a9a7a8b0e1865427e85eccd0d3e491611ae8dc1fc7cf360d29f5a",
+        "0xdd20fb442ed06e26053b9e3c39bf2f7256f6dcbca2be3c86ec2327abbc43fb58",
+        "0xde04208b6735fba909d25907fdf0b35bab6bef9598b2350954cca59846c1d727",
+        "0xeaddd48d48f661bbf3b5600b0c75914e837dc7aac24c5cd29cc3e9cfa0fe278e"
+      ],
+      "target_positions": [
+        6,
+        7,
+        8,
+        9
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xeaddd48d48f661bbf3b5600b0c75914e837dc7aac24c5cd29cc3e9cfa0fe278e",
+            "0xdd20fb442ed06e26053b9e3c39bf2f7256f6dcbca2be3c86ec2327abbc43fb58",
+            "0xde04208b6735fba909d25907fdf0b35bab6bef9598b2350954cca59846c1d727",
+            "0xb957b51b192a9a7a8b0e1865427e85eccd0d3e491611ae8dc1fc7cf360d29f5a"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xeaddd48d48f661bbf3b5600b0c75914e837dc7aac24c5cd29cc3e9cfa0fe278e",
+            "0xdd20fb442ed06e26053b9e3c39bf2f7256f6dcbca2be3c86ec2327abbc43fb58",
+            "0xde04208b6735fba909d25907fdf0b35bab6bef9598b2350954cca59846c1d727",
+            "0xb957b51b192a9a7a8b0e1865427e85eccd0d3e491611ae8dc1fc7cf360d29f5a"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x754990e008c6fd934c4b9439b43cc8832e7b8a440e93b9f5404c72d41375b257",
+            "0xeaddd48d48f661bbf3b5600b0c75914e837dc7aac24c5cd29cc3e9cfa0fe278e",
+            "0xdd20fb442ed06e26053b9e3c39bf2f7256f6dcbca2be3c86ec2327abbc43fb58",
+            "0xde04208b6735fba909d25907fdf0b35bab6bef9598b2350954cca59846c1d727",
+            "0xb957b51b192a9a7a8b0e1865427e85eccd0d3e491611ae8dc1fc7cf360d29f5a"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-paris-on-october-23-2026",
+      "target_size": 4,
+      "target": [
+        "0x54d2d30467e9dbcbca518485725eaa8dc016ddf7e35c04b93514d43b292b6fd4",
+        "0x5a1394f93254527b312e0daf221ec38f46df5eb13912d60aa26c5ca996e59179",
+        "0xd3987063cd067d730af29c1ab99155c7626469c14e3d22611b022471fcd7fc7f",
+        "0xda1dae2f75123def96f15cafb015c5f7afb63660df4791d8210115946d40017c"
+      ],
+      "target_positions": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xda1dae2f75123def96f15cafb015c5f7afb63660df4791d8210115946d40017c",
+            "0x54d2d30467e9dbcbca518485725eaa8dc016ddf7e35c04b93514d43b292b6fd4",
+            "0x5a1394f93254527b312e0daf221ec38f46df5eb13912d60aa26c5ca996e59179",
+            "0xd3987063cd067d730af29c1ab99155c7626469c14e3d22611b022471fcd7fc7f"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xda1dae2f75123def96f15cafb015c5f7afb63660df4791d8210115946d40017c",
+            "0x54d2d30467e9dbcbca518485725eaa8dc016ddf7e35c04b93514d43b292b6fd4",
+            "0x5a1394f93254527b312e0daf221ec38f46df5eb13912d60aa26c5ca996e59179",
+            "0xd3987063cd067d730af29c1ab99155c7626469c14e3d22611b022471fcd7fc7f",
+            "0xfc59467a5376bd1b8e7b2529ad004a7f6077b494a46d558f122b4f2fb64c83cd"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-qingdao-on-october-21-2026",
+      "target_size": 4,
+      "target": [
+        "0x2429a4849cd215420124eec5b41f79d52badebba8e6b92cd69fc3df8027cdc75",
+        "0x8f1bda15ef2b3701b71d0258a8112913dda0ae3689da487528801c9057c1d298",
+        "0x97a2f1de8d0c411dd3fa87c0fb0ed99dfd295c52708ab538b1fbfdf7201ed312",
+        "0xc2d8dea0f303e76a74e92299c536df35bc7684a7ce7ae3f08172d75ced5f7b41"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc2d8dea0f303e76a74e92299c536df35bc7684a7ce7ae3f08172d75ced5f7b41",
+            "0x8f1bda15ef2b3701b71d0258a8112913dda0ae3689da487528801c9057c1d298",
+            "0x2429a4849cd215420124eec5b41f79d52badebba8e6b92cd69fc3df8027cdc75",
+            "0x97a2f1de8d0c411dd3fa87c0fb0ed99dfd295c52708ab538b1fbfdf7201ed312"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc2d8dea0f303e76a74e92299c536df35bc7684a7ce7ae3f08172d75ced5f7b41",
+            "0x8f1bda15ef2b3701b71d0258a8112913dda0ae3689da487528801c9057c1d298",
+            "0x2429a4849cd215420124eec5b41f79d52badebba8e6b92cd69fc3df8027cdc75",
+            "0x97a2f1de8d0c411dd3fa87c0fb0ed99dfd295c52708ab538b1fbfdf7201ed312",
+            "0x7923e18077be6e0a390ede8db346296c5776701bbd4c72cce7e81ccf5e1b307d"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-san-francisco-on-october-22-2026",
+      "target_size": 5,
+      "target": [
+        "0x172219f46e17f7d738ead90bfe345e249ea7b8869b852f82d477bc61d81d9ab4",
+        "0x1e88e496dcb521b78c24a0f2db682e1509455849b728637b0e5e78b65b79c578",
+        "0x4c17132d5b1e15f18bb88c04f551035d2e575008627041fb9b397905306df2f6",
+        "0x8c4100e8634a2017047d0b1f71fab11e8af8a22d531da25e895b805cedb9d38e",
+        "0xe57356b39d3f4a666581708d10e8644c85bc66d266fae9186311052acd7fd013"
+      ],
+      "target_positions": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.9090909090909091,
+      "present_conditions": 10,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x4c17132d5b1e15f18bb88c04f551035d2e575008627041fb9b397905306df2f6",
+            "0xe57356b39d3f4a666581708d10e8644c85bc66d266fae9186311052acd7fd013",
+            "0x8c4100e8634a2017047d0b1f71fab11e8af8a22d531da25e895b805cedb9d38e",
+            "0x1e88e496dcb521b78c24a0f2db682e1509455849b728637b0e5e78b65b79c578",
+            "0x172219f46e17f7d738ead90bfe345e249ea7b8869b852f82d477bc61d81d9ab4"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x4c17132d5b1e15f18bb88c04f551035d2e575008627041fb9b397905306df2f6",
+            "0xe57356b39d3f4a666581708d10e8644c85bc66d266fae9186311052acd7fd013",
+            "0x8c4100e8634a2017047d0b1f71fab11e8af8a22d531da25e895b805cedb9d38e",
+            "0x1e88e496dcb521b78c24a0f2db682e1509455849b728637b0e5e78b65b79c578",
+            "0x172219f46e17f7d738ead90bfe345e249ea7b8869b852f82d477bc61d81d9ab4"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x4c17132d5b1e15f18bb88c04f551035d2e575008627041fb9b397905306df2f6",
+            "0xe57356b39d3f4a666581708d10e8644c85bc66d266fae9186311052acd7fd013",
+            "0x8c4100e8634a2017047d0b1f71fab11e8af8a22d531da25e895b805cedb9d38e",
+            "0x1e88e496dcb521b78c24a0f2db682e1509455849b728637b0e5e78b65b79c578",
+            "0x172219f46e17f7d738ead90bfe345e249ea7b8869b852f82d477bc61d81d9ab4"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-october-19-2026",
+      "target_size": 5,
+      "target": [
+        "0x74417933bc3f4f11bff5c8f38c61ed331f8c1f95e9c0149efb03983446515029",
+        "0x7d8f8e9b1583183d6892cdcbf8a18d66bb9a5b2e4af5ca56fe964ad94a0b6c4a",
+        "0x83f43f2bb47aee0b59957d2bad399553c68b470c68723b83dc09bf77fa69980f",
+        "0xd22e4c4bbc16e38b5fe0bd4dbbc2ff6dbed6cc7a808943ca26d1c2eb57df0764",
+        "0xda13c22ed4432fef70a02c2ba29920e6ca576ab29f6ba5287534b62f3d023ef2"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xda13c22ed4432fef70a02c2ba29920e6ca576ab29f6ba5287534b62f3d023ef2",
+            "0x7d8f8e9b1583183d6892cdcbf8a18d66bb9a5b2e4af5ca56fe964ad94a0b6c4a",
+            "0x83f43f2bb47aee0b59957d2bad399553c68b470c68723b83dc09bf77fa69980f",
+            "0xd22e4c4bbc16e38b5fe0bd4dbbc2ff6dbed6cc7a808943ca26d1c2eb57df0764",
+            "0x5742ba87486f0b585ae74ca7faed1e760c8152cbd170c3ed4614afc3430d385c"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xda13c22ed4432fef70a02c2ba29920e6ca576ab29f6ba5287534b62f3d023ef2",
+            "0x7d8f8e9b1583183d6892cdcbf8a18d66bb9a5b2e4af5ca56fe964ad94a0b6c4a",
+            "0x83f43f2bb47aee0b59957d2bad399553c68b470c68723b83dc09bf77fa69980f",
+            "0xd22e4c4bbc16e38b5fe0bd4dbbc2ff6dbed6cc7a808943ca26d1c2eb57df0764",
+            "0x5742ba87486f0b585ae74ca7faed1e760c8152cbd170c3ed4614afc3430d385c"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-seoul-on-october-23-2026",
+      "target_size": 5,
+      "target": [
+        "0x49b5f63152b4c77e3758ca358af062cad62e53c1e8dbe24201928996dbdd0b24",
+        "0xb8378f41d54aaa5eeb95b7b977e10e3e59c8f7d81d8d3266025653cac10eef12",
+        "0xd141ac5cc20e262772cf9c582250aba4db4e76e6d63380d27fa3b50f9475cf3f",
+        "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+        "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8"
+      ],
+      "target_positions": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "target_contiguous": true,
+      "coverage": 1.0,
+      "present_conditions": 11,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xb8378f41d54aaa5eeb95b7b977e10e3e59c8f7d81d8d3266025653cac10eef12",
+            "0xd141ac5cc20e262772cf9c582250aba4db4e76e6d63380d27fa3b50f9475cf3f",
+            "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+            "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8",
+            "0x49b5f63152b4c77e3758ca358af062cad62e53c1e8dbe24201928996dbdd0b24"
+          ]
+        },
+        "center": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0xd141ac5cc20e262772cf9c582250aba4db4e76e6d63380d27fa3b50f9475cf3f",
+            "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+            "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8",
+            "0x49b5f63152b4c77e3758ca358af062cad62e53c1e8dbe24201928996dbdd0b24",
+            "0x3ebb44b1ed79c7ac947291ff039ea8b9af7f8483c38175947e34fbec1f8c1170"
+          ]
+        },
+        "top5": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xb8378f41d54aaa5eeb95b7b977e10e3e59c8f7d81d8d3266025653cac10eef12",
+            "0xd141ac5cc20e262772cf9c582250aba4db4e76e6d63380d27fa3b50f9475cf3f",
+            "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+            "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8",
+            "0x49b5f63152b4c77e3758ca358af062cad62e53c1e8dbe24201928996dbdd0b24"
+          ]
+        },
+        "mass50": {
+          "exact": false,
+          "iou": 0.4,
+          "target_overlap": 0.4,
+          "candidate": [
+            "0xe8db588c5a2b2ff095588f20f0741ca7bcd5fb41fd895fe9231ba5a72ad33800",
+            "0xf695811365bfc6872f0ad5b57cb0bee3cadd4d75c012c41c0c8364442ab45bb8"
+          ]
+        }
+      }
+    },
+    {
+      "event": "highest-temperature-in-taipei-on-october-19-2026",
+      "target_size": 7,
+      "target": [
+        "0x0c4e5a14837fc4fbb8f12db8b1e01ac1af39f70fa3f1a023f2417220ae9eb6bd",
+        "0x32c0d642d089744a369489c65c3dca641bfb0790688334765276e204c626a208",
+        "0x4eddb8c62b8255f7a9d261efec1b9915a7034b6ad04ac051e47b917add7c3808",
+        "0x9e1e024eb11155bf28556b1ccacd56a3936c2270a6d8c9148d55797782d918cb",
+        "0xacdf2fe0d940de622dc646f91a3e36b903a1920e5b98b152aa417b46e0eed9e3",
+        "0xc0849039ecc96d7431951c4f27cf32b70fffaf3f4051dbaf9fc8f16d5bf5d936",
+        "0xf72429a99d9fe315f13f33c78c850dc29d4e770505a542f4f2f8d7b231330e14"
+      ],
+      "target_positions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "target_contiguous": true,
+      "coverage": 0.8181818181818182,
+      "present_conditions": 9,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xacdf2fe0d940de622dc646f91a3e36b903a1920e5b98b152aa417b46e0eed9e3",
+            "0x4eddb8c62b8255f7a9d261efec1b9915a7034b6ad04ac051e47b917add7c3808",
+            "0x9e1e024eb11155bf28556b1ccacd56a3936c2270a6d8c9148d55797782d918cb",
+            "0xc0849039ecc96d7431951c4f27cf32b70fffaf3f4051dbaf9fc8f16d5bf5d936",
+            "0xf72429a99d9fe315f13f33c78c850dc29d4e770505a542f4f2f8d7b231330e14",
+            "0x0c4e5a14837fc4fbb8f12db8b1e01ac1af39f70fa3f1a023f2417220ae9eb6bd",
+            "0x32c0d642d089744a369489c65c3dca641bfb0790688334765276e204c626a208"
+          ]
+        },
+        "center": null,
+        "top5": {
+          "exact": false,
+          "iou": 0.7142857142857143,
+          "target_overlap": 0.7142857142857143,
+          "candidate": [
+            "0x9e1e024eb11155bf28556b1ccacd56a3936c2270a6d8c9148d55797782d918cb",
+            "0xc0849039ecc96d7431951c4f27cf32b70fffaf3f4051dbaf9fc8f16d5bf5d936",
+            "0xf72429a99d9fe315f13f33c78c850dc29d4e770505a542f4f2f8d7b231330e14",
+            "0x0c4e5a14837fc4fbb8f12db8b1e01ac1af39f70fa3f1a023f2417220ae9eb6bd",
+            "0x32c0d642d089744a369489c65c3dca641bfb0790688334765276e204c626a208"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-tel-aviv-on-october-20-2026",
+      "target_size": 4,
+      "target": [
+        "0x1305840317bef6fedf19f9382e86b4d1baafae54054289a2759d38a12f613bce",
+        "0x327bbc01fdae67dd93f89a15d3caeabff01449d16698397d03f3942186b5a53a",
+        "0xae667283177caeb48662e174b662ae7843ccee812d4fa9a0f562bbb4e6abc10c",
+        "0xc9f6ca859cb7ef0566572e4b67c4f3826f2e64391c3bb5d928277b6908d393d4"
+      ],
+      "target_positions": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6,
+          "target_overlap": 0.75,
+          "candidate": [
+            "0x1305840317bef6fedf19f9382e86b4d1baafae54054289a2759d38a12f613bce",
+            "0x327bbc01fdae67dd93f89a15d3caeabff01449d16698397d03f3942186b5a53a",
+            "0xae667283177caeb48662e174b662ae7843ccee812d4fa9a0f562bbb4e6abc10c",
+            "0x52d53bd7e48e80352d51a683bdf8f38dbb41e6d585c41108a4725369a913b838"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc9f6ca859cb7ef0566572e4b67c4f3826f2e64391c3bb5d928277b6908d393d4",
+            "0x1305840317bef6fedf19f9382e86b4d1baafae54054289a2759d38a12f613bce",
+            "0x327bbc01fdae67dd93f89a15d3caeabff01449d16698397d03f3942186b5a53a",
+            "0xae667283177caeb48662e174b662ae7843ccee812d4fa9a0f562bbb4e6abc10c"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.8,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0xc9f6ca859cb7ef0566572e4b67c4f3826f2e64391c3bb5d928277b6908d393d4",
+            "0x1305840317bef6fedf19f9382e86b4d1baafae54054289a2759d38a12f613bce",
+            "0x327bbc01fdae67dd93f89a15d3caeabff01449d16698397d03f3942186b5a53a",
+            "0xae667283177caeb48662e174b662ae7843ccee812d4fa9a0f562bbb4e6abc10c",
+            "0x52d53bd7e48e80352d51a683bdf8f38dbb41e6d585c41108a4725369a913b838"
+          ]
+        },
+        "mass50": null
+      }
+    },
+    {
+      "event": "highest-temperature-in-toronto-on-october-17-2026",
+      "target_size": 5,
+      "target": [
+        "0x3c759130b8bde63659f95c8fe7c952105053ee0e3aac9204cdf8763eb180c5d3",
+        "0x562c541cb718381359721c1a057a0d1f69418de91ee6b83f1a08b86f0507289c",
+        "0x81d867dc5843e41b58a08d98f40795e756d7f40be13ba996dfb2f0de5f41b816",
+        "0xb1181aff2c912bfed32bf1395922702b076e9bf83d4ee242f9f46c76b81b32bd",
+        "0xd2f971f2cdb43201eb0b7f195dbb7e4d2039f4503ffbd05fe78a596e8505a06c"
+      ],
+      "target_positions": [
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "target_contiguous": true,
+      "coverage": 0.7272727272727273,
+      "present_conditions": 8,
+      "total_conditions": 11,
+      "candidates": {
+        "topk": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0x4a8b10a0276bcfa5965afd6c6ac315f1265e8342a0f707282684da5ab47f2e0a",
+            "0x562c541cb718381359721c1a057a0d1f69418de91ee6b83f1a08b86f0507289c",
+            "0xb1181aff2c912bfed32bf1395922702b076e9bf83d4ee242f9f46c76b81b32bd",
+            "0x3c759130b8bde63659f95c8fe7c952105053ee0e3aac9204cdf8763eb180c5d3",
+            "0xd2f971f2cdb43201eb0b7f195dbb7e4d2039f4503ffbd05fe78a596e8505a06c"
+          ]
+        },
+        "center": {
+          "exact": true,
+          "iou": 1.0,
+          "target_overlap": 1.0,
+          "candidate": [
+            "0x562c541cb718381359721c1a057a0d1f69418de91ee6b83f1a08b86f0507289c",
+            "0xb1181aff2c912bfed32bf1395922702b076e9bf83d4ee242f9f46c76b81b32bd",
+            "0x3c759130b8bde63659f95c8fe7c952105053ee0e3aac9204cdf8763eb180c5d3",
+            "0xd2f971f2cdb43201eb0b7f195dbb7e4d2039f4503ffbd05fe78a596e8505a06c",
+            "0x81d867dc5843e41b58a08d98f40795e756d7f40be13ba996dfb2f0de5f41b816"
+          ]
+        },
+        "top5": {
+          "exact": false,
+          "iou": 0.6666666666666666,
+          "target_overlap": 0.8,
+          "candidate": [
+            "0x4a8b10a0276bcfa5965afd6c6ac315f1265e8342a0f707282684da5ab47f2e0a",
+            "0x562c541cb718381359721c1a057a0d1f69418de91ee6b83f1a08b86f0507289c",
+            "0xb1181aff2c912bfed32bf1395922702b076e9bf83d4ee242f9f46c76b81b32bd",
+            "0x3c759130b8bde63659f95c8fe7c952105053ee0e3aac9204cdf8763eb180c5d3",
+            "0xd2f971f2cdb43201eb0b7f195dbb7e4d2039f4503ffbd05fe78a596e8505a06c"
+          ]
+        },
+        "mass50": null
+      }
+    }
+  ],
+  "topk_exact_rate": 0.7878787878787878,
+  "topk_mean_iou": 0.9287157287157288,
+  "topk_mean_target_overlap": 0.9570707070707072,
+  "center_exact_rate": 0.6666666666666666,
+  "center_mean_iou": 0.8807760141093475,
+  "center_mean_target_overlap": 0.9271604938271606,
+  "top5_exact_rate": 0.2727272727272727,
+  "top5_mean_iou": 0.82972582972583,
+  "top5_mean_target_overlap": 0.9408369408369409,
+  "mass50_exact_rate": 0.0,
+  "mass50_mean_iou": 0.3466666666666667,
+  "mass50_mean_target_overlap": 0.3466666666666667,
+  "generated_utc": "2026-11-04T07:18:33.054100+00:00",
+  "sources": {
+    "metadata": [
+      {
+        "path": "data/research/end_horizon/weather_event_members_1014_1022.json",
+        "exists": true,
+        "bytes": 1622089,
+        "mtime_ns": 1792810050739466828
+      }
+    ],
+    "target_rows": {
+      "path": "data/research/end_horizon/target_pair_selection_9w_2026-10-27.json",
+      "exists": true,
+      "bytes": 3691447,
+      "mtime_ns": 1793103338202092687
+    },
+    "books": {
+      "path": "data/tape/books.jsonl",
+      "exists": true,
+      "bytes": 2996545392,
+      "mtime_ns": 1793776619820022637
+    },
+    "empty_books": {
+      "path": "data/tape/books_empty.jsonl",
+      "exists": true,
+      "bytes": 405281041,
+      "mtime_ns": 1793776619817744000
+    }
+  },
+  "parameters": {
+    "max_age_seconds": 3600.0,
+    "min_coverage": 0.7
+  }
+}

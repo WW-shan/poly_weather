@@ -1,0 +1,194 @@
+{
+  "captured_at_utc": "2026-11-22T17:58:24Z",
+  "code": {
+    "scripts/clob_l2_recorder.py": "09ee45d1a88e5dad93249105197f9e0448a54267b2c4dde5da1909349cce8741",
+    "scripts/clob_l2_replay.py": "911759fc1dbf0174951eaf7499655b23574262d17b6bf8aa90797270c3ea5e62",
+    "scripts/test_clob_l2_recorder.py": "95c98d7404f4b02674dd0dde7c67804a5ad7ee67c3532fb5a4ffbfbdaead7dbd",
+    "scripts/test_clob_l2_replay.py": "fdfbc5b1fece08d1222415d9e969742b7800298cd2b14f3c979186eb6b42c185"
+  },
+  "focused_tests": {
+    "command": "python3 -m pytest -q scripts/test_clob_l2_recorder.py scripts/test_clob_l2_replay.py scripts/test_clob_market_cache_stream.py scripts/test_clob_book_cache.py",
+    "failed": 0,
+    "passed": 154
+  },
+  "full_suite": {
+    "command": "/usr/bin/time -l python3 -m pytest -q",
+    "failed": 0,
+    "max_rss_bytes": 731381760,
+    "passed": 3665,
+    "peak_footprint_bytes": 618185904,
+    "seconds": 136.95,
+    "skipped": 5,
+    "swaps": 0
+  },
+  "generated_at_utc": "2026-11-22T18:03:28Z",
+  "historical_noise_boundary": {
+    "note": "Existing empty sessions created by the pre-fix runtime remain immutable evidence and are not deleted; they are excluded from clean-session claims.",
+    "session_manifests_before_and_after": 3515,
+    "tape_size_before_and_after": 14855394863
+  },
+  "latest_stability": {
+    "artifact": "latest_stability_check.json",
+    "family_size": 4,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "session_confirmed": false,
+    "status_bytes": 3372,
+    "tape_size": 14855394863
+  },
+  "live_soak": {
+    "duration_s": 120,
+    "error_samples": [
+      "RuntimeError: L2 stream failed to connect",
+      "RuntimeError: L2 stream failed to connect",
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "family_sizes": [
+      4
+    ],
+    "manifest_counts": [
+      3515
+    ],
+    "manifest_paths": [
+      "None"
+    ],
+    "pids": [
+      82218,
+      82220,
+      82221,
+      82222
+    ],
+    "rss_kb": [
+      31328,
+      86192
+    ],
+    "samples": 9,
+    "session_confirmed": [
+      false
+    ],
+    "session_ids": 5,
+    "status_bytes": [
+      3370,
+      4200
+    ],
+    "statuses": [
+      "error",
+      "starting"
+    ],
+    "tape_sizes": [
+      14855394863
+    ]
+  },
+  "runtime": {
+    "children": [
+      82220,
+      82221,
+      82222
+    ],
+    "family_size": 4,
+    "l2_pid": 82222,
+    "launchd_parent": 82218,
+    "lock_pid": 82222,
+    "steady_l2_rss_kb": 89520,
+    "steady_l2_rss_observed_at_utc": "2026-11-22T18:14Z"
+  },
+  "schema": "poly_weather.collector_session_storm_fix_audit_v1",
+  "status_after_soak": {
+    "bootstrapped_tokens": 0,
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "integrity_epoch": 0,
+      "invalidations": 0,
+      "large_server_time_regressions": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 2848,
+      "rejected_large_server_updates": 0,
+      "repair_required_tokens": 0,
+      "server_time_regressions": 0,
+      "shard_generations": {
+        "0": 1,
+        "1": 1
+      },
+      "shards": 2,
+      "stale_changes": 0
+    },
+    "empty_tokens": 0,
+    "error": "RuntimeError: L2 stream failed to connect",
+    "errors": [
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "event_types": {},
+    "events_written": 0,
+    "fee_schedule_status": "complete",
+    "fee_schedule_tokens": 2848,
+    "files": [],
+    "missing_fee_schedule_tokens": 0,
+    "missing_token_count": 2848,
+    "missing_tokens_sample": [
+      "100052428297582514160468513136013264963268840095043547918216825652721197782625",
+      "100052563039343550408364586507506112589764539895167581458415104032912797916355",
+      "10027685595906040131488081800191467832741608519780544693764835745557481640972",
+      "100367015999996322290692327404311250657582466372423107232854856782664674502712",
+      "100381003166406704808141434395907369711087098043455561119735955146808736573916",
+      "100432292940059793155241403128679786279577986507211007439152136404177794187845",
+      "100437283201551875385698460020862442018688255775161568893642984661068284321934",
+      "100591391408328090046874142664585461831099034888801089335167953463583921924728",
+      "100679335707707339915719839541591127475995607571475128320786813391093682862859",
+      "100746372366907773777328852471748206514817181934753333434577872072160696776061",
+      "100761018035678102894124408543802659801440930266402974242965828566339205177636",
+      "100762454831560071657011225843498384393070032468718701076591119603624059662170",
+      "100787359720555951303040219685249337647163619842709643529965012580830842825167",
+      "100830894412052252126474210679586760999398120653687309086983729387070830149789",
+      "100857354293116065237186757263743657630542330403305610657917669477442617732414",
+      "10089370327843998273056168842673017768548396723353238976500834144587413215933",
+      "100971104902094892361311544221686512602212472572948512251237292886490306128658",
+      "101000328383179506259520078214469548823329630135851418281563090920621906878062",
+      "101014430036475224310908740131449310383933299721644182522500876181976416024468",
+      "101034632959997678198253074300074992936553663716228572096245559832351664725019"
+    ],
+    "pid": 82222,
+    "ready_tokens": 0,
+    "registered_tokens": 2848,
+    "repair_attempts": 0,
+    "schema": "clob_l2_collector_status_v1",
+    "session_confirmed": false,
+    "session_id": "df0ce15d79ba4bc2b61465b1dd19ec09",
+    "shards": 2,
+    "started_at_utc": "2026-11-22T17:55:41Z",
+    "status": "error",
+    "universe": {
+      "exists": true,
+      "mtime_epoch": 1795370196.992408,
+      "mtime_utc": "2026-11-22T17:56:36Z",
+      "path": "/Users/ww/Project/poly_weather/data/tape/universe.json",
+      "sha256": "205b270ff02d743dfb849eacfca5d49da6f47c6808ef345da2f94dfa265108eb",
+      "size": 1053326
+    },
+    "universe_age_seconds": 77.463,
+    "universe_fresh": true,
+    "universe_max_age_seconds": 3600.0,
+    "updated_at_epoch": 1795370274.4550369,
+    "updated_at_utc": "2026-11-22T17:57:54Z"
+  },
+  "tape_sha256": "abf3a321eb3a617a03986001f3575a2f65a78068342c8f4db766babd0b58e6f0",
+  "upstream": {
+    "clob_direct": "timeout after 8s",
+    "clob_proxy": "HTTP 451",
+    "data_api_proxy": "HTTP 451",
+    "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
+    "websocket": "ConnectionResetError on both shards"
+  },
+  "upstream_probe_at_utc": "2026-11-22T18:09:24Z",
+  "verdict": {
+    "clean_session": "NOT_ACHIEVED",
+    "collector_runtime": "RUNNING_UPSTREAM_BLOCKED",
+    "data": "DATA_INCOMPLETE",
+    "production": "NO-GO"
+  }
+}

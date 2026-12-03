@@ -1,0 +1,582 @@
+{
+  "audits": {
+    "2": {
+      "ok": true,
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay2_2026-10-14_10-26/AUDIT_UNFILTERED.json",
+      "selected_requests": 4649,
+      "source_requests": 4649,
+      "unfresh_selected_requests": 1913
+    },
+    "30": {
+      "ok": true,
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay30_2026-10-14_10-26/AUDIT_UNFILTERED.json",
+      "selected_requests": 4649,
+      "source_requests": 4649,
+      "unfresh_selected_requests": 1913
+    },
+    "5": {
+      "ok": true,
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay5_2026-10-14_10-26/AUDIT_UNFILTERED.json",
+      "selected_requests": 4649,
+      "source_requests": 4649,
+      "unfresh_selected_requests": 1913
+    }
+  },
+  "comparison": {
+    "earlier_5s_net": -280.89383666300006,
+    "later_5s_ci": [
+      -0.15276463000518864,
+      1.4752324939902128
+    ],
+    "later_5s_net": 239.18150627399996
+  },
+  "conclusion": "REJECT: all fixed delays are negative, full-sample CIs are negative, and both chronological halves are negative. The time direction reverses versus the Stage AA late window.",
+  "kind": "stage_ab_earlier_window_replication_summary_v1",
+  "order_lifecycle": "stage_ab_order_lifecycle_2026-10-14_10-26",
+  "production": "NO-GO",
+  "rule": "target-owned taker BUY YES VWAP<0.30; no freshness",
+  "runs": {
+    "2": {
+      "halves": {
+        "development": {
+          "bootstrap_95_net": [
+            -0.8016380374915268,
+            -0.37534778999341756
+          ],
+          "buy_cost": 272.4026660480001,
+          "buy_shares": 5157.783864,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 357,
+          "events_with_fills": 167,
+          "fill_events": 395,
+          "fills": 395,
+          "matched_requests": 1707,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -205.6226660480001,
+          "net_worst": -205.6226660480001,
+          "peak_capital": 18.854052334000002,
+          "request_coverage": 0.6905339805825242,
+          "requests": 2472,
+          "scenario": "unfiltered_development",
+          "select_only": true,
+          "settlement_conditions": 226,
+          "top1_event_share": 0.255808467399147,
+          "top5_event_share": 0.7975878581202643,
+          "traded_conditions": 226,
+          "unit_edge": -0.03986647588767595,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "post_hoc_oos": {
+          "bootstrap_95_net": [
+            -0.7230254196576693,
+            0.2034750624076692
+          ],
+          "buy_cost": 370.71023066900005,
+          "buy_shares": 5593.454931000004,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 339,
+          "events_with_fills": 181,
+          "fill_events": 439,
+          "fills": 439,
+          "matched_requests": 1885,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -95.95696966899996,
+          "net_worst": -95.95696966899996,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.8658704639412035,
+          "requests": 2177,
+          "scenario": "unfiltered_post_hoc_oos",
+          "select_only": true,
+          "settlement_conditions": 247,
+          "top1_event_share": 0.22578453628247358,
+          "top5_event_share": 0.6667493293013312,
+          "traded_conditions": 247,
+          "unit_edge": -0.01715522353406085,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay2_2026-10-14_10-26",
+      "summary": {
+        "0.0000": {
+          "bootstrap_95_net": [
+            -0.7279753351927749,
+            -0.1783307466766437
+          ],
+          "buy_cost": 643.1128967169999,
+          "buy_shares": 10751.238795000008,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 342,
+          "fill_events": 834,
+          "fills": 834,
+          "matched_requests": 3592,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -301.57963571700026,
+          "net_worst": -301.57963571700026,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.7726392772639278,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 472,
+          "top1_event_share": 0.17929702736247397,
+          "top5_event_share": 0.5338445715686799,
+          "traded_conditions": 472,
+          "unit_edge": -0.028050687131724157,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0050": {
+          "bootstrap_95_net": [
+            -0.8179975195073393,
+            -0.2603631353035932
+          ],
+          "buy_cost": 643.1128967169999,
+          "buy_shares": 10751.238795000008,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 342,
+          "fill_events": 834,
+          "fills": 834,
+          "matched_requests": 3592,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -355.3358296920002,
+          "net_worst": -355.3358296920002,
+          "peak_capital": 21.939100000000003,
+          "request_coverage": 0.7726392772639278,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 472,
+          "top1_event_share": 0.1806882778921809,
+          "top5_event_share": 0.5388630251560355,
+          "traded_conditions": 472,
+          "unit_edge": -0.03305068713172415,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0100": {
+          "bootstrap_95_net": [
+            -0.9020097253343657,
+            -0.340204851301797
+          ],
+          "buy_cost": 643.1128967169999,
+          "buy_shares": 10751.238795000008,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 342,
+          "fill_events": 834,
+          "fills": 834,
+          "matched_requests": 3592,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -409.0920236670002,
+          "net_worst": -409.0920236670002,
+          "peak_capital": 22.373400000000004,
+          "request_coverage": 0.7726392772639278,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 472,
+          "top1_event_share": 0.18212596366918793,
+          "top5_event_share": 0.5440489777871772,
+          "traded_conditions": 472,
+          "unit_edge": -0.038050687131724145,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "temporal_split": [
+        {
+          "end": "2026-10-20",
+          "label": "development",
+          "start": "2026-10-14"
+        },
+        {
+          "end": "2026-10-26",
+          "label": "post_hoc_oos",
+          "start": "2026-10-21"
+        }
+      ]
+    },
+    "30": {
+      "halves": {
+        "development": {
+          "bootstrap_95_net": [
+            -0.6686080534298326,
+            -0.31284407256358554
+          ],
+          "buy_cost": 213.6762321900001,
+          "buy_shares": 4160.477898000001,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 357,
+          "events_with_fills": 144,
+          "fill_events": 318,
+          "fills": 318,
+          "matched_requests": 1710,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -171.1762321900001,
+          "net_worst": -171.1762321900001,
+          "peak_capital": 17.646052334,
+          "request_coverage": 0.691747572815534,
+          "requests": 2472,
+          "scenario": "unfiltered_development",
+          "select_only": true,
+          "settlement_conditions": 181,
+          "top1_event_share": 0.25337690768257404,
+          "top5_event_share": 0.8903497006230028,
+          "traded_conditions": 181,
+          "unit_edge": -0.04114340621116792,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "post_hoc_oos": {
+          "bootstrap_95_net": [
+            -0.7140556811163721,
+            0.08149181224749225
+          ],
+          "buy_cost": 323.98183700399994,
+          "buy_shares": 5009.786492,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 339,
+          "events_with_fills": 167,
+          "fill_events": 394,
+          "fills": 394,
+          "matched_requests": 1888,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -115.57857600399998,
+          "net_worst": -115.57857600399998,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.8672485071198898,
+          "requests": 2177,
+          "scenario": "unfiltered_post_hoc_oos",
+          "select_only": true,
+          "settlement_conditions": 220,
+          "top1_event_share": 0.25152856220374303,
+          "top5_event_share": 0.7322773258958155,
+          "traded_conditions": 220,
+          "unit_edge": -0.023070559232127846,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay30_2026-10-14_10-26",
+      "summary": {
+        "0.0000": {
+          "bootstrap_95_net": [
+            -0.6661525555217888,
+            -0.19468241052683494
+          ],
+          "buy_cost": 537.658069194,
+          "buy_shares": 9170.26439000001,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 307,
+          "fill_events": 712,
+          "fills": 712,
+          "matched_requests": 3598,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -286.754808194,
+          "net_worst": -286.754808194,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.7739298773929877,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 400,
+          "top1_event_share": 0.2079996663471965,
+          "top5_event_share": 0.6055512667248106,
+          "traded_conditions": 400,
+          "unit_edge": -0.03127006986916325,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0050": {
+          "bootstrap_95_net": [
+            -0.7411205908980886,
+            -0.2596255333625001
+          ],
+          "buy_cost": 537.658069194,
+          "buy_shares": 9170.26439000001,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 307,
+          "fill_events": 712,
+          "fills": 712,
+          "matched_requests": 3598,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -332.60613014400013,
+          "net_worst": -332.60613014400013,
+          "peak_capital": 21.939100000000003,
+          "request_coverage": 0.7739298773929877,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 400,
+          "top1_event_share": 0.21004244600849162,
+          "top5_event_share": 0.6114071789049673,
+          "traded_conditions": 400,
+          "unit_edge": -0.03627006986916326,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0100": {
+          "bootstrap_95_net": [
+            -0.8145770661369648,
+            -0.32809332270137664
+          ],
+          "buy_cost": 537.658069194,
+          "buy_shares": 9170.26439000001,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 307,
+          "fill_events": 712,
+          "fills": 712,
+          "matched_requests": 3598,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -378.45745209399996,
+          "net_worst": -378.45745209399996,
+          "peak_capital": 22.373400000000004,
+          "request_coverage": 0.7739298773929877,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 400,
+          "top1_event_share": 0.21215641965649926,
+          "top5_event_share": 0.6174671785556638,
+          "traded_conditions": 400,
+          "unit_edge": -0.041270069869163234,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "temporal_split": [
+        {
+          "end": "2026-10-20",
+          "label": "development",
+          "start": "2026-10-14"
+        },
+        {
+          "end": "2026-10-26",
+          "label": "post_hoc_oos",
+          "start": "2026-10-21"
+        }
+      ]
+    },
+    "5": {
+      "halves": {
+        "development": {
+          "bootstrap_95_net": [
+            -0.7715566659242293,
+            -0.34461267629775905
+          ],
+          "buy_cost": 261.8151720760003,
+          "buy_shares": 4988.969923999999,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 357,
+          "events_with_fills": 164,
+          "fill_events": 380,
+          "fills": 380,
+          "matched_requests": 1707,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -195.03517207600015,
+          "net_worst": -195.03517207600015,
+          "peak_capital": 18.854052334000002,
+          "request_coverage": 0.6905339805825242,
+          "requests": 2472,
+          "scenario": "unfiltered_development",
+          "select_only": true,
+          "settlement_conditions": 215,
+          "top1_event_share": 0.25095346149632625,
+          "top5_event_share": 0.7824503851563613,
+          "traded_conditions": 215,
+          "unit_edge": -0.039093274773568304,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "post_hoc_oos": {
+          "bootstrap_95_net": [
+            -0.6903370540029501,
+            0.23256334000479323
+          ],
+          "buy_cost": 360.61192558700003,
+          "buy_shares": 5439.340000000003,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 339,
+          "events_with_fills": 178,
+          "fill_events": 430,
+          "fills": 430,
+          "matched_requests": 1884,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -85.85866458699999,
+          "net_worst": -85.85866458699999,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.8654111162149747,
+          "requests": 2177,
+          "scenario": "unfiltered_post_hoc_oos",
+          "select_only": true,
+          "settlement_conditions": 241,
+          "top1_event_share": 0.2258531256767793,
+          "top5_event_share": 0.666951876089537,
+          "traded_conditions": 241,
+          "unit_edge": -0.015784757817492553,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "path": "data/research/target_behavior_replication_2026-11-04/stage_ab_unfiltered_taker_cheap_yes_delay5_2026-10-14_10-26",
+      "summary": {
+        "0.0000": {
+          "bootstrap_95_net": [
+            -0.6939312530337158,
+            -0.1484986009518732
+          ],
+          "buy_cost": 622.4270976629999,
+          "buy_shares": 10428.309924000007,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 336,
+          "fill_events": 810,
+          "fills": 810,
+          "matched_requests": 3591,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -280.89383666300006,
+          "net_worst": -280.89383666300006,
+          "peak_capital": 21.5048,
+          "request_coverage": 0.7724241772424177,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 455,
+          "top1_event_share": 0.1786285817958511,
+          "top5_event_share": 0.5318543208524237,
+          "traded_conditions": 455,
+          "unit_edge": -0.026935700867169576,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0050": {
+          "bootstrap_95_net": [
+            -0.7755706528316517,
+            -0.22881217888700325
+          ],
+          "buy_cost": 622.4270976629999,
+          "buy_shares": 10428.309924000007,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 336,
+          "fill_events": 810,
+          "fills": 810,
+          "matched_requests": 3591,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -333.03538628300015,
+          "net_worst": -333.03538628300015,
+          "peak_capital": 21.939100000000003,
+          "request_coverage": 0.7724241772424177,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 455,
+          "top1_event_share": 0.17992299864498756,
+          "top5_event_share": 0.5365807482145406,
+          "traded_conditions": 455,
+          "unit_edge": -0.031935700867169584,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        },
+        "0.0100": {
+          "bootstrap_95_net": [
+            -0.8631776316159019,
+            -0.30512284702167447
+          ],
+          "buy_cost": 622.4270976629999,
+          "buy_shares": 10428.309924000007,
+          "conversion_count": 0,
+          "coverage": 1.0,
+          "events": 654,
+          "events_with_fills": 336,
+          "fill_events": 810,
+          "fills": 810,
+          "matched_requests": 3591,
+          "merge_buy_ratio": 0.0,
+          "merge_shares": 0.0,
+          "net_best": -385.176935903,
+          "net_worst": -385.176935903,
+          "peak_capital": 22.373400000000004,
+          "request_coverage": 0.7724241772424177,
+          "requests": 4649,
+          "scenario": "unfiltered_cheap_yes_0.30",
+          "select_only": true,
+          "settlement_conditions": 455,
+          "top1_event_share": 0.1812592347726546,
+          "top5_event_share": 0.5414598742860747,
+          "traded_conditions": 455,
+          "unit_edge": -0.03693570086716957,
+          "unresolved_cost": 0.0,
+          "unresolved_cost_fraction": 0.0,
+          "verdict": "REJECTED"
+        }
+      },
+      "temporal_split": [
+        {
+          "end": "2026-10-20",
+          "label": "development",
+          "start": "2026-10-14"
+        },
+        {
+          "end": "2026-10-26",
+          "label": "post_hoc_oos",
+          "start": "2026-10-21"
+        }
+      ]
+    }
+  },
+  "status": "REJECTED",
+  "window": {
+    "end": "2026-10-26",
+    "start": "2026-10-14"
+  }
+}

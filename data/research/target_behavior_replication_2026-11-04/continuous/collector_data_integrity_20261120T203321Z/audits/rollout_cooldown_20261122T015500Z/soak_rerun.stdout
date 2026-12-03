@@ -1,0 +1,2610 @@
+{
+  "all_ready": true,
+  "l2_sessions": [
+    {
+      "age_s": 0.74,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:07:49Z"
+    },
+    {
+      "age_s": 1.761,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:07:53Z"
+    },
+    {
+      "age_s": 0.787,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:07:59Z"
+    },
+    {
+      "age_s": 1.827,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:03Z"
+    },
+    {
+      "age_s": 0.855,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:09Z"
+    },
+    {
+      "age_s": 1.881,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:13Z"
+    },
+    {
+      "age_s": 0.903,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:19Z"
+    },
+    {
+      "age_s": 1.938,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:23Z"
+    },
+    {
+      "age_s": 0.962,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:29Z"
+    },
+    {
+      "age_s": 1.995,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:33Z"
+    },
+    {
+      "age_s": 1.026,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:39Z"
+    },
+    {
+      "age_s": 0.063,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:45Z"
+    },
+    {
+      "age_s": 1.102,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:49Z"
+    },
+    {
+      "age_s": 0.129,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:55Z"
+    },
+    {
+      "age_s": 1.158,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:08:59Z"
+    },
+    {
+      "age_s": 0.19,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:05Z"
+    },
+    {
+      "age_s": 1.227,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:09Z"
+    },
+    {
+      "age_s": 0.25,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:15Z"
+    },
+    {
+      "age_s": 1.28,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:19Z"
+    },
+    {
+      "age_s": 0.311,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:25Z"
+    },
+    {
+      "age_s": 1.35,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:29Z"
+    },
+    {
+      "age_s": 0.373,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:35Z"
+    },
+    {
+      "age_s": 1.407,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:39Z"
+    },
+    {
+      "age_s": 0.435,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:45Z"
+    },
+    {
+      "age_s": 1.474,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:49Z"
+    },
+    {
+      "age_s": 0.505,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:55Z"
+    },
+    {
+      "age_s": 1.549,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:09:59Z"
+    },
+    {
+      "age_s": 0.568,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:05Z"
+    },
+    {
+      "age_s": 1.605,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:09Z"
+    },
+    {
+      "age_s": 0.627,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:15Z"
+    },
+    {
+      "age_s": 1.659,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:19Z"
+    },
+    {
+      "age_s": 0.68,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:25Z"
+    },
+    {
+      "age_s": 1.725,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:29Z"
+    },
+    {
+      "age_s": 0.745,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:35Z"
+    },
+    {
+      "age_s": 1.78,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:39Z"
+    },
+    {
+      "age_s": 0.805,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:45Z"
+    },
+    {
+      "age_s": 1.839,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:49Z"
+    },
+    {
+      "age_s": 0.867,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:55Z"
+    },
+    {
+      "age_s": 1.904,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:10:59Z"
+    },
+    {
+      "age_s": 0.928,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:05Z"
+    },
+    {
+      "age_s": 1.968,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:10Z"
+    },
+    {
+      "age_s": 0.994,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:16Z"
+    },
+    {
+      "age_s": 0.018,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:22Z"
+    },
+    {
+      "age_s": 1.053,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:26Z"
+    },
+    {
+      "age_s": 0.08,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:32Z"
+    },
+    {
+      "age_s": 1.115,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:36Z"
+    },
+    {
+      "age_s": 0.139,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:42Z"
+    },
+    {
+      "age_s": 1.172,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:46Z"
+    },
+    {
+      "age_s": 0.201,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:52Z"
+    },
+    {
+      "age_s": 1.227,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:11:56Z"
+    },
+    {
+      "age_s": 0.254,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:02Z"
+    },
+    {
+      "age_s": 1.289,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:06Z"
+    },
+    {
+      "age_s": 0.317,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:12Z"
+    },
+    {
+      "age_s": 1.354,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:16Z"
+    },
+    {
+      "age_s": 0.381,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:22Z"
+    },
+    {
+      "age_s": 1.423,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:26Z"
+    },
+    {
+      "age_s": 0.45,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:32Z"
+    },
+    {
+      "age_s": 1.49,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:36Z"
+    },
+    {
+      "age_s": 0.509,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:42Z"
+    },
+    {
+      "age_s": 1.542,
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 2,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2318,
+        "registered_tokens": 2318,
+        "server_time_regressions": 833,
+        "shard_generations": {
+          "0": 3,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "errors": [
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795312991.848447
+        },
+        {
+          "error": "no close frame received or sent",
+          "kind": "connection",
+          "shard": 0,
+          "ts": 1795313237.135178
+        }
+      ],
+      "missing": 0,
+      "ready": 2318,
+      "registered": 2318,
+      "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+      "status": "running",
+      "updated": "2026-11-22T02:12:46Z"
+    }
+  ],
+  "pid_stable_by_command": {
+    "/Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py": {
+      "max_kib": 163168,
+      "median_kib": 127352.0,
+      "min_kib": 100112,
+      "n": 60,
+      "pids": [
+        59730
+      ]
+    },
+    "/Users/ww/Project/poly_weather/scripts/recorder.py": {
+      "max_kib": 67440,
+      "median_kib": 64832.0,
+      "min_kib": 56256,
+      "n": 60,
+      "pids": [
+        59728
+      ]
+    },
+    "/Users/ww/Project/poly_weather/scripts/research_collector.py": {
+      "max_kib": 57632,
+      "median_kib": 41096.0,
+      "min_kib": 35680,
+      "n": 60,
+      "pids": [
+        59726
+      ]
+    },
+    "/Users/ww/Project/poly_weather/scripts/sweeper.py": {
+      "max_kib": 47760,
+      "median_kib": 46824.0,
+      "min_kib": 38624,
+      "n": 60,
+      "pids": [
+        59729
+      ]
+    }
+  },
+  "sample_count": 60,
+  "saw_transient_missing": false,
+  "terminal": {
+    "age_s": 1.542,
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "invalidations": 2,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 2318,
+      "registered_tokens": 2318,
+      "server_time_regressions": 833,
+      "shard_generations": {
+        "0": 3,
+        "1": 1
+      },
+      "shards": 2,
+      "stale_changes": 0
+    },
+    "errors": [
+      {
+        "error": "no close frame received or sent",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795312991.848447
+      },
+      {
+        "error": "no close frame received or sent",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795313237.135178
+      }
+    ],
+    "missing": 0,
+    "ready": 2318,
+    "registered": 2318,
+    "session_id": "8fe83d1b384748ad915956e8d6cbf910",
+    "status": "running",
+    "updated": "2026-11-22T02:12:46Z"
+  },
+  "zero_drops": true,
+  "zero_errors": false,
+  "zero_missing": true
+}

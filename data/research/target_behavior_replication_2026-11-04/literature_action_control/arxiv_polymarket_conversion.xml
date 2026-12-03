@@ -1,0 +1,89 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/g7iUYm0+YCOyq5zwFjUhoxoXBbc</id>
+  <title>arXiv Query: search_query=all:Polymarket AND all:conversion&amp;id_list=&amp;start=0&amp;max_results=20</title>
+  <updated>2026-11-04T08:58:03Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:Polymarket+AND+all:conversion&amp;start=0&amp;max_results=20&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>20</opensearch:itemsPerPage>
+  <opensearch:totalResults>4</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2609.28965v1</id>
+    <title>The Conversation Turns First: Crowd Discussion and Price Reversals in Prediction Markets</title>
+    <updated>2026-09-24T03:26:44Z</updated>
+    <link href="https://arxiv.org/abs/2609.28965v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.28965v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction markets combine trading with public discussion of the same events. We examine whether comment-derived signals predict subsequent activity, buying direction, and changes in the leading outcome. A correlation sweep across 79 non-political Polymarket markets guides six classification experiments comparing comment features, trading features, and their combinations. On live blocks containing comments, attention nearly matches trading history in predicting heavy trading within 18 hours (PR-AUC 0.786 versus 0.790, against prevalence 0.606), with its relative advantage concentrated in short markets. Comment content carries directional information: toxicity ranks future buying direction above chance in 43 of 53 scored markets, while adding attention, sentiment, and stance to flow history increases ROC-AUC from 0.780 to 0.788. Leadership changes are predicted primarily by market state. Stance shifts against the leader before reversals in 23 of 27 evaluable markets, but adds no clear improvement in individual-block forecasting. These results distinguish attention from directional support and price uncertainty. They establish predictive associations consistent with discussion and trading responding to shared information, without identifying a causal effect of comments on markets.</summary>
+    <category term="cs.SI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-24T03:26:44Z</published>
+    <arxiv:comment>8 pages, 1 figure</arxiv:comment>
+    <arxiv:primary_category term="cs.SI"/>
+    <author>
+      <name>Omneya Sultan</name>
+    </author>
+    <author>
+      <name>Fred Morstatter</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.00666v1</id>
+    <title>Executable Arbitrage and Market Efficiency in Prediction Markets</title>
+    <updated>2026-08-01T13:42:28Z</updated>
+    <link href="https://arxiv.org/abs/2608.00666v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.00666v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Deterministic payoff identities imply no-arbitrage bounds in winner-takes-all prediction markets, but violations of these bounds need not be exploitable before settlement. We distinguish payoff-space no-arbitrage, which follows from terminal payoffs, from protocol-executable no-arbitrage, which depends on the position transformations available to traders. Polymarket's negative-risk markets make this distinction observable: linked binary markets represent mutually exclusive outcomes, while the NegRisk Adapter operationalizes only the NO-to-YES direction before settlement. We reconstruct depth-aware executable portfolio values and combine them with actor-level transaction histories and on-chain conversion traces to measure payoff-bound violations and exploitation. Our reconstruction estimates \$1.12 million in arbitrage profit across two realization channels: \$1.086 million from converter-enabled strategies and \$32 thousand from settlement-based basket formation. In the CLOB sample, positive violations concentrate on the unsupported YES side, whereas adapter-supported NO-side violations are substantially less frequent and shorter-lived. These patterns are consistent with the view that pre-settlement conversion strengthens enforcement by reducing capital lock-up and enabling inventory recycling. Finally, we implement a prototype bidirectional extension of the NegRisk Adapter that makes the reverse path executable before settlement. Together, our findings show that market efficiency depends not only on payoff structure, but also on whether protocols expose payoff equivalences as executable primitives.</summary>
+    <category term="cs.CE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-01T13:42:28Z</published>
+    <arxiv:primary_category term="cs.CE"/>
+    <author>
+      <name>Jonas Gebele</name>
+    </author>
+    <author>
+      <name>Timm Mutzel</name>
+    </author>
+    <author>
+      <name>Florian Matthes</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.10400v2</id>
+    <title>Resolution-Aware Perpetual Futures on Binary Prediction Markets: Failure Modes and Mechanical Stress Tests Using Polymarket Data</title>
+    <updated>2026-07-29T09:54:19Z</updated>
+    <link href="https://arxiv.org/abs/2605.10400v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.10400v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study whether crypto-style perpetual-futures mechanics can be applied to a binary event claim that ultimately pays 0 or 1. A synthetic long entered at price p0 with collateral xp0/L has terminal equity -xp0(1-1/L) when the claim pays 0, if the position survives to resolution without a top-up, close, or conversion. Thus any L &gt; 1 creates an adverse-outcome account shortfall under these conditions, independent of the pre-resolution mark. We also derive a funding trilemma: basis-only funding loses relative force near a boundary, while uniform relative-basis correction requires unbounded transfers and conflicts with payer solvency or participation. We then apply a mechanical stress test to observed Polymarket paths from 21-27 April 2026. Of 61,087 enriched candidate markets, 13,298 pass the stated adequacy gates. Two structural diagnostics pass, but three of five pre-specified materiality tests fail. Dynamic margin and leverage compression pre-empt more observed paths than the static baseline, pooled drawdown falls by only 5.1 percent, and a staged halt reduces final-hour liquidations mechanically while leaving terminal shortfall incidence slightly worse. The contribution is a corrected non-portability analysis, a reusable observed-path replay design, and negative design lessons; the results do not establish equilibrium performance or deployment safety.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-11T11:41:44Z</published>
+    <arxiv:comment>18 pages, 1 figure, 12 tables. Major revision (series release r2.1.0): corrected the terminal account identity and boundary-funding argument; reframed the contribution around non-portability and negative mechanical stress-test results; reconciled sample denominators and terminology. No new empirical run</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Maksym Nechepurenko</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.09570v2</id>
+    <title>Conversational Forecasting Across Large Human Groups Using A Swarm of Surrogate AI Agents</title>
+    <updated>2026-05-08T20:48:07Z</updated>
+    <link href="https://arxiv.org/abs/2604.09570v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.09570v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Hyperchat AI is a communication and collaboration architecture that employs intervening AI agents to enable real-time conversational deliberations among networked human teams of unlimited size. Prior work has shown that teams as large as 250 people can hold productive real-time conversations by text, voice, or video using Hyperchat AI to discuss complex problems, brainstorm solutions, surface risks, assess alternatives, prioritize options, and converge on optimized results. Building on this prior work, this new study tasked groups of 25 to 30 basketball fans with conversationally forecasting NBA games (against the spread) over a 12-week period. Results show that when discussing and debating NBA games (for five minutes each) using a Hyperchat AI enabled platform called Thinkscape, human teams were 62% accurate across a set of 50 forecasted NBA games. This is an impressive result versus the Vegas odds of 50% (p=0.059). Furthermore, had the participants wagered on the games, they would have produced an 18.4% ROI over the 12-week period. In addition, this study found that the group's conversation rate during each forecast was positively correlated with their prediction accuracy. In fact, when excluding the 12 forecasts in the bottom 25th percentile by average conversation rate, the remaining 38 forecasts recorded a 68% accuracy, significantly better than the 50% Vegas odds (p=0.017). This result also outperformed the well-known prediction market Polymarket (p=0.062) across the same set of NBA games. These outcomes suggest that real-time conversational deliberations, when facilitated by Surrogate AI agents, can significantly amplify groupwise collective intelligence during human forecasting tasks.</summary>
+    <category term="cs.HC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-02-20T13:35:15Z</published>
+    <arxiv:comment>7 pages</arxiv:comment>
+    <arxiv:primary_category term="cs.HC"/>
+    <author>
+      <name>Louis Rosenberg</name>
+    </author>
+    <author>
+      <name>Hans Schumann</name>
+    </author>
+    <author>
+      <name>Ganesh Mani</name>
+    </author>
+    <author>
+      <name>Gregg Willcox</name>
+    </author>
+  </entry>
+</feed>

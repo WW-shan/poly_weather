@@ -13,3 +13,6 @@ eth-hash>=0.8
 
 # Required by httpx for the SOCKS5 proxy path used on restricted hosts.
 socksio>=1.0,<2
+
+# Required by websockets 15 for the configured SOCKS5 market-data proxy.
+python-socks[asyncio]>=2.7,<3

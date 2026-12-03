@@ -1,0 +1,412 @@
+[
+  {
+    "at_utc": "2026-11-22T17:47:23Z",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369628.64916
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369629.01684
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369630.077514
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369630.526138
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369632.547061
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369632.894154
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369637.0494359
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369637.411104
+      }
+    ],
+    "i": 0,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       00:16  14.4  85328 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       00:16   2.6  32112 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       00:16   2.4  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       00:16   0.1  58592 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "0cc3e24d6750442a83d9d45594d80454",
+    "status": "starting",
+    "status_bytes": 3948,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:47:23Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:47:38Z",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369651.193622
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369651.718484
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369652.6145449
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369653.149983
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369655.090555
+      }
+    ],
+    "i": 1,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       00:31  19.6  84336 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       00:31   0.5  32144 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       00:31   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       00:31   0.0  66528 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "3a5453cf4ff549fa971833b03519ffdd",
+    "status": "starting",
+    "status_bytes": 3575,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:47:35Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:47:53Z",
+    "errors": [
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "i": 2,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       00:47   0.4  74976 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       00:47   1.4  32880 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       00:47   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       00:47   0.0  66560 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "3a5453cf4ff549fa971833b03519ffdd",
+    "status": "error",
+    "status_bytes": 3319,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:47:51Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:48:09Z",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369675.689417
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369676.2142951
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369677.193224
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369677.692151
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369679.582446
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369680.063105
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369684.0698628
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369684.522304
+      }
+    ],
+    "i": 3,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       01:02   0.3  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       01:02   0.0  32784 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       01:02   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       01:02   0.0  70944 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "41b7c237b85d414ea2e25da9794f2e09",
+    "status": "starting",
+    "status_bytes": 3952,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:48:05Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:48:24Z",
+    "errors": [],
+    "i": 4,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       01:17   0.3  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       01:17   0.3  32784 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       01:17   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       01:17  13.3  78384 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "9d11fc9c9f6e4183acfa0a5fc74aedd7",
+    "status": "starting",
+    "status_bytes": 2922,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:48:23Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:48:39Z",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369704.410028
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369704.902753
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369705.770195
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369706.2912068
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369708.189179
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369708.696799
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369712.578735
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369713.084542
+      }
+    ],
+    "i": 5,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       01:32   0.4  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       01:32   0.0  32784 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       01:32   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       01:32   1.7  78400 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "9d11fc9c9f6e4183acfa0a5fc74aedd7",
+    "status": "starting",
+    "status_bytes": 3950,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:48:38Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:48:54Z",
+    "errors": [
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "i": 6,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       01:47   0.3  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       01:47   7.8  33072 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       01:47   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       01:47   0.0  78400 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "9d11fc9c9f6e4183acfa0a5fc74aedd7",
+    "status": "error",
+    "status_bytes": 3318,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:48:44Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:49:09Z",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369740.851539
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369741.3749802
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369742.2821472
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369742.805324
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795369744.7518542
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795369745.2570372
+      }
+    ],
+    "i": 7,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       02:02   0.2  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       02:02   0.0  33168 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       02:02   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       02:02   0.7  86320 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "fb12540b73a7404ba1ac32ee042cd915",
+    "status": "starting",
+    "status_bytes": 3704,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:49:05Z"
+  },
+  {
+    "at_utc": "2026-11-22T17:49:24Z",
+    "errors": [
+      "RuntimeError: L2 stream failed to connect"
+    ],
+    "i": 8,
+    "manifest_count": 3515,
+    "manifest_path": null,
+    "processes": [
+      "80415     1       02:17   0.6  68032 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "80417 80415       02:17   0.6  33168 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "80418 80415       02:17   0.0  35184 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "80419 80415       02:17   0.0  86320 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+    ],
+    "ready_tokens": 0,
+    "registered_tokens": 2870,
+    "session_confirmed": false,
+    "session_id": "fb12540b73a7404ba1ac32ee042cd915",
+    "status": "error",
+    "status_bytes": 3319,
+    "tape_size": 14855394863,
+    "updated_at_utc": "2026-11-22T17:49:20Z"
+  }
+]

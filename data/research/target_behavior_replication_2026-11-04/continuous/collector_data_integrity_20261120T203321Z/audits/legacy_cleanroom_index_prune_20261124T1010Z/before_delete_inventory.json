@@ -1,0 +1,55 @@
+{
+  "files": [
+    {
+      "bytes": 853,
+      "path": "CLEANUP_LEDGER.json",
+      "sha256": "0651d46119f45549bc05f0b5b3257a6e66490c159554ec6fa9653d2fd9fa104f"
+    },
+    {
+      "bytes": 1603,
+      "path": "FINAL_SUMMARY.json",
+      "sha256": "4e1235bc7630944bec2a615b12b446c8eea56e08eeb7ae905cf08e32b5e711ab"
+    },
+    {
+      "bytes": 3115,
+      "path": "LEGACY_MANIFEST_SNAPSHOT_CLEANUP.json",
+      "sha256": "7bfd8ad3ebe2d9a67ed4642a4004f01ea32de9d338a1f9f98692828f74cb8a70"
+    },
+    {
+      "bytes": 2574,
+      "path": "MANIFEST_UNVERIFIABLE_PURGE.json",
+      "sha256": "e1b240dc3240718e354ac75bd6db30e16af4758de4b88cc9db7980dcd0211c3e"
+    },
+    {
+      "bytes": 20575,
+      "path": "OBJECT_CLEANUP.json",
+      "sha256": "1e150af4258ec63f513ac6c7462a1678fab71671aa5796bf89a6b2b4e6ae8a6c"
+    },
+    {
+      "bytes": 1082008,
+      "path": "ORPHAN_MANIFESTS_INDEX.json",
+      "sha256": "36ef05e9deca855376ad6e6e6e86aca4b3b47649e9c0d6c55f56024ce29b527f"
+    },
+    {
+      "bytes": 1566,
+      "path": "REMOVAL_BEFORE.json",
+      "sha256": "f3226f737d1a68fd983486a168ff7f996909f96466251c987bd66ebdcacf91ad"
+    },
+    {
+      "bytes": 1750,
+      "path": "RETENTION_PREREGISTER.json",
+      "sha256": "e58a9d923c285fe399bf4aea763796c4bd0b85ef2965044f5e736a4fc2dfc948"
+    },
+    {
+      "bytes": 816,
+      "path": "SHA256SUMS",
+      "sha256": "436b1f209bcea9daac1419780ec9fc182388df672815e84fb52a81669df7b625"
+    },
+    {
+      "bytes": 67207,
+      "path": "TMP_CLEANUP.json",
+      "sha256": "c1a95077da736af8ffed6d0baf89c80e05b5a70591f77f8233f176400fd63fc7"
+    }
+  ],
+  "root": "data/research/cleanroom_20261123T035700Z"
+}

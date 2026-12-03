@@ -3,6 +3,18 @@
 这是前向 gate 的操作清单。当前裁决以下节为准；旧臂清单保留为历史记录。
 它不改变任何预注册阈值，也不授权实盘。
 
+> **2026-11-03 terminal retirement：** 两个 120h paper finalist 已有不可变
+> `.fail` marker，不能重启或补样本。lowonly 为 **128 fills / -13.46c /
+> realized -$747.44 / `FAIL:fillsrealequnit`**；cap1000 为 **380 fills /
+> -3.42c / realized -$125.03 / `FAIL:realequnit`**，两者 coverage 均 100%。
+> watchdog 已把两者移出 `ACTIVE_DAEMONS`；当时还有 **10** 个核心/审计进程。
+> 历史定义仍保留在 `PROCS` 供复现，但不得由 LaunchAgent 拉起。
+
+> **2026-11-05m 当前边界：** 上述 10 个进程也已退役；watchdog 现在默认只
+> 守护 `recorder` 与 `sweeper` 两个数据采集器（watchdog 自身另计，3/3 alive）。
+> `gate_watch`、`deadline_ladder_live_audit`、weather shadow 和结算裁决链均不再
+> 自动启动。本 runbook 保留为历史 gate 证据，不是当前启动清单。
+
 > **2026-10-29 回撤口径：** 正式 `cashDD` 只由已实现现金事件
 > （merge/settle/flatten）计算，未结算浮亏和盘口 mark 不进入 gate。
 > `eq_mkt`/last-mid/flat maxDD 只保留为流动性和 stale-book 诊断；历史段落里
@@ -385,11 +397,11 @@ base5/base10/q8892 的 1×/2×（缺任一 cohort 都 fail closed）：
 python3 scripts/oos_watch.py --poll 600
 ```
 
-`oos_watch` 和 `gate_watch` 现已纳入主 `watchdog.py` 的
-`ACTIVE_DAEMONS`，由 `com.polyweather.watchdog` LaunchAgent 常驻监督；
-不要再手工起第二份。OOS 写 `done.json` 后 supervisor 会跳过它，
-`gate_watch` 则持续轮询。2026-10-25 14:2x 重载验证：只有 watchdog
-PID 变化，全部策略臂和两个 watcher 均未重启。
+`gate_watch` 过去曾纳入主 `watchdog.py` 的 `ACTIVE_DAEMONS`；自
+**2026-11-05m** 起已随终止 gate 研究退役，当前不得恢复为常驻进程。
+`oos_watch` 已完成并从当前 active set 退役；如需人工复核，只能使用下面的
+单次命令。OOS 写 `done.json` 后 supervisor 会跳过它；历史 `gate_watch`
+曾持续轮询终态 marker。2026-10-25 的 14 臂历史运行态已被后续退役取代。
 
 输出目录：`data/research/end_horizon/oos_1023_1024_2026-10-25/`；全部六次
 回放成功后才写 `done.json`。2026-10-26 19:48 CST 已把六份非因果明细

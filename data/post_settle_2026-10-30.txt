@@ -1,0 +1,1733 @@
+POST-SETTLEMENT VERDICT  cohort end 2026-10-30T12:00:00Z
+generated 2026-11-02 18:25:30
+================================================================
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/ledger_audit.py --json data/ledger_audit.json
+=== data/shadow: events since 10-14 10:49:13 (state cycle 14933, ev_size 13836455)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 1175   dup fill groups: 170   bad event lines: 0
+    dup x3 print_ts=1792010158 0x9ea1ebb43d yes px=0.061 sz=1 written ['04:37:52', '06:19:31', '06:25:31']
+    dup x3 print_ts=1792012005 0x9ea1ebb43d yes px=0.095 sz=1 written ['05:12:45', '06:19:31', '06:25:31']
+    dup x3 print_ts=1792026535 0xc2643a2725 no px=0.68 sz=6 written ['09:09:15', '09:35:08', '11:00:00']
+    dup x3 print_ts=1792028488 0xd2d59052a4 yes px=0.39 sz=2 written ['09:47:20', '09:51:50', '10:31:30']
+    dup x3 print_ts=1792186665 0x114ab30a01 yes px=0.37 sz=1.4286 written ['05:45:45', '06:14:15', '07:29:16']
+    dup x3 print_ts=1792296437 0x6171088200 no px=0.06 sz=1.0194 written ['12:17:26', '12:39:56', '12:57:57']
+    dup x3 print_ts=1792302510 0x08207d4597 yes px=0.26 sz=1.28 written ['13:56:22', '14:36:52', '15:45:20']
+    dup x3 print_ts=1792309490 0x670ad54bca yes px=0.223 sz=1.29 written ['15:52:50', '17:29:44', '17:37:14']
+    dup x2 print_ts=1791946612 0x8a8fce7754 yes px=0.05 sz=10 written ['11:04:20', '11:18:50']
+    dup x2 print_ts=1791947698 0x93fe5c0d29 yes px=0.21 sz=10 written ['11:23:20', '11:23:20']
+    dup x2 print_ts=1791948605 0x41d3822940 yes px=0.04 sz=5 written ['11:41:20', '11:41:20']
+    dup x2 print_ts=1791949214 0x28d14fb9af no px=0.73 sz=5 written ['11:47:20', '12:37:15']
+    dup x2 print_ts=1791950434 0xe37da868a6 no px=0.8 sz=5 written ['12:02:20', '12:02:20']
+    dup x2 print_ts=1791951008 0xe91fb2a045 yes px=0.29 sz=5 written ['12:19:15', '12:58:15']
+    dup x2 print_ts=1791953275 0xe91fb2a045 yes px=0.29 sz=4 written ['12:49:15', '12:58:15']
+    dup x2 print_ts=1791965713 0xdc4bfd8bac yes px=0.15 sz=5 written ['16:21:14', '16:21:14']
+    dup x2 print_ts=1791968905 0x042763954c no px=0.88 sz=5 written ['17:14:26', '17:14:26']
+    dup x2 print_ts=1792010802 0xb45092578e yes px=0.04 sz=2.0833 written ['04:56:02', '06:40:31']
+    dup x2 print_ts=1792011759 0xba50d1706b yes px=0.24 sz=6.49 written ['05:08:08', '06:18:01']
+    dup x2 print_ts=1792011970 0x617b6465aa yes px=0.12 sz=5 written ['05:15:52', '06:24:01']
+    dup x2 print_ts=1792015414 0x025e972250 yes px=0.017 sz=1.0163 written ['06:05:03', '07:00:01']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.12 sz=1.3371 written ['06:12:01', '07:33:01']
+    dup x2 print_ts=1792015375 0x2e41741d25 no px=0.4 sz=10 written ['06:13:31', '06:31:31']
+    dup x2 print_ts=1792016551 0x3ea0dcc425 no px=0.03 sz=10 written ['06:28:31', '06:28:31']
+    dup x2 print_ts=1792018707 0xba50d1706b no px=0.66 sz=1.33 written ['07:00:01', '08:45:15']
+    dup x2 print_ts=1792019212 0xfd27b17fe1 no px=0.76 sz=9 written ['07:13:31', '08:45:15']
+    dup x2 print_ts=1792019344 0x5349f1c855 yes px=0.071 sz=1.4624 written ['07:18:01', '08:37:45']
+    dup x2 print_ts=1792020999 0xa41ea3dff6 yes px=0.35 sz=3.0303 written ['07:41:45', '09:04:45']
+    dup x2 print_ts=1792021029 0xfd27b17fe1 no px=0.76 sz=5 written ['07:46:15', '08:45:15']
+    dup x2 print_ts=1792022473 0xe91fb2a045 yes px=0.06 sz=2.63 written ['08:02:45', '08:25:15']
+    dup x2 print_ts=1792022443 0xfd27b17fe1 yes px=0.23 sz=5 written ['08:07:15', '08:45:15']
+    dup x2 print_ts=1792022766 0xab6a306402 no px=0.61 sz=1.51 written ['08:08:45', '09:10:45']
+    dup x2 print_ts=1792024421 0xc690c699f1 yes px=0.22 sz=1.8101 written ['08:34:45', '09:47:20']
+    dup x2 print_ts=1792024399 0x50b8dc28d8 yes px=0.105 sz=2.846 written ['08:36:15', '10:06:00']
+    dup x2 print_ts=1792024409 0x50b8dc28d8 yes px=0.105 sz=2.2272 written ['08:36:15', '10:06:00']
+    dup x2 print_ts=1792025665 0x8e3a140087 yes px=0.23 sz=10 written ['09:00:15', '09:00:15']
+    dup x2 print_ts=1792025803 0xc690c699f1 no px=0.75 sz=5 written ['09:00:15', '09:44:08']
+    dup x2 print_ts=1792026379 0x8e3a140087 yes px=0.21 sz=5 written ['09:09:15', '09:18:37']
+    dup x2 print_ts=1792026428 0x4cf37ceb48 yes px=0.2 sz=5 written ['09:13:45', '10:34:30']
+    dup x2 print_ts=1792027060 0x4cf37ceb48 yes px=0.27 sz=5 written ['09:21:37', '10:34:30']
+    dup x2 print_ts=1792027190 0xfdeb7afbe4 no px=0.71 sz=5 written ['09:21:37', '09:59:20']
+    dup x2 print_ts=1792027495 0xfdb0c5eb70 yes px=0.27 sz=1.3514 written ['09:30:38', '11:25:30']
+    dup x2 print_ts=1792027543 0xfdb0c5eb70 no px=0.7 sz=9.6875 written ['09:30:38', '11:25:30']
+    dup x2 print_ts=1792027576 0x7159b80d16 yes px=0.16 sz=10 written ['09:30:38', '11:22:30']
+    dup x2 print_ts=1792027522 0xc9886bc541 yes px=0.052 sz=5.14 written ['09:32:07', '10:40:30']
+    dup x2 print_ts=1792030973 0xe6ea07399f no px=0.65 sz=5 written ['10:25:30', '11:24:00']
+    dup x2 print_ts=1792033145 0x641380fdab yes px=0.06 sz=5 written ['11:07:30', '11:07:30']
+    dup x2 print_ts=1792033667 0xedd8fe539e yes px=0.005 sz=3.5174 written ['11:13:30', '11:42:39']
+    dup x2 print_ts=1792034185 0xb3c258aa57 yes px=0.2 sz=1.2346 written ['11:19:30', '11:37:31']
+    dup x2 print_ts=1792033946 0x097a2d49c5 yes px=0.49 sz=5 written ['11:21:00', '11:21:00']
+    dup x2 print_ts=1792037387 0x1844c3d89b yes px=0.26 sz=5 written ['12:15:39', '12:15:39']
+    dup x2 print_ts=1792064481 0x0045fa507c no px=0.56 sz=5 written ['20:26:27', '20:26:27']
+    dup x2 print_ts=1792069937 0x24b3c40b9e yes px=0.06 sz=4.42 written ['21:16:17', '22:13:29']
+    dup x2 print_ts=1792069991 0x24b3c40b9e no px=0.92 sz=4.95 written ['21:16:17', '22:13:29']
+    dup x2 print_ts=1792077109 0x4c0346b4d3 yes px=0.24 sz=5 written ['23:21:04', '23:21:04']
+    dup x2 print_ts=1792082630 0xa1fd4764c3 no px=0.79 sz=9.0909 written ['00:44:47', '02:09:08']
+    dup x2 print_ts=1792084955 0xbe01dfb3dc yes px=0.66 sz=10 written ['01:25:35', '01:25:35']
+    dup x2 print_ts=1792094570 0x0045fa507c no px=0.62 sz=5 written ['04:12:15', '04:12:15']
+    dup x2 print_ts=1792099530 0xa00bdbf6f8 yes px=0.014 sz=4.9949 written ['05:36:21', '07:09:45']
+    dup x2 print_ts=1792099590 0xa00bdbf6f8 yes px=0.014 sz=5.005 written ['05:36:21', '07:09:45']
+    dup x2 print_ts=1792102341 0x5827f2c401 no px=0.61 sz=5 written ['06:16:51', '07:58:39']
+    dup x2 print_ts=1792105773 0x4d57b636b3 no px=0.82 sz=5.27 written ['07:11:15', '08:03:09']
+    dup x2 print_ts=1792106145 0x5967b4ea98 no px=0.38 sz=10 written ['07:18:46', '07:18:46']
+    dup x2 print_ts=1792108825 0xa9dc306831 yes px=0.14 sz=4.86 written ['08:12:09', '09:51:13']
+    dup x2 print_ts=1792109512 0x1e6539590a no px=0.72 sz=5 written ['08:21:13', '08:21:13']
+    dup x2 print_ts=1792110118 0x6c266900f1 no px=0.58 sz=5 written ['08:31:43', '08:31:43']
+    dup x2 print_ts=1792110631 0xe593349efb no px=0.6 sz=2.439 written ['08:36:13', '09:15:13']
+    dup x2 print_ts=1792112092 0xa9dc306831 yes px=0.16 sz=2.3809 written ['09:03:13', '09:51:13']
+    dup x2 print_ts=1792112440 0x8a6483208d yes px=0.42 sz=5 written ['09:10:43', '10:13:43']
+    dup x2 print_ts=1792115923 0x97e41e36bf no px=0.64 sz=7 written ['10:10:43', '10:10:43']
+    dup x2 print_ts=1792119973 0x343746546d yes px=0.04 sz=5.7 written ['11:12:14', '11:12:14']
+    dup x2 print_ts=1792120150 0x8a6483208d no px=0.57 sz=5 written ['11:12:14', '11:18:14']
+    dup x2 print_ts=1792123396 0x7610b129c5 yes px=0.2 sz=5.0 written ['12:06:17', '12:06:17']
+    dup x2 print_ts=1792130646 0xdc007561b7 yes px=0.12 sz=10 written ['14:08:19', '14:08:19']
+    dup x2 print_ts=1792136740 0xdbfa787d84 yes px=0.29 sz=10 written ['15:58:03', '15:58:03']
+    dup x2 print_ts=1792145983 0x6c266900f1 no px=0.05 sz=5 written ['18:23:34', '18:23:34']
+    dup x2 print_ts=1792183095 0xc43eab3b3c yes px=0.4 sz=2.39 written ['04:41:15', '05:39:45']
+    dup x2 print_ts=1792183098 0xc43eab3b3c no px=0.58 sz=7.14 written ['04:41:15', '05:39:45']
+    dup x2 print_ts=1792185666 0xd69ad19f43 yes px=0.19 sz=1.3563 written ['05:30:45', '05:45:45']
+    dup x2 print_ts=1792185692 0xd69ad19f43 yes px=0.19 sz=2 written ['05:30:45', '05:45:45']
+    dup x2 print_ts=1792188315 0xfda952f598 no px=0.49 sz=20 written ['06:08:15', '06:08:15']
+    dup x2 print_ts=1792188501 0x114ab30a01 no px=0.61 sz=2.5 written ['06:14:15', '06:14:15']
+    dup x2 print_ts=1792197984 0xc211180524 no px=0.47 sz=1.91 written ['08:51:46', '09:36:46']
+    dup x2 print_ts=1792200620 0x60fca9b08e no px=0.36 sz=2.9688 written ['09:33:46', '10:27:47']
+    dup x2 print_ts=1792209615 0x609f756476 no px=0.881 sz=5 written ['12:03:05', '12:07:35']
+    dup x2 print_ts=1792216849 0x5ee0fd823c no px=0.16 sz=10 written ['14:08:19', '14:08:19']
+    dup x2 print_ts=1792216849 0x5302884c4e yes px=0.066 sz=6.52 written ['14:08:19', '14:08:19']
+    dup x2 print_ts=1792217560 0x824f6b6ebe no px=0.907 sz=1.26 written ['14:15:49', '15:08:21']
+    dup x2 print_ts=1792221228 0x79349ad97d yes px=0.42 sz=1.6508 written ['15:20:22', '16:43:44']
+    dup x2 print_ts=1792224923 0x91e93132d2 no px=0.03 sz=3.0612 written ['16:18:52', '18:00:15']
+    dup x2 print_ts=1792225058 0x2718a8aa88 no px=0.41 sz=0.77 written ['16:24:52', '16:24:52']
+    dup x2 print_ts=1792237449 0x79349ad97d no px=0.508 sz=5 written ['19:56:34', '19:56:34']
+    dup x2 print_ts=1792239095 0x79349ad97d no px=0.281 sz=10 written ['20:19:05', '20:19:05']
+    dup x2 print_ts=1792283544 0x18745cf964 yes px=0.17 sz=5 written ['08:37:39', '09:04:39']
+    dup x2 print_ts=1792287444 0xf0d2a6b98e no px=0.931 sz=9.78 written ['09:39:26', '11:06:26']
+    dup x2 print_ts=1792287489 0x1e2224a9a8 no px=0.64 sz=2.7027 written ['09:49:56', '11:18:26']
+    dup x2 print_ts=1792287908 0xda10e00b92 yes px=0.08 sz=2.63 written ['09:49:56', '10:40:56']
+    dup x2 print_ts=1792287978 0x18745cf964 no px=0.73 sz=8.8667 written ['09:49:56', '11:16:56']
+    dup x2 print_ts=1792288872 0x654de29b8c yes px=0.14 sz=5.814 written ['10:04:56', '11:31:57']
+    dup x2 print_ts=1792288908 0x2deb4a1554 no px=0.51 sz=2 written ['10:06:26', '11:13:56']
+    dup x2 print_ts=1792289360 0xf0d2a6b98e no px=0.949 sz=8.96 written ['10:16:56', '11:06:26']
+    dup x2 print_ts=1792292208 0xb110a75efc yes px=0.42 sz=2.44 written ['11:07:56', '12:54:57']
+    dup x2 print_ts=1792294983 0x9782076778 yes px=0.13 sz=1.1364 written ['11:45:56', '12:54:57']
+    dup x2 print_ts=1792295120 0x1ef22d96f6 yes px=0.05 sz=5 written ['11:48:56', '11:48:56']
+    dup x2 print_ts=1792295306 0x2d107f88c7 no px=0.35 sz=2.8788 written ['11:50:26', '12:57:57']
+    dup x2 print_ts=1792295285 0xe5ad23aad0 no px=0.37 sz=2.9688 written ['11:56:26', '13:14:22']
+    dup x2 print_ts=1792295694 0x58a602ef74 yes px=0.41 sz=6 written ['11:57:56', '12:00:56']
+    dup x2 print_ts=1792295696 0x2deb4a1554 yes px=0.47 sz=10 written ['11:57:56', '11:57:56']
+    dup x2 print_ts=1792295783 0x58a602ef74 yes px=0.41 sz=6 written ['12:00:56', '12:00:56']
+    dup x2 print_ts=1792295888 0x58a602ef74 yes px=0.42 sz=5 written ['12:00:56', '12:00:56']
+    dup x2 print_ts=1792296198 0xa281b13fe8 yes px=0.27 sz=2.7027 written ['12:08:26', '13:08:27']
+    dup x2 print_ts=1792296596 0xea42889930 no px=0.44 sz=5 written ['12:12:56', '12:12:56']
+    dup x2 print_ts=1792296555 0x531e5ed2f0 no px=0.74 sz=4.6875 written ['12:17:26', '12:17:26']
+    dup x2 print_ts=1792296636 0xf1c522b054 yes px=0.024 sz=1.1939 written ['12:17:26', '13:44:22']
+    dup x2 print_ts=1792297226 0xa8bb54ef59 yes px=0.032 sz=8.89 written ['12:26:26', '12:26:26']
+    dup x2 print_ts=1792296927 0xe5ad23aad0 yes px=0.58 sz=1.89 written ['12:29:26', '13:14:22']
+    dup x2 print_ts=1792296927 0xe5ad23aad0 yes px=0.58 sz=5.11 written ['12:29:26', '13:14:22']
+    dup x2 print_ts=1792298126 0xcee05b322a yes px=0.16 sz=5 written ['12:38:26', '12:38:26']
+    dup x2 print_ts=1792298171 0x3f69acf3d0 no px=0.23 sz=1.85 written ['12:38:26', '14:21:52']
+    dup x2 print_ts=1792298139 0xef21a7ba21 yes px=0.021 sz=10 written ['12:48:56', '12:48:56']
+    dup x2 print_ts=1792298673 0x6f27864923 no px=0.031 sz=1.92 written ['12:50:26', '13:39:52']
+    dup x2 print_ts=1792298576 0xe3381e6020 no px=0.66 sz=10.0 written ['12:51:56', '12:51:56']
+    dup x2 print_ts=1792299665 0xa5a478c37a yes px=0.09 sz=10 written ['13:03:57', '13:03:57']
+    dup x2 print_ts=1792299690 0x8d2b65f779 no px=0.05 sz=3.021 written ['13:05:27', '15:01:50']
+    dup x2 print_ts=1792300017 0x0f6f867696 no px=0.874 sz=10.0 written ['13:12:52', '13:12:52']
+    dup x2 print_ts=1792300406 0x08207d4597 yes px=0.09 sz=4.65 written ['13:20:22', '14:36:52']
+    dup x2 print_ts=1792300097 0xbf1e5cc8e6 yes px=0.23 sz=3.44 written ['13:24:52', '13:24:52']
+    dup x2 print_ts=1792302488 0xbe676434f2 no px=0.04 sz=3.9587 written ['13:57:52', '15:33:20']
+    dup x2 print_ts=1792303187 0x07d8341c7d yes px=0.29 sz=5.13 written ['14:06:52', '14:06:52']
+    dup x2 print_ts=1792303353 0xcc972d4c72 no px=0.13 sz=2.75 written ['14:06:52', '15:52:50']
+    dup x2 print_ts=1792304492 0xa281b13fe8 yes px=0.3 sz=9.9028 written ['14:24:52', '15:42:20']
+    dup x2 print_ts=1792304690 0xe5ad23aad0 yes px=0.38 sz=10 written ['14:27:52', '16:07:50']
+    dup x2 print_ts=1792305066 0xdfc9274b96 no px=0.32 sz=1.4493 written ['14:35:22', '15:43:50']
+    dup x2 print_ts=1792306232 0xe5ad23aad0 yes px=0.93 sz=4.68 written ['14:52:49', '16:07:50']
+    dup x2 print_ts=1792306916 0xce21946708 no px=0.41 sz=5 written ['15:06:20', '16:52:14']
+    dup x2 print_ts=1792308530 0x0685c2e65d no px=0.76 sz=5 written ['15:34:50', '15:34:50']
+    dup x2 print_ts=1792308732 0x670ad54bca yes px=0.305 sz=5 written ['15:36:20', '15:36:20']
+    dup x2 print_ts=1792309565 0xc5b68de0e0 yes px=0.28 sz=5 written ['15:49:50', '15:49:50']
+    dup x2 print_ts=1792309700 0xeb7d452b60 yes px=0.12 sz=5 written ['15:55:50', '15:55:50']
+    dup x2 print_ts=1792309700 0xdb7b700693 no px=0.11 sz=5 written ['16:03:20', '16:03:20']
+    dup x2 print_ts=1792310403 0x5f6944005f yes px=0.66 sz=5 written ['16:06:20', '17:37:14']
+    dup x2 print_ts=1792310373 0x18745cf964 yes px=0.19 sz=7.07 written ['16:09:20', '16:56:44']
+    dup x2 print_ts=1792310543 0x4481151a63 yes px=0.244 sz=5 written ['16:13:50', '16:13:50']
+    dup x2 print_ts=1792311353 0xd9e3996a7e yes px=0.5 sz=5 written ['16:18:20', '16:58:14']
+    dup x2 print_ts=1792311414 0x0530377468 yes px=0.12 sz=1.68 written ['16:22:13', '17:23:44']
+    dup x2 print_ts=1792313748 0x8444715a6a no px=0.41 sz=5 written ['16:59:44', '18:13:14']
+    dup x2 print_ts=1792314912 0xa108db3f8d yes px=0.07 sz=3.69 written ['17:23:44', '17:34:14']
+    dup x2 print_ts=1792315655 0xa108db3f8d no px=0.486 sz=7.91 written ['17:34:14', '17:34:14']
+    dup x2 print_ts=1792317090 0xae3f319a00 no px=0.901 sz=1.21 written ['17:55:14', '18:41:44']
+    dup x2 print_ts=1792319601 0x5d7883ced7 no px=0.055 sz=5.2631 written ['18:43:38', '18:51:08']
+    dup x2 print_ts=1792321605 0x7c2a26e69d no px=0.22 sz=5 written ['19:09:08', '19:09:08']
+    dup x2 print_ts=1792400594 0x3b25611f1d yes px=0.02 sz=5 written ['17:12:14', '17:12:14']
+    dup x2 print_ts=1792465643 0x9cfa9287d0 yes px=0.44 sz=5.43 written ['11:21:49', '12:47:59']
+    dup x2 print_ts=1792468011 0x9cfa9287d0 no px=0.29 sz=1.9861 written ['11:49:04', '12:47:59']
+    dup x2 print_ts=1792468022 0x9cfa9287d0 no px=0.29 sz=5.1389 written ['11:49:04', '12:47:59']
+    dup x2 print_ts=1792470149 0x64ec3fb41f no px=0.39 sz=7 written ['12:25:29', '12:25:29']
+    dup x2 print_ts=1792473659 0xa21d49c34a no px=0.56 sz=10.0 written ['13:23:59', '13:23:59']
+    dup x2 print_ts=1792480414 0x97e322f5ae no px=0.06 sz=10 written ['15:15:04', '15:15:04']
+    dup x2 print_ts=1792568963 0x8f1bda15ef no px=0.02 sz=10 written ['15:50:53', '15:50:53']
+    dup x2 print_ts=1792646415 0x63698acd2b no px=0.23 sz=10 written ['13:24:45', '13:24:45']
+    dup x2 print_ts=1792655277 0x602239374b no px=0.02 sz=10 written ['15:53:16', '16:39:46']
+    dup x2 print_ts=1792665786 0x2fee7062ab yes px=0.16 sz=10 written ['18:49:06', '18:49:06']
+    dup x2 print_ts=1792669059 0xd8615c3cd3 no px=0.18 sz=10 written ['19:42:09', '19:42:09']
+    dup x2 print_ts=1792669149 0x0885f75b00 no px=0.86 sz=6 written ['19:43:39', '19:43:39']
+    dup x2 print_ts=1792688040 0xf0ce89b937 no px=0.87 sz=20 written ['01:01:30', '01:01:30']
+    dup x2 print_ts=1792713278 0x410dafe90f yes px=0.3 sz=2.32 written ['07:58:46', '08:30:27']
+    dup x2 print_ts=1792755276 0x64f9dce25f no px=0.1 sz=8.0 written ['19:52:57', '19:52:57']
+    dup x2 print_ts=1792756107 0xfb9943af41 no px=0.07 sz=10.0 written ['19:54:27', '19:54:27']
+    dup x2 print_ts=1792774835 0xd953424dab no px=0.65 sz=10.0 written ['01:06:36', '01:06:36']
+    dup x2 print_ts=1792791201 0x102ad57124 yes px=0.65 sz=5 written ['05:36:40', '05:56:11']
+=== data/shadow_vg: events since 10-14 11:01:55 (state cycle 14944, ev_size 14443366)
+    real mismatches: 0   stale-replay conds: 0   rounding-only: 1239   dup fill groups: 175   bad event lines: 0
+    dup x3 print_ts=1791980249 0x4550f4b040 yes px=0.39 sz=1.6129 written ['20:24:53', '20:24:53', '20:24:53']
+    dup x3 print_ts=1792010158 0x9ea1ebb43d yes px=0.061 sz=1 written ['04:37:50', '06:19:38', '06:25:38']
+    dup x3 print_ts=1792115922 0xd3c5eca789 no px=0.75 sz=4.01 written ['10:05:31', '10:05:31', '11:43:46']
+    dup x3 print_ts=1792188501 0x114ab30a01 no px=0.61 sz=2.5 written ['06:14:21', '06:14:21', '07:29:22']
+    dup x3 print_ts=1792287428 0x6e2153c9e6 no px=0.55 sz=2.1739 written ['09:49:41', '10:12:11', '10:36:11']
+    dup x3 print_ts=1792296797 0x07d8341c7d yes px=0.35 sz=1.2 written ['12:27:38', '14:06:38', '14:06:38']
+    dup x3 print_ts=1792302510 0x08207d4597 yes px=0.25 sz=1.28 written ['13:56:08', '14:36:38', '15:45:04']
+    dup x3 print_ts=1792302630 0x07d8341c7d yes px=0.45 sz=2 written ['13:56:08', '14:06:38', '14:06:38']
+    dup x3 print_ts=1792307313 0xdae8cd783a yes px=0.302 sz=1.59 written ['15:25:34', '15:49:34', '15:54:04']
+    dup x3 print_ts=1792309490 0x670ad54bca yes px=0.223 sz=1.29 written ['15:52:34', '17:29:48', '17:37:18']
+    dup x2 print_ts=1791948605 0x41d3822940 yes px=0.04 sz=5 written ['11:41:20', '11:41:20']
+    dup x2 print_ts=1791951008 0xe91fb2a045 yes px=0.29 sz=5 written ['12:19:15', '12:58:15']
+    dup x2 print_ts=1791953275 0xe91fb2a045 yes px=0.29 sz=4 written ['12:49:15', '12:58:15']
+    dup x2 print_ts=1791954604 0xcda9153628 no px=0.76 sz=5 written ['13:20:45', '13:20:45']
+    dup x2 print_ts=1791973519 0x00a4df7f0c yes px=0.066 sz=5 written ['18:35:17', '18:35:17']
+    dup x2 print_ts=1791978799 0xece8b27b78 no px=0.7 sz=5 written ['19:54:49', '19:54:49']
+    dup x2 print_ts=1792012566 0x8db58781d0 yes px=0.17 sz=1.4167 written ['05:18:33', '07:06:08']
+    dup x2 print_ts=1792015039 0x1844c3d89b no px=0.84 sz=5.8824 written ['05:59:59', '07:33:09']
+    dup x2 print_ts=1792015414 0x025e972250 yes px=0.016 sz=1.0163 written ['06:04:59', '07:00:08']
+    dup x2 print_ts=1792015549 0x5f6177a243 no px=0.26 sz=1.3514 written ['06:07:38', '07:55:22']
+    dup x2 print_ts=1792015681 0x1844c3d89b yes px=0.13 sz=1.33 written ['06:10:38', '07:33:09']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.13 sz=1.3371 written ['06:12:08', '07:33:09']
+    dup x2 print_ts=1792015570 0x1844c3d89b yes px=0.13 sz=6.81 written ['06:12:08', '07:33:09']
+    dup x2 print_ts=1792018707 0xba50d1706b no px=0.66 sz=1.33 written ['07:00:08', '08:45:34']
+    dup x2 print_ts=1792018897 0x029bf5b997 yes px=0.08 sz=5.3763 written ['07:06:08', '08:13:22']
+    dup x2 print_ts=1792019103 0x8f20542d8d yes px=0.37 sz=1.5625 written ['07:07:38', '08:02:52']
+    dup x2 print_ts=1792019212 0xfd27b17fe1 no px=0.76 sz=9 written ['07:13:39', '08:45:34']
+    dup x2 print_ts=1792021029 0xfd27b17fe1 no px=0.76 sz=5 written ['07:46:22', '08:45:34']
+    dup x2 print_ts=1792021407 0xe5542a361d yes px=0.18 sz=7 written ['07:46:22', '08:42:34']
+    dup x2 print_ts=1792022473 0xe91fb2a045 yes px=0.06 sz=2.63 written ['08:02:52', '08:25:22']
+    dup x2 print_ts=1792022443 0xfd27b17fe1 yes px=0.23 sz=5 written ['08:07:22', '08:45:34']
+    dup x2 print_ts=1792022909 0xba50d1706b yes px=0.32 sz=1.8261 written ['08:10:22', '08:45:34']
+    dup x2 print_ts=1792023959 0xab6a306402 no px=0.62 sz=2.5641 written ['08:30:34', '09:11:04']
+    dup x2 print_ts=1792024421 0xc690c699f1 yes px=0.22 sz=1.8101 written ['08:35:04', '09:45:39']
+    dup x2 print_ts=1792024409 0x50b8dc28d8 yes px=0.104 sz=2.2272 written ['08:36:34', '10:05:59']
+    dup x2 print_ts=1792025665 0x8e3a140087 yes px=0.25 sz=10 written ['09:00:34', '09:00:34']
+    dup x2 print_ts=1792026428 0x4cf37ceb48 yes px=0.2 sz=5 written ['09:12:34', '10:34:29']
+    dup x2 print_ts=1792027060 0x4cf37ceb48 yes px=0.27 sz=5 written ['09:21:39', '10:34:29']
+    dup x2 print_ts=1792027190 0xfdeb7afbe4 no px=0.71 sz=5 written ['09:21:39', '09:59:09']
+    dup x2 print_ts=1792027495 0xfdb0c5eb70 yes px=0.27 sz=1.3514 written ['09:30:39', '11:25:49']
+    dup x2 print_ts=1792027319 0x50b8dc28d8 yes px=0.08 sz=2.04 written ['09:32:09', '10:05:59']
+    dup x2 print_ts=1792027528 0xc690c699f1 yes px=0.26 sz=1.3514 written ['09:32:09', '09:44:09']
+    dup x2 print_ts=1792028279 0xcda9153628 yes px=0.2 sz=8 written ['09:39:39', '09:39:39']
+    dup x2 print_ts=1792028266 0xe6ea07399f no px=0.64 sz=4 written ['09:45:39', '09:47:09']
+    dup x2 print_ts=1792028338 0xe6ea07399f no px=0.64 sz=5 written ['09:45:39', '09:47:09']
+    dup x2 print_ts=1792029970 0x4cf37ceb48 yes px=0.24 sz=6.4935 written ['10:10:29', '10:34:29']
+    dup x2 print_ts=1792030973 0xe6ea07399f no px=0.65 sz=5 written ['10:25:29', '11:24:19']
+    dup x2 print_ts=1792032299 0xea9d255782 yes px=0.16 sz=5 written ['10:47:59', '10:47:59']
+    dup x2 print_ts=1792032307 0xab6a306402 yes px=0.36 sz=5 written ['10:49:29', '10:49:29']
+    dup x2 print_ts=1792033946 0x097a2d49c5 yes px=0.49 sz=5 written ['11:21:19', '11:21:19']
+    dup x2 print_ts=1792034929 0xab6a306402 yes px=0.04 sz=5 written ['11:33:19', '11:33:19']
+    dup x2 print_ts=1792064481 0x0045fa507c no px=0.56 sz=5 written ['20:26:16', '20:26:16']
+    dup x2 print_ts=1792067774 0x81dd6768f1 no px=0.61 sz=7.5 written ['20:38:58', '20:46:28']
+    dup x2 print_ts=1792069937 0x24b3c40b9e yes px=0.06 sz=4.42 written ['21:16:18', '22:13:28']
+    dup x2 print_ts=1792081264 0xa1fd4764c3 yes px=0.2 sz=6.25 written ['00:29:53', '02:07:55']
+    dup x2 print_ts=1792085732 0xa1fd4764c3 no px=0.69 sz=7.55 written ['01:43:36', '02:07:55']
+    dup x2 print_ts=1792094426 0x81dd6768f1 no px=0.47 sz=20 written ['04:07:56', '04:07:56']
+    dup x2 print_ts=1792094570 0x0045fa507c no px=0.62 sz=5 written ['04:12:26', '04:12:26']
+    dup x2 print_ts=1792099530 0xa00bdbf6f8 yes px=0.014 sz=4.9949 written ['05:36:20', '07:09:45']
+    dup x2 print_ts=1792099590 0xa00bdbf6f8 yes px=0.014 sz=5.005 written ['05:36:20', '07:09:45']
+    dup x2 print_ts=1792100643 0xfafe069cde no px=0.71 sz=2.31 written ['05:45:20', '07:24:46']
+    dup x2 print_ts=1792105773 0x4d57b636b3 no px=0.82 sz=5.27 written ['07:11:15', '08:03:04']
+    dup x2 print_ts=1792106145 0x5967b4ea98 no px=0.38 sz=10 written ['07:18:46', '07:18:46']
+    dup x2 print_ts=1792107040 0xe593349efb yes px=0.3 sz=5 written ['07:39:03', '09:14:31']
+    dup x2 print_ts=1792108930 0x0c6c3e4336 yes px=0.1 sz=5 written ['08:07:34', '08:07:34']
+    dup x2 print_ts=1792108825 0xa9dc306831 yes px=0.14 sz=4.86 written ['08:12:04', '09:52:01']
+    dup x2 print_ts=1792109284 0x5827f2c401 yes px=0.33 sz=2.9412 written ['08:18:04', '08:18:04']
+    dup x2 print_ts=1792109512 0x1e6539590a no px=0.72 sz=5 written ['08:21:26', '08:21:26']
+    dup x2 print_ts=1792110118 0x6c266900f1 no px=0.58 sz=5 written ['08:30:26', '08:30:26']
+    dup x2 print_ts=1792110631 0xe593349efb no px=0.6 sz=2.439 written ['08:36:26', '09:14:31']
+    dup x2 print_ts=1792110786 0x8f20542d8d yes px=0.47 sz=2.037 written ['08:43:57', '09:46:01']
+    dup x2 print_ts=1792112092 0xa9dc306831 yes px=0.16 sz=2.3809 written ['09:03:27', '09:52:01']
+    dup x2 print_ts=1792120606 0x101527298b no px=0.64 sz=5.03 written ['11:19:40', '12:27:37']
+    dup x2 print_ts=1792120606 0x101527298b no px=0.64 sz=2.27 written ['11:19:40', '12:27:37']
+    dup x2 print_ts=1792121656 0x101527298b yes px=0.24 sz=2 written ['11:37:46', '12:27:37']
+    dup x2 print_ts=1792121686 0xa3107d781a yes px=0.54 sz=5 written ['11:37:46', '11:37:46']
+    dup x2 print_ts=1792122070 0x101527298b no px=0.58 sz=10 written ['11:45:16', '11:45:16']
+    dup x2 print_ts=1792124154 0x101527298b yes px=0.08 sz=1.087 written ['12:21:37', '12:27:37']
+    dup x2 print_ts=1792128997 0xc6369c33a6 yes px=0.69 sz=20 written ['13:47:07', '13:47:07']
+    dup x2 print_ts=1792130646 0xdc007561b7 yes px=0.12 sz=10 written ['14:08:07', '14:08:07']
+    dup x2 print_ts=1792131607 0x1e6539590a yes px=0.28 sz=20 written ['14:36:38', '14:36:38']
+    dup x2 print_ts=1792136740 0xdbfa787d84 yes px=0.29 sz=10 written ['15:58:11', '15:58:11']
+    dup x2 print_ts=1792145983 0x6c266900f1 no px=0.05 sz=5 written ['18:23:37', '18:23:37']
+    dup x2 print_ts=1792148352 0xafe0b034e9 yes px=0.3 sz=5 written ['19:09:17', '19:09:17']
+    dup x2 print_ts=1792185666 0xd69ad19f43 yes px=0.19 sz=1.3563 written ['05:30:51', '05:45:51']
+    dup x2 print_ts=1792185692 0xd69ad19f43 yes px=0.19 sz=2 written ['05:30:51', '05:45:51']
+    dup x2 print_ts=1792199172 0x21c97d8ade no px=0.58 sz=3 written ['09:11:22', '10:21:53']
+    dup x2 print_ts=1792200620 0x60fca9b08e no px=0.36 sz=2.9688 written ['09:33:52', '10:27:55']
+    dup x2 print_ts=1792200746 0xbd785f56f0 no px=0.45 sz=5 written ['09:38:22', '09:38:22']
+    dup x2 print_ts=1792201343 0x12570f31a3 no px=0.64 sz=5 written ['09:47:22', '11:25:56']
+    dup x2 print_ts=1792209536 0x71ac8a80b2 no px=0.04 sz=10 written ['12:06:26', '12:06:26']
+    dup x2 print_ts=1792210076 0x155b4a7db4 yes px=0.16 sz=10 written ['12:12:26', '12:12:26']
+    dup x2 print_ts=1792210256 0xfc2e7c4ab4 yes px=0.29 sz=5 written ['12:18:26', '12:18:26']
+    dup x2 print_ts=1792210526 0x60fca9b08e yes px=0.38 sz=10 written ['12:18:26', '12:18:26']
+    dup x2 print_ts=1792211786 0x5d30bb7a76 no px=0.1 sz=5 written ['12:42:26', '12:42:26']
+    dup x2 print_ts=1792213441 0xfc4604a63e no px=0.36 sz=5 written ['13:14:31', '13:14:31']
+    dup x2 print_ts=1792213351 0x1094016405 no px=0.05 sz=6 written ['14:10:06', '14:10:06']
+    dup x2 print_ts=1792217560 0x824f6b6ebe no px=0.907 sz=1.26 written ['14:16:06', '15:08:40']
+    dup x2 print_ts=1792217060 0xfc2e7c4ab4 yes px=0.16 sz=10 written ['14:17:36', '14:17:36']
+    dup x2 print_ts=1792219845 0x824f6b6ebe yes px=0.054 sz=3.38 written ['14:53:40', '15:08:40']
+    dup x2 print_ts=1792222380 0x79349ad97d no px=0.68 sz=9.1515 written ['15:41:40', '16:43:57']
+    dup x2 print_ts=1792224279 0x91e93132d2 no px=0.03 sz=5 written ['16:13:10', '18:00:28']
+    dup x2 print_ts=1792224923 0x91e93132d2 no px=0.03 sz=3.0612 written ['16:19:10', '18:00:28']
+    dup x2 print_ts=1792225058 0x2718a8aa88 no px=0.42 sz=0.77 written ['16:25:10', '16:25:10']
+    dup x2 print_ts=1792225421 0x91e93132d2 no px=0.02 sz=5 written ['16:34:10', '18:00:28']
+    dup x2 print_ts=1792227537 0x4449441c34 no px=0.65 sz=10.0 written ['17:07:57', '17:07:57']
+    dup x2 print_ts=1792227680 0xf647205a33 yes px=0.056 sz=6 written ['17:09:27', '18:33:30']
+    dup x2 print_ts=1792228887 0x1168be2313 yes px=0.02 sz=10 written ['17:24:27', '17:24:27']
+    dup x2 print_ts=1792242752 0x623ba2f404 no px=0.55 sz=5 written ['21:20:02', '21:20:02']
+    dup x2 print_ts=1792286570 0xda10e00b92 no px=0.8 sz=1.02 written ['09:36:11', '10:40:41']
+    dup x2 print_ts=1792287444 0xf0d2a6b98e no px=0.931 sz=9.78 written ['09:39:11', '11:07:41']
+    dup x2 print_ts=1792287489 0x1e2224a9a8 no px=0.64 sz=2.7027 written ['09:49:41', '11:18:11']
+    dup x2 print_ts=1792287830 0x1e2224a9a8 no px=0.64 sz=2.29 written ['09:49:41', '11:18:11']
+    dup x2 print_ts=1792287978 0x18745cf964 no px=0.73 sz=8.8667 written ['09:49:41', '11:16:41']
+    dup x2 print_ts=1792288721 0x6171088200 no px=0.53 sz=5 written ['10:09:11', '10:09:11']
+    dup x2 print_ts=1792289001 0xda10e00b92 yes px=0.05 sz=5 written ['10:12:11', '10:40:41']
+    dup x2 print_ts=1792289360 0xf0d2a6b98e no px=0.949 sz=8.96 written ['10:16:41', '11:07:41']
+    dup x2 print_ts=1792292591 0x43ed6c578f no px=0.68 sz=10 written ['11:12:11', '11:12:11']
+    dup x2 print_ts=1792293849 0x54d8e553db no px=0.49 sz=5 written ['11:30:11', '12:47:08']
+    dup x2 print_ts=1792294082 0x9e399eef2e yes px=0.028 sz=5 written ['11:39:11', '11:39:11']
+    dup x2 print_ts=1792294551 0x1e2224a9a8 no px=0.62 sz=5 written ['11:42:11', '13:02:08']
+    dup x2 print_ts=1792294983 0x9782076778 yes px=0.13 sz=1.1364 written ['11:46:41', '12:54:38']
+    dup x2 print_ts=1792295120 0x1ef22d96f6 yes px=0.05 sz=5 written ['11:48:11', '11:48:11']
+    dup x2 print_ts=1792295285 0xe5ad23aad0 no px=0.36 sz=2.9688 written ['11:55:41', '13:15:38']
+    dup x2 print_ts=1792295694 0x58a602ef74 yes px=0.41 sz=6 written ['11:58:41', '12:00:11']
+    dup x2 print_ts=1792295783 0x58a602ef74 yes px=0.42 sz=6 written ['12:00:11', '12:00:11']
+    dup x2 print_ts=1792296198 0xa281b13fe8 yes px=0.27 sz=2.7027 written ['12:09:12', '13:08:08']
+    dup x2 print_ts=1792296341 0x4ec7a57305 yes px=0.033 sz=8.99 written ['12:10:42', '12:10:42']
+    dup x2 print_ts=1792296555 0x531e5ed2f0 no px=0.74 sz=4.6875 written ['12:16:42', '12:16:42']
+    dup x2 print_ts=1792296636 0xf1c522b054 yes px=0.024 sz=1.1939 written ['12:18:12', '13:44:08']
+    dup x2 print_ts=1792296927 0xe5ad23aad0 yes px=0.58 sz=1.89 written ['12:29:08', '13:15:38']
+    dup x2 print_ts=1792297362 0x1e2224a9a8 no px=0.48 sz=0.01 written ['12:29:08', '13:02:08']
+    dup x2 print_ts=1792298673 0x6f27864923 no px=0.031 sz=1.92 written ['12:50:08', '13:39:38']
+    dup x2 print_ts=1792298828 0xb7151b3901 no px=0.624 sz=10 written ['13:00:38', '13:00:38']
+    dup x2 print_ts=1792299690 0x8d2b65f779 no px=0.05 sz=3.021 written ['13:05:08', '15:01:34']
+    dup x2 print_ts=1792302158 0x72e10711b9 no px=0.03 sz=5 written ['13:47:08', '13:47:08']
+    dup x2 print_ts=1792302630 0x07d8341c7d yes px=0.45 sz=1.94 written ['13:56:08', '14:06:38']
+    dup x2 print_ts=1792302158 0x670ad54bca no px=0.711 sz=7.98 written ['13:59:08', '13:59:08']
+    dup x2 print_ts=1792302248 0x612251a2f3 no px=0.55 sz=10 written ['14:02:08', '14:02:08']
+    dup x2 print_ts=1792303187 0x07d8341c7d yes px=0.29 sz=5.13 written ['14:06:38', '14:06:38']
+    dup x2 print_ts=1792303353 0xcc972d4c72 no px=0.13 sz=2.75 written ['14:06:38', '15:52:34']
+    dup x2 print_ts=1792304492 0xa281b13fe8 yes px=0.3 sz=9.9028 written ['14:24:38', '15:42:04']
+    dup x2 print_ts=1792304690 0xe5ad23aad0 yes px=0.38 sz=10 written ['14:27:38', '16:07:34']
+    dup x2 print_ts=1792304630 0xdae8cd783a yes px=0.307 sz=7.2046 written ['14:35:08', '15:49:34']
+    dup x2 print_ts=1792306470 0xdae8cd783a yes px=0.301 sz=7.1429 written ['15:01:34', '15:49:34']
+    dup x2 print_ts=1792308732 0x670ad54bca yes px=0.305 sz=5 written ['15:37:34', '15:37:34']
+    dup x2 print_ts=1792309700 0xeb7d452b60 yes px=0.12 sz=5 written ['15:55:34', '15:55:34']
+    dup x2 print_ts=1792309700 0xdb7b700693 no px=0.11 sz=5 written ['16:03:04', '16:03:04']
+    dup x2 print_ts=1792310373 0x18745cf964 yes px=0.19 sz=7.07 written ['16:09:04', '16:56:48']
+    dup x2 print_ts=1792310543 0x4481151a63 yes px=0.244 sz=5 written ['16:13:34', '16:13:34']
+    dup x2 print_ts=1792313877 0xf401a5a993 no px=0.4 sz=1.92 written ['17:02:48', '17:35:48']
+    dup x2 print_ts=1792314912 0xa108db3f8d yes px=0.07 sz=3.69 written ['17:23:48', '17:34:18']
+    dup x2 print_ts=1792315112 0x5f6944005f no px=0.3 sz=1.4286 written ['17:23:48', '17:37:18']
+    dup x2 print_ts=1792315655 0xa108db3f8d no px=0.486 sz=7.91 written ['17:34:18', '17:34:18']
+    dup x2 print_ts=1792315938 0x9c91cc88ae no px=0.81 sz=5 written ['17:46:18', '18:11:48']
+    dup x2 print_ts=1792319808 0x3f69acf3d0 no px=0.15 sz=4 written ['18:40:18', '19:52:39']
+    dup x2 print_ts=1792319601 0x5d7883ced7 no px=0.055 sz=5.2631 written ['18:43:38', '18:51:08']
+    dup x2 print_ts=1792321605 0x7c2a26e69d no px=0.22 sz=5 written ['19:09:08', '19:09:08']
+    dup x2 print_ts=1792321928 0x82c1134890 yes px=0.58 sz=8 written ['19:30:08', '19:30:08']
+    dup x2 print_ts=1792392153 0x8ae65db074 no px=0.58 sz=20 written ['14:45:33', '14:45:33']
+    dup x2 print_ts=1792395303 0x5eabe934e7 yes px=0.021 sz=10 written ['15:41:04', '15:41:04']
+    dup x2 print_ts=1792467840 0x3651720636 yes px=0.16 sz=5 written ['11:59:00', '11:59:00']
+    dup x2 print_ts=1792483945 0x98af9cc8fc yes px=0.09 sz=7 written ['16:17:20', '16:17:20']
+    dup x2 print_ts=1792484240 0x5859e8cb7b no px=0.803 sz=12.0 written ['16:21:50', '16:21:50']
+    dup x2 print_ts=1792490270 0x52537dde9b no px=0.32 sz=7 written ['18:09:50', '18:09:50']
+    dup x2 print_ts=1792509491 0x02f0b2aa43 yes px=0.1 sz=2.76 written ['23:27:45', '01:16:28']
+    dup x2 print_ts=1792524033 0x0862e217e0 yes px=0.339 sz=20 written ['03:35:33', '03:35:33']
+    dup x2 print_ts=1792538208 0x36cea7fd3b no px=0.41 sz=10.0 written ['07:19:48', '07:19:48']
+    dup x2 print_ts=1792555785 0x3fe1609e3f no px=0.03 sz=1.0309 written ['12:12:21', '13:23:57']
+    dup x2 print_ts=1792686948 0x2d2c27e604 no px=0.81 sz=12 written ['00:38:48', '00:38:48']
+    dup x2 print_ts=1792728105 0x2f3c14283d no px=0.05 sz=10 written ['12:03:15', '12:03:15']
+    dup x2 print_ts=1792750115 0xe0cdfe94f9 yes px=0.023 sz=5 written ['18:15:07', '19:03:09']
+    dup x2 print_ts=1792756970 0xfbf8236297 no px=0.72 sz=6.8966 written ['20:09:25', '20:33:54']
+    dup x2 print_ts=1792760906 0xfa44030e13 yes px=0.37 sz=8.0 written ['21:14:26', '21:14:26']
+    dup x2 print_ts=1793026817.0 0xeff014bb40 yes px=0.09 sz=2.17 written ['23:03:19', '23:24:21']
+ledger audit: OK
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/reconcile_settle.py --state data/shadow/state.json
+state: data/shadow/state.json   cycle 14933   cash -4847.99 realized -3450.70   eq_wx -2528.55
+open positions: 188
+  0x11b37f62f9  winner=NO   yes  240.00@0.179 no    0.00@0.000  cost   42.95 -> pay    0.00  pnl  -42.95
+  0xc4b91ebcf3  winner=YES  yes    0.00@0.000 no   83.38@0.502  cost   41.86 -> pay    0.00  pnl  -41.86
+  0x0efcc2e445  winner=NO   yes    0.00@0.000 no   35.00@0.943  cost   33.00 -> pay   35.00  pnl   +2.00
+  0x7880375ab1  winner=YES  yes    0.00@0.000 no   61.15@0.535  cost   32.74 -> pay    0.00  pnl  -32.74
+  0x014e7e2056  winner=YES  yes    0.00@0.000 no  105.64@0.241  cost   25.41 -> pay    0.00  pnl  -25.41
+  0xc323be88b5  winner=NO   yes    0.00@0.000 no   35.72@0.682  cost   24.36 -> pay   35.72  pnl  +11.36
+  0xae56675dcc  winner=NO   yes    0.00@0.000 no   28.00@0.870  cost   24.36 -> pay   28.00  pnl   +3.64
+  0xaddb4ba123  winner=NO   yes  115.99@0.178 no    0.00@0.000  cost   20.68 -> pay    0.00  pnl  -20.68
+  0x6b7f26100a  winner=YES  yes    0.00@0.000 no   69.56@0.249  cost   17.30 -> pay    0.00  pnl  -17.30
+  0x530a55688d  winner=YES  yes    0.00@0.000 no   81.02@0.208  cost   16.88 -> pay    0.00  pnl  -16.88
+  0x0dfd68c828  winner=NO   yes    0.00@0.000 no   20.00@0.840  cost   16.80 -> pay   20.00  pnl   +3.20
+  0x2bd4d87d31  winner=NO   yes    0.00@0.000 no   36.89@0.432  cost   15.92 -> pay   36.89  pnl  +20.97
+  0x80fcc0448b  winner=NO   yes   91.17@0.172 no    0.00@0.000  cost   15.67 -> pay    0.00  pnl  -15.67
+  0xcb66e60291  winner=YES  yes    0.00@0.000 no   31.00@0.494  cost   15.32 -> pay    0.00  pnl  -15.32
+  0x40950b460b  winner=NO   yes   59.10@0.246 no    0.00@0.000  cost   14.54 -> pay    0.00  pnl  -14.54
+  0x8afc9a9d90  winner=YES  yes    0.00@0.000 no   59.71@0.239  cost   14.24 -> pay    0.00  pnl  -14.24
+  0x092f354080  winner=YES  yes    0.00@0.000 no   54.62@0.257  cost   14.06 -> pay    0.00  pnl  -14.06
+  0x95ac2d6b75  winner=NO   yes    0.00@0.000 no   13.98@0.954  cost   13.34 -> pay   13.98  pnl   +0.64
+  0x91cf60cdd3  winner=NO   yes   98.50@0.135 no    0.00@0.000  cost   13.29 -> pay    0.00  pnl  -13.29
+  0x52922e53a2  winner=NO   yes    0.00@0.000 no   23.00@0.565  cost   13.00 -> pay   23.00  pnl  +10.00
+  0x4d7b19d03d  winner=YES  yes    0.00@0.000 no   49.84@0.252  cost   12.55 -> pay    0.00  pnl  -12.55
+  0xdb8674c6a1  winner=YES  yes    0.00@0.000 no   91.53@0.132  cost   12.10 -> pay    0.00  pnl  -12.10
+  0x0a3ff1b1e5  winner=NO   yes   46.79@0.240 no    0.00@0.000  cost   11.22 -> pay    0.00  pnl  -11.22
+  0x9c249eeea5  winner=NO   yes    0.00@0.000 no   15.00@0.710  cost   10.65 -> pay   15.00  pnl   +4.35
+  0xcaf6b75deb  winner=YES  yes    0.00@0.000 no   13.91@0.749  cost   10.42 -> pay    0.00  pnl  -10.42
+  0x2f3bf3cbba  winner=YES  yes    0.00@0.000 no   92.01@0.111  cost   10.25 -> pay    0.00  pnl  -10.25
+  0xad614882de  winner=YES  yes    0.00@-0.000 no   61.83@0.136  cost    8.40 -> pay    0.00  pnl   -8.40
+  0x866c60412a  winner=YES  yes    0.00@0.000 no    9.00@0.927  cost    8.34 -> pay    0.00  pnl   -8.34
+  0x477bd93b23  winner=NO   yes   73.29@0.104 no    0.00@0.000  cost    7.62 -> pay    0.00  pnl   -7.62
+  0xc89ab8416f  winner=NO   yes    0.00@0.000 no   15.00@0.483  cost    7.25 -> pay   15.00  pnl   +7.75
+  0xbf28aea980  winner=NO   yes   40.00@0.178 no    0.00@0.000  cost    7.10 -> pay    0.00  pnl   -7.10
+  0xfb2e62900f  winner=NO   yes    0.00@0.000 no   10.00@0.665  cost    6.65 -> pay   10.00  pnl   +3.35
+  0x012b88372b  winner=NO   yes   46.46@0.139 no    0.00@0.000  cost    6.45 -> pay    0.00  pnl   -6.45
+  0x474d0f870f  winner=YES  yes    0.00@0.000 no   13.33@0.469  cost    6.25 -> pay    0.00  pnl   -6.25
+  0xdb16128e36  winner=NO   yes   80.35@0.067 no    0.00@0.000  cost    5.41 -> pay    0.00  pnl   -5.41
+  0xc2a4d8f577  winner=NO   yes   37.35@0.138 no    0.00@0.000  cost    5.14 -> pay    0.00  pnl   -5.14
+  0xb804a74825  winner=NO   yes    0.00@0.000 no    5.00@0.942  cost    4.71 -> pay    5.00  pnl   +0.29
+  0xcad3e92bde  winner=NO   yes   62.19@0.067 no    0.00@0.000  cost    4.15 -> pay    0.00  pnl   -4.15
+  0x83f2f0e50e  winner=NO   yes   30.38@0.123 no    0.00@0.000  cost    3.73 -> pay    0.00  pnl   -3.73
+  0x563c4672fa  winner=YES  yes    0.00@0.000 no   26.84@0.136  cost    3.65 -> pay    0.00  pnl   -3.65
+  0x414a270000  winner=YES  yes    0.00@0.000 no   90.36@0.039  cost    3.57 -> pay    0.00  pnl   -3.57
+  0x79711027a5  winner=NO   yes   89.99@0.039 no    0.00@0.000  cost    3.51 -> pay    0.00  pnl   -3.51
+  0x5441117a8a  winner=NO   yes   58.43@0.056 no    0.00@0.000  cost    3.25 -> pay    0.00  pnl   -3.25
+  0x9c7c558930  winner=NO   yes    0.00@0.000 no    4.00@0.760  cost    3.04 -> pay    4.00  pnl   +0.96
+  0x5760304ffe  winner=NO   yes   65.69@0.040 no    0.00@0.000  cost    2.60 -> pay    0.00  pnl   -2.60
+  0x8106875e13  winner=NO   yes   10.00@0.250 no    0.00@0.000  cost    2.50 -> pay    0.00  pnl   -2.50
+  0xcc13699d52  winner=NO   yes   20.00@0.116 no    0.00@0.000  cost    2.32 -> pay    0.00  pnl   -2.32
+  0xcabe31840c  winner=NO   yes   31.03@0.072 no    0.00@0.000  cost    2.23 -> pay    0.00  pnl   -2.23
+  0xa7bdb3cc17  winner=NO   yes   35.67@0.062 no    0.00@0.000  cost    2.21 -> pay    0.00  pnl   -2.21
+  0x676d1c69c3  winner=NO   yes   27.47@0.079 no    0.00@0.000  cost    2.17 -> pay    0.00  pnl   -2.17
+  0x80c4dd55ce  winner=YES  yes    0.00@0.000 no   24.08@0.089  cost    2.15 -> pay    0.00  pnl   -2.15
+  0x62b52c7819  winner=NO   yes    9.45@0.219 no    0.00@0.000  cost    2.07 -> pay    0.00  pnl   -2.07
+  0xa65a3322b8  winner=NO   yes   25.00@0.082 no    0.00@0.000  cost    2.06 -> pay    0.00  pnl   -2.06
+  0x26ca58a23e  winner=NO   yes   14.55@0.140 no    0.00@0.000  cost    2.04 -> pay    0.00  pnl   -2.04
+  0x8a18c8ee9b  winner=NO   yes   10.05@0.199 no    0.00@0.000  cost    2.00 -> pay    0.00  pnl   -2.00
+  0xf7ec6be912  winner=NO   yes    0.00@0.000 no    3.54@0.520  cost    1.84 -> pay    3.54  pnl   +1.70
+  0xcc1384de59  winner=NO   yes    0.00@0.000 no    6.23@0.249  cost    1.55 -> pay    6.23  pnl   +4.68
+  0x2000b92245  winner=NO   yes   18.88@0.081 no    0.00@0.000  cost    1.54 -> pay    0.00  pnl   -1.54
+  0x567fd43351  winner=YES  yes    0.00@0.000 no   39.45@0.038  cost    1.50 -> pay    0.00  pnl   -1.50
+  0x2fbd11d1be  winner=NO   yes    8.00@0.131 no    0.00@0.000  cost    1.05 -> pay    0.00  pnl   -1.05
+  0x3ae3e74d99  winner=NO   yes   37.27@0.028 no    0.00@0.000  cost    1.04 -> pay    0.00  pnl   -1.04
+  0x36c4390905  winner=YES  yes    0.00@0.000 no    3.18@0.320  cost    1.02 -> pay    0.00  pnl   -1.02
+  0xb530a4cb21  winner=NO   yes    8.88@0.110 no    0.00@0.000  cost    0.98 -> pay    0.00  pnl   -0.98
+  0x69dd42e77f  winner=NO   yes   10.00@0.090 no    0.00@0.000  cost    0.90 -> pay    0.00  pnl   -0.90
+  0x6c75867520  winner=NO   yes   30.00@0.030 no    0.00@0.000  cost    0.90 -> pay    0.00  pnl   -0.90
+  0xac160f2ac7  winner=NO   yes   40.51@0.022 no    0.00@0.000  cost    0.89 -> pay    0.00  pnl   -0.89
+  0x8295d2e1e1  winner=NO   yes   16.93@0.039 no    0.00@0.000  cost    0.65 -> pay    0.00  pnl   -0.65
+  0x54dedd0f14  winner=NO   yes   10.00@0.053 no    0.00@0.000  cost    0.53 -> pay    0.00  pnl   -0.53
+  0x157b125f81  winner=NO   yes    0.00@0.000 no    0.85@0.490  cost    0.42 -> pay    0.85  pnl   +0.43
+  0xb72fe087f1  winner=NO   yes    4.68@0.088 no    0.00@0.000  cost    0.41 -> pay    0.00  pnl   -0.41
+  0xa09af4e23b  winner=NO   yes    5.67@0.060 no    0.00@0.000  cost    0.34 -> pay    0.00  pnl   -0.34
+  0x1f6d25575a  winner=NO   yes   25.00@0.013 no    0.00@0.000  cost    0.32 -> pay    0.00  pnl   -0.32
+  0x19c14bebc5  winner=NO   yes   10.00@0.032 no    0.00@0.000  cost    0.32 -> pay    0.00  pnl   -0.32
+  0x882471baf4  winner=NO   yes   20.00@0.015 no    0.00@0.000  cost    0.30 -> pay    0.00  pnl   -0.30
+  0xc172a5791f  winner=YES  yes    0.00@0.000 no   20.00@0.012  cost    0.24 -> pay    0.00  pnl   -0.24
+  0xaac7a7d859  winner=NO   yes    0.50@0.430 no    0.00@0.000  cost    0.22 -> pay    0.00  pnl   -0.22
+  0x8ce3e29249  winner=NO   yes    1.46@0.110 no    0.00@0.000  cost    0.16 -> pay    0.00  pnl   -0.16
+  0xdf7e4858ff  winner=NO   yes    8.03@0.013 no    0.00@0.000  cost    0.10 -> pay    0.00  pnl   -0.10
+  0x5d9ac71b45  winner=YES  yes    0.43@0.124 no    0.00@0.000  cost    0.05 -> pay    0.43  pnl   +0.38
+
+closed positions: 79   cost $632.75 -> pay $252.65  settlement pnl -380.10
+still open: 109 positions   cost $764.54   1709.1 shares
+
+shadow eq_wx -2528.55  - cash -4847.99  = predicted open value $2319.44
+realised on closed book: $252.65  (vs predicted share of open value)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/reconcile_settle.py --state data/shadow_vg/state.json
+state: data/shadow_vg/state.json   cycle 14945   cash -4543.10 realized -3571.83   eq_wx -3241.26
+open positions: 153
+  0x2fbd11d1be  winner=NO   yes    0.00@0.000 no   10.64@0.854  cost    9.08 -> pay   10.64  pnl   +1.56
+  0x19c14bebc5  winner=NO   yes    0.00@0.000 no   10.00@0.903  cost    9.03 -> pay   10.00  pnl   +0.97
+  0x7ddf162ffc  winner=NO   yes    0.00@0.000 no   15.00@0.500  cost    7.50 -> pay   15.00  pnl   +7.50
+  0x80c4dd55ce  winner=YES  yes    0.00@0.000 no   31.30@0.214  cost    6.68 -> pay    0.00  pnl   -6.68
+  0x676d1c69c3  winner=NO   yes   54.47@0.106 no    0.00@0.000  cost    5.79 -> pay    0.00  pnl   -5.79
+  0x26ca58a23e  winner=NO   yes   29.50@0.140 no    0.00@0.000  cost    4.13 -> pay    0.00  pnl   -4.13
+  0x5d9ac71b45  winner=YES  yes    0.00@0.000 no    4.57@0.782  cost    3.57 -> pay    0.00  pnl   -3.57
+  0x157b125f81  winner=NO   yes    0.00@0.000 no    5.85@0.501  cost    2.93 -> pay    5.85  pnl   +2.92
+  0x567fd43351  winner=YES  yes    0.00@0.000 no   34.87@0.074  cost    2.57 -> pay    0.00  pnl   -2.57
+  0xa7bdb3cc17  winner=NO   yes   41.77@0.057 no    0.00@0.000  cost    2.40 -> pay    0.00  pnl   -2.40
+  0xaac7a7d859  winner=NO   yes    0.00@0.000 no    2.74@0.676  cost    1.85 -> pay    2.74  pnl   +0.89
+  0xf7ec6be912  winner=NO   yes    0.00@0.000 no    3.54@0.520  cost    1.84 -> pay    3.54  pnl   +1.70
+  0x2000b92245  winner=NO   yes   19.88@0.074 no    0.00@0.000  cost    1.47 -> pay    0.00  pnl   -1.47
+  0x36c4390905  winner=YES  yes    0.00@0.000 no    4.18@0.320  cost    1.34 -> pay    0.00  pnl   -1.34
+  0x69dd42e77f  winner=NO   yes   15.00@0.077 no    0.00@0.000  cost    1.15 -> pay    0.00  pnl   -1.15
+  0x6c75867520  winner=NO   yes   30.05@0.030 no    0.00@0.000  cost    0.89 -> pay    0.00  pnl   -0.89
+  0xb72fe087f1  winner=NO   yes    5.17@0.142 no    0.00@0.000  cost    0.73 -> pay    0.00  pnl   -0.73
+  0xac160f2ac7  winner=NO   yes   22.08@0.021 no    0.00@0.000  cost    0.47 -> pay    0.00  pnl   -0.47
+  0x8295d2e1e1  winner=NO   yes   11.93@0.038 no    0.00@0.000  cost    0.46 -> pay    0.00  pnl   -0.46
+  0x1f6d25575a  winner=NO   yes   25.00@0.013 no    0.00@0.000  cost    0.32 -> pay    0.00  pnl   -0.32
+  0xa65a3322b8  winner=NO   yes   10.00@0.032 no    0.00@0.000  cost    0.32 -> pay    0.00  pnl   -0.32
+  0xcc1384de59  winner=NO   yes    0.00@0.000 no    1.29@0.188  cost    0.24 -> pay    1.29  pnl   +1.05
+  0xc172a5791f  winner=YES  yes    0.00@0.000 no   20.00@0.012  cost    0.24 -> pay    0.00  pnl   -0.24
+  0x017e08d251  winner=NO   yes    5.00@0.035 no    0.00@0.000  cost    0.18 -> pay    0.00  pnl   -0.18
+  0x3ae3e74d99  winner=NO   yes    1.11@0.110 no    0.00@0.000  cost    0.12 -> pay    0.00  pnl   -0.12
+  0xdf7e4858ff  winner=NO   yes    8.03@0.013 no    0.00@0.000  cost    0.10 -> pay    0.00  pnl   -0.10
+  0x2b453ec61b  winner=NO   yes    5.10@0.016 no    0.00@0.000  cost    0.08 -> pay    0.00  pnl   -0.08
+  0x64876ad85e  winner=NO   yes   13.00@0.005 no    0.00@0.000  cost    0.07 -> pay    0.00  pnl   -0.07
+  0xb530a4cb21  winner=NO   yes    0.34@0.114 no    0.00@0.000  cost    0.04 -> pay    0.00  pnl   -0.04
+  0x62b52c7819  winner=NO   yes    0.01@0.230 no    0.00@0.000  cost    0.00 -> pay    0.00  pnl   -0.00
+
+closed positions: 30   cost $65.59 -> pay $49.06  settlement pnl -16.53
+still open: 123 positions   cost $905.68   1954.2 shares
+
+shadow eq_wx -3241.26  - cash -4543.10  = predicted open value $1301.84
+realised on closed book: $49.06  (vs predicted share of open value)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-28_data_shadow.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-28_data_shadow.json
+  frozen 2026-10-28 21:06:40  state sha1 780053759ae2  cycle 11667
+  post-close rows excluded: 164 (cohort had already ended when this file was frozen)
+  resolved 40/40 positions (40 conditions)
+  end 2026-10-29T12:00:00Z   n  34  cost $ 265.09  model $ 292.06  market $ 264.18  ACTUAL $ 183.76   (pnl  -81.34)
+  end 2026-10-30T12:00:00Z   n   6  cost $  31.08  model $  34.82  market $  29.83  ACTUAL $  29.35   (pnl   -1.73)
+  Brier on our positions' conditions: 0.1683  (n=40)
+  paired Brier (same resolved rows): model 0.1683 vs market 0.1589  n=40  diff(model-market) +0.0095  t=+0.41  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-28_data_shadow_vg.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-28_data_shadow_vg.json
+  frozen 2026-10-28 21:06:41  state sha1 003f0e8df91a  cycle 11659
+  post-close rows excluded: 184 (cohort had already ended when this file was frozen)
+  resolved 47/47 positions (47 conditions)
+  end 2026-10-29T12:00:00Z   n  41  cost $ 254.63  model $ 332.81  market $ 246.36  ACTUAL $ 162.91   (pnl  -91.72)
+  end 2026-10-30T12:00:00Z   n   6  cost $  39.58  model $  49.96  market $  39.21  ACTUAL $  35.35   (pnl   -4.23)
+  Brier on our positions' conditions: 0.1605  (n=47)
+  paired Brier (same resolved rows): model 0.1605 vs market 0.1288  n=47  diff(model-market) +0.0317  t=+1.36  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow.json
+  frozen 2026-10-29 21:07:53  state sha1 d1b9c53aaa83  cycle 12626
+  post-close rows excluded: 161 (cohort had already ended when this file was frozen)
+  resolved 36/36 positions (36 conditions)
+  end 2026-10-30T12:00:00Z   n  33  cost $ 160.42  model $ 175.81  market $ 161.09  ACTUAL $ 163.91   (pnl   +3.49)
+  end 2026-10-31T12:00:00Z   n   3  cost $  18.02  model $  19.51  market $  17.15  ACTUAL $  25.00   (pnl   +6.98)
+  Brier on our positions' conditions: 0.1766  (n=36)
+  paired Brier (same resolved rows): model 0.1766 vs market 0.1531  n=36  diff(model-market) +0.0235  t=+0.71  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+  frozen 2026-10-29 21:08:00  state sha1 871ecdcb1329  cycle 7875
+  post-close rows excluded: 37 (cohort had already ended when this file was frozen)
+  resolved 7/7 positions (7 conditions)
+  end 2026-10-30T12:00:00Z   n   7  cost $ 693.83  model $ 714.27  market $ 740.58  ACTUAL $ 785.08   (pnl  +91.25)
+  Brier on our positions' conditions: 0.2028  (n=7)
+  paired Brier (same resolved rows): model 0.2028 vs market 0.1743  n=7  diff(model-market) +0.0285  t=+0.43  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow_vg.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-29_data_shadow_vg.json
+  frozen 2026-10-29 21:07:55  state sha1 d40a5d3b2b25  cycle 12618
+  post-close rows excluded: 191 (cohort had already ended when this file was frozen)
+  resolved 52/52 positions (52 conditions)
+  end 2026-10-30T12:00:00Z   n  48  cost $ 256.06  model $ 345.90  market $ 244.95  ACTUAL $ 238.71   (pnl  -17.35)
+  end 2026-10-31T12:00:00Z   n   4  cost $  18.17  model $  19.73  market $  17.28  ACTUAL $  25.25   (pnl   +7.08)
+  Brier on our positions' conditions: 0.1219  (n=52)
+  paired Brier (same resolved rows): model 0.1219 vs market 0.0958  n=52  diff(model-market) +0.0261  t=+1.17  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow.json
+  frozen 2026-10-30 21:06:37  state sha1 6db2a30becf9  cycle 13496
+  post-close rows excluded: 154 (cohort had already ended when this file was frozen)
+  resolved 40/40 positions (40 conditions)
+  end 2026-10-31T12:00:00Z   n  38  cost $ 239.67  model $ 200.84  market $ 251.52  ACTUAL $ 201.30   (pnl  -38.37)
+  end 2026-11-01T12:00:00Z   n   2  cost $   6.50  model $   8.00  market $   6.12  ACTUAL $   0.00   (pnl   -6.50)
+  Brier on our positions' conditions: 0.3134  (n=40)
+  paired Brier (same resolved rows): model 0.3134 vs market 0.2340  n=40  diff(model-market) +0.0794  t=+2.32  -> MARKET BETTER
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+  frozen 2026-10-30 21:06:50  state sha1 25f0b3373f63  cycle 10478
+  post-close rows excluded: 32 (cohort had already ended when this file was frozen)
+  resolved 6/6 positions (6 conditions)
+  end 2026-10-31T12:00:00Z   n   6  cost $ 412.32  model $ 409.09  market $ 351.87  ACTUAL $  27.25   (pnl -385.07)
+  Brier on our positions' conditions: 0.3532  (n=6)
+  paired Brier (same resolved rows): model 0.3532 vs market 0.2836  n=6  diff(model-market) +0.0696  t=+0.87  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow_vg.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-30_data_shadow_vg.json
+  frozen 2026-10-30 21:06:37  state sha1 172619d2996a  cycle 13489
+  post-close rows excluded: 180 (cohort had already ended when this file was frozen)
+  resolved 34/34 positions (34 conditions)
+  end 2026-10-31T12:00:00Z   n  31  cost $ 209.80  model $ 264.02  market $ 190.49  ACTUAL $ 222.17   (pnl  +12.37)
+  end 2026-11-01T12:00:00Z   n   3  cost $  10.47  model $  12.87  market $   9.86  ACTUAL $   6.02   (pnl   -4.45)
+  Brier on our positions' conditions: 0.2517  (n=34)
+  paired Brier (same resolved rows): model 0.2517 vs market 0.2355  n=34  diff(model-market) +0.0162  t=+0.53  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow.json
+  frozen 2026-10-31 21:07:37  state sha1 852b3c9e349b  cycle 14455
+  post-close rows excluded: 160 (cohort had already ended when this file was frozen)
+  resolved 39/41 positions (41 conditions)
+  end 2026-11-01T12:00:00Z   n  39  cost $ 209.59  model $ 239.07  market $ 197.51  ACTUAL $ 257.49   (pnl  +47.90)
+  Brier on our positions' conditions: 0.2383  (n=39)
+  paired Brier (same resolved rows): model 0.2383 vs market 0.1781  n=39  diff(model-market) +0.0602  t=+1.89  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+  frozen 2026-10-31 21:07:56  state sha1 dc29010de4b7  cycle 13345
+  post-close rows excluded: 38 (cohort had already ended when this file was frozen)
+  resolved 16/16 positions (16 conditions)
+  end 2026-11-01T12:00:00Z   n  16  cost $1548.67  model $1620.42  market $1554.26  ACTUAL $1430.04   (pnl -118.62)
+  Brier on our positions' conditions: 0.2919  (n=16)
+  paired Brier (same resolved rows): model 0.2919 vs market 0.2293  n=16  diff(model-market) +0.0626  t=+1.73  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow_vg.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-10-31_data_shadow_vg.json
+  frozen 2026-10-31 21:07:37  state sha1 a72c72a2922a  cycle 14448
+  post-close rows excluded: 182 (cohort had already ended when this file was frozen)
+  resolved 35/42 positions (42 conditions)
+  end 2026-11-01T12:00:00Z   n  35  cost $ 258.06  model $ 344.35  market $ 235.85  ACTUAL $ 279.90   (pnl  +21.84)
+  Brier on our positions' conditions: 0.2069  (n=35)
+  paired Brier (same resolved rows): model 0.2069 vs market 0.1730  n=35  diff(model-market) +0.0339  t=+1.12  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow.json
+  frozen 2026-11-01 21:00:23  state sha1 a427d8960641  cycle 14686
+  post-close rows excluded: 181 (cohort had already ended when this file was frozen)
+  resolved 0/5 positions (5 conditions)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_cap1000_q25_low20_atcap3c_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_cap1000_q25_low20_atcap3c_8095.json
+  frozen 2026-11-01 23:50:53  state sha1 a6af38ee8704  cycle 10911
+  post-close rows excluded: 41 (cohort had already ended when this file was frozen)
+  resolved 0/6 positions (6 conditions)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json
+  frozen 2026-11-01 21:00:26  state sha1 e4d99edda75c  cycle 13975
+  post-close rows excluded: 43 (cohort had already ended when this file was frozen)
+  resolved 0/0 positions (0 conditions)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_combined_q200_tail5_low_m3_s250_atcap3c_lowfirst_8095.json
+  frozen 2026-11-01 23:45:19  state sha1 362e8e9ce9ce  cycle 14051
+  post-close rows excluded: 43 (cohort had already ended when this file was frozen)
+  resolved 0/6 positions (6 conditions)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/preregister_settle.py --verify /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_vg.json
+pre-registration /Users/ww/Project/poly_weather/data/prereg/prereg_2026-11-01_data_shadow_vg.json
+  frozen 2026-11-01 21:00:26  state sha1 aae6b97580e2  cycle 14697
+  post-close rows excluded: 201 (cohort had already ended when this file was frozen)
+  resolved 0/8 positions (8 conditions)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/criterion1.py --cohort 2026-10-30T12:00:00Z
+criterion 1: frozen model vs market, paired  cohort 2026-10-30T12:00:00Z
+  pre-close registration file(s): 5
+  freeze 10-28 21:06 (lead 46.9h)  n=  7  model 0.1087  market 0.1150  diff(model-market) -0.0062  t=-0.13  -> MODEL better but insignificant (|t|<2)
+  freeze 10-29 21:07 (lead 22.9h)  n= 62  model 0.1444  market 0.1182  diff(model-market) +0.0262  t=+1.26  -> MARKET better but insignificant (|t|<2)
+  pooled  n= 69  model 0.1408  market 0.1178  diff(model-market) +0.0229  t=+1.19  -> MARKET better but insignificant (|t|<2)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/cohort_mark.py --end 2026-10-30T12:00:00Z
+== data/shadow/state.json  end=2026-10-30T12:00:00Z
+  data/shadow n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+== data/shadow_vg/state.json  end=2026-10-30T12:00:00Z
+  data/shadow_vg n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+== union (unique conditions)
+  union      n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/cohort_mark.py --end 2026-10-30T12:00:00Z
+== data/shadow/state.json  end=2026-10-30T12:00:00Z
+  data/shadow n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+== data/shadow_vg/state.json  end=2026-10-30T12:00:00Z
+  data/shadow_vg n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+== union (unique conditions)
+  union      n=  0  cost $    0.00  current mark $    0.00  (pnl    +0.00, +0.0%)
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/adjudicate.py --equity-live
+================================================================
+ADJUDICATION  2026-11-02 18:27:43
+================================================================
+
+### data/shadow
+  cycles 14934  fills 30807  mint 82%
+  merges 6748  sets 62516.0  merge gain $+6219.72  (avg/set 9.95%)
+  settled past runs $-10030.77  (2681 events)
+  NEWLY settled positions 28: cost $30.81 -> pay $11.06  pnl $-19.75
+  open inventory 1709 sh  cost $764.54  (109 buckets)
+  ---> REALIZED TOTAL (merges+settled) $-3830.80   vs eq_wx $-3571.30 (CIRCULAR, ignore for A/B)
+  capital: avg inventory $2741  realized/avg-inv -139.57%  turnover 30.84x  holding 16.7h
+  queue replay (2h): shadow model $+0.00 / FIFO $+0.00   fills 2/2   (desk booked $-360.34; replay self-check 67% of 3 recorded)
+  equity (market marks): mid $-3830.57 (vs realized $+0.23)  flat(0.5) $-3830.57  stale 44%  maxDD $4095.50
+  equity (CLOB hist) $-3819.47   (live book $-3870.87 / bid $-3905.82)
+  worst settled legs:
+    0xa7bdb3cc17 cost   2.21 pay   0.00 pnl  -2.21
+    0x676d1c69c3 cost   2.17 pay   0.00 pnl  -2.17
+    0x80c4dd55ce cost   2.15 pay   0.00 pnl  -2.15
+    0x62b52c7819 cost   2.07 pay   0.00 pnl  -2.07
+    0xa65a3322b8 cost   2.06 pay   0.00 pnl  -2.06
+
+### data/shadow_vg
+  cycles 14946  fills 32107  mint 83%
+  merges 6902  sets 64380.9  merge gain $+6657.79  (avg/set 10.34%)
+  settled past runs $-10243.10  (3067 events)
+  NEWLY settled positions 0: cost $0.00 -> pay $0.00  pnl $+0.00
+  open inventory 1936 sh  cost $891.17  (123 buckets)
+  ---> REALIZED TOTAL (merges+settled) $-3585.31   vs eq_wx $-3411.50 (CIRCULAR, ignore for A/B)
+  capital: avg inventory $1760  realized/avg-inv -203.66%  turnover 47.43x  holding 12.8h
+  queue replay (2h): shadow model $+3.05 / FIFO $+0.00   fills 2/3   (desk booked $-222.71; replay self-check 30% of 10 recorded)
+  equity (market marks): mid $-3644.85 (vs realized $-59.53)  flat(0.5) $-3644.85  stale 51%  maxDD $3757.14
+  equity (CLOB hist) $-3582.47   (live book $-3671.92 / bid $-3700.32)
+
+--- verdict (realized+settled, NOT eq_wx) ---
+  data/shadow          realized $-3830.80   merge $+6219.72  settled $-19.75  (28 settled)  FIFO(2h) $+0.00/shadow $+0.00
+  data/shadow_vg       realized $-3585.31   merge $+6657.79  settled $+0.00  (0 settled)  FIFO(2h) $+0.00/shadow $+3.05
+  capital view (overlap window, from 10-14 11:04): -139.36% vs -203.66%  -> SYMMETRIC WINS ON CAPITAL
+  market marks (equity_curve, §67):
+    data/shadow          mid $-3830.57  flat $-3830.57  hist $-3819.47  book $-3870.87   stale 44%
+    data/shadow_vg       mid $-3644.85  flat $-3644.85  hist $-3582.47  book $-3671.92   stale 51%
+  value-gate minus symmetric: $+245.49  -> VALUE GATE WINS
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/gate_scorecard.py --days 14 --catalog data/research/probability_side_pair_2026-10-26_30/frozen/catalog.json --settled data/research/probability_side_pair_2026-10-26_30/frozen/settled.json
+gate_scorecard: using frozen catalog data/research/probability_side_pair_2026-10-26_30/frozen/catalog.json
+resolved buckets: 1805   winners: 184   markets: 184  (last 14 days)
+Brier 0.0759   (uniform-prior baseline 0.0915)   lower is better
+
+ min_p  dead_n  dead_won  locked_n  locked_lost  contested
+  0.02     932         5         0            0        873
+  0.05    1061        11         0            0        744
+  0.10    1209        27         1            1        595
+  0.15    1323        45         1            1        481
+
+         bin      n   mean_p  win_rate
+ 0.00-0.01     849    0.001     0.005
+ 0.01-0.02      83    0.015     0.012
+ 0.02-0.05     129    0.033     0.047
+ 0.05-0.10     148    0.076     0.108
+ 0.10-0.20     208    0.147     0.168
+ 0.20-0.35     219    0.271     0.265
+ 0.35-0.50     161    0.409     0.385
+ 0.50-0.65       4    0.545     0.250
+ 0.65-0.80       2    0.722     0.000
+ 0.80-0.90       1    0.847     1.000
+ 0.90-0.95       1    0.921     0.000
+
+catastrophic cases (dead bucket that WON / locked bucket that LOST):
+  p=0.000 DEAD-but-WON   taipei         25°C
+  p=0.001 DEAD-but-WON   cape-town      24°C
+  p=0.006 DEAD-but-WON   beijing        20°C
+  p=0.007 DEAD-but-WON   tel-aviv       29°C
+  p=0.014 DEAD-but-WON   tokyo          17°C
+  p=0.025 DEAD-but-WON   sao-paulo      21°C
+  p=0.027 DEAD-but-WON   buenos-aires   25°C
+  p=0.035 DEAD-but-WON   dallas         78-79°F
+  p=0.035 DEAD-but-WON   austin         74-75°F
+  p=0.045 DEAD-but-WON   seoul          13°C
+  p=0.047 DEAD-but-WON   denver         64-65°F
+
+worst miscalibrations (|p - win| largest, contested only):
+  p=0.025 win=1  sao-paulo      21°C
+  p=0.027 win=1  buenos-aires   25°C
+  p=0.035 win=1  dallas         78-79°F
+  p=0.035 win=1  austin         74-75°F
+  p=0.045 win=1  seoul          13°C
+  p=0.047 win=1  denver         64-65°F
+  p=0.051 win=1  manila         33°C
+  p=0.061 win=1  buenos-aires   25°C
+  p=0.070 win=1  hong-kong      27°C
+  p=0.070 win=1  cape-town      23°C
+  p=0.070 win=1  mexico-city    23°C
+  p=0.071 win=1  jeddah         36°C
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/equity_curve.py --grid 300 --clob --clob-history --csv data/equity_curve.csv
+
+=== data/shadow
+  window 10-14 10:49 -> 11-02 18:31  (463.70h, 13647 samples)
+  cash  -4598.48   inventory mid   775.68   bid   740.06   (115 conds)
+  equity mid  -3822.80   bid  -3858.42   (start +0.01, peak +264.94, min -3830.57)
+  max drawdown $4095.50   time-underwater 100%   realized -3830.24
+  arm self-mark: eq_mkt -3833.4 (recon diff vs flat +10.60)   eq_wx -3772.99
+  equity flat (stale parts at 0.50, arm convention)  -3822.80
+  equity CLOB-book -3871.34 (bid -3908.64)  [live order books t=18:31; 115 conds, tape fallback 0, one-sided 20]
+  equity hist      -3818.74  (CLOB last-trade history; start +0.01, peak +264.94, min -3819.47, maxDD $4084.41, covers 100%)
+  STALE marks: $366.88 of $775.68 inventory (47%), 46/115 conds, worst age 0.0h
+  (of which $366.88 has NO book at all -> 0.50/0.50)
+  hourly equity (mid | hist):
+    10-14 10:49  mid     0.01   hist     0.01   inv     0.01   stale  94%
+    10-14 11:01  mid    -0.28   hist    -0.28   inv   146.36   stale   0%
+    10-14 12:00  mid   -26.52   hist   -26.52   inv   710.69   stale   1%
+    10-14 13:01  mid   -40.17   hist   -40.17   inv  1020.33   stale  69%
+    10-14 14:03  mid   -42.73   hist   -42.73   inv  1186.22   stale  59%
+    10-14 15:01  mid   -47.13   hist   -47.13   inv  1366.50   stale  51%
+    10-14 16:01  mid   -50.46   hist   -50.46   inv  1446.14   stale  49%
+    10-14 17:03  mid   -62.84   hist   -62.84   inv  1533.93   stale  46%
+    10-14 18:00  mid   -93.84   hist   -93.84   inv  1585.32   stale  30%
+    10-14 19:01  mid  -100.82   hist  -100.82   inv  1641.79   stale  34%
+    10-14 20:00  mid   -90.60   hist   -90.60   inv  1690.81   stale  33%
+    10-14 21:00  mid  -112.88   hist  -112.88   inv  1715.66   stale  49%
+    10-14 22:01  mid  -105.61   hist  -105.61   inv  1776.23   stale  47%
+    10-14 23:05  mid  -133.29   hist  -133.29   inv  1750.37   stale  48%
+    10-15 00:01  mid  -131.33   hist  -131.33   inv  1754.67   stale  48%
+    10-15 01:04  mid  -158.60   hist  -158.60   inv  1742.52   stale 100%
+    10-15 02:04  mid  -174.03   hist  -174.03   inv  1727.58   stale  51%
+    10-15 03:02  mid  -180.77   hist  -180.77   inv  1686.40   stale  50%
+    10-15 04:02  mid  -133.30   hist  -133.30   inv  1452.04   stale  42%
+    10-15 05:00  mid  -123.03   hist  -123.03   inv  1481.61   stale  39%
+    10-15 06:00  mid   -95.81   hist   -95.81   inv  1506.06   stale  33%
+    10-15 07:00  mid     5.94   hist     5.94   inv  1428.82   stale  29%
+    10-15 08:01  mid    56.32   hist    56.32   inv  1407.38   stale  22%
+    10-15 09:00  mid    58.78   hist    58.78   inv  1400.23   stale  20%
+    10-15 10:00  mid   101.88   hist   101.88   inv  1553.41   stale  18%
+    10-15 11:00  mid   103.25   hist   103.25   inv  1471.81   stale  18%
+    10-15 12:00  mid   136.88   hist   136.88   inv  1473.08   stale  17%
+    10-15 13:06  mid    40.16   hist    40.16   inv  1409.81   stale 100%
+    10-15 14:02  mid    40.16   hist    40.16   inv  1409.81   stale 100%
+    10-15 15:05  mid    40.16   hist    40.16   inv  1409.81   stale 100%
+    10-15 16:00  mid    40.28   hist    40.28   inv  1412.87   stale 100%
+    10-15 17:03  mid    40.28   hist    40.28   inv  1412.87   stale 100%
+    10-15 18:04  mid    66.30   hist    66.30   inv  1441.40   stale  40%
+    10-15 19:01  mid    72.12   hist    72.12   inv  1441.93   stale 100%
+    10-15 20:03  mid    72.12   hist    72.12   inv  1441.93   stale 100%
+    10-15 21:02  mid    61.35   hist    61.35   inv  1356.98   stale  87%
+    10-15 22:01  mid    64.57   hist    64.57   inv  1430.50   stale  83%
+    10-15 23:04  mid    65.47   hist    65.47   inv  1501.64   stale  79%
+    10-16 00:00  mid   115.90   hist   115.90   inv  1486.09   stale  76%
+    10-16 01:02  mid   129.59   hist   129.59   inv  1617.80   stale  68%
+    10-16 02:03  mid   136.84   hist   136.84   inv  1559.80   stale  64%
+    10-16 03:00  mid   181.84   hist   181.84   inv  1436.56   stale  58%
+    10-16 04:00  mid   144.67   hist   144.67   inv  1463.59   stale  54%
+    10-16 05:00  mid   117.79   hist   117.79   inv  1571.47   stale  48%
+    10-16 06:00  mid   133.77   hist   133.77   inv  1625.31   stale  45%
+    10-16 07:00  mid    84.59   hist    84.59   inv  1599.22   stale  42%
+    10-16 08:00  mid   124.49   hist   124.49   inv  1588.50   stale  44%
+    10-16 09:00  mid   157.26   hist   157.26   inv  1504.33   stale  40%
+    10-16 10:01  mid   154.70   hist   154.70   inv  1662.54   stale  35%
+    10-16 11:00  mid   138.00   hist   138.00   inv  1772.21   stale  32%
+    10-16 12:01  mid    57.87   hist    57.87   inv  1667.52   stale  34%
+    10-16 13:00  mid   120.77   hist   120.77   inv  1652.67   stale  34%
+    10-16 14:00  mid   -36.98   hist   -36.98   inv  1385.13   stale  27%
+    10-16 15:01  mid  -120.37   hist  -120.37   inv  1328.89   stale  24%
+    10-16 16:01  mid   -48.96   hist   -48.96   inv  1439.33   stale  27%
+    10-16 17:01  mid  -104.85   hist  -104.85   inv  1361.81   stale  41%
+    10-16 18:01  mid  -201.23   hist  -201.23   inv  1293.72   stale  46%
+    10-16 19:01  mid  -122.13   hist  -122.13   inv  1351.39   stale  48%
+    10-16 20:00  mid  -151.58   hist  -151.58   inv  1380.77   stale  48%
+    10-16 21:05  mid  -158.44   hist  -158.44   inv  1384.88   stale  88%
+    10-16 22:00  mid  -163.20   hist  -163.20   inv  1387.95   stale  87%
+    10-16 23:03  mid  -156.76   hist  -156.76   inv  1310.04   stale  85%
+    10-17 00:05  mid  -158.11   hist  -158.11   inv  1324.10   stale  84%
+    10-17 01:00  mid  -163.92   hist  -163.92   inv  1330.23   stale  84%
+    10-17 02:01  mid  -170.70   hist  -170.70   inv  1329.08   stale  83%
+    10-17 03:02  mid  -136.84   hist  -136.84   inv  1260.21   stale  79%
+    10-17 04:02  mid  -144.08   hist  -144.08   inv  1283.08   stale  77%
+    10-17 05:00  mid  -142.34   hist  -142.34   inv  1273.85   stale  71%
+    10-17 06:00  mid  -111.98   hist  -111.98   inv  1367.32   stale  65%
+    10-17 07:02  mid  -125.31   hist  -125.31   inv  1434.38   stale  62%
+    10-17 08:02  mid   -89.24   hist   -89.24   inv  1259.97   stale  46%
+    10-17 09:00  mid   -57.45   hist   -57.45   inv  1226.26   stale  34%
+    10-17 10:00  mid   -78.84   hist   -78.84   inv  1316.63   stale  29%
+    10-17 11:00  mid   -95.47   hist   -95.47   inv  1370.95   stale  26%
+    10-17 12:00  mid   -80.19   hist   -80.19   inv  1378.61   stale  26%
+    10-17 13:04  mid  -192.42   hist  -192.42   inv  1336.23   stale  25%
+    10-17 14:06  mid  -251.38   hist  -251.38   inv  1325.89   stale 100%
+    10-17 15:02  mid  -222.64   hist  -222.64   inv  1323.38   stale  36%
+    10-17 16:02  mid   -79.63   hist   -79.63   inv  1291.72   stale  31%
+    10-17 17:00  mid  -133.83   hist  -133.83   inv  1256.83   stale  30%
+    10-17 18:00  mid  -184.83   hist  -184.83   inv  1121.87   stale  28%
+    10-17 19:00  mid   -96.13   hist   -96.13   inv  1256.67   stale  25%
+    10-17 20:01  mid   117.88   hist   117.88   inv  1502.18   stale  37%
+    10-17 21:00  mid    79.59   hist    79.59   inv  1504.12   stale  86%
+    10-17 22:05  mid    84.06   hist    84.06   inv  1565.53   stale  82%
+    10-17 23:01  mid    82.98   hist    82.98   inv  1566.65   stale  82%
+    10-18 00:02  mid   138.18   hist   138.18   inv  1639.92   stale  79%
+    10-18 01:00  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 02:02  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 03:05  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 04:00  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 05:03  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 06:05  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 07:01  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 08:03  mid   144.31   hist   144.31   inv  1623.78   stale 100%
+    10-18 09:04  mid   127.91   hist   127.91   inv  1612.89   stale  80%
+    10-18 10:00  mid   248.40   hist   248.40   inv  1323.97   stale  71%
+    10-18 11:00  mid   136.01   hist   136.01   inv  1274.01   stale  63%
+    10-18 12:00  mid   187.40   hist   187.40   inv  1218.97   stale  50%
+    10-18 13:00  mid   186.18   hist   186.18   inv  1110.26   stale  49%
+    10-18 14:00  mid   128.31   hist   128.31   inv  1218.37   stale  43%
+    10-18 15:00  mid   111.28   hist   111.28   inv  1061.25   stale  48%
+    10-18 16:00  mid    17.17   hist    17.17   inv  1084.93   stale  41%
+    10-18 17:02  mid    -3.41   hist    -3.41   inv  1133.90   stale  39%
+    10-18 18:01  mid   -68.57   hist   -68.57   inv  1179.36   stale  36%
+    10-18 19:00  mid   -38.46   hist   -38.46   inv  1330.33   stale  32%
+    10-18 20:00  mid  -112.61   hist  -112.61   inv  1252.73   stale  35%
+    10-18 21:01  mid  -137.36   hist  -137.36   inv  1247.43   stale 100%
+    10-18 22:04  mid  -137.09   hist  -137.09   inv  1271.27   stale 100%
+    10-18 23:00  mid  -134.45   hist  -134.45   inv  1273.91   stale 100%
+    10-19 00:03  mid  -132.70   hist  -132.70   inv  1271.26   stale  90%
+    10-19 01:05  mid  -136.83   hist  -136.83   inv  1237.29   stale  90%
+    10-19 02:01  mid  -132.99   hist  -132.99   inv  1257.05   stale  88%
+    10-19 03:03  mid  -128.93   hist  -128.93   inv  1268.17   stale  85%
+    10-19 04:01  mid  -145.23   hist  -145.23   inv  1261.89   stale  86%
+    10-19 05:01  mid  -133.69   hist  -133.69   inv  1255.23   stale  86%
+    10-19 06:00  mid  -143.82   hist  -143.82   inv  1269.82   stale  85%
+    10-19 07:00  mid  -165.57   hist  -165.57   inv  1258.74   stale  86%
+    10-19 08:00  mid  -164.85   hist  -164.85   inv  1279.21   stale  84%
+    10-19 09:00  mid  -176.52   hist  -176.52   inv  1258.09   stale  83%
+    10-19 10:00  mid  -252.35   hist  -252.35   inv  1230.87   stale  81%
+    10-19 11:02  mid  -275.91   hist  -275.91   inv  1321.39   stale  75%
+    10-19 12:01  mid  -319.18   hist  -319.18   inv  1283.45   stale  76%
+    10-19 13:00  mid  -380.74   hist  -380.74   inv  1274.75   stale  67%
+    10-19 14:00  mid  -429.81   hist  -429.81   inv  1234.97   stale  66%
+    10-19 15:00  mid  -567.35   hist  -567.35   inv   851.15   stale  40%
+    10-19 16:00  mid  -648.73   hist  -648.73   inv   958.42   stale  37%
+    10-19 17:00  mid  -721.83   hist  -721.83   inv  1015.28   stale  36%
+    10-19 18:00  mid  -745.66   hist  -745.66   inv  1101.72   stale  33%
+    10-19 19:00  mid  -825.21   hist  -825.21   inv  1080.01   stale  36%
+    10-19 20:01  mid  -789.23   hist  -789.23   inv  1097.25   stale  35%
+    10-19 21:01  mid  -853.85   hist  -853.85   inv  1103.10   stale  75%
+    10-19 22:00  mid  -844.21   hist  -844.21   inv  1172.68   stale  70%
+    10-19 23:01  mid  -843.08   hist  -843.08   inv  1166.67   stale  71%
+    10-20 00:00  mid  -853.55   hist  -853.55   inv  1225.49   stale  67%
+    10-20 01:04  mid  -851.19   hist  -851.19   inv  1208.82   stale  62%
+    10-20 02:04  mid  -871.78   hist  -871.78   inv  1232.20   stale  60%
+    10-20 03:02  mid  -874.07   hist  -874.07   inv  1266.65   stale  59%
+    10-20 04:02  mid  -828.20   hist  -828.20   inv  1238.53   stale  53%
+    10-20 05:00  mid  -829.24   hist  -829.24   inv  1295.37   stale  51%
+    10-20 06:02  mid  -814.18   hist  -814.18   inv  1361.86   stale  48%
+    10-20 07:01  mid  -793.61   hist  -793.61   inv  1390.72   stale  43%
+    10-20 08:01  mid  -790.21   hist  -790.21   inv  1512.27   stale  40%
+    10-20 09:00  mid  -802.96   hist  -802.96   inv  1511.20   stale  40%
+    10-20 10:00  mid  -831.75   hist  -831.75   inv  1603.73   stale  38%
+    10-20 11:00  mid  -801.51   hist  -801.51   inv  1522.67   stale  30%
+    10-20 12:01  mid  -774.22   hist  -774.22   inv  1588.56   stale  26%
+    10-20 13:00  mid  -794.02   hist  -794.02   inv  1578.73   stale  26%
+    10-20 14:00  mid  -948.48   hist  -948.48   inv  1477.04   stale  27%
+    10-20 15:01  mid  -889.89   hist  -889.89   inv  1429.08   stale  26%
+    10-20 16:00  mid  -896.90   hist  -896.90   inv  1398.95   stale  27%
+    10-20 17:02  mid  -908.08   hist  -908.08   inv  1388.96   stale  27%
+    10-20 18:02  mid  -918.26   hist  -918.26   inv  1387.67   stale  33%
+    10-20 19:00  mid  -993.57   hist  -993.57   inv  1314.72   stale  32%
+    10-20 20:02  mid -1008.36   hist -1008.36   inv  1369.57   stale  32%
+    10-20 21:06  mid -1006.06   hist -1006.06   inv  1390.68   stale  89%
+    10-20 22:02  mid -1001.91   hist -1001.91   inv  1397.14   stale  89%
+    10-20 23:04  mid  -998.12   hist  -998.12   inv  1404.58   stale  88%
+    10-21 00:00  mid -1003.52   hist -1003.52   inv  1399.54   stale  88%
+    10-21 01:02  mid -1001.39   hist -1001.39   inv  1310.16   stale  87%
+    10-21 02:02  mid  -999.91   hist  -999.91   inv  1316.99   stale  87%
+    10-21 03:01  mid -1003.01   hist -1003.01   inv  1314.77   stale  87%
+    10-21 04:03  mid -1001.55   hist -1001.55   inv  1318.11   stale  87%
+    10-21 05:06  mid -1009.89   hist -1009.89   inv  1317.77   stale  87%
+    10-21 06:01  mid -1009.55   hist -1009.55   inv  1318.10   stale 100%
+    10-21 07:04  mid -1006.13   hist -1006.13   inv  1321.52   stale  87%
+    10-21 08:01  mid -1008.93   hist -1008.93   inv  1323.48   stale  87%
+    10-21 09:02  mid -1012.31   hist -1012.31   inv  1321.55   stale  87%
+    10-21 10:05  mid -1006.99   hist -1006.99   inv  1326.87   stale  86%
+    10-21 11:00  mid -1018.28   hist -1018.28   inv  1315.58   stale  87%
+    10-21 12:03  mid -1016.62   hist -1016.62   inv  1344.29   stale  85%
+    10-21 13:01  mid -1049.48   hist -1049.48   inv  1313.05   stale  84%
+    10-21 14:01  mid -1081.96   hist -1081.96   inv  1155.45   stale  76%
+    10-21 15:00  mid -1157.79   hist -1157.79   inv  1151.28   stale  71%
+    10-21 16:01  mid -1220.47   hist -1220.47   inv  1125.73   stale  69%
+    10-21 17:01  mid -1182.87   hist -1182.87   inv  1122.16   stale  64%
+    10-21 18:01  mid -1238.05   hist -1238.05   inv  1107.93   stale  64%
+    10-21 19:00  mid -1195.13   hist -1195.13   inv  1157.61   stale  62%
+    10-21 20:01  mid -1177.91   hist -1177.91   inv  1161.79   stale  62%
+    10-21 21:02  mid -1173.76   hist -1173.76   inv  1162.48   stale  97%
+    10-21 22:00  mid -1175.02   hist -1175.02   inv  1166.92   stale  97%
+    10-21 23:02  mid -1171.14   hist -1171.14   inv  1169.54   stale  97%
+    10-22 00:05  mid -1192.82   hist -1192.82   inv  1154.51   stale  98%
+    10-22 01:01  mid -1192.86   hist -1192.86   inv  1154.47   stale  98%
+    10-22 02:04  mid -1191.36   hist -1191.36   inv  1155.97   stale  98%
+    10-22 03:06  mid -1193.24   hist -1193.24   inv  1155.37   stale  98%
+    10-22 04:02  mid -1189.91   hist -1189.91   inv  1167.42   stale  97%
+    10-22 05:04  mid -1185.79   hist -1185.79   inv  1174.34   stale  96%
+    10-22 06:00  mid -1178.93   hist -1178.93   inv  1181.21   stale  96%
+    10-22 07:02  mid -1185.14   hist -1185.14   inv  1174.99   stale  96%
+    10-22 08:05  mid -1185.89   hist -1185.89   inv  1174.24   stale  96%
+    10-22 09:01  mid -1187.38   hist -1187.38   inv  1172.75   stale  96%
+    10-22 10:03  mid -1188.28   hist -1188.28   inv  1171.86   stale  97%
+    10-22 11:06  mid -1180.29   hist -1180.29   inv  1178.03   stale  96%
+    10-22 12:01  mid -1186.00   hist -1186.00   inv  1187.22   stale  95%
+    10-22 13:02  mid -1181.83   hist -1181.83   inv  1222.24   stale  92%
+    10-22 14:00  mid -1100.96   hist -1100.96   inv  1099.83   stale  83%
+    10-22 15:00  mid -1133.59   hist -1133.59   inv  1046.42   stale  83%
+    10-22 16:02  mid -1132.30   hist -1132.30   inv   920.50   stale  78%
+    10-22 17:00  mid -1252.00   hist -1252.00   inv   842.41   stale  64%
+    10-22 18:01  mid -1252.42   hist -1252.42   inv   901.83   stale  49%
+    10-22 19:01  mid -1301.03   hist -1301.03   inv   948.53   stale  45%
+    10-22 20:00  mid -1335.33   hist -1335.33   inv  1087.33   stale  40%
+    10-22 21:00  mid -1356.58   hist -1356.58   inv  1175.70   stale  80%
+    10-22 22:06  mid -1357.40   hist -1357.40   inv  1238.78   stale  76%
+    10-22 23:01  mid -1352.03   hist -1352.03   inv  1284.37   stale  74%
+    10-23 00:04  mid -1379.20   hist -1379.20   inv  1240.10   stale  72%
+    10-23 01:00  mid -1382.90   hist -1382.90   inv  1286.38   stale  69%
+    10-23 02:01  mid -1378.53   hist -1378.53   inv  1332.39   stale  67%
+    10-23 03:05  mid -1389.91   hist -1389.91   inv  1326.77   stale  68%
+    10-23 04:00  mid -1401.72   hist -1401.72   inv  1326.24   stale  68%
+    10-23 05:03  mid -1392.83   hist -1392.83   inv  1354.64   stale  67%
+    10-23 06:04  mid -1416.80   hist -1416.80   inv  1372.87   stale  66%
+    10-23 07:00  mid -1402.79   hist -1402.79   inv  1418.46   stale  64%
+    10-23 08:00  mid -1398.24   hist -1398.24   inv  1455.53   stale  63%
+    10-23 09:03  mid -1405.65   hist -1405.65   inv  1448.51   stale  63%
+    10-23 10:01  mid -1418.75   hist -1418.75   inv  1433.06   stale  64%
+    10-23 11:00  mid -1464.29   hist -1464.29   inv  1439.12   stale  64%
+    10-23 12:00  mid -1378.67   hist -1378.67   inv  1443.22   stale  62%
+    10-23 13:00  mid -1368.10   hist -1368.10   inv  1387.61   stale  63%
+    10-23 14:05  mid -1386.87   hist -1386.87   inv  1303.25   stale 100%
+    10-23 15:01  mid -1386.87   hist -1386.87   inv  1303.25   stale 100%
+    10-23 16:03  mid -1386.87   hist -1386.87   inv  1303.25   stale 100%
+    10-23 17:06  mid -1517.31   hist -1517.31   inv   918.67   stale  55%
+    10-23 18:01  mid -1525.50   hist -1525.50   inv  1097.92   stale  51%
+    10-23 19:00  mid -1482.42   hist -1482.42   inv  1215.35   stale  45%
+    10-23 20:00  mid -1491.72   hist -1491.72   inv  1204.39   stale  44%
+    10-23 21:02  mid -1474.55   hist -1474.55   inv  1233.31   stale  85%
+    10-23 22:00  mid -1480.04   hist -1480.04   inv  1220.71   stale  80%
+    10-23 23:00  mid -1477.54   hist -1477.54   inv  1261.39   stale  77%
+    10-24 00:01  mid -1475.49   hist -1475.49   inv  1300.15   stale  73%
+    10-24 01:00  mid -1515.64   hist -1515.64   inv  1157.07   stale  65%
+    10-24 02:01  mid -1520.30   hist -1520.30   inv  1237.07   stale  61%
+    10-24 03:03  mid -1512.50   hist -1512.50   inv  1306.38   stale  58%
+    10-24 04:00  mid -1524.07   hist -1524.07   inv  1348.80   stale  56%
+    10-24 05:00  mid -1529.42   hist -1529.42   inv  1353.12   stale  56%
+    10-24 06:00  mid -1541.30   hist -1541.30   inv  1306.49   stale  53%
+    10-24 07:00  mid -1552.19   hist -1552.19   inv  1200.05   stale  46%
+    10-24 08:02  mid -1584.42   hist -1584.42   inv  1262.58   stale  42%
+    10-24 09:00  mid -1566.34   hist -1566.34   inv  1419.39   stale  38%
+    10-24 10:00  mid -1567.75   hist -1567.75   inv  1462.32   stale  37%
+    10-24 11:03  mid -1580.08   hist -1580.08   inv  1482.66   stale  38%
+    10-24 12:06  mid -1596.14   hist -1596.14   inv  1466.60   stale  40%
+    10-24 13:01  mid -1561.22   hist -1561.22   inv  1501.52   stale  41%
+    10-24 14:04  mid -1579.96   hist -1579.96   inv  1482.78   stale  42%
+    10-24 15:06  mid -1589.67   hist -1589.67   inv  1473.07   stale  42%
+    10-24 16:02  mid -1614.59   hist -1614.59   inv  1448.15   stale  43%
+    10-24 17:04  mid -1609.57   hist -1609.57   inv  1453.17   stale  49%
+    10-24 18:00  mid -1608.10   hist -1608.10   inv  1454.64   stale  54%
+    10-24 19:03  mid -1614.88   hist -1614.88   inv  1447.86   stale  56%
+    10-24 20:05  mid -1603.33   hist -1603.33   inv  1459.41   stale  57%
+    10-24 21:01  mid -1599.36   hist -1599.36   inv  1463.38   stale  91%
+    10-24 22:03  mid -1599.59   hist -1599.59   inv  1463.15   stale  91%
+    10-24 23:06  mid -1600.91   hist -1600.91   inv  1461.83   stale  91%
+    10-25 00:01  mid -1599.66   hist -1599.66   inv  1463.08   stale  91%
+    10-25 01:04  mid -1596.87   hist -1596.87   inv  1465.87   stale  91%
+    10-25 02:00  mid -1598.32   hist -1598.32   inv  1464.42   stale  91%
+    10-25 03:02  mid -1597.59   hist -1597.59   inv  1465.15   stale  91%
+    10-25 04:05  mid -1598.19   hist -1598.19   inv  1464.55   stale  91%
+    10-25 05:00  mid -1601.56   hist -1601.56   inv  1461.18   stale  91%
+    10-25 06:03  mid -1597.05   hist -1597.05   inv  1465.69   stale  91%
+    10-25 07:05  mid -1594.08   hist -1594.08   inv  1468.66   stale  91%
+    10-25 08:01  mid -1592.91   hist -1592.91   inv  1469.83   stale  91%
+    10-25 09:04  mid -1594.07   hist -1594.07   inv  1468.67   stale  91%
+    10-25 10:06  mid -1597.37   hist -1597.37   inv  1465.37   stale  91%
+    10-25 11:02  mid -1595.26   hist -1595.26   inv  1467.48   stale  91%
+    10-25 12:04  mid -1595.92   hist -1595.92   inv  1466.82   stale  91%
+    10-25 13:00  mid -1602.66   hist -1602.66   inv  1460.08   stale  91%
+    10-25 14:02  mid -1603.16   hist -1603.16   inv  1459.58   stale  91%
+    10-25 15:05  mid -1605.33   hist -1605.33   inv  1457.41   stale  92%
+    10-25 16:01  mid -1594.20   hist -1594.20   inv  1468.54   stale  91%
+    10-25 17:03  mid -1601.40   hist -1601.40   inv  1461.34   stale  92%
+    10-25 18:06  mid -1607.43   hist -1607.43   inv  1455.31   stale  93%
+    10-25 19:01  mid -1607.43   hist -1607.43   inv  1455.31   stale  94%
+    10-25 20:04  mid -1610.19   hist -1610.19   inv  1452.55   stale  94%
+    10-25 21:06  mid -1610.19   hist -1610.19   inv  1452.55   stale 100%
+    10-25 22:02  mid -1610.19   hist -1610.19   inv  1452.55   stale 100%
+    10-25 23:01  mid -1532.10   hist -1532.10   inv   430.43   stale  39%
+    10-26 00:00  mid -1513.42   hist -1513.42   inv   797.93   stale  18%
+    10-26 01:00  mid -1520.72   hist -1520.72   inv  1064.60   stale  11%
+    10-26 02:00  mid -1505.95   hist -1505.95   inv  1231.46   stale   9%
+    10-26 03:01  mid -1509.82   hist -1509.82   inv  1288.63   stale   9%
+    10-26 04:02  mid -1517.91   hist -1517.91   inv  1383.26   stale   8%
+    10-26 05:01  mid -1510.85   hist -1510.85   inv  1464.52   stale   8%
+    10-26 06:01  mid -1509.55   hist -1509.55   inv  1577.63   stale   8%
+    10-26 07:02  mid -1589.03   hist -1589.03   inv  1518.07   stale  10%
+    10-26 08:00  mid -1601.70   hist -1601.70   inv  1474.33   stale  10%
+    10-26 09:01  mid -1622.21   hist -1622.21   inv  1480.03   stale   7%
+    10-26 10:00  mid -1619.66   hist -1619.66   inv  1477.26   stale   7%
+    10-26 11:00  mid -1669.48   hist -1669.48   inv  1473.08   stale   4%
+    10-26 12:01  mid -1734.05   hist -1734.05   inv  1532.03   stale   4%
+    10-26 13:00  mid -1764.67   hist -1764.67   inv  1543.61   stale   9%
+    10-26 14:00  mid -1682.34   hist -1682.34   inv  1564.19   stale  12%
+    10-26 15:00  mid -1684.91   hist -1684.91   inv  1565.56   stale  23%
+    10-26 16:00  mid -1572.25   hist -1572.25   inv  1658.78   stale  29%
+    10-26 17:00  mid -1608.32   hist -1608.32   inv  1632.42   stale  31%
+    10-26 18:04  mid -1652.02   hist -1652.02   inv  1601.44   stale  39%
+    10-26 19:00  mid -1670.70   hist -1670.70   inv  1564.94   stale  56%
+    10-26 20:02  mid -1703.89   hist -1703.89   inv  1540.25   stale  57%
+    10-26 21:05  mid -1734.28   hist -1734.28   inv  1509.86   stale 100%
+    10-26 22:01  mid -1734.28   hist -1734.28   inv  1509.86   stale 100%
+    10-26 23:03  mid -1730.91   hist -1730.91   inv  1513.22   stale  67%
+    10-27 00:00  mid -1787.12   hist -1787.12   inv  1428.06   stale  62%
+    10-27 01:00  mid -1779.93   hist -1779.93   inv   871.64   stale  29%
+    10-27 02:00  mid -1799.23   hist -1799.23   inv  1122.18   stale  22%
+    10-27 03:01  mid -1740.80   hist -1740.80   inv  1177.06   stale  22%
+    10-27 04:01  mid -1659.69   hist -1659.69   inv  1303.31   stale  25%
+    10-27 05:02  mid -1693.65   hist -1693.65   inv  1212.10   stale  27%
+    10-27 06:00  mid -1702.18   hist -1702.18   inv  1205.07   stale  30%
+    10-27 07:02  mid -1739.03   hist -1739.03   inv  1192.49   stale  30%
+    10-27 08:04  mid -1818.53   hist -1818.53   inv  1137.77   stale  31%
+    10-27 09:00  mid -1842.67   hist -1842.67   inv  1220.61   stale  25%
+    10-27 10:00  mid -1814.74   hist -1814.74   inv  1287.33   stale  24%
+    10-27 11:00  mid -1830.19   hist -1830.19   inv  1310.85   stale  26%
+    10-27 12:00  mid -1798.22   hist -1798.22   inv  1396.14   stale  21%
+    10-27 13:00  mid -1880.70   hist -1880.70   inv  1386.54   stale  26%
+    10-27 14:00  mid -1820.46   hist -1820.46   inv  1321.13   stale  23%
+    10-27 15:00  mid -2063.55   hist -2063.55   inv  1080.68   stale  26%
+    10-27 16:02  mid -2265.48   hist -2265.48   inv   971.02   stale  30%
+    10-27 17:00  mid -2274.68   hist -2274.68   inv  1001.16   stale  30%
+    10-27 18:00  mid -2267.19   hist -2267.19   inv   952.04   stale  31%
+    10-27 19:02  mid -2274.52   hist -2274.52   inv   983.26   stale  35%
+    10-27 20:01  mid -2334.15   hist -2334.15   inv  1000.65   stale  36%
+    10-27 21:04  mid -2011.57   hist -2011.57   inv  1323.23   stale  39%
+    10-27 22:05  mid -2027.14   hist -2027.14   inv  1284.82   stale  43%
+    10-27 23:02  mid -2012.36   hist -2012.36   inv  1307.22   stale  48%
+    10-28 00:03  mid -1988.32   hist -1988.32   inv   974.37   stale  43%
+    10-28 01:00  mid -1967.31   hist -1967.31   inv  1090.18   stale  37%
+    10-28 02:00  mid -2034.81   hist -2034.81   inv  1235.34   stale  36%
+    10-28 03:00  mid -2114.67   hist -2114.67   inv  1229.42   stale  38%
+    10-28 04:00  mid -2147.84   hist -2147.84   inv  1174.00   stale  38%
+    10-28 05:00  mid -2037.95   hist -2037.95   inv  1255.56   stale  36%
+    10-28 06:00  mid -2055.84   hist -2055.84   inv  1031.73   stale  38%
+    10-28 07:00  mid -2086.96   hist -2086.96   inv  1125.38   stale  41%
+    10-28 08:00  mid -2087.90   hist -2087.90   inv  1060.82   stale  32%
+    10-28 09:00  mid -2101.52   hist -2101.52   inv  1155.42   stale  30%
+    10-28 10:00  mid -2085.91   hist -2085.91   inv  1305.61   stale  27%
+    10-28 11:00  mid -2080.19   hist -2080.19   inv  1260.51   stale  34%
+    10-28 12:00  mid -2061.37   hist -2061.37   inv  1283.22   stale  33%
+    10-28 13:01  mid -2086.24   hist -2086.24   inv  1326.85   stale  34%
+    10-28 14:01  mid -2243.82   hist -2243.82   inv  1150.13   stale  24%
+    10-28 15:01  mid -2387.77   hist -2387.77   inv  1017.16   stale  20%
+    10-28 16:01  mid -2529.75   hist -2529.75   inv   936.23   stale  22%
+    10-28 17:01  mid -2571.41   hist -2571.41   inv   893.63   stale  14%
+    10-28 18:01  mid -2622.45   hist -2622.45   inv   912.70   stale  18%
+    10-28 19:02  mid -2684.02   hist -2684.02   inv   975.28   stale  19%
+    10-28 20:00  mid -2633.30   hist -2633.30   inv  1008.92   stale  21%
+    10-28 21:02  mid -2542.22   hist -2542.22   inv   973.20   stale  24%
+    10-28 22:05  mid -2556.74   hist -2556.74   inv  1043.04   stale  21%
+    10-28 23:00  mid -2567.14   hist -2567.14   inv   909.67   stale  27%
+    10-29 00:01  mid -2539.44   hist -2539.44   inv   879.62   stale  37%
+    10-29 01:00  mid -2550.76   hist -2550.76   inv   890.72   stale  33%
+    10-29 02:00  mid -2408.32   hist -2408.32   inv  1218.61   stale  37%
+    10-29 03:00  mid -2396.43   hist -2396.43   inv  1220.04   stale  37%
+    10-29 04:02  mid -2426.88   hist -2426.88   inv  1175.87   stale  39%
+    10-29 05:00  mid -2364.82   hist -2364.82   inv  1222.11   stale  37%
+    10-29 06:00  mid -2406.88   hist -2406.88   inv  1163.93   stale  34%
+    10-29 07:00  mid -2396.12   hist -2396.12   inv  1259.43   stale  35%
+    10-29 08:01  mid -2397.00   hist -2397.00   inv  1118.81   stale  30%
+    10-29 09:01  mid -2430.38   hist -2430.38   inv  1187.10   stale  25%
+    10-29 10:01  mid -2419.34   hist -2419.34   inv  1327.73   stale  22%
+    10-29 11:02  mid -2427.58   hist -2427.58   inv  1428.74   stale  21%
+    10-29 12:01  mid -2346.59   hist -2346.59   inv  1476.01   stale  24%
+    10-29 13:01  mid -2417.45   hist -2417.45   inv  1555.02   stale  28%
+    10-29 14:00  mid -2514.77   hist -2514.77   inv  1444.12   stale  30%
+    10-29 15:00  mid -2624.19   hist -2624.19   inv  1202.37   stale  31%
+    10-29 16:01  mid -2691.25   hist -2691.25   inv  1175.29   stale  34%
+    10-29 17:00  mid -2639.91   hist -2639.91   inv  1190.10   stale  32%
+    10-29 18:00  mid -2665.51   hist -2665.51   inv  1200.36   stale  29%
+    10-29 19:00  mid -2656.06   hist -2656.06   inv  1241.34   stale  36%
+    10-29 20:00  mid -2777.23   hist -2777.23   inv  1122.19   stale  47%
+    10-29 21:00  mid -2824.36   hist -2824.36   inv  1050.43   stale  53%
+    10-29 22:00  mid -2856.91   hist -2856.91   inv   942.55   stale  48%
+    10-29 23:02  mid -2881.71   hist -2881.71   inv   922.94   stale  59%
+    10-30 00:00  mid -2930.93   hist -2930.93   inv   848.25   stale  79%
+    10-30 01:00  mid -2928.88   hist -2928.88   inv   745.49   stale  63%
+    10-30 02:00  mid -2910.80   hist -2910.80   inv   930.73   stale  50%
+    10-30 03:02  mid -2906.73   hist -2906.73   inv   898.04   stale  48%
+    10-30 04:00  mid -2914.62   hist -2914.62   inv  1043.12   stale  42%
+    10-30 05:00  mid -2895.59   hist -2895.59   inv  1151.42   stale  38%
+    10-30 06:03  mid -2883.84   hist -2883.84   inv  1182.55   stale  33%
+    10-30 07:00  mid -2884.76   hist -2884.76   inv  1296.09   stale  29%
+    10-30 08:00  mid -2883.57   hist -2883.57   inv  1211.86   stale  23%
+    10-30 09:00  mid -2940.19   hist -2940.19   inv  1324.95   stale  20%
+    10-30 10:00  mid -2884.00   hist -2884.00   inv  1494.00   stale  21%
+    10-30 11:02  mid -2889.96   hist -2889.96   inv  1480.77   stale 100%
+    10-30 12:00  mid -2828.17   hist -2828.17   inv  1590.74   stale  21%
+    10-30 13:00  mid -2630.69   hist -2630.69   inv  1911.19   stale  33%
+    10-30 14:01  mid -2581.70   hist -2581.70   inv  1939.82   stale  33%
+    10-30 15:01  mid -2466.64   hist -2466.64   inv  2020.17   stale  44%
+    10-30 16:01  mid -2532.96   hist -2532.96   inv  1886.47   stale  47%
+    10-30 17:01  mid -2426.95   hist -2426.95   inv  2039.90   stale  53%
+    10-30 18:01  mid -1558.46   hist -1558.46   inv  2904.05   stale  69%
+    10-30 19:01  mid -1349.17   hist -1349.17   inv  3075.94   stale 100%
+    10-30 20:04  mid -1349.17   hist -1349.17   inv  3075.94   stale 100%
+    10-30 21:00  mid -1340.99   hist -1340.99   inv  3068.64   stale  91%
+    10-30 22:00  mid -1493.48   hist -1493.48   inv  2953.08   stale  90%
+    10-30 23:01  mid -1535.64   hist -1535.64   inv  2929.36   stale  91%
+    10-31 00:00  mid -2006.47   hist -2006.47   inv  2443.54   stale  88%
+    10-31 01:00  mid -3155.70   hist -3155.70   inv  1363.10   stale  69%
+    10-31 02:00  mid -3158.57   hist -3158.57   inv  1458.01   stale  64%
+    10-31 03:01  mid -3233.72   hist -3233.72   inv  1421.89   stale  61%
+    10-31 04:04  mid -3138.42   hist -3138.42   inv  1648.00   stale  57%
+    10-31 05:04  mid -3133.20   hist -3133.20   inv  1703.29   stale  56%
+    10-31 06:02  mid -3292.19   hist -3292.19   inv  1564.05   stale  51%
+    10-31 07:04  mid -3279.98   hist -3279.98   inv  1589.95   stale  49%
+    10-31 08:00  mid -3342.91   hist -3342.91   inv  1436.30   stale  38%
+    10-31 09:00  mid -3329.24   hist -3329.24   inv  1514.19   stale  34%
+    10-31 10:00  mid -3350.98   hist -3350.98   inv  1538.52   stale  33%
+    10-31 11:00  mid -3387.83   hist -3387.83   inv  1616.86   stale  32%
+    10-31 12:00  mid -3325.67   hist -3325.67   inv  1704.89   stale  32%
+    10-31 13:00  mid -2946.17   hist -2946.17   inv  2025.83   stale  44%
+    10-31 14:00  mid -2897.70   hist -2897.70   inv  1885.95   stale  46%
+    10-31 15:00  mid -2605.68   hist -2605.68   inv  2127.90   stale  56%
+    10-31 16:00  mid -2457.14   hist -2457.48   inv  2198.80   stale  63%
+    10-31 17:00  mid -2186.20   hist -2186.81   inv  2476.35   stale  67%
+    10-31 18:00  mid -1634.92   hist -1634.92   inv  3048.26   stale  75%
+    10-31 19:00  mid -1431.62   hist -1432.16   inv  3312.64   stale  77%
+    10-31 20:00  mid -1415.11   hist -1415.65   inv  3323.05   stale  78%
+    10-31 21:05  mid -1428.92   hist -1429.24   inv  3316.71   stale  94%
+    10-31 22:01  mid -1559.95   hist -1559.94   inv  3215.90   stale  92%
+    10-31 23:03  mid -1593.36   hist -1592.86   inv  3236.88   stale  92%
+    11-01 00:04  mid -1743.10   hist -1743.27   inv  3035.99   stale  91%
+    11-01 01:01  mid -2343.47   hist -2343.73   inv  2412.28   stale  87%
+    11-01 02:01  mid -2430.51   hist -2431.28   inv  2334.17   stale  88%
+    11-01 03:00  mid -2389.41   hist -2390.73   inv  2400.47   stale  87%
+    11-01 04:02  mid -2411.47   hist -2413.71   inv  2378.41   stale  88%
+    11-01 05:05  mid -2349.55   hist -2351.58   inv  2440.34   stale  88%
+    11-01 06:00  mid -2345.74   hist -2347.10   inv  2444.14   stale  89%
+    11-01 07:03  mid -2351.61   hist -2352.91   inv  2438.27   stale  89%
+    11-01 08:05  mid -2354.79   hist -2356.69   inv  2435.10   stale  90%
+    11-01 09:01  mid -2331.17   hist -2332.83   inv  2458.72   stale  89%
+    11-01 10:04  mid -2310.24   hist -2312.48   inv  2479.64   stale  88%
+    11-01 11:06  mid -2236.24   hist -2238.88   inv  2553.64   stale  88%
+    11-01 12:02  mid -2217.57   hist -2220.19   inv  2572.32   stale  88%
+    11-01 13:04  mid -2214.68   hist -2216.88   inv  2575.20   stale  88%
+    11-01 14:00  mid -2236.10   hist -2237.87   inv  2553.78   stale  89%
+    11-01 15:02  mid -2228.71   hist -2231.19   inv  2561.18   stale  89%
+    11-01 16:05  mid -2177.15   hist -2178.12   inv  2612.73   stale  89%
+    11-01 17:01  mid -2180.73   hist -2179.97   inv  2609.15   stale  90%
+    11-01 18:03  mid -2204.67   hist -2203.73   inv  2585.22   stale  93%
+    11-01 19:06  mid -2202.94   hist -2202.71   inv  2586.94   stale  95%
+    11-01 20:01  mid -2204.52   hist -2205.04   inv  2585.36   stale  99%
+    11-01 21:04  mid -2203.89   hist -2205.02   inv  2585.99   stale 100%
+    11-01 22:06  mid -2202.86   hist -2203.59   inv  2587.03   stale  95%
+    11-01 23:02  mid -2201.48   hist -2201.82   inv  2588.40   stale  95%
+    11-02 00:02  mid -3452.78   hist -3451.08   inv   767.80   stale  80%
+    11-02 01:00  mid -3294.10   hist -3282.91   inv  1138.94   stale  47%
+    11-02 02:00  mid -3227.68   hist -3193.67   inv  1395.33   stale  47%
+    11-02 03:00  mid -3276.91   hist -3232.20   inv  1516.86   stale  41%
+    11-02 04:01  mid -3185.90   hist -3137.39   inv  1720.18   stale  42%
+    11-02 05:03  mid -3017.46   hist -2963.48   inv  1899.00   stale 100%
+    11-02 06:06  mid -3017.46   hist -2964.88   inv  1899.00   stale 100%
+    11-02 07:02  mid -3017.46   hist -2965.36   inv  1899.00   stale 100%
+    11-02 08:04  mid -3017.46   hist -2965.91   inv  1899.00   stale 100%
+    11-02 09:00  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 10:02  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 11:05  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 12:00  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 13:03  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 14:05  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 15:01  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 16:04  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 17:06  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+    11-02 18:02  mid -3064.13   hist -3012.73   inv  1779.00   stale 100%
+
+=== data/shadow_vg
+  window 10-14 11:01 -> 11-02 18:31  (463.50h, 14083 samples)
+  cash  -4482.23   inventory mid   843.52   bid   815.38   (128 conds)
+  equity mid  -3638.71   bid  -3666.85   (start +0.01, peak +106.46, min -3650.67)
+  max drawdown $3757.14   time-underwater 100%   realized -3584.75
+  arm self-mark: eq_mkt -3649.31 (recon diff vs flat +10.60)   eq_wx -3403.78
+  equity flat (stale parts at 0.50, arm convention)  -3638.71
+  equity CLOB-book -3675.47 (bid -3705.15)  [live order books t=18:31; 128 conds, tape fallback 0, one-sided 21]
+  equity hist      -3580.88  (CLOB last-trade history; start +0.01, peak +106.46, min -3580.88, maxDD $3687.35, covers 100%)
+  STALE marks: $450.58 of $843.52 inventory (53%), 53/128 conds, worst age 0.0h
+  (of which $450.58 has NO book at all -> 0.50/0.50)
+  hourly equity (mid | hist):
+    10-14 11:01  mid     0.01   hist     0.01   inv     0.01   stale  95%
+    10-14 12:00  mid   -48.97   hist   -48.97   inv   674.21   stale   0%
+    10-14 13:00  mid   -41.42   hist   -41.42   inv   894.60   stale  71%
+    10-14 14:02  mid   -52.11   hist   -52.11   inv  1238.40   stale  52%
+    10-14 15:01  mid   -52.61   hist   -52.61   inv  1419.30   stale  45%
+    10-14 16:00  mid   -64.66   hist   -64.66   inv  1509.37   stale  42%
+    10-14 17:03  mid   -48.68   hist   -48.68   inv  1554.54   stale  43%
+    10-14 18:00  mid   -41.91   hist   -41.91   inv  1585.81   stale  26%
+    10-14 19:00  mid   -50.26   hist   -50.26   inv  1685.51   stale  29%
+    10-14 20:00  mid   -57.05   hist   -57.05   inv  1723.73   stale  29%
+    10-14 21:03  mid   -72.42   hist   -72.42   inv  1761.37   stale  47%
+    10-14 22:01  mid   -65.83   hist   -65.83   inv  1822.15   stale  45%
+    10-14 23:04  mid   -86.43   hist   -86.43   inv  1809.43   stale  46%
+    10-15 00:00  mid  -108.32   hist  -108.32   inv  1803.43   stale  46%
+    10-15 01:02  mid  -139.80   hist  -139.80   inv  1773.40   stale 100%
+    10-15 02:04  mid  -144.34   hist  -144.34   inv  1769.35   stale  48%
+    10-15 03:01  mid  -148.05   hist  -148.05   inv  1684.37   stale  45%
+    10-15 04:03  mid  -125.70   hist  -125.70   inv  1569.12   stale  40%
+    10-15 05:00  mid  -124.90   hist  -124.90   inv  1568.17   stale  39%
+    10-15 06:01  mid   -46.63   hist   -46.63   inv  1499.17   stale  33%
+    10-15 07:00  mid   -44.19   hist   -44.19   inv  1444.92   stale  33%
+    10-15 08:01  mid    36.90   hist    36.90   inv  1420.76   stale  25%
+    10-15 09:00  mid    38.98   hist    38.98   inv  1464.58   stale  27%
+    10-15 10:00  mid    61.42   hist    61.42   inv  1552.83   stale  24%
+    10-15 11:00  mid     9.79   hist     9.79   inv  1468.24   stale  25%
+    10-15 12:00  mid    -5.45   hist    -5.45   inv  1582.29   stale  24%
+    10-15 13:05  mid  -108.59   hist  -108.59   inv  1484.36   stale 100%
+    10-15 14:01  mid  -108.59   hist  -108.59   inv  1484.36   stale 100%
+    10-15 15:03  mid  -108.59   hist  -108.59   inv  1484.36   stale 100%
+    10-15 16:06  mid  -108.54   hist  -108.54   inv  1481.91   stale 100%
+    10-15 17:01  mid  -108.54   hist  -108.54   inv  1481.91   stale 100%
+    10-15 18:04  mid   -55.98   hist   -55.98   inv  1512.89   stale  45%
+    10-15 19:00  mid   -48.87   hist   -48.87   inv  1514.72   stale 100%
+    10-15 20:02  mid   -48.87   hist   -48.87   inv  1514.72   stale 100%
+    10-15 21:00  mid   -59.91   hist   -59.91   inv  1501.97   stale  90%
+    10-15 22:00  mid   -53.60   hist   -53.60   inv  1396.93   stale  87%
+    10-15 23:03  mid   -57.13   hist   -57.13   inv  1473.46   stale  82%
+    10-16 00:01  mid   -54.28   hist   -54.28   inv  1499.90   stale  80%
+    10-16 01:01  mid   -50.42   hist   -50.42   inv  1564.61   stale  76%
+    10-16 02:00  mid   -40.41   hist   -40.41   inv  1450.11   stale  74%
+    10-16 03:03  mid    12.63   hist    12.63   inv  1425.50   stale  69%
+    10-16 04:00  mid    -5.87   hist    -5.87   inv  1434.92   stale  63%
+    10-16 05:00  mid   -75.01   hist   -75.01   inv  1506.95   stale  56%
+    10-16 06:00  mid   -86.10   hist   -86.10   inv  1590.23   stale  53%
+    10-16 07:00  mid  -117.98   hist  -117.98   inv  1635.80   stale  49%
+    10-16 08:00  mid   -90.26   hist   -90.26   inv  1566.72   stale  51%
+    10-16 09:00  mid   -77.93   hist   -77.93   inv  1520.86   stale  47%
+    10-16 10:01  mid  -108.67   hist  -108.67   inv  1539.87   stale  40%
+    10-16 11:00  mid  -100.88   hist  -100.88   inv  1737.20   stale  36%
+    10-16 12:01  mid  -157.21   hist  -157.21   inv  1538.79   stale  38%
+    10-16 13:00  mid  -132.42   hist  -132.42   inv  1651.91   stale  34%
+    10-16 14:00  mid  -199.06   hist  -199.06   inv  1481.43   stale  29%
+    10-16 15:01  mid  -307.94   hist  -307.94   inv  1334.70   stale  29%
+    10-16 16:01  mid  -200.56   hist  -200.56   inv  1386.65   stale  27%
+    10-16 17:00  mid  -249.12   hist  -249.12   inv  1324.92   stale  46%
+    10-16 18:02  mid  -359.46   hist  -359.46   inv  1233.58   stale  45%
+    10-16 19:00  mid  -316.85   hist  -316.85   inv  1308.62   stale  47%
+    10-16 20:00  mid  -339.80   hist  -339.80   inv  1321.65   stale  49%
+    10-16 21:03  mid  -354.46   hist  -354.46   inv  1314.14   stale  82%
+    10-16 22:06  mid  -355.94   hist  -355.94   inv  1312.66   stale  82%
+    10-16 23:02  mid  -350.12   hist  -350.12   inv  1206.14   stale  80%
+    10-17 00:04  mid  -350.27   hist  -350.27   inv  1233.85   stale  78%
+    10-17 01:00  mid  -358.43   hist  -358.43   inv  1261.77   stale  77%
+    10-17 02:01  mid  -366.65   hist  -366.65   inv  1266.68   stale  76%
+    10-17 03:05  mid  -369.81   hist  -369.81   inv  1236.07   stale  75%
+    10-17 04:00  mid  -369.89   hist  -369.89   inv  1133.86   stale  71%
+    10-17 05:00  mid  -365.79   hist  -365.79   inv  1140.31   stale  69%
+    10-17 06:00  mid  -347.39   hist  -347.39   inv  1234.16   stale  61%
+    10-17 07:01  mid  -355.26   hist  -355.26   inv  1328.35   stale  56%
+    10-17 08:00  mid  -278.27   hist  -278.27   inv  1207.03   stale  46%
+    10-17 09:02  mid  -244.92   hist  -244.92   inv  1219.48   stale  29%
+    10-17 10:00  mid  -255.38   hist  -255.38   inv  1332.21   stale  26%
+    10-17 11:00  mid  -271.69   hist  -271.69   inv  1380.05   stale  19%
+    10-17 12:00  mid  -279.95   hist  -279.95   inv  1401.32   stale  19%
+    10-17 13:02  mid  -367.56   hist  -367.56   inv  1416.80   stale  18%
+    10-17 14:05  mid  -428.59   hist  -428.59   inv  1381.32   stale 100%
+    10-17 15:01  mid  -413.78   hist  -413.78   inv  1202.88   stale  22%
+    10-17 16:01  mid  -280.07   hist  -280.07   inv  1262.55   stale  21%
+    10-17 17:00  mid  -333.63   hist  -333.63   inv  1345.71   stale  17%
+    10-17 18:00  mid  -398.33   hist  -398.33   inv  1237.27   stale  16%
+    10-17 19:00  mid  -319.14   hist  -319.14   inv  1347.50   stale  17%
+    10-17 20:01  mid  -123.62   hist  -123.62   inv  1549.38   stale  27%
+    10-17 21:02  mid  -150.73   hist  -150.73   inv  1510.15   stale  85%
+    10-17 22:05  mid  -134.96   hist  -134.96   inv  1576.24   stale  82%
+    10-17 23:00  mid  -144.39   hist  -144.39   inv  1561.87   stale  83%
+    10-18 00:02  mid  -109.88   hist  -109.88   inv  1574.32   stale  82%
+    10-18 01:05  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 02:01  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 03:03  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 04:06  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 05:02  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 06:04  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 07:00  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 08:02  mid  -115.71   hist  -115.71   inv  1566.54   stale 100%
+    10-18 09:00  mid   -67.88   hist   -67.88   inv  1477.76   stale  81%
+    10-18 10:00  mid   -97.46   hist   -97.46   inv  1462.34   stale  72%
+    10-18 11:00  mid    22.21   hist    22.21   inv  1530.92   stale  65%
+    10-18 12:00  mid     5.32   hist     5.32   inv  1490.41   stale  60%
+    10-18 13:00  mid   -61.34   hist   -61.34   inv  1384.35   stale  49%
+    10-18 14:00  mid  -115.65   hist  -115.65   inv  1415.74   stale  50%
+    10-18 15:00  mid   -60.43   hist   -60.43   inv  1207.16   stale  50%
+    10-18 16:00  mid  -161.70   hist  -161.70   inv  1159.56   stale  41%
+    10-18 17:01  mid  -138.43   hist  -138.43   inv  1071.64   stale  36%
+    10-18 18:00  mid  -164.03   hist  -164.03   inv  1190.36   stale  31%
+    10-18 19:00  mid  -142.90   hist  -142.90   inv  1285.47   stale  29%
+    10-18 20:00  mid  -199.85   hist  -199.85   inv  1206.95   stale  32%
+    10-18 21:01  mid  -259.90   hist  -259.90   inv  1181.23   stale 100%
+    10-18 22:03  mid  -259.41   hist  -259.41   inv  1186.98   stale 100%
+    10-18 23:00  mid  -260.60   hist  -260.60   inv  1198.00   stale 100%
+    10-19 00:01  mid  -265.45   hist  -265.45   inv  1197.92   stale  85%
+    10-19 01:04  mid  -270.65   hist  -270.65   inv  1254.92   stale  81%
+    10-19 02:00  mid  -264.30   hist  -264.30   inv  1249.49   stale  82%
+    10-19 03:02  mid  -262.32   hist  -262.32   inv  1247.55   stale  80%
+    10-19 04:04  mid  -286.40   hist  -286.40   inv  1263.42   stale  79%
+    10-19 05:00  mid  -282.21   hist  -282.21   inv  1273.74   stale  78%
+    10-19 06:00  mid  -286.61   hist  -286.61   inv  1331.13   stale  75%
+    10-19 07:05  mid  -310.75   hist  -310.75   inv  1346.07   stale  74%
+    10-19 08:01  mid  -300.74   hist  -300.74   inv  1338.46   stale  73%
+    10-19 09:01  mid  -316.34   hist  -316.34   inv  1339.40   stale  73%
+    10-19 10:02  mid  -341.81   hist  -341.81   inv  1263.84   stale  73%
+    10-19 11:02  mid  -364.95   hist  -364.95   inv  1322.38   stale  69%
+    10-19 12:02  mid  -370.38   hist  -370.38   inv  1288.35   stale  68%
+    10-19 13:00  mid  -385.24   hist  -385.24   inv  1273.66   stale  70%
+    10-19 14:00  mid  -392.47   hist  -392.47   inv  1228.33   stale  73%
+    10-19 15:00  mid  -548.76   hist  -548.76   inv   822.49   stale  35%
+    10-19 16:00  mid  -618.91   hist  -618.91   inv  1064.35   stale  29%
+    10-19 17:00  mid  -668.95   hist  -668.95   inv  1052.80   stale  28%
+    10-19 18:01  mid  -670.07   hist  -670.07   inv  1059.83   stale  29%
+    10-19 19:01  mid  -702.42   hist  -702.42   inv  1068.13   stale  30%
+    10-19 20:01  mid  -685.66   hist  -685.66   inv  1151.66   stale  28%
+    10-19 21:02  mid  -740.01   hist  -740.01   inv  1146.89   stale  65%
+    10-19 22:00  mid  -733.83   hist  -733.83   inv  1224.87   stale  60%
+    10-19 23:01  mid  -729.62   hist  -729.62   inv  1234.49   stale  60%
+    10-20 00:00  mid  -735.70   hist  -735.70   inv  1257.90   stale  59%
+    10-20 01:03  mid  -744.92   hist  -744.92   inv  1264.30   stale  56%
+    10-20 02:04  mid  -751.07   hist  -751.07   inv  1259.40   stale  54%
+    10-20 03:01  mid  -753.68   hist  -753.68   inv  1288.03   stale  51%
+    10-20 04:02  mid  -721.79   hist  -721.79   inv  1308.66   stale  49%
+    10-20 05:01  mid  -731.65   hist  -731.65   inv  1327.33   stale  48%
+    10-20 06:01  mid  -724.07   hist  -724.07   inv  1396.23   stale  46%
+    10-20 07:01  mid  -730.79   hist  -730.79   inv  1425.30   stale  41%
+    10-20 08:00  mid  -715.84   hist  -715.84   inv  1439.25   stale  41%
+    10-20 09:00  mid  -721.09   hist  -721.09   inv  1475.11   stale  40%
+    10-20 10:04  mid  -728.45   hist  -728.45   inv  1570.36   stale  38%
+    10-20 11:00  mid  -720.61   hist  -720.61   inv  1409.68   stale  31%
+    10-20 12:00  mid  -692.78   hist  -692.78   inv  1446.76   stale  28%
+    10-20 13:01  mid  -703.28   hist  -703.28   inv  1495.68   stale  26%
+    10-20 14:01  mid  -845.62   hist  -845.62   inv  1413.80   stale  28%
+    10-20 15:01  mid  -755.18   hist  -755.18   inv  1433.25   stale  25%
+    10-20 16:00  mid  -766.91   hist  -766.91   inv  1306.67   stale  26%
+    10-20 17:00  mid  -808.86   hist  -808.86   inv  1285.19   stale  24%
+    10-20 18:00  mid  -842.91   hist  -842.91   inv  1250.67   stale  27%
+    10-20 19:00  mid  -951.95   hist  -951.95   inv  1186.60   stale  25%
+    10-20 20:01  mid  -958.63   hist  -958.63   inv  1225.70   stale  25%
+    10-20 21:05  mid  -947.46   hist  -947.46   inv  1213.16   stale  89%
+    10-20 22:00  mid  -943.14   hist  -943.14   inv  1224.97   stale  88%
+    10-20 23:03  mid  -959.03   hist  -959.03   inv  1281.03   stale  84%
+    10-21 00:02  mid  -978.13   hist  -978.13   inv  1326.93   stale  82%
+    10-21 01:01  mid  -948.39   hist  -948.39   inv  1247.49   stale  79%
+    10-21 02:01  mid  -944.90   hist  -944.90   inv  1238.70   stale  80%
+    10-21 03:06  mid  -932.90   hist  -932.90   inv  1244.03   stale  79%
+    10-21 04:02  mid  -921.69   hist  -921.69   inv  1242.06   stale  79%
+    10-21 05:04  mid  -925.10   hist  -925.10   inv  1233.23   stale  80%
+    10-21 06:00  mid  -927.45   hist  -927.45   inv  1215.41   stale 100%
+    10-21 07:03  mid  -913.95   hist  -913.95   inv  1228.91   stale  80%
+    10-21 08:00  mid  -933.73   hist  -933.73   inv  1241.73   stale  79%
+    10-21 09:01  mid  -933.95   hist  -933.95   inv  1259.02   stale  78%
+    10-21 10:03  mid  -924.51   hist  -924.51   inv  1264.73   stale  78%
+    10-21 11:06  mid  -946.64   hist  -946.64   inv  1242.60   stale  79%
+    10-21 12:01  mid  -892.61   hist  -892.61   inv  1306.94   stale  75%
+    10-21 13:01  mid  -938.26   hist  -938.26   inv  1245.28   stale  74%
+    10-21 14:00  mid  -901.30   hist  -901.30   inv  1176.23   stale  70%
+    10-21 15:00  mid  -992.64   hist  -992.64   inv  1140.97   stale  66%
+    10-21 16:01  mid -1081.74   hist -1081.74   inv  1088.35   stale  65%
+    10-21 17:00  mid -1056.53   hist -1056.53   inv  1116.38   stale  59%
+    10-21 18:01  mid -1104.47   hist -1104.47   inv  1086.23   stale  60%
+    10-21 19:01  mid -1050.67   hist -1050.67   inv  1147.66   stale  57%
+    10-21 20:00  mid -1077.60   hist -1077.60   inv  1128.81   stale  59%
+    10-21 21:04  mid -1078.34   hist -1078.34   inv  1128.07   stale  97%
+    10-21 22:06  mid -1077.88   hist -1077.88   inv  1128.53   stale  97%
+    10-21 23:02  mid -1061.04   hist -1061.04   inv  1122.82   stale  96%
+    10-22 00:04  mid -1076.59   hist -1076.59   inv  1108.10   stale  98%
+    10-22 01:00  mid -1076.92   hist -1076.92   inv  1111.52   stale  97%
+    10-22 02:02  mid -1076.95   hist -1076.95   inv  1111.86   stale  97%
+    10-22 03:05  mid -1078.35   hist -1078.35   inv  1111.31   stale  97%
+    10-22 04:01  mid -1074.64   hist -1074.64   inv  1118.33   stale  97%
+    10-22 05:03  mid -1069.51   hist -1069.51   inv  1127.83   stale  96%
+    10-22 06:06  mid -1061.38   hist -1061.38   inv  1136.17   stale  95%
+    10-22 07:01  mid -1066.14   hist -1066.14   inv  1131.41   stale  96%
+    10-22 08:04  mid -1066.79   hist -1066.79   inv  1131.46   stale  96%
+    10-22 09:06  mid -1062.52   hist -1062.52   inv  1135.73   stale  95%
+    10-22 10:02  mid -1066.37   hist -1066.37   inv  1131.88   stale  96%
+    10-22 11:00  mid -1061.20   hist -1061.20   inv  1137.05   stale  95%
+    10-22 12:00  mid -1067.15   hist -1067.15   inv  1137.10   stale  95%
+    10-22 13:03  mid -1067.45   hist -1067.45   inv  1168.47   stale  92%
+    10-22 14:01  mid -1042.67   hist -1042.67   inv  1055.22   stale  88%
+    10-22 15:01  mid -1081.59   hist -1081.59   inv  1066.24   stale  87%
+    10-22 16:02  mid -1080.59   hist -1080.59   inv  1000.53   stale  82%
+    10-22 17:00  mid -1170.58   hist -1170.58   inv   866.57   stale  68%
+    10-22 18:01  mid -1199.89   hist -1199.89   inv   958.44   stale  58%
+    10-22 19:00  mid -1239.42   hist -1239.42   inv   981.44   stale  54%
+    10-22 20:00  mid -1238.00   hist -1238.00   inv  1096.12   stale  49%
+    10-22 21:01  mid -1253.53   hist -1253.53   inv  1139.85   stale  80%
+    10-22 22:03  mid -1256.38   hist -1256.38   inv  1220.84   stale  75%
+    10-22 23:00  mid -1256.27   hist -1256.27   inv  1204.90   stale  76%
+    10-23 00:03  mid -1285.53   hist -1285.53   inv  1197.81   stale  72%
+    10-23 01:01  mid -1293.65   hist -1293.65   inv  1329.49   stale  65%
+    10-23 02:01  mid -1266.19   hist -1266.19   inv  1329.25   stale  65%
+    10-23 03:04  mid -1275.76   hist -1275.76   inv  1342.66   stale  64%
+    10-23 04:01  mid -1282.49   hist -1282.49   inv  1369.50   stale  63%
+    10-23 05:02  mid -1243.17   hist -1243.17   inv  1395.03   stale  62%
+    10-23 06:04  mid -1268.07   hist -1268.07   inv  1401.57   stale  61%
+    10-23 07:00  mid -1245.37   hist -1245.37   inv  1466.62   stale  59%
+    10-23 08:00  mid -1235.85   hist -1235.85   inv  1538.96   stale  56%
+    10-23 09:05  mid -1245.21   hist -1245.21   inv  1538.52   stale  56%
+    10-23 10:01  mid -1241.83   hist -1241.83   inv  1548.45   stale  56%
+    10-23 11:01  mid -1312.08   hist -1312.08   inv  1463.39   stale  57%
+    10-23 12:03  mid -1264.62   hist -1264.62   inv  1495.01   stale  59%
+    10-23 13:00  mid -1265.44   hist -1265.44   inv  1438.55   stale  60%
+    10-23 14:04  mid -1299.53   hist -1299.53   inv  1330.00   stale 100%
+    10-23 15:06  mid -1299.53   hist -1299.53   inv  1330.00   stale 100%
+    10-23 16:02  mid -1299.53   hist -1299.53   inv  1330.00   stale 100%
+    10-23 17:05  mid -1403.28   hist -1403.28   inv  1017.57   stale  49%
+    10-23 18:00  mid -1405.89   hist -1405.89   inv  1139.54   stale  55%
+    10-23 19:00  mid -1351.84   hist -1351.84   inv  1263.79   stale  48%
+    10-23 20:00  mid -1422.92   hist -1422.92   inv  1212.46   stale  48%
+    10-23 21:00  mid -1395.16   hist -1395.16   inv  1284.32   stale  83%
+    10-23 22:00  mid -1398.79   hist -1398.79   inv  1294.56   stale  79%
+    10-23 23:05  mid -1399.28   hist -1399.28   inv  1352.59   stale  75%
+    10-24 00:01  mid -1400.21   hist -1400.21   inv  1358.49   stale  73%
+    10-24 01:00  mid -1446.39   hist -1446.39   inv  1283.27   stale  62%
+    10-24 02:00  mid -1456.54   hist -1456.54   inv  1352.88   stale  59%
+    10-24 03:02  mid -1459.43   hist -1459.43   inv  1413.29   stale  56%
+    10-24 04:00  mid -1470.05   hist -1470.05   inv  1443.81   stale  55%
+    10-24 05:00  mid -1468.23   hist -1468.23   inv  1457.53   stale  54%
+    10-24 06:00  mid -1503.80   hist -1503.80   inv  1400.23   stale  54%
+    10-24 07:00  mid -1561.58   hist -1561.58   inv  1318.77   stale  48%
+    10-24 08:01  mid -1582.79   hist -1582.79   inv  1284.01   stale  43%
+    10-24 09:01  mid -1580.32   hist -1580.32   inv  1366.86   stale  41%
+    10-24 10:01  mid -1587.62   hist -1587.62   inv  1422.12   stale  39%
+    10-24 11:02  mid -1605.20   hist -1605.20   inv  1459.52   stale  38%
+    10-24 12:04  mid -1623.09   hist -1623.09   inv  1441.63   stale  40%
+    10-24 13:00  mid -1603.60   hist -1603.60   inv  1461.12   stale  42%
+    10-24 14:03  mid -1629.37   hist -1629.37   inv  1435.35   stale  43%
+    10-24 15:05  mid -1616.63   hist -1616.63   inv  1448.09   stale  43%
+    10-24 16:01  mid -1635.68   hist -1635.68   inv  1429.04   stale  43%
+    10-24 17:03  mid -1648.95   hist -1648.95   inv  1415.77   stale  46%
+    10-24 18:06  mid -1660.56   hist -1660.56   inv  1404.16   stale  54%
+    10-24 19:01  mid -1674.93   hist -1674.93   inv  1389.79   stale  57%
+    10-24 20:04  mid -1654.58   hist -1654.58   inv  1410.14   stale  63%
+    10-24 21:00  mid -1657.62   hist -1657.62   inv  1407.10   stale  90%
+    10-24 22:02  mid -1656.48   hist -1656.48   inv  1408.24   stale  90%
+    10-24 23:05  mid -1655.85   hist -1655.85   inv  1408.88   stale  90%
+    10-25 00:00  mid -1653.86   hist -1653.86   inv  1410.87   stale  90%
+    10-25 01:03  mid -1655.79   hist -1655.79   inv  1408.93   stale  90%
+    10-25 02:05  mid -1654.65   hist -1654.65   inv  1410.07   stale  90%
+    10-25 03:01  mid -1654.81   hist -1654.81   inv  1409.91   stale  90%
+    10-25 04:03  mid -1656.58   hist -1656.58   inv  1408.14   stale  90%
+    10-25 05:06  mid -1659.67   hist -1659.67   inv  1405.05   stale  90%
+    10-25 06:02  mid -1657.04   hist -1657.04   inv  1407.68   stale  90%
+    10-25 07:04  mid -1656.38   hist -1656.38   inv  1408.34   stale  90%
+    10-25 08:00  mid -1657.41   hist -1657.41   inv  1407.31   stale  90%
+    10-25 09:02  mid -1655.58   hist -1655.58   inv  1409.14   stale  90%
+    10-25 10:05  mid -1660.39   hist -1660.39   inv  1404.34   stale  90%
+    10-25 11:00  mid -1651.42   hist -1651.42   inv  1413.30   stale  90%
+    10-25 12:03  mid -1663.89   hist -1663.89   inv  1400.83   stale  90%
+    10-25 13:06  mid -1670.83   hist -1670.83   inv  1393.89   stale  91%
+    10-25 14:01  mid -1675.81   hist -1675.81   inv  1388.91   stale  91%
+    10-25 15:04  mid -1677.46   hist -1677.46   inv  1387.27   stale  92%
+    10-25 16:06  mid -1670.94   hist -1670.94   inv  1393.78   stale  91%
+    10-25 17:02  mid -1675.29   hist -1675.29   inv  1389.44   stale  94%
+    10-25 18:04  mid -1684.41   hist -1684.41   inv  1380.31   stale  94%
+    10-25 19:00  mid -1693.05   hist -1693.05   inv  1371.67   stale  95%
+    10-25 20:03  mid -1703.74   hist -1703.74   inv  1360.99   stale  96%
+    10-25 21:05  mid -1703.74   hist -1703.74   inv  1360.99   stale 100%
+    10-25 22:01  mid -1703.74   hist -1703.74   inv  1360.99   stale 100%
+    10-25 23:01  mid -1671.15   hist -1671.15   inv   472.68   stale  39%
+    10-26 00:01  mid -1668.28   hist -1668.28   inv   919.94   stale  20%
+    10-26 01:00  mid -1672.82   hist -1672.82   inv  1130.81   stale  16%
+    10-26 02:00  mid -1658.41   hist -1658.41   inv  1249.96   stale  14%
+    10-26 03:00  mid -1660.94   hist -1660.94   inv  1274.08   stale  14%
+    10-26 04:01  mid -1667.07   hist -1667.07   inv  1356.92   stale  13%
+    10-26 05:01  mid -1677.44   hist -1677.44   inv  1389.72   stale  13%
+    10-26 06:00  mid -1675.52   hist -1675.52   inv  1433.25   stale  12%
+    10-26 07:02  mid -1734.52   hist -1734.52   inv  1470.70   stale  13%
+    10-26 08:01  mid -1728.95   hist -1728.95   inv  1487.03   stale  12%
+    10-26 09:01  mid -1733.60   hist -1733.60   inv  1451.56   stale  13%
+    10-26 10:00  mid -1752.48   hist -1752.48   inv  1488.16   stale  12%
+    10-26 11:00  mid -1739.16   hist -1739.16   inv  1386.34   stale   7%
+    10-26 12:01  mid -1783.47   hist -1783.47   inv  1423.34   stale   7%
+    10-26 13:00  mid -1806.90   hist -1806.90   inv  1442.19   stale   5%
+    10-26 14:00  mid -1670.12   hist -1670.12   inv  1544.95   stale   4%
+    10-26 15:00  mid -1717.10   hist -1717.10   inv  1446.39   stale  12%
+    10-26 16:00  mid -1715.11   hist -1715.11   inv  1391.16   stale  22%
+    10-26 17:00  mid -1770.68   hist -1770.68   inv  1323.33   stale  23%
+    10-26 18:02  mid -1740.94   hist -1740.94   inv  1350.59   stale  32%
+    10-26 19:02  mid -1887.19   hist -1887.19   inv  1177.20   stale  35%
+    10-26 20:01  mid -1889.25   hist -1889.25   inv  1165.80   stale  36%
+    10-26 21:04  mid -1932.48   hist -1932.48   inv  1135.59   stale 100%
+    10-26 22:06  mid -1932.48   hist -1932.48   inv  1135.59   stale 100%
+    10-26 23:01  mid -1924.86   hist -1924.86   inv  1146.55   stale  48%
+    10-27 00:00  mid -1970.39   hist -1970.39   inv  1015.41   stale  45%
+    10-27 01:00  mid -1972.27   hist -1972.27   inv   846.63   stale  31%
+    10-27 02:00  mid -2002.34   hist -2002.34   inv  1012.90   stale  26%
+    10-27 03:01  mid -1998.43   hist -1998.43   inv  1105.45   stale  25%
+    10-27 04:01  mid -1981.31   hist -1981.31   inv  1103.49   stale  24%
+    10-27 05:02  mid -2005.51   hist -2005.51   inv  1019.97   stale  24%
+    10-27 06:01  mid -1904.72   hist -1904.72   inv  1028.88   stale  25%
+    10-27 07:01  mid -1916.72   hist -1916.72   inv  1111.69   stale  29%
+    10-27 08:02  mid -1956.37   hist -1956.37   inv  1133.93   stale  26%
+    10-27 09:00  mid -2010.47   hist -2010.47   inv  1148.29   stale  16%
+    10-27 10:01  mid -1978.55   hist -1978.55   inv  1298.57   stale  14%
+    10-27 11:00  mid -1981.05   hist -1981.05   inv  1181.30   stale  18%
+    10-27 12:00  mid -1894.80   hist -1894.80   inv  1194.56   stale  15%
+    10-27 13:00  mid -2046.30   hist -2046.30   inv  1264.46   stale  17%
+    10-27 14:00  mid -2080.77   hist -2080.77   inv  1242.37   stale  14%
+    10-27 15:00  mid -2346.70   hist -2346.70   inv  1025.87   stale  20%
+    10-27 16:02  mid -2525.00   hist -2525.00   inv   929.94   stale  24%
+    10-27 17:02  mid -2557.98   hist -2557.98   inv   996.13   stale  30%
+    10-27 18:00  mid -2447.63   hist -2447.63   inv  1051.89   stale  35%
+    10-27 19:00  mid -2481.97   hist -2481.97   inv  1033.46   stale  36%
+    10-27 20:00  mid -2506.25   hist -2506.25   inv  1033.49   stale  37%
+    10-27 21:02  mid -2101.40   hist -2101.40   inv  1398.30   stale  43%
+    10-27 22:02  mid -2106.66   hist -2106.66   inv  1345.94   stale  52%
+    10-27 23:01  mid -2142.72   hist -2142.72   inv  1369.54   stale  53%
+    10-28 00:03  mid -2170.92   hist -2170.92   inv   905.17   stale  48%
+    10-28 01:00  mid -2166.77   hist -2166.77   inv  1056.78   stale  34%
+    10-28 02:00  mid -2237.97   hist -2237.97   inv  1208.85   stale  32%
+    10-28 03:00  mid -2280.03   hist -2280.03   inv  1244.74   stale  32%
+    10-28 04:00  mid -2313.14   hist -2313.14   inv  1215.77   stale  28%
+    10-28 05:00  mid -2260.80   hist -2260.80   inv  1219.40   stale  28%
+    10-28 06:00  mid -2336.40   hist -2336.40   inv  1042.32   stale  29%
+    10-28 07:00  mid -2370.21   hist -2370.21   inv  1089.11   stale  31%
+    10-28 08:00  mid -2375.19   hist -2375.19   inv  1004.05   stale  19%
+    10-28 09:00  mid -2399.60   hist -2399.60   inv  1047.61   stale  28%
+    10-28 10:00  mid -2399.73   hist -2399.73   inv  1242.81   stale  24%
+    10-28 11:00  mid -2358.97   hist -2358.97   inv  1299.25   stale  30%
+    10-28 12:00  mid -2368.67   hist -2368.67   inv  1254.57   stale  32%
+    10-28 13:01  mid -2398.35   hist -2398.35   inv  1215.57   stale  35%
+    10-28 14:01  mid -2577.07   hist -2577.07   inv  1072.96   stale  27%
+    10-28 15:00  mid -2691.00   hist -2691.00   inv   981.13   stale  22%
+    10-28 16:01  mid -2805.22   hist -2805.22   inv   904.71   stale  22%
+    10-28 17:01  mid -2815.08   hist -2815.08   inv  1018.99   stale  17%
+    10-28 18:00  mid -2847.58   hist -2847.58   inv  1022.34   stale  17%
+    10-28 19:02  mid -2914.51   hist -2914.51   inv  1018.10   stale  22%
+    10-28 20:01  mid -2880.51   hist -2880.51   inv  1055.53   stale  22%
+    10-28 21:01  mid -2790.95   hist -2790.95   inv  1043.89   stale  23%
+    10-28 22:02  mid -2781.47   hist -2781.47   inv  1059.51   stale  23%
+    10-28 23:01  mid -2838.66   hist -2838.66   inv   976.22   stale  25%
+    10-29 00:01  mid -2833.49   hist -2833.49   inv   922.26   stale  33%
+    10-29 01:00  mid -2803.60   hist -2803.60   inv   941.02   stale  27%
+    10-29 02:00  mid -2569.52   hist -2569.52   inv  1273.62   stale  33%
+    10-29 03:00  mid -2587.69   hist -2587.69   inv  1244.92   stale  33%
+    10-29 04:02  mid -2473.65   hist -2473.65   inv  1305.91   stale  34%
+    10-29 05:00  mid -2499.86   hist -2499.86   inv  1315.09   stale  40%
+    10-29 06:01  mid -2484.04   hist -2484.04   inv  1294.96   stale  47%
+    10-29 07:01  mid -2435.14   hist -2435.14   inv  1302.70   stale  43%
+    10-29 08:01  mid -2429.60   hist -2429.60   inv  1277.00   stale  39%
+    10-29 09:01  mid -2341.30   hist -2341.30   inv  1333.84   stale  37%
+    10-29 10:01  mid -2364.64   hist -2364.64   inv  1394.02   stale  36%
+    10-29 11:01  mid -2378.62   hist -2378.62   inv  1443.50   stale  31%
+    10-29 12:01  mid -2232.03   hist -2232.03   inv  1594.52   stale  35%
+    10-29 13:00  mid -2264.32   hist -2264.32   inv  1651.24   stale  36%
+    10-29 14:00  mid -2379.18   hist -2379.18   inv  1442.47   stale  31%
+    10-29 15:00  mid -2424.13   hist -2424.13   inv  1222.13   stale  33%
+    10-29 16:01  mid -2441.37   hist -2441.37   inv  1310.92   stale  33%
+    10-29 17:00  mid -2424.62   hist -2424.62   inv  1281.31   stale  30%
+    10-29 18:00  mid -2434.64   hist -2434.64   inv  1279.32   stale  29%
+    10-29 19:00  mid -2451.43   hist -2451.43   inv  1288.91   stale  37%
+    10-29 20:00  mid -2592.29   hist -2592.29   inv  1144.31   stale  44%
+    10-29 21:00  mid -2675.25   hist -2675.25   inv  1089.04   stale  47%
+    10-29 22:00  mid -2726.34   hist -2726.34   inv   911.20   stale  41%
+    10-29 23:03  mid -2753.96   hist -2753.96   inv   876.67   stale  60%
+    10-30 00:00  mid -2788.72   hist -2788.72   inv   804.11   stale  70%
+    10-30 01:00  mid -2700.18   hist -2700.18   inv   733.79   stale  57%
+    10-30 02:00  mid -2678.50   hist -2678.50   inv   851.57   stale  49%
+    10-30 03:01  mid -2675.66   hist -2675.66   inv   812.37   stale  50%
+    10-30 04:00  mid -2673.70   hist -2673.70   inv   954.68   stale  41%
+    10-30 05:00  mid -2663.73   hist -2663.73   inv  1093.81   stale  35%
+    10-30 06:02  mid -2672.63   hist -2672.63   inv  1157.47   stale  31%
+    10-30 07:00  mid -2686.98   hist -2686.98   inv  1205.83   stale  29%
+    10-30 08:00  mid -2716.26   hist -2716.26   inv  1267.99   stale  25%
+    10-30 09:00  mid -2737.90   hist -2737.90   inv  1415.09   stale  21%
+    10-30 10:00  mid -2736.13   hist -2736.13   inv  1461.65   stale  21%
+    10-30 11:01  mid -2729.91   hist -2729.91   inv  1544.86   stale 100%
+    10-30 12:00  mid -2683.36   hist -2683.36   inv  1512.88   stale  20%
+    10-30 13:02  mid -2465.63   hist -2465.63   inv  1832.82   stale  30%
+    10-30 14:01  mid -2484.26   hist -2484.26   inv  1797.86   stale  31%
+    10-30 15:01  mid -2387.27   hist -2387.27   inv  1782.09   stale  39%
+    10-30 16:00  mid -2443.03   hist -2443.03   inv  1791.93   stale  42%
+    10-30 17:02  mid -2315.34   hist -2315.34   inv  2012.93   stale  48%
+    10-30 18:02  mid -1626.45   hist -1626.45   inv  2705.12   stale  63%
+    10-30 19:00  mid -1507.35   hist -1507.35   inv  2766.53   stale 100%
+    10-30 20:03  mid -1507.35   hist -1507.35   inv  2766.53   stale 100%
+    10-30 21:04  mid -1546.58   hist -1546.58   inv  2711.80   stale  93%
+    10-30 22:01  mid -1579.30   hist -1579.30   inv  2716.77   stale  91%
+    10-30 23:01  mid -1587.76   hist -1587.76   inv  2716.55   stale  91%
+    10-31 00:00  mid -1993.57   hist -1993.57   inv  2347.62   stale  88%
+    10-31 01:00  mid -2994.99   hist -2994.99   inv  1359.56   stale  75%
+    10-31 02:03  mid -2995.92   hist -2995.92   inv  1520.23   stale  67%
+    10-31 03:00  mid -3039.11   hist -3039.11   inv  1540.41   stale  64%
+    10-31 04:02  mid -2978.72   hist -2978.72   inv  1639.48   stale  60%
+    10-31 05:04  mid -3000.10   hist -3000.10   inv  1642.30   stale  60%
+    10-31 06:00  mid -3025.17   hist -3025.17   inv  1588.13   stale  58%
+    10-31 07:03  mid -3040.27   hist -3040.27   inv  1553.86   stale  55%
+    10-31 08:01  mid -3142.32   hist -3142.32   inv  1397.40   stale  42%
+    10-31 09:00  mid -3143.01   hist -3143.01   inv  1520.14   stale  36%
+    10-31 10:00  mid -3150.89   hist -3150.89   inv  1583.33   stale  35%
+    10-31 11:00  mid -3170.11   hist -3170.11   inv  1674.19   stale  34%
+    10-31 12:00  mid -3180.29   hist -3180.29   inv  1734.63   stale  33%
+    10-31 13:00  mid -2909.69   hist -2909.69   inv  1929.40   stale  43%
+    10-31 14:00  mid -2867.36   hist -2867.36   inv  1842.00   stale  44%
+    10-31 15:00  mid -2745.71   hist -2745.71   inv  1850.83   stale  49%
+    10-31 16:00  mid -2565.20   hist -2565.54   inv  1915.56   stale  57%
+    10-31 17:00  mid -2223.59   hist -2224.19   inv  2313.52   stale  62%
+    10-31 18:00  mid -1735.67   hist -1735.30   inv  2835.61   stale  70%
+    10-31 19:00  mid -1551.66   hist -1551.73   inv  3075.57   stale  73%
+    10-31 20:00  mid -1498.60   hist -1497.96   inv  3050.49   stale  75%
+    10-31 21:04  mid -1493.38   hist -1492.56   inv  3067.21   stale  92%
+    10-31 22:00  mid -1633.76   hist -1632.57   inv  2979.00   stale  89%
+    10-31 23:01  mid -1661.03   hist -1659.74   inv  2996.88   stale  89%
+    11-01 00:01  mid -1831.03   hist -1831.23   inv  2799.79   stale  90%
+    11-01 01:00  mid -2314.91   hist -2313.45   inv  2341.84   stale  85%
+    11-01 02:01  mid -2367.15   hist -2366.66   inv  2299.27   stale  85%
+    11-01 03:00  mid -2362.38   hist -2361.63   inv  2338.35   stale  83%
+    11-01 04:01  mid -2379.18   hist -2378.44   inv  2366.35   stale  82%
+    11-01 05:04  mid -2365.10   hist -2364.32   inv  2380.43   stale  83%
+    11-01 06:06  mid -2381.22   hist -2379.91   inv  2364.31   stale  84%
+    11-01 07:02  mid -2377.94   hist -2376.10   inv  2367.59   stale  84%
+    11-01 08:04  mid -2394.93   hist -2393.53   inv  2350.59   stale  84%
+    11-01 09:00  mid -2394.07   hist -2392.69   inv  2351.45   stale  84%
+    11-01 10:02  mid -2371.90   hist -2371.68   inv  2373.63   stale  84%
+    11-01 11:05  mid -2339.84   hist -2340.46   inv  2405.69   stale  85%
+    11-01 12:01  mid -2299.99   hist -2300.09   inv  2445.54   stale  85%
+    11-01 13:03  mid -2328.42   hist -2328.21   inv  2417.11   stale  85%
+    11-01 14:06  mid -2291.63   hist -2292.11   inv  2453.90   stale  85%
+    11-01 15:01  mid -2289.84   hist -2289.36   inv  2455.69   stale  85%
+    11-01 16:04  mid -2193.52   hist -2191.70   inv  2552.01   stale  85%
+    11-01 17:06  mid -2182.73   hist -2178.08   inv  2562.80   stale  86%
+    11-01 18:02  mid -2183.87   hist -2178.98   inv  2561.66   stale  88%
+    11-01 19:04  mid -2191.41   hist -2186.95   inv  2554.12   stale  91%
+    11-01 20:00  mid -2182.43   hist -2190.75   inv  2563.10   stale 100%
+    11-01 21:03  mid -2181.91   hist -2190.78   inv  2563.61   stale 100%
+    11-01 22:05  mid -2185.02   hist -2194.27   inv  2560.50   stale  91%
+    11-01 23:01  mid -2187.71   hist -2196.10   inv  2557.82   stale  92%
+    11-02 00:00  mid -3330.96   hist -3337.48   inv   821.04   stale  77%
+    11-02 01:00  mid -3225.46   hist -3224.51   inv  1241.91   stale  44%
+    11-02 02:00  mid -3115.09   hist -3115.16   inv  1545.51   stale  44%
+    11-02 03:00  mid -3135.48   hist -3130.43   inv  1605.21   stale  40%
+    11-02 04:00  mid -3119.87   hist -3106.39   inv  1744.69   stale  41%
+    11-02 05:02  mid -2956.34   hist -2942.20   inv  1900.54   stale 100%
+    11-02 06:05  mid -2956.34   hist -2942.95   inv  1900.54   stale 100%
+    11-02 07:00  mid -2956.30   hist -2943.10   inv  1893.69   stale 100%
+    11-02 08:03  mid -2956.30   hist -2943.45   inv  1893.69   stale 100%
+    11-02 09:01  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 10:01  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 11:04  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 12:06  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 13:02  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 14:04  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 15:00  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 16:02  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 17:05  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+    11-02 18:01  mid -3052.59   hist -3039.99   inv  1716.86   stale 100%
+
+-- overlap window (both arms) --
+  data/shadow        TWA equity $ -1366.22 over 463.49h   end  -3822.80   maxDD $4095.50
+  data/shadow_vg     TWA equity $ -1403.96 over 463.50h   end  -3638.71   maxDD $3757.14
+
+-- equity verdict --
+  data/shadow        equity  -3822.80 (bid  -3858.42)   realized -3830.24   maxDD $4095.50   underwater 100%
+  data/shadow_vg     equity  -3638.71 (bid  -3666.85)   realized -3584.75   maxDD $3757.14   underwater 100%
+  equity winner (tape-mid): VALUE GATE  ($-3822.80 vs $-3638.71)
+  equity winner (CLOB hist): VALUE GATE  ($-3818.74 vs $-3580.88)
+  CLOB-now winner: VALUE GATE  ($-3871.34 vs $-3675.47)
+  NOTE: tape-mid freezes at universe dropout (see the stale line); CLOB hist/book are the honest 'now' marks.
+
+wrote data/equity_curve.csv
+
+$ /opt/homebrew/opt/python@3.11/bin/python3.11 scripts/verdict_check.py --in-chain --cohort 2026-10-30T12:00:00Z --report data/post_settle_2026-10-30.txt.tmp
+verdict check  cohort=2026-10-30T12:00:00Z  report=data/post_settle_2026-10-30.txt.tmp  2026-11-02 18:31:48
+  [ok  ] 1 done & tail     skipped in-chain (the .done marker is written after this report)
+  [ok  ] 2 ledger audit    data/shadow: real=0 stale=0; data/shadow_vg: real=0 stale=0
+  [ok  ] 3 prereg verify   16 file(s); scored n=100 (model $1321 vs market $1216 vs ACTUAL $1252); Brier n=182; post-close excluded in 11
+  [ok  ] 4 adjudicate      symmetric $-3830.80 vs value-gate $-3585.31 -> VALUE GATE WINS; capital -139.36% vs -203.66% (SYMMETRIC WINS ON CAPITAL)
+  [ok  ] 5 gate scorecard  Brier 0.0759; min_p 0.02: dead 5/932 WON, locked-lost 0; 11 catastrophic row(s) listed
+  [ok  ] 6 equity curve    mid/hist/book marks both arms; winners -> tape-mid: VALUE, CLOB hist: VALUE
+  --- criterion 1 raw table (manual conclusion into FINDINGS) ---
+    prereg_2026-10-28_data_shadow.json           lead  46.9h  n   6  cost $  31.08  model $  34.82  market $  29.83  ACTUAL $  29.35  pnl $  -1.73  Brier 0.1683 (n=40)  paired: model 0.1683 vs market 0.1589 (n=40, diff +0.0095)
+    prereg_2026-10-28_data_shadow_vg.json        lead  46.9h  n   6  cost $  39.58  model $  49.96  market $  39.21  ACTUAL $  35.35  pnl $  -4.23  Brier 0.1605 (n=47)  paired: model 0.1605 vs market 0.1288 (n=47, diff +0.0317)
+    prereg_2026-10-29_data_shadow.json           lead  22.9h  n  33  cost $ 160.42  model $ 175.81  market $ 161.09  ACTUAL $ 163.91  pnl $  +3.49  Brier 0.1766 (n=36)  paired: model 0.1766 vs market 0.1531 (n=36, diff +0.0235)
+    prereg_2026-10-29_data_shadow_combined_q200_tail5_low_m3_s150_lowfirst_8095.json lead  22.9h  n   7  cost $ 693.83  model $ 714.27  market $ 740.58  ACTUAL $ 785.08  pnl $ +91.25  Brier 0.2028 (n=7)  paired: model 0.2028 vs market 0.1743 (n=7, diff +0.0285)
+    prereg_2026-10-29_data_shadow_vg.json        lead  22.9h  n  48  cost $ 256.06  model $ 345.90  market $ 244.95  ACTUAL $ 238.71  pnl $ -17.35  Brier 0.1219 (n=52)  paired: model 0.1219 vs market 0.0958 (n=52, diff +0.0261)
+(in-chain self-check: node 1 runs post-hoc on the .done marker)
+  --- criterion 1 pooled (model vs market, paired) ---
+  freeze 10-28 21:06 (lead 46.9h)  n=  7  model 0.1087  market 0.1150  diff(model-market) -0.0062  t=-0.13  -> MODEL better but insignificant (|t|<2)
+  freeze 10-29 21:07 (lead 22.9h)  n= 62  model 0.1444  market 0.1182  diff(model-market) +0.0262  t=+1.26  -> MARKET better but insignificant (|t|<2)
+  pooled  n= 69  model 0.1408  market 0.1178  diff(model-market) +0.0229  t=+1.19  -> MARKET better but insignificant (|t|<2)
+ACCEPTED (6/6 acceptance nodes)
+
+================================================================
+FINAL ACCEPTANCE: ACCEPTED (6/6 acceptance nodes)
+end of report

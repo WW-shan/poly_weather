@@ -1,0 +1,7 @@
+{
+  "deleted": [
+    "L2_9D71_DEPTH_SCOPED_VERIFY.jsonl",
+    "L2_9D71_DEPTH_SCOPED_VERIFY.summary.json"
+  ],
+  "reason": "byte-identical rerun; canonical scoped file retained"
+}

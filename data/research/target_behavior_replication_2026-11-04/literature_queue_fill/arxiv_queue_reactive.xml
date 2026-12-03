@@ -1,0 +1,224 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/n7P2u3W3X00JY53jMrJUJ1WPqoU</id>
+  <title>arXiv Query: search_query=all:"queue-reactive"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-11-04T09:55:40Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22queue-reactive%22&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>10</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2405.18594v1</id>
+    <title>A Novel Approach to Queue-Reactive Models: The Importance of Order Sizes</title>
+    <updated>2024-05-28T21:14:33Z</updated>
+    <link href="https://arxiv.org/abs/2405.18594v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2405.18594v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this article, we delve into the applications and extensions of the queue-reactive model for the simulation of limit order books. Our approach emphasizes the importance of order sizes, in conjunction with their type and arrival rate, by integrating the current state of the order book to determine, not only the intensity of order arrivals and their type, but also their sizes. These extensions generate simulated markets that are in line with numerous stylized facts of the market. Our empirical calibration, using futures on German bonds, reveals that the extended queue-reactive model significantly improves the description of order flow properties and the shape of queue distributions. Moreover, our findings demonstrate that the extended model produces simulated markets with a volatility comparable to historical real data, utilizing only endogenous information from the limit order book. This research underscores the potential of the queue-reactive model and its extensions in accurately simulating market dynamics and providing valuable insights into the complex nature of limit order book modeling.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2024-05-28T21:14:33Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Hamza Bodor</name>
+    </author>
+    <author>
+      <name>Laurent Carlier</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2506.11843v1</id>
+    <title>Multi-dimensional queue-reactive model and signal-driven models: a unified framework</title>
+    <updated>2025-06-13T14:45:51Z</updated>
+    <link href="https://arxiv.org/abs/2506.11843v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2506.11843v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We present a Markovian market model driven by a hidden Brownian efficient price. In particular, we extend the queue-reactive model, making its dynamics dependent on the efficient price. Our study focuses on two sub-models: a signal-driven price model where the mid-price jump rates depend on the efficient price and an observable signal, and the usual queue-reactive model dependent on the efficient price via the intensities of the order arrivals. This way, we are able to correlate the evolution of limit order books of different stocks. We prove the stability of the observed mid-price around the efficient price under natural assumptions. Precisely, we show that at the macroscopic scale, prices behave as diffusions. We also develop a maximum likelihood estimation procedure for the model, and test it numerically. Our model is them used to backest trading strategies in a liquidation context.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.PR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-06-13T14:45:51Z</published>
+    <arxiv:comment>33 pages</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Emmanouil Sfendourakis</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2501.08822v1</id>
+    <title>Deep Learning Meets Queue-Reactive: A Framework for Realistic Limit Order Book Simulation</title>
+    <updated>2025-01-15T14:19:20Z</updated>
+    <link href="https://arxiv.org/abs/2501.08822v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2501.08822v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The Queue-Reactive model introduced by Huang et al. (2015) has become a standard tool for limit order book modeling, widely adopted by both researchers and practitioners for its simplicity and effectiveness. We present the Multidimensional Deep Queue-Reactive (MDQR) model, which extends this framework in three ways: it relaxes the assumption of queue independence, enriches the state space with market features, and models the distribution of order sizes. Through a neural network architecture, the model learns complex dependencies between different price levels and adapts to varying market conditions, while preserving the interpretable point-process foundation of the original framework. Using data from the Bund futures market, we show that MDQR captures key market properties including the square-root law of market impact, cross-queue correlations, and realistic order size patterns. The model demonstrates particular strength in reproducing both conditional and stationary distributions of order sizes, as well as various stylized facts of market microstructure. The model achieves this while maintaining the computational efficiency needed for practical applications such as strategy development through reinforcement learning or realistic backtesting.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-01-15T14:19:20Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Hamza Bodor</name>
+    </author>
+    <author>
+      <name>Laurent Carlier</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2511.15262v1</id>
+    <title>Reinforcement Learning in Queue-Reactive Models: Application to Optimal Execution</title>
+    <updated>2025-11-19T09:26:23Z</updated>
+    <link href="https://arxiv.org/abs/2511.15262v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2511.15262v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We investigate the use of Reinforcement Learning for the optimal execution of meta-orders, where the objective is to execute incrementally large orders while minimizing implementation shortfall and market impact over an extended period of time. Departing from traditional parametric approaches to price dynamics and impact modeling, we adopt a model-free, data-driven framework. Since policy optimization requires counterfactual feedback that historical data cannot provide, we employ the Queue-Reactive Model to generate realistic and tractable limit order book simulations that encompass transient price impact, and nonlinear and dynamic order flow responses. Methodologically, we train a Double Deep Q-Network agent on a state space comprising time, inventory, price, and depth variables, and evaluate its performance against established benchmarks. Numerical simulation results show that the agent learns a policy that is both strategic and tactical, adapting effectively to order book conditions and outperforming standard approaches across multiple training configurations. These findings provide strong evidence that model-free Reinforcement Learning can yield adaptive and robust solutions to the optimal execution problem.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2025-11-19T09:26:23Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Tomas Espana</name>
+    </author>
+    <author>
+      <name>Yadh Hafsi</name>
+    </author>
+    <author>
+      <name>Fabrizio Lillo</name>
+    </author>
+    <author>
+      <name>Edoardo Vittori</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1901.08938v1</id>
+    <title>Queue-reactive Hawkes models for the order flow</title>
+    <updated>2019-01-25T15:50:54Z</updated>
+    <link href="https://arxiv.org/abs/1901.08938v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1901.08938v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In this work we introduce two variants of multivariate Hawkes models with an explicit dependency on various queue sizes aimed at modeling the stochastic time evolution of a limit order book. The models we propose thus integrate the influence of both the current book state and the past order flow. The first variant considers the flow of order arrivals at a specific price level as independent from the other one and describes this flow by adding a Hawkes component to the arrival rates provided by the continuous time Markov "Queue Reactive" model of Huang et al. Empirical calibration using Level-I order book data from Eurex future assets (Bund and DAX) show that the Hawkes term dramatically improves the pure "Queue-Reactive" model not only for the description of the order flow properties (as e.g. the statistics of inter-event times) but also with respect to the shape of the queue distributions. The second variant we introduce describes the joint dynamics of all events occurring at best bid and ask sides of some order book during a trading day. This model can be considered as a queue dependent extension of the multivariate Hawkes order-book model of Bacry et al. We provide an explicit way to calibrate this model either with a Maximum-Likelihood method or with a Least-Square approach. Empirical estimation from Bund and DAX level-I order book data allow us to recover the main features of Hawkes interactions uncovered in Bacry et al. but also to unveil their joint dependence on bid and ask queue sizes. We notably find that while the market order or mid-price changes rates can mainly be functions on the volume imbalance this is not the case for the arrival rate of limit or cancel orders. Our findings also allows us to clearly bring to light various features that distinguish small and large tick assets.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2019-01-25T15:50:54Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Peng Wu</name>
+    </author>
+    <author>
+      <name>Marcello Rambaldi</name>
+    </author>
+    <author>
+      <name>Jean-François Muzy</name>
+    </author>
+    <author>
+      <name>Emmanuel Bacry</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2202.12137v2</id>
+    <title>From Zero-Intelligence to Queue-Reactive: Limit Order Book modeling for high-frequency volatility estimation and optimal execution</title>
+    <updated>2022-09-19T11:36:29Z</updated>
+    <link href="https://arxiv.org/abs/2202.12137v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2202.12137v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>The estimation of the volatility with high-frequency data is plagued by the presence of microstructure noise, which leads to biased measures. Alternative estimators have been developed and tested either on specific structures of the noise or by the speed of convergence to their asymptotic distributions. Gatheral and Oomen (2010) proposed to use the Zero-Intelligence model of the limit order book to test the finite-sample performance of several estimators of the integrated variance. Building on this approach, in this paper we introduce three main innovations: (i) we use as data-generating process the Queue-Reactive model of the limit order book (Huang et al. (2015)), which - compared to the Zero-Intelligence model - generates more realistic microstructure dynamics, as shown here by using an Hausman test; (ii) we consider not only estimators of the integrated volatility but also of the spot volatility; (iii) we show the relevance of the estimator in the prediction of the variance of the cost of a simulated VWAP execution. Overall we find that, for the integrated volatility, the pre-averaging estimator optimizes the estimation bias, while the unified and the alternation estimator lead to optimal mean squared error values. Instead, in the case of the spot volatility, the Fourier estimator yields the optimal accuracy, both in terms of bias and mean squared error. The latter estimator leads also to the optimal prediction of the cost variance of a VWAP execution.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-02-24T15:01:33Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Tommaso Mariotti</name>
+    </author>
+    <author>
+      <name>Fabrizio Lillo</name>
+    </author>
+    <author>
+      <name>Giacomo Toscano</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1312.0563v2</id>
+    <title>Simulating and analyzing order book data: The queue-reactive model</title>
+    <updated>2014-09-03T21:20:34Z</updated>
+    <link href="https://arxiv.org/abs/1312.0563v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1312.0563v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Through the analysis of a dataset of ultra high frequency order book updates, we introduce a model which accommodates the empirical properties of the full order book together with the stylized facts of lower frequency financial data. To do so, we split the time interval of interest into periods in which a well chosen reference price, typically the mid price, remains constant. Within these periods, we view the limit order book as a Markov queuing system. Indeed, we assume that the intensities of the order flows only depend on the current state of the order book. We establish the limiting behavior of this model and estimate its parameters from market data. Then, in order to design a relevant model for the whole period of interest, we use a stochastic mechanism that allows for switches from one period of constant reference price to another. Beyond enabling to reproduce accurately the behavior of market data, we show that our framework can be very useful for practitioners, notably as a market simulator or as a tool for the transaction cost analysis of complex trading algorithms.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.ST" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2013-12-02T19:44:47Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Weibing Huang</name>
+    </author>
+    <author>
+      <name>Charles-Albert Lehalle</name>
+    </author>
+    <author>
+      <name>Mathieu Rosenbaum</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/1802.08135v2</id>
+    <title>Optimal inventory management and order book modeling</title>
+    <updated>2018-11-09T14:55:52Z</updated>
+    <link href="https://arxiv.org/abs/1802.08135v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/1802.08135v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We model the behavior of three agent classes acting dynamically in a limit order book of a financial asset. Namely, we consider market makers (MM), high-frequency trading (HFT) firms, and institutional brokers (IB). Given a prior dynamic of the order book, similar to the one considered in the Queue-Reactive models [14, 20, 21], the MM and the HFT define their trading strategy by optimizing the expected utility of terminal wealth, while the IB has a prescheduled task to sell or buy many shares of the considered asset. We derive the variational partial differential equations that characterize the value functions of the MM and HFT and explain how almost optimal control can be deduced from them. We then provide a first illustration of the interactions that can take place between these different market participants by simulating the dynamic of an order book in which each of them plays his own (optimal) strategy.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.PR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2018-02-16T14:54:10Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Nicolas Baradel</name>
+      <arxiv:affiliation>CEREMADE, ENSAE</arxiv:affiliation>
+    </author>
+    <author>
+      <name>Bruno Bouchard</name>
+      <arxiv:affiliation>CEREMADE, PSL</arxiv:affiliation>
+    </author>
+    <author>
+      <name>David Evangelista</name>
+      <arxiv:affiliation>KAUST</arxiv:affiliation>
+    </author>
+    <author>
+      <name>Othmane Mounjid</name>
+      <arxiv:affiliation>CMAP</arxiv:affiliation>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.38442v1</id>
+    <title>Calibration of Passive Market Impact with a Queue-Sensitive Propagator Model</title>
+    <updated>2026-10-28T08:22:05Z</updated>
+    <link href="https://arxiv.org/abs/2610.38442v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.38442v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We develop a framework for calibrating passive market impact, defined as the price response to liquidity-providing limit orders, in contrast to the impact of liquidity-consuming market orders. We build on the model of Ouazzani Chahdi, Rosenbaum, and Szymanski (arxiv:2412.07461), which combines Hawkes-driven market-order flow with queue-reactive limit-order and cancellation dynamics. Within this model, we show that the price decomposes into a universal propagator term driven by signed order-flow imbalance and a state-dependent correction that captures the dependence of price sensitivity on volume at the best quotes. This decomposition links limit-order-book microstructure to standard propagator models and yields a regression on two observable signals: the propagator signal and the queue-weighted order-flow imbalance. We calibrate the model on high-frequency order-book data and find that the passive-impact term explains substantial variation in prices beyond the classical propagator, improving both model fit and the accuracy of predicted impact curves.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.PR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.ST" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-28T08:22:05Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Yadh Hafsi</name>
+    </author>
+    <author>
+      <name>Fabrizio Lillo</name>
+    </author>
+    <author>
+      <name>Grégoire Szymanski</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.16151v2</id>
+    <title>Neural Estimation of Irreversibility in Real and Simulated Limit Order Book Paths</title>
+    <updated>2026-10-15T09:08:50Z</updated>
+    <link href="https://arxiv.org/abs/2610.16151v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.16151v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A path indistinguishable from its own reverse carries no arrow of time, so time irreversibility is a necessary condition for a directed mechanism to be readable from trajectories alone. In finance it has been measured only on scalar series such as returns and volatility. We define the irreversibility rate of a coarse-grained limit order book path as the forward-to-reverse log-density ratio per event, and estimate it from three weeks of Nasdaq market-by-order data with an order-invariant MLP and a temporal convolutional network that receive identical blocks. For NVDA, the order-invariant and order-sensitive estimates are 0.036 and 0.054 nats per event, respectively. Their difference, the ordering increment, is 0.018. A surrogate preserving the coarse one-step transition table recovers 30 percent less irreversibility than the observed paths. The increment is positive for all twelve symbols on every held-out daytime date, and for NVDA in each session window. It changes more than tenfold with the coarse-graining scale. Neither a linear score nor any single feature group reproduces the full fitted rate. A queue-reactive simulator calibrated on the same days matches the market's ordered rate, 0.052 against 0.054, yet its ordering increment is 0.0006 against 0.018, building temporal asymmetry out of block composition instead of block order. We propose the ordering and scale profile of path irreversibility as a benchmark for order book simulators. Code and audit materials are available at https://github.com/hjyeo30/lob-irreversibility.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-12T04:21:33Z</published>
+    <arxiv:comment>Accepted for oral presentation at the 7th ACM International Conference on AI in Finance (ICAIF 2026). 9 pages, 5 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Hyeonjun Yeo</name>
+    </author>
+    <author>
+      <name>Doohwi Cha</name>
+    </author>
+    <author>
+      <name>Yoontae Hwang</name>
+    </author>
+    <arxiv:doi>10.1145/3858063.3858900</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1145/3858063.3858900" title="doi"/>
+  </entry>
+</feed>

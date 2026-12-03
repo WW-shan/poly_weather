@@ -1,0 +1,360 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/jHanNaZGFI+r4ZHGM33RxZo5YEg</id>
+  <title>arXiv Query: search_query=all:"market making" AND all:inventory&amp;id_list=&amp;start=0&amp;max_results=20</title>
+  <updated>2026-11-04T08:57:59Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22market+making%22+AND+all:inventory&amp;start=0&amp;max_results=20&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>20</opensearch:itemsPerPage>
+  <opensearch:totalResults>61</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2610.31903v1</id>
+    <title>Optimal Size in Market Making under State-Dependent Hawkes Process</title>
+    <updated>2026-10-22T20:59:01Z</updated>
+    <link href="https://arxiv.org/abs/2610.31903v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.31903v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study market making with a parametric model of executed volume that accounts for quote placement and state-dependent order flow. Executed volume is expressed as the product of an average order size, an exponential demand function, and a Prony-series multiplier depending on quote depth, market-order count constructed from a state-dependent Hawkes model. An approximation result for finite Prony sums on a compact state domain provides a mathematical basis for the representation. An empirical study of limit-order-book data examines the calibrated demand and intensity models, sensitivity to inventory restrictions, and the resulting placement policies. In retrospective evaluations conditional on realised order-flow paths, the selected calibration achieves higher terminal utility than a baseline while respecting the prescribed inventory bound. The comparisons also distinguish the contribution of trading revenues from that of inventory control. The resulting closed-form volume specification takes placement levels as inputs and can therefore be used with alternative quoting rules.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.CP" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-22T20:59:01Z</published>
+    <arxiv:comment>35 pages, 13 Figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Jonathan Chávez Casillas</name>
+    </author>
+    <author>
+      <name>Li Gan</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.26789v1</id>
+    <title>Cooperative Multi-Agent Reinforcement Learning for Market Making on Prediction-Market Order Books</title>
+    <updated>2026-10-19T17:38:36Z</updated>
+    <link href="https://arxiv.org/abs/2610.26789v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.26789v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>A market maker provides liquidity by quoting prices to buy and sell an asset, earning the spread while managing inventory risk. We study market makers trained with multi-agent reinforcement learning on prediction markets, specifically Polymarket, whose thin order books pose distinct challenges. Three challenges underpin this research: adverse selection may cause a policy trained on real data to stop quoting; the consequences of a quote can arrive many steps after the action; and prediction-market L2 data does not identify individual orders needed for simulation. We address these challenges by reconstructing order-level LOBSTER-format data from Polymarket and training agents in JaxMARL-HFT on 417 real markets. We enrich the baseline market maker's observation space with the book and recent flow, redesign its actions and inventory controls, and propose a cooperative multi-agent decomposition into a quoter and a risk manager trained using recurrent Independent Proximal Policy Optimisation (IPPO) with RNN policies. We investigate reward shaping, particularly reward blending and post-fill markout, to mitigate credit-assignment difficulties between the agents. Our redesigned single-agent market maker quotes more frequently and incurs smaller held-out losses than the retrained JaxMARL-HFT baseline, although the contributions of jointly changed observations, actions and risk constraints are not separately identified. Decomposition alone performs poorly; careful reward design substantially improves the desk relative to the unshaped split and yields our best result. Models are evaluated on realised end-of-episode portfolio value on held-out markets. None establishes positive average portfolio value in periodic held-out evaluation, and each configuration was trained with one seed. The environment, data and protocol lay a foundation for makers that quote many linked markets at once.</summary>
+    <category term="stat.ML" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.MA" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-19T17:38:36Z</published>
+    <arxiv:comment>50 pages, 8 figures, 7 tables. Extended version of a paper accepted at ICAIF 2026 Workshop on AI-Driven Market Microstructure. MSc dissertation, London School of Economics and Political Science (2026)</arxiv:comment>
+    <arxiv:primary_category term="stat.ML"/>
+    <author>
+      <name>Skander Lejmi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.24883v1</id>
+    <title>Entropy-Regularized Finite-State Mean Field Control: Regularity and Stability</title>
+    <updated>2026-10-17T21:45:16Z</updated>
+    <link href="https://arxiv.org/abs/2610.24883v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.24883v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study infinite-horizon discounted mean field control of finite-state continuous-time Markov chains with unbounded transition rates and a relative-entropy rate penalty. Under mild assumptions, the value function is the unique bounded viscosity solution of the stationary Hamilton--Jacobi--Bellman equation on the closed probability simplex. Joint convexity of a quadratically corrected flux Lagrangian and smoothness of the data yield global semiconvexity, intrinsic $\mathcal{C}^{1,1}$ regularity, and optimal Gibbs feedback. For positive symmetric reference rates, an entropy-plus-value free energy gives global exponential convergence under a quantitative curvature condition. We also establish inverse-temperature limits for values and, under parameter-uniform hypotheses, for feedbacks and closed-loop trajectories. With population-independent reference rates and a potential state-cost structure, optimal planner trajectories induce discounted finite-state mean field game equilibria. As an application, size-dependent market-making quotes with exponential demand admit an exact revenue-to-entropy reformulation; a convex inventory-crowding potential connects optimal quoting to stabilization of the inventory distribution.</summary>
+    <category term="math.OC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-17T21:45:16Z</published>
+    <arxiv:comment>57 pages, 9 figures</arxiv:comment>
+    <arxiv:primary_category term="math.OC"/>
+    <author>
+      <name>Asaf Cohen</name>
+    </author>
+    <author>
+      <name>Aditya Priya</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.24562v1</id>
+    <title>No-Regret Revenue Maximization in Sequential Market Making Under Inventory Constraints</title>
+    <updated>2026-10-17T08:38:33Z</updated>
+    <link href="https://arxiv.org/abs/2610.24562v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2610.24562v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Market makers keep trading efficient by setting bid and ask prices for buyers and sellers. In sequential market making, trades happen independently based on price thresholds, requiring the market maker to maintain balanced, low-risk inventory over T rounds. This paper studies how to maximize revenue with unknown buyer and seller valuations using regret minimization. When the market maker only sees trade success or failure, an algorithm achieves regret and inventory bounds proportional to T to the power of 2/3. When full order book data is available for failed trades, regret and inventory limits improve significantly to the square root of T. We also establish a fundamental trade-off via a lower bound, by proving that tighter round-by-round inventory limits strictly force higher minimum regret.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-10-17T08:38:33Z</published>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Davide Maran</name>
+    </author>
+    <author>
+      <name>Marcello Restelli</name>
+    </author>
+    <author>
+      <name>Francesco Emanuele Stradi</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.22785v1</id>
+    <title>Robust Market Making with Hawkes Order Flow and Price Impact via Adversarial Reinforcement Learning</title>
+    <updated>2026-09-19T05:32:29Z</updated>
+    <link href="https://arxiv.org/abs/2609.22785v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.22785v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Market-making strategies in real limit order book markets face substantial model uncertainty and regime-shift risk. Existing adversarial reinforcement learning approaches improve robustness by formulating the Avellaneda--Stoikov market-making problem as a zero-sum game between a market maker and an environmental adversary. However, these approaches typically rely on Poisson order arrivals and neglect trade-induced price impact, limiting their ability to capture important high-frequency market microstructure effects such as clustered order flow, self-excitation, and post-trade price feedback.
+  We extend adversarial reinforcement learning for market making to a more complex environment with Hawkes self-exciting order arrivals and trade-induced price impact. To mitigate the increased non-stationarity introduced by the expanded regime space, we incorporate an LSTM module that explicitly models the temporal structure of recent observations. We further characterize the equilibrium properties of the proposed framework through both game-theoretic analysis and numerical experiments, and introduce a robustness evaluation protocol focused on improvements in the left tail of the return distribution.
+  Experimental results across a range of market regimes show that the proposed method achieves improved left-tail performance in most complex microstructure environments. In particular, the gains are pronounced in regimes with strong Hawkes excitation and low-to-moderate price impact. Bootstrap tests provide no evidence that these improvements are obtained through a stronger terminal directional inventory bias. These results suggest that combining adversarial training with temporal state representation can improve the robustness of reinforcement-learning-based market-making strategies under order-flow self-excitation, price impact, and regime uncertainty.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-19T05:32:29Z</published>
+    <arxiv:comment>18 pages, 2 figures. Includes theoretical analysis, numerical experiments, and supplementary results in the appendix</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Hao Yang</name>
+    </author>
+    <author>
+      <name>Zhenguo Xu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2609.11614v1</id>
+    <title>Deep Learning of Robust Market Making under Regime-Switching Order Flow</title>
+    <updated>2026-09-10T14:30:38Z</updated>
+    <link href="https://arxiv.org/abs/2609.11614v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.11614v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Classical market-making strategies based on stochastic control, such as the Avellaneda-Stoikov and the Guéant-Lehalle-Fernandez-Tapia (GLFT) extension, provide closed-form quoting rules, but rest on assumptions that break down at realistic microstructure timescales. One of them is that order flow is stationary, while empirical evidence points to the existence of regimes, possibly associated with algorithmic execution of metaorders. In this case, existing methods provide negative PnL. In this paper, we develop a deep reinforcement-learning market maker (RLMM) - a Rainbow-style distributional DQN (C51) which is calibrated and tested in a zero-intelligence limit order book. We find that, in the stationary setting, RLMM outperforms GLFT across the entire observed risk-return frontier. The RLMM is more robust to flow asymmetry than GLFT, but, like any stationarily trained strategy, it still suffers large drawdowns from inventory saturation under persistent directional imbalance. Augmenting the state of RLMM with two auxiliary signals - a Bayesian online change-point filter over the directional flow bias and a queue-adjusted quote-exposure imbalance -restores profitability. A final scenario-bandit step that reweights low-return regime scenarios further improves performance under random-persistence and correlated-direction stress.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-10T14:30:38Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Felipe Moret</name>
+    </author>
+    <author>
+      <name>Fabrizio Lillo</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.18195v1</id>
+    <title>Multi-Level Market Making with Reinforcement Learning</title>
+    <updated>2026-08-18T16:30:58Z</updated>
+    <link href="https://arxiv.org/abs/2608.18195v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.18195v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We introduce a reinforcement learning framework for market making in a limit order book. Our algorithm aims to maximize trading revenue by dynamically submitting market and limit orders of varying sizes across multiple price levels while controlling inventory size. We use multivariate logistic-normal distributions to model order allocations and employ a deep-set encoder to aggregate features from variable-length order sets into a fixed-dimensional latent representation. Additionally, we incorporate potential-based reward shaping to accelerate learning without altering the optimal policy. We illustrate the performance of the method in three simulated market environments consisting of noise traders who submit random trades, tactical traders who respond to instantaneous volume imbalance, and strategic traders who trade in the direction of an exponentially weighted volume imbalance signal.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-18T16:30:58Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Patrick Cheridito</name>
+    </author>
+    <author>
+      <name>Moritz Weiss</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.02002v2</id>
+    <title>Hawkes-Driven OTC Market Making: Volterra-Riccati Approximation</title>
+    <updated>2026-08-25T20:43:56Z</updated>
+    <link href="https://arxiv.org/abs/2608.02002v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.02002v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We formulate an over-the-counter (OTC) market-making problem in which request-for-quote (RFQ) arrivals are modelled by general Hawkes kernels and fills are controlled thinnings of the exogenous request flow. The modelling choice is motivated by spot-FX RFQ data: after filtering and transforming to seasonality-adjusted RFQ activity time, two-way activity in major currency pairs exhibits large fitted branching ratios and multi-scale persistence. For general Hawkes kernels the control problem is path-dependent: the relevant state contains the order-flow history, or equivalently the forward curve of conditional future RFQ intensities. Exact Markovian lifting is available for exponential kernels, but it becomes high-dimensional for mixtures of exponentials and impractical for long-memory kernels. We therefore develop a hierarchy of Volterra-Riccati approximations. The first level replaces random future request flow by its conditional Volterra forecast; the second adds a covariance correction for intensity uncertainty; the third updates the quote rule with the realized Hawkes memory, or equivalently with the post-request conditional forecast curve. The approximation hierarchy is validated in an exponential Hawkes benchmark, where the exact lifted HJB can be solved numerically. The state-feedback Volterra-Riccati policy closely tracks the exact benchmark, especially in directional regimes, while a memory-free Poisson policy suffers substantial regret. We then apply the same state-feedback rule to a power-law-like RFQ memory model. A directional RFQ burst changes the conditional forecast of future flow and is converted by the continuation-value shadow price into a persistent quote skew. The resulting endogenous OTC quote impact inherits the long-memory decay of the RFQ forecast response and improves inventory and P&amp;L risk control relative to a no-conditioning Poisson benchmark.</summary>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-03T10:04:12Z</published>
+    <arxiv:comment>24 pages, 7 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.RM"/>
+    <author>
+      <name>Alexander Barzykin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.00666v1</id>
+    <title>Executable Arbitrage and Market Efficiency in Prediction Markets</title>
+    <updated>2026-08-01T13:42:28Z</updated>
+    <link href="https://arxiv.org/abs/2608.00666v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.00666v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Deterministic payoff identities imply no-arbitrage bounds in winner-takes-all prediction markets, but violations of these bounds need not be exploitable before settlement. We distinguish payoff-space no-arbitrage, which follows from terminal payoffs, from protocol-executable no-arbitrage, which depends on the position transformations available to traders. Polymarket's negative-risk markets make this distinction observable: linked binary markets represent mutually exclusive outcomes, while the NegRisk Adapter operationalizes only the NO-to-YES direction before settlement. We reconstruct depth-aware executable portfolio values and combine them with actor-level transaction histories and on-chain conversion traces to measure payoff-bound violations and exploitation. Our reconstruction estimates \$1.12 million in arbitrage profit across two realization channels: \$1.086 million from converter-enabled strategies and \$32 thousand from settlement-based basket formation. In the CLOB sample, positive violations concentrate on the unsupported YES side, whereas adapter-supported NO-side violations are substantially less frequent and shorter-lived. These patterns are consistent with the view that pre-settlement conversion strengthens enforcement by reducing capital lock-up and enabling inventory recycling. Finally, we implement a prototype bidirectional extension of the NegRisk Adapter that makes the reverse path executable before settlement. Together, our findings show that market efficiency depends not only on payoff structure, but also on whether protocols expose payoff equivalences as executable primitives.</summary>
+    <category term="cs.CE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-01T13:42:28Z</published>
+    <arxiv:primary_category term="cs.CE"/>
+    <author>
+      <name>Jonas Gebele</name>
+    </author>
+    <author>
+      <name>Timm Mutzel</name>
+    </author>
+    <author>
+      <name>Florian Matthes</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.17991v1</id>
+    <title>Optimal Market Making in Prediction Markets</title>
+    <updated>2026-07-20T14:22:52Z</updated>
+    <link href="https://arxiv.org/abs/2607.17991v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.17991v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction markets are attracting growing attention as trading volumes rise and their practical relevance increases. To ensure efficient price discovery, liquidity provision becomes ever more important. Due to the binary settlement structure in prediction markets, optimal market making leads to an optimization problem that is fundamentally different from the ones studied in classical settings. In this paper, we develop a stochastic control framework for prediction markets in which the market price is modeled as a conditional probability of the outcome that is generated by a transformed latent belief diffusion. A market maker selects bid and ask quotes to maximize expected terminal wealth while controlling both mark-to-market inventory risk and the settlement risk of remaining positions at resolution. We derive the associated Hamilton--Jacobi--Bellman equation and characterize the unique optimal bid and ask quotes. By transforming the equation to the latent belief space and using a fixed-point argument, we prove existence and uniqueness of a classical solution and verify the resulting optimal quoting strategy. In addition, we provide a numerical analysis, which reveals how optimal liquidity provision in prediction markets depends on inventory, market beliefs, time to resolution, and risk aversion. Further, we demonstrate that the optimal quoting strategy substantially improves downside protection while preserving most of its expected profit relative to a myopic benchmark that maximizes the instantaneous expected mark-to-market profit.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="math.OC" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-20T14:22:52Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Dominik Feil</name>
+    </author>
+    <author>
+      <name>Max Nendel</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.09454v1</id>
+    <title>Axiomatic Market Making</title>
+    <updated>2026-06-08T13:04:06Z</updated>
+    <link href="https://arxiv.org/abs/2606.09454v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.09454v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper axiomatizes the bid-ask market maker's quoting rule. A quoting rule maps the maker's state, namely inventory, belief, variance, trade intensity, and informed-trader fraction, to a bid-ask pair. Eight natural axioms, together with six environmental assumptions on the maker's inventory cost, force a unique three-parameter family: the mid-quote is linear in inventory, and the spread decomposes additively into inventory and adverse-selection components. Each of the three parameters is identified from a distinct moment of the observable quoting rule, with the three identifications mutually decoupled. The eight axioms partition into a four-axiom indispensable core, one structural choice, and three modularity extensions. Two structural corollaries follow: the latent inventory cost function is recoverable from the limit order book, and a sharp phase transition separates a functioning regime from a frozen one. A closing meta-theorem identifies four features invariant across all admissible structural primitives within the axiom system. To our knowledge, this is the first forced-uniqueness axiomatization of the quoting rule.</summary>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="econ.TH" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-08T13:04:06Z</published>
+    <arxiv:comment>66 pages, 3 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.MF"/>
+    <author>
+      <name>Frank M. V. Feys</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.05882v2</id>
+    <title>Market Informedness and Market-Maker Profitability: The Trade-Off Between Adverse Selection and Price Discovery</title>
+    <updated>2026-06-17T08:46:30Z</updated>
+    <link href="https://arxiv.org/abs/2606.05882v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.05882v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper studies how market informedness affects market makers' profitability in a computational market environment with heterogeneous learning agents. We develop an agent-based market model in which market makers differ in their information sets and inventory-risk aversion, prices form endogenously, fundamental values evolve exogenously, and market-taker order flow follows a state-dependent self-exciting process. The model provides a controlled computational laboratory for analyzing the interaction between informed trading, adverse selection, price discovery, and liquidity provision. We establish finite-horizon stability properties of the market-taker order-flow process and solve the market-making problem using multi-agent reinforcement learning with centralized training and decentralized execution. The results show that informed market order flow is particularly harmful when aggregate market informedness is low, exposing market makers to severe adverse-selection risk. However, as market informedness increases, market-maker profitability displays an overall upward trend despite local non-monotonicities arising from complex market dynamics and stochastic learning. This suggests that the price-discovery benefits of informed trading can offset its adverse-selection costs. The findings contribute to computational economics by showing how agent heterogeneity, endogenous price formation, and learning-based liquidity provision jointly shape market outcomes.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-04T08:53:39Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Konrad Ochędzan</name>
+    </author>
+    <author>
+      <name>Nino Antulov-Fantulin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.01477v3</id>
+    <title>Avellaneda-Stoikov and Cartea-Jaimungal as One Framework: A Forced Uniqueness Theorem for Inventory Market Making</title>
+    <updated>2026-06-09T02:42:38Z</updated>
+    <link href="https://arxiv.org/abs/2606.01477v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.01477v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>In inventory market making, the running-penalty coefficient $φ$ of the Cartea-Jaimungal framework and the risk-aversion parameter $γ$ of the Avellaneda-Stoikov framework are typically treated as independent free parameters, calibrated separately. We show that they are in fact not independent. A small set of axioms on the market maker's dynamic preference functional, namely cash-additivity, normalization, concavity, strong dynamic consistency, and law-invariance, forces the preference functional to be the entropic certainty-equivalent on liquidation-adjusted terminal wealth, parametrized by a single positive scalar $γ$. The Avellaneda-Stoikov framework is the unique representative of this axiom class. The Cartea-Jaimungal framework is its second-order Taylor expansion in inventory magnitude, with the running coefficient forced to $φ= γσ^2/2$ and (under a mild regularity condition on the liquidation cost) the terminal coefficient forced to $α= \frac{1}{2}L''(0)$. The two frameworks, typically presented as competing alternatives with the choice between them driven by tractability, are different manifestations of a single underlying object. The forced relation is invertible, $γ= 2φ/σ^2$, giving a consistency cross-check on independently calibrated desk parameters.</summary>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-31T22:32:48Z</published>
+    <arxiv:comment>63 pages, 1 figure (two panels). Submitted to Mathematical Finance</arxiv:comment>
+    <arxiv:primary_category term="q-fin.MF"/>
+    <author>
+      <name>Frank M. V. Feys</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.30643v1</id>
+    <title>Quality-Adjusted Hit-Ratio Targeting in Corporate Bond Market Making</title>
+    <updated>2026-05-28T22:56:12Z</updated>
+    <link href="https://arxiv.org/abs/2605.30643v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.30643v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Hit ratio is a common service metric for electronic corporate bond market making, but raw hit-ratio targets can be economically misleading when client flow has heterogeneous adverse-selection content. This paper extends a stochastic-control framework for OTC bond RFQ market making with hit-ratio constraints by replacing raw hit ratio with a residual-quality-adjusted hit ratio. The key modelling distinction is that adverse post-trade markouts are first decomposed into observable credit factors, carry/rolldown, issuer-relative-value effects, index or ETF demand effects, and residual adverse selection. Only the residual component is treated as client-flow toxicity. The resulting control problem remains tractable: after dualizing the quality-hit-ratio penalty, the HJB retains separable Hamiltonians, and the dual variable is the solution of an exact one-dimensional nonlinear fixed point for each targeted tier. Under a quadratic value-function approximation, optimal quotes decompose into a riskless spread, inventory skew, credit-alpha skew, residual-toxicity charge, and quality-hit-ratio subsidy. Synthetic multi-bond simulations with nonlinear dual solves illustrate that raw hit-ratio targeting can subsidize residual-toxic flow, while residual-quality targeting reallocates service toward low-residual-toxicity flow and improves the attained service/economics frontier. A final reduced-form extension studies inventory-recycling value through risk-aware style-aligned client-flow warehousing. Sweep or portfolio-trade opportunities fill randomly, and participation is sized using the same quadratic value approximation as the RFQ quoting problem. A passive/index-demand experiment is reported in the appendix as a special case of forecastable client flow. The numerical evidence is synthetic and mechanism-oriented; no proprietary RFQ data are used.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-28T22:56:12Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Bouna Niang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.24878v1</id>
+    <title>Entropy-Regularized Certainty-Equivalent Bellman Policies for Risk-Sensitive Market Making</title>
+    <updated>2026-05-24T05:43:16Z</updated>
+    <link href="https://arxiv.org/abs/2605.24878v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.24878v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study a finite-inventory risk-sensitive market making problem in which a dealer controls bid and ask quotes, faces Brownian midprice risk, and receives liquidity-taking orders through point processes with quote-dependent intensities. The objective is the certainty equivalent induced by exponential utility with terminal and running inventory penalties. We introduce an exact discrete entropy-regularized Bellman operator that applies log-sum-exp regularization to deterministic-action certainty-equivalent scores, rather than to a risk-neutral one-step reward. This distinction is essential because the exponential certainty equivalent does not commute with quote randomization.
+  For time step \(h\) and entropy parameter \(λ\), we prove uniform convergence to the unregularized continuous-time risk-sensitive value at rate \[
+  O\bigl(h+λ(1+|\logλ|)\bigr). \] We also prove certainty-equivalent performance bounds for the induced Gibbs policies under a fresh-sampling relaxed implementation, in which quote marks are sampled at potential fill events rather than frozen over a time step. Under a quadratic growth condition on the Hamiltonian in the relevant quote coordinates, these policies concentrate around the unregularized optimal quote set. Finally, we show that a lower-cost Hamiltonian-Gibbs proxy satisfies a certainty-equivalent performance bound of the same order as the exact Bellman Gibbs policy. Numerical experiments in an Avellaneda--Stoikov specification support the predicted scaling for discretization error, entropy bias, policy gap, quote concentration, and exact-versus-proxy consistency.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-24T05:43:16Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Tenghan Zhong</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.06405v1</id>
+    <title>Funding-Aware Optimal Market Making for Perpetual DEXs</title>
+    <updated>2026-05-07T15:13:00Z</updated>
+    <link href="https://arxiv.org/abs/2605.06405v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.06405v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper studies optimal liquidity provision for perpetual contracts when the funding rate is a stochastic state variable. The core extension to classical market making is the coupling between inventory and funding payments: inventory creates both mark-to-market exposure and a state-dependent funding cash flow. A reduced inventory-funding control problem is formulated, solved with a monotone finite-difference Hamilton-Jacobi-Bellman scheme, and bid and ask quote offsets are recovered from discrete inventory value differences. Funding is calibrated on Hyperliquid ETH, BTC, and SOL perpetual data. Gaussian OU funding is retained as a tractable diffusion baseline, while OU-plus-jump diagnostics document the heavy-tailed funding innovations that should enter a future extension. In 100-seed holdout simulations under two official-fill proxy calibrations, the funding-aware HJB improves mean ETH/BTC performance while lowering inventory RMS relative to classical Avellaneda-Stoikov. SOL gains are positive versus unscaled AS but are not a Pareto improvement once a risk-scaled AS diagnostic is included.</summary>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-07T15:13:00Z</published>
+    <arxiv:comment>21 pages</arxiv:comment>
+    <arxiv:primary_category term="q-fin.MF"/>
+    <author>
+      <name>Nam Anh Le</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2604.20406v2</id>
+    <title>Bond Market Making with a Hit-Ratio Target</title>
+    <updated>2026-07-27T11:15:24Z</updated>
+    <link href="https://arxiv.org/abs/2604.20406v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2604.20406v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study OTC bond market making on a size ladder with quadratic inventory penalty and a running target on the dealer's size-weighted hit ratio within a stochastic optimal control approach. We demonstrate that the corresponding reduced Hamilton-Jacobi-Bellman (HJB) equation remains separable by dualizing the hit ratio target term and provides the exact optimal controls through the inverse of the fill-probability function and the Hamiltonian derivative. We then focus on the quadratic approximation á la Bergault et al., which yields a Riccati equation for the inventory curvature while retaining the exact quote map. In its linearized form, this approximation produces explicit quote decompositions into riskless spread, inventory-risk correction, and hit-ratio correction. The formulation is general and applies to multi-bond, multi-client-tier scenarios, with special cases obtained by restricting the targeted tiers, their bond coverage, and their associated targets.</summary>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-04-22T10:19:21Z</published>
+    <arxiv:comment>16 pages, 9 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.RM"/>
+    <author>
+      <name>Alexander Barzykin</name>
+    </author>
+    <author>
+      <name>Axel Ciceri</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.11888v1</id>
+    <title>Optimal Adaptive Market Making: A Theoretical Framework for High-Yield Liquidity Provision in Perpetual Futures Markets</title>
+    <updated>2026-04-05T07:21:54Z</updated>
+    <link href="https://arxiv.org/abs/2607.11888v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.11888v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We develop a rigorous theoretical framework for optimal market making in perpetual futures markets with zero maker fees. We model the market maker's problem as a stochastic optimal control problem on a filtered probability space, where the controls are adaptive bid-ask spreads and inventory hedging decisions across two exchanges. Our contributions include: (i) a PnL decomposition theorem separating revenue into spread income, adverse selection loss, inventory carrying cost, hedging friction, and funding rate exposure; (ii) the Hamilton-Jacobi-Bellman equation for the joint spread-inventory-hedging control problem under CARA utility with a verification theorem; (iii) High-APY Regime Theorems characterizing profitable regions via five dimensionless parameters, culminating in a Master APY Formula; (iv) analysis of zero-fee economics on decentralized perpetual exchanges with optimal entry-exit thresholds; (v) optimal cross-exchange hedging policies with funding rate dynamics and a hedge regime trichotomy; (vi) a robustness margin quantifying parameter uncertainty tolerance; (vii) exponential drawdown probability bounds and a universal APY-VaR identity; (viii) ergodic inventory distribution under optimal control with Bayesian adaptive estimation; (ix) Kelly-optimal leverage with ruin boundaries; and (x) multi-pair portfolio allocation with diversification saturation results. Numerical analysis with twenty-three figures reveals phase transitions between profitable and unprofitable regimes. Our framework unifies and extends the Avellaneda-Stoikov, Gueant-Lehalle-Fernandez-Tapia, and Glosten-Milgrom paradigms for modern decentralized venue microstructure.</summary>
+    <category term="cs.AI" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-04-05T07:21:54Z</published>
+    <arxiv:comment>42 pages, 23 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.AI"/>
+    <author>
+      <name>Minmin Zeng</name>
+    </author>
+    <author>
+      <name>Yi Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2603.16529v1</id>
+    <title>Liquidity Pools as Mean Field Games with Transaction Costs</title>
+    <updated>2026-03-17T13:53:20Z</updated>
+    <link href="https://arxiv.org/abs/2603.16529v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2603.16529v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper extends the theoretical framework introduced in Liquidity Pools as Mean Field Games: A New Framework, where the interactions among traders in a constant product market-making protocol were modeled using mean field games (MFG). In this extension, transaction costs are incorporated into the traders' inventory dynamics, modeling the impact of pool fees on trading decisions. Traders operate at a mid-price adjusted for transaction costs, introducing a new dynamic for the DAI inventory. The existence of MFG solutions for this new trader game is established, taking these additional costs into account. The traders' optimization strategies and the conditions for equilibrium existence are discussed, providing a solid foundation for future research.</summary>
+    <category term="math.OC" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-17T13:53:20Z</published>
+    <arxiv:comment>18 pages</arxiv:comment>
+    <arxiv:primary_category term="math.OC"/>
+    <author>
+      <name>Agustín Muñoz González</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2603.10569v1</id>
+    <title>Win-score promotion gates in aggregator-routed RFQ markets: A two-tier stochastic control model</title>
+    <updated>2026-03-11T09:24:14Z</updated>
+    <link href="https://arxiv.org/abs/2603.10569v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2603.10569v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We study market making in aggregator-routed RFQ markets where platform routing depends on slowly varying dealer performance scores. We propose a two-tier stochastic control model that separates RFQ-level price competition from a macro routing layer: tier A represents aggregator flow whose opportunity intensity is multiplied by a promotion gate driven by the dealer's win score, while tier B captures background flow that is not gated and does not update the score. RFQs arrive in multiple sizes and the dealer chooses a size-ladder of bid/ask offsets; conditional on winning, trades earn spread minus an adverse selection correction and contribute to inventory risk. The resulting Hamilton-Jacobi-Bellman equation admits a reduced Bergault-Guéant operator form with explicit win/lose branches for the score on tier A. Using the envelope-theorem argument, we express optimal controls through derivatives of the one-dimensional reduced Hamiltonians, yielding an interpretable mapping from optimal win probabilities to optimal offsets. In the long-memory regime, we derive an adiabatic approximation that separates fast inventory dynamics from slow score dynamics. A quadratic inventory ansatz and quadratic Hamiltonian expansion lead to a quasi-stationarity inventory-curvature scaling and a one-dimensional score drift field. For steep (logistic) promotion gates, the score dynamics can exhibit fold bifurcations, bistability, and hysteresis, producing an endogenous "campaign vs. harvest" pattern in optimal quoting. Numerical experiments confirm this behaviour and highlight the stabilizing role of background flow in maintaining inventory-mixing capacity even when the dealer is weakly promoted.</summary>
+    <category term="q-fin.RM" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-03-11T09:24:14Z</published>
+    <arxiv:comment>12 pages, 8 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.RM"/>
+    <author>
+      <name>Alexander Barzykin</name>
+    </author>
+  </entry>
+</feed>

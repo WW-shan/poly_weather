@@ -1,0 +1,22 @@
+{
+  "errors": [
+    {
+      "error": "no close frame received or sent",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795312038.4044192
+    }
+  ],
+  "missing": 0,
+  "ready": 2656,
+  "registered": 2656,
+  "repair_attempts": 1,
+  "repair_generations": {
+    "0": "2"
+  },
+  "repair_missing_tokens": 2000,
+  "repair_unavailable_tokens": 0,
+  "session": "b2992f92ed99455fb4157fda24a6f3ea",
+  "status": "running",
+  "updated_at_utc": "2026-11-22T01:48:13Z"
+}

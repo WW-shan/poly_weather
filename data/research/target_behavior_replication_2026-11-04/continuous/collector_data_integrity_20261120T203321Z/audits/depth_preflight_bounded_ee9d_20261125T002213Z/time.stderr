@@ -1,0 +1,19 @@
+time: command terminated abnormally
+       89.31 real        83.86 user         5.13 sys
+            27066368  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                2633  page reclaims
+                 165  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                 170  voluntary context switches
+               10223  involuntary context switches
+        318785059556  instructions retired
+         86357926289  cycles elapsed
+            17957368  peak memory footprint

@@ -1,0 +1,118 @@
+{
+ "captured_at_utc": "2026-11-23T02:37:00Z",
+ "current_process_family": [
+  45575,
+  45581,
+  45583,
+  45584
+ ],
+ "data_state": "DATA_INCOMPLETE",
+ "family_pids": [
+  45575,
+  45581,
+  45583,
+  45584
+ ],
+ "full_suite": {
+  "failed": 0,
+  "max_rss_bytes": 330776576,
+  "passed": 3637,
+  "seconds": 111.71,
+  "skipped": 52,
+  "swaps": 0
+ },
+ "launchd": "com.polyweather.research-collector",
+ "manifest": {
+  "l2_event_files": [
+   "events_20261123_427fdcb064c3466fb9e73d36606d76c8.jsonl",
+   "events_20261123_7d469aa889d14f2e860f602fb1c293ed.jsonl",
+   "events_20261123_8babb8b60b6d4846a538432fe68a80a8.jsonl",
+   "events_20261123_e3737576a053410e84997dd8f7c51e34.jsonl"
+  ],
+  "session_manifest_count": 3524
+ },
+ "preflight": "PREFLIGHT: OK",
+ "production": "NO-GO",
+ "resource": {
+  "disk_avail_gib": 325,
+  "disk_used_gib": 108,
+  "family_rss_kib": 292208,
+  "family_rss_mib": 285,
+  "swap_used_mib": 1193
+ },
+ "schema": "poly_weather_final_runtime_snapshot_v1",
+ "scope": {
+  "accepting": 383,
+  "conditions": 383,
+  "min_vol24": 500.875504,
+  "non_family": 0,
+  "tokens": 766,
+  "under_500": 0
+ },
+ "session": {
+  "cache_stats": {
+   "buffer_drops": 0,
+   "buffer_order_entries": 0,
+   "buffer_pending_total": 0,
+   "buffer_token_cap_drops": 0,
+   "buffer_total_cap_drops": 0,
+   "integrity_epoch": 0,
+   "invalidations": 0,
+   "large_server_time_regressions": 0,
+   "max_buffered_events_per_token": 5000,
+   "max_buffered_events_total": 100000,
+   "ready_tokens": 766,
+   "registered_tokens": 766,
+   "rejected_large_server_updates": 0,
+   "repair_required_tokens": 0,
+   "server_time_regressions": 4,
+   "shard_generations": {
+    "0": 1
+   },
+   "shards": 1,
+   "stale_changes": 4
+  },
+  "errors": [],
+  "events_written": 1378783,
+  "fee_schedule_status": "complete",
+  "file_size": 403202512,
+  "files": [
+   "events_20261123_427fdcb064c3466fb9e73d36606d76c8.jsonl",
+   "events_20261123_8babb8b60b6d4846a538432fe68a80a8.jsonl"
+  ],
+  "missing_token_count": 0,
+  "ready_tokens": 766,
+  "registered_tokens": 766,
+  "session_complete": null,
+  "session_confirmed": true,
+  "session_id": "427fdcb064c3466fb9e73d36606d76c8",
+  "status": "running",
+  "universe_age_seconds": 1805.359,
+  "universe_fresh": true,
+  "updated_at_utc": "2026-11-23T02:37:46Z"
+ },
+ "stream_integrity": {
+  "active_session_id": "427fdcb064c3466fb9e73d36606d76c8",
+  "active_sessions": 1,
+  "bad_json": 0,
+  "completed_sessions_with_stop": 3,
+  "session_files_checked": 4,
+  "total_rows_checked": 2303080,
+  "wrong_session_rows": 0
+ },
+ "universe": {
+  "conditions": 391,
+  "min_vol24": 501.479234,
+  "non_family": 0,
+  "policy": "highest-temperature>=500",
+  "tokens": 782,
+  "under_500": 0
+ },
+ "verification": {
+  "checksums": "audit SHA256SUMS OK; cleanroom SHA256SUMS OK; L2 legacy purge SHA256SUMS OK",
+  "full_suite": "3637 passed, 52 skipped, 0 failed",
+  "max_rss_bytes": 330776576,
+  "preflight": "OK",
+  "swaps": 0
+ }
+}

@@ -1,0 +1,142 @@
+{
+  "duration_seconds": 907.6,
+  "generated_at_utc": "2026-11-21T02:38:38Z",
+  "interval_seconds": 10,
+  "l2_last": {
+    "bootstrapped_tokens": 0,
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "invalidations": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 0,
+      "server_time_regressions": 0,
+      "shard_generations": {},
+      "shards": 0,
+      "stale_changes": 0
+    },
+    "empty_tokens": 0,
+    "errors": [],
+    "event_types": {},
+    "events_written": 123,
+    "files": [
+      "events_20261121.jsonl"
+    ],
+    "missing_tokens": [],
+    "pid": 59197,
+    "ready_tokens": 0,
+    "registered_tokens": 2204,
+    "schema": "clob_l2_collector_status_v1",
+    "session_id": "e5efe30d866e4132b198b322c2e54e1c",
+    "shards": 2,
+    "status": "starting",
+    "updated_at_epoch": 1795228714.428768,
+    "updated_at_utc": "2026-11-21T02:38:34Z"
+  },
+  "metrics": {
+    "free_pct": {
+      "first": 77.0,
+      "last": 77.0,
+      "max": 77.0,
+      "median": 77.0,
+      "min": 76.0
+    },
+    "l2_buffer_drops": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "l2_pending_total": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "l2_rss_kb": {
+      "first": 90064.0,
+      "last": 94928.0,
+      "max": 94928.0,
+      "median": 92816.0,
+      "min": 90064.0
+    },
+    "parent_rss_kb": {
+      "first": 67344.0,
+      "last": 67296.0,
+      "max": 67360.0,
+      "median": 67296.0,
+      "min": 67152.0
+    },
+    "recorder_rss_kb": {
+      "first": 31920.0,
+      "last": 32576.0,
+      "max": 32576.0,
+      "median": 32384.0,
+      "min": 31904.0
+    },
+    "resolution_rss_kb": {
+      "first": 66176.0,
+      "last": 66192.0,
+      "max": 66192.0,
+      "median": 66192.0,
+      "min": 66176.0
+    },
+    "swap_used_mb": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    },
+    "sweeper_rss_kb": {
+      "first": 43856.0,
+      "last": 41536.0,
+      "max": 44160.0,
+      "median": 41568.0,
+      "min": 41536.0
+    },
+    "tree_rss_sum_kb": {
+      "first": 311696.0,
+      "last": 302528.0,
+      "max": 371664.0,
+      "median": 310168.0,
+      "min": 299296.0
+    }
+  },
+  "observed_parent_pids": [
+    59193
+  ],
+  "parent_footprint": {
+    "59193": {
+      "phys_footprint_mb": 40.0,
+      "phys_footprint_peak_mb": 78.0
+    }
+  },
+  "pid_changes": {
+    "l2": [
+      "59197"
+    ],
+    "parent": [
+      "59193"
+    ],
+    "recorder": [
+      "59194"
+    ],
+    "resolution": [
+      "59359"
+    ],
+    "sweeper": [
+      "59195"
+    ]
+  },
+  "sample_count": 90,
+  "schema": "collector_memory_soak_v2",
+  "verdict": "observed; no unbounded-growth conclusion until deltas are reviewed"
+}

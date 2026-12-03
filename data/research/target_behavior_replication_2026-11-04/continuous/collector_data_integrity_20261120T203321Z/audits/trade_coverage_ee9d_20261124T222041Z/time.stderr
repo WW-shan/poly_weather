@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/Users/ww/Project/poly_weather/scripts/audit_trade_tape_coverage.py", line 654, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/audit_trade_tape_coverage.py", line 633, in main
+    result = audit_trade_tape_coverage(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/ww/Project/poly_weather/scripts/audit_trade_tape_coverage.py", line 322, in audit_trade_tape_coverage
+    selected = max(
+               ^^^^
+ValueError: max() arg is an empty sequence
+        1.42 real         1.29 user         0.11 sys
+           106512384  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                7327  page reclaims
+                  71  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  18  voluntary context switches
+                 243  involuntary context switches
+          4794638889  instructions retired
+          1364956402  cycles elapsed
+            98026048  peak memory footprint

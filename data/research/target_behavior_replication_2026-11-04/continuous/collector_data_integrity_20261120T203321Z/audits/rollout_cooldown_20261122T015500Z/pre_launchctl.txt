@@ -1,0 +1,91 @@
+-- pre launchctl --
+gui/501/com.polyweather.research-collector = {
+	active count = 1
+	path = /Users/ww/Library/LaunchAgents/com.polyweather.research-collector.plist
+	type = LaunchAgent
+	state = running
+
+	program = /opt/homebrew/opt/python@3.11/bin/python3.11
+	arguments = {
+		/opt/homebrew/opt/python@3.11/bin/python3.11
+		/Users/ww/Project/poly_weather/scripts/research_collector.py
+		run
+	}
+
+	working directory = /Users/ww/Project/poly_weather
+
+	stdout path = /Users/ww/Project/poly_weather/data/lake/launchd-collector.out.log
+	stderr path = /Users/ww/Project/poly_weather/data/lake/launchd-collector.err.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /var/run/com.apple.launchd.EtqZPHp2DO/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		OSLogRateLimit => 64
+		PM_PROXY => socks5h://127.0.0.1:10808
+		PYTHONUNBUFFERED => 1
+		XPC_SERVICE_NAME => com.polyweather.research-collector
+	}
+
+	LWCR = {
+		"reqs" => {
+			"cdhash" => {
+				"$in" => [
+					0 = 				]
+			}
+		}
+		"vers" => 1
+		"comp" => 1
+		"ccat" => 0
+	}
+
+	domain = gui/501 [100021]
+	asid = 100021
+	minimum runtime = 30
+	exit timeout = 5
+	runs = 24
+	pid = 90362
+	immediate reason = inefficient
+	forks = 77
+	execs = 2
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	checked allocations = 0 (queried = 1)
+	checked allocations reason = no host
+	checked allocations flags = 0x0
+	last exit code = 0
+
+	resource coalition = {
+		ID = 845
+		type = resource
+		state = active
+		active count = 1
+		name = com.polyweather.research-collector
+	}
+
+	jetsam coalition = {
+		ID = 846
+		type = jetsam
+		state = active
+		active count = 1
+		name = com.polyweather.research-collector
+	}
+
+	spawn type = background (5)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	job state = running
+	sanitizer flags = 0x0
+
+	properties = keepalive | runatload | inferred program | managed LWCR | has LWCR
+}

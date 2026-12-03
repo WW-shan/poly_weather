@@ -1,0 +1,128 @@
+{
+  "checks": {
+    "recorder_threads_stable": true,
+    "swap_used_mb": 0.0,
+    "temp_artifacts_found": []
+  },
+  "duration_seconds": 3597.0,
+  "end_utc": "2026-11-21T01:55:23Z",
+  "footprint": {
+    "l2": {
+      "current_mb": 43.1,
+      "peak_mb": 81.8
+    },
+    "parent": {
+      "current_mb": 38.2,
+      "peak_mb": 77.8
+    },
+    "recorder": {
+      "current_mb": 22.3,
+      "peak_mb": 22.3
+    },
+    "resolution_current_pid_55608": {
+      "current_mb": 51.1,
+      "peak_mb": 65.0
+    },
+    "sweeper": {
+      "current_mb": 40.6,
+      "peak_mb": 41.6
+    }
+  },
+  "generated_at_utc": "2026-11-21T02:00:46Z",
+  "limitations": [
+    "The live soak ran while public CLOB/Data API requests were returning HTTP 451 via the configured proxy; successful full-book load was not exercised live.",
+    "A separate controlled local HTTP proxy test exercised 50 forced refreshes of a 6,424,001-byte JSON body; max RSS plateaued at 64,929,792 bytes and no fetch temp files remained.",
+    "Resolution worker PIDs changed at the hourly task boundary; its RSS is not a single-process 60-minute trend."
+  ],
+  "processes": {
+    "l2": {
+      "pids": [
+        "46712"
+      ],
+      "rss_kb": {
+        "first": 88112.0,
+        "last": 92480.0,
+        "max": 92480.0,
+        "median": 92256.0,
+        "min": 88112.0
+      }
+    },
+    "parent": {
+      "pid": [
+        "46522"
+      ],
+      "rss_kb": {
+        "first": 54944.0,
+        "last": 65264.0,
+        "max": 82528.0,
+        "median": 55056.0,
+        "min": 54944.0
+      }
+    },
+    "recorder": {
+      "pids": [
+        "46530"
+      ],
+      "rss_kb": {
+        "first": 31360.0,
+        "last": 33328.0,
+        "max": 33328.0,
+        "median": 33192.0,
+        "min": 31360.0
+      },
+      "threads": {
+        "first": 9.0,
+        "last": 9.0,
+        "max": 9.0,
+        "median": 9.0,
+        "min": 9.0
+      }
+    },
+    "resolution": {
+      "pids": [
+        "46987",
+        "55608"
+      ],
+      "rss_kb": {
+        "first": 51936.0,
+        "last": 58528.0,
+        "max": 75184.0,
+        "median": 62736.0,
+        "min": 51936.0
+      }
+    },
+    "sweeper": {
+      "pids": [
+        "46531"
+      ],
+      "rss_kb": {
+        "first": 36240.0,
+        "last": 49728.0,
+        "max": 49728.0,
+        "median": 46992.0,
+        "min": 36240.0
+      }
+    }
+  },
+  "samples": 358,
+  "schema": "collector_memory_soak_v1",
+  "source_csv": "samples.csv",
+  "start_utc": "2026-11-21T00:55:26Z",
+  "system": {
+    "free_pct": {
+      "first": 75.0,
+      "last": 76.0,
+      "max": 76.0,
+      "median": 76.0,
+      "min": 74.0
+    },
+    "swap_used_mb": {
+      "first": 0.0,
+      "last": 0.0,
+      "max": 0.0,
+      "median": 0.0,
+      "min": 0.0
+    }
+  },
+  "verdict": "No unbounded collector memory growth was observed over this 60-minute error-path soak; recorder thread count stayed fixed at 9. This is memory evidence only, not a data-completeness or production GO verdict."
+}

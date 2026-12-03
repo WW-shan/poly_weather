@@ -1,0 +1,14 @@
+[
+  {
+    "bytes": 1402,
+    "path": "data/tape/l2/session_manifests/cd56b08e50ca4d8fadbaf0d9ae18c4c8.json",
+    "session_id": "cd56b08e50ca4d8fadbaf0d9ae18c4c8",
+    "sha256": "e7b6d20cbba7cec06ab3cfec891a7129ae73e48a5f6b75d9fb8450714703fb9b"
+  },
+  {
+    "bytes": 1391,
+    "path": "data/tape/l2/session_manifests/80b36026710c4ab7880552e1072abb09.json",
+    "session_id": "80b36026710c4ab7880552e1072abb09",
+    "sha256": "ea40f3a4f832b840230ce30de484f996c2a31426b6b857eb0f556d159d7aa64f"
+  }
+]

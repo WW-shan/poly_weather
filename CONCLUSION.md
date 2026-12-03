@@ -2173,3 +2173,94 @@ cost-basis $76.60；亏损分散在 Tokyo/Chongqing/Atlanta 等多个城市，�
 b16 的 5 笔合计 **-$13.75**；这是容量/print 不足，不是价带结论。
 **lowest 继续只作 post-gate watchlist，不加 sleeve、不改主候选。**
 证据：`lowest_2026-10-28/`。
+
+## 2026-11-02 运行态与 Deadline Ladder 更新
+
+2026-11-01 的直接死机根因是按历史全量 arm 冷启动造成的 38 个重型
+shadow 并发；watchdog 现已限制 active set、每 tick 最多 6 个启动、保留
+2 GiB reserve、按重进程估算内存，并在 `Popen` 后关闭父进程日志句柄。
+
+Deadline Ladder 的原始空历史由 CLOB `interval=max` 查询导致；固定 14 天
+非重叠窗口恢复了数据。V4/V5/V6 的收益均为正但集中度失败；V7 广样本
+（2,705 events、298 fills、44 ladders、8 categories）通过全部历史 gates，
+0.5c 净 **+$76.875**，top-five **36.34%**，cluster CI
+**[+$55.83, +$100.78]**。
+
+这仍不是实盘结论。当前 live books 中可见 mid-price gap，但按真实 ask、
+displayed depth 和费用计算的可执行 pair 仍为 0。只读审计器已加入
+watchdog 并持续记录，不具备交易能力。
+
+验证：全仓 **2120 passed in 90.88s**，`py_compile` 和
+`git diff --check` 通过；watchdog/audit 运行稳定，swap=0。旧 27 臂、
+target-v4 和 failed b250 未重启。生产结论保持 **NO-GO**；不实盘、不加
+杠杆、不降 gate、不 push、不 commit。
+
+## 2026-11-02 Kalshi parlay addendum
+
+The Kalshi cross-game parlay mark-up claim was converted into an
+execution-aware test rather than an arbitrage assumption. Over 30 fixed UTC
+dates, the screen scanned 3,489,589 public trades and obtained 267 eligible,
+fully settled NO-buy observations. Only 14 had positive gross edge; the maximum
+was **+0.551c/share**, the median **-0.160c/share**, and none reached the 2c
+cost buffer.
+
+At the base execution model (1c slippage + 0.5c fee), the population lost
+**-$3.331**, CI **[-$9.522, +$0.984]**; the 1c-fee stress lost **-$4.666** with
+a negative CI. The line is **REJECTED**. No new arm was launched and no gate
+was changed. Production remains **NO-GO**.
+
+## 2026-11-02 live deadline-ladder observation
+
+The read-only deadline-ladder audit accumulated 15 cycles in which one
+cumulative ladder had a positive executable ask-side pair. The ladder was
+`will-perena-launch-a-token-by`: 2027-06-30 NO at 0.43 plus 2027-12-31 YES at
+0.55, pair cost 0.98, displayed depth 9-10 shares, and +1.0c/share after
+0.5c/leg fees.
+
+This was one ladder repeated across 15 cycles, not 15 independent events. The
+entire top-of-book net capacity was only **$0.09-$0.10**, and the edge
+disappeared before the next post-outage cycle. It is a genuine validation of
+the read-only monitor, but it does not satisfy distinct-ladder, capacity, or
+120-hour forward gates. No order path was enabled. Production remains
+**NO-GO**.
+
+## 2026-11-03 Kalshi cross-city weather addendum
+
+The non-NYC Kalshi weather holdout contained 2,880 markets, 100% candle
+coverage, and 355 independent event entries across eight cities and 60 days.
+The external favorite-NO direction lost **-$16.140** at zero cost and
+**-$21.465** at 0.5c fee plus 1c slippage, with an event CI of
+**[-$33.405, -$9.225]**. The symmetric favorite-YES control was +$2.780 at
+zero cost but its CI crossed zero, and it lost **-$2.545** at 0.5c plus
+slippage.
+
+Both directions are **REJECTED**. No real-money strategy was launched and the
+production decision remains **NO-GO**.
+
+## 2026-11-03 finalist terminal retirement
+
+The two remaining 120h paper finalists both reached terminal failures with 100%
+settlement coverage. `shadow_combined_lowonly_m3_s250_atcap3c_8095` had 128
+fills, -13.46c/share, realized -$747.44, and `FAIL:fillsrealequnit`.
+`shadow_combined_cap1000_q25_low20_atcap3c_8095` had 380 fills, -3.42c/share,
+realized -$125.03, and `FAIL:realequnit`. Their immutable report hashes,
+definitions, state, and markers remain as historical evidence.
+
+The watchdog root cause was a stale static active set: terminal markers existed,
+but both processes were still supervised. They have now been removed from
+`ACTIVE_DAEMONS`, `FINALIST_COMBINED_ARMS` is empty, and the processes were
+stopped after a safe launchd reload. At that time the active set was ten
+core/audit daemons. A separate audit bug exposed by the retirement was also fixed:
+explicitly required fill-audit arms remain subject to uncovered-interval and
+stale-state checks even when no longer supervised.
+
+**2026-11-05m superseding boundary:** all ten of those core/audit processes are
+now retired. The watchdog default is only `recorder` and `sweeper` (plus the
+supervisor itself, 3/3 alive). The weather shadow desks, `post_settle`,
+`adjudicate`, `prereg`, `gate_watch`, and `deadline_ladder_live_audit` must not
+be restarted for the target-behavior study. This is a resource/runtime change,
+not a strategy promotion; production remains **NO-GO**.
+
+There is no current paper finalist and no promotable strategy. Production
+remains **NO-GO**; no real money, leverage, gate reduction, commit, or push is
+authorized.

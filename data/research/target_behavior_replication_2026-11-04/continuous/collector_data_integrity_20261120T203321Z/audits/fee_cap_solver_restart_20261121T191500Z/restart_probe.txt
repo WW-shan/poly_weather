@@ -1,0 +1,117 @@
+UTC 2026-11-21T19:09:50Z
+old_parent=94477 new_parent=11839
+11839     1  56144 488789440    00:07 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run
+11842 11839  31920 488887776    00:07 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800
+11843 11839  28304 488756208    00:07 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe
+11844 11839  58784 488769024    00:07 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000
+--- status
+{
+ "bootstrapped_tokens": 0,
+ "cache_stats": {
+  "buffer_drops": 0,
+  "buffer_order_entries": 0,
+  "buffer_pending_total": 0,
+  "buffer_token_cap_drops": 0,
+  "buffer_total_cap_drops": 0,
+  "invalidations": 0,
+  "max_buffered_events_per_token": 5000,
+  "max_buffered_events_total": 100000,
+  "ready_tokens": 0,
+  "registered_tokens": 3142,
+  "server_time_regressions": 0,
+  "shard_generations": {
+   "0": 1,
+   "1": 1
+  },
+  "shards": 2,
+  "stale_changes": 0
+ },
+ "empty_tokens": 0,
+ "error": "fee schedule missing for 4/3142 tokens",
+ "errors": [
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795288184.4517891
+  },
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 1,
+   "ts": 1795288184.937633
+  },
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795288185.881706
+  },
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 1,
+   "ts": 1795288186.3171258
+  },
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795288188.258184
+  },
+  {
+   "error": "ConnectionResetError (no message)",
+   "kind": "connection",
+   "shard": 1,
+   "ts": 1795288188.6909518
+  }
+ ],
+ "event_types": {},
+ "events_written": 1,
+ "fee_schedule_status": "incomplete",
+ "fee_schedule_tokens": 3138,
+ "files": [
+  "events_20261121.jsonl"
+ ],
+ "manifest_path": "session_manifests/c870b5fd686c42b198a2dcfd6afdc95c.json",
+ "manifest_sha256": "e2cc0af380dac5fbe1595ad7fd05bbbc4a8f6505f6c1aa70b3e80dfe514dfd56",
+ "missing_fee_schedule_tokens": 4,
+ "missing_token_count": 3142,
+ "missing_tokens_sample": [
+  "100001983092186791456652312430989586218728301742344914728829049991840827119191",
+  "100052563039343550408364586507506112589764539895167581458415104032912797916355",
+  "100164429743717183636104631440528069848065321637355228370474072681794189342480",
+  "100184074340595391814915848250474683549769273692890064089501453823332938624800",
+  "100207903905295099179723092568115790678872239136372177533440743094075417471328",
+  "100213175044492826925172035070210311622583835965106074236181339695388404302189",
+  "100234782524830961672489200590742863256519371076546117762391608074652451906476",
+  "100265010344700938824624217026747886605801714246723709683374879128561039359028",
+  "100381003166406704808141434395907369711087098043455561119735955146808736573916",
+  "100428322208195033688598576786188551239744140915397601767468298166739143797705",
+  "100437283201551875385698460020862442018688255775161568893642984661068284321934",
+  "100555623557397783560362811159004484339138506864524701814970328576509676727204",
+  "100598572980559260394981201086697591291682723780646568151051174617513731524337",
+  "100741832747592554959130542559556915681459479736620633114572356011743597357352",
+  "100746372366907773777328852471748206514817181934753333434577872072160696776061",
+  "100753336796197337763350167899615887849394763723152761590802684717184687471205",
+  "100761018035678102894124408543802659801440930266402974242965828566339205177636",
+  "100762454831560071657011225843498384393070032468718701076591119603624059662170",
+  "100783214775308059890179618772784445143222529726320944754478201213870368764644",
+  "100803633841033471107975791178687454681504395351552738307976249043089267565610"
+ ],
+ "pid": 11844,
+ "ready_tokens": 0,
+ "registered_tokens": 3142,
+ "schema": "clob_l2_collector_status_v1",
+ "session_id": "c870b5fd686c42b198a2dcfd6afdc95c",
+ "shards": 2,
+ "status": "starting",
+ "universe_age_seconds": 0.076,
+ "universe_fresh": true,
+ "universe_max_age_seconds": 3600.0,
+ "updated_at_epoch": 1795288189.0655181,
+ "updated_at_utc": "2026-11-21T19:09:49Z"
+}
+
+--- swap
+vm.swapusage: total = 2048.00M  used = 870.50M  free = 1177.50M  (encrypted)

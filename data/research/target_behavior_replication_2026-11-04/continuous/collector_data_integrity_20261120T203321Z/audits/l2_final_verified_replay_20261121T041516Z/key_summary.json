@@ -1,0 +1,36 @@
+{
+  "bad_json": 0,
+  "boundaries": {
+    "start": 604,
+    "stop": 595
+  },
+  "event_counts": {},
+  "invalid_events": 0,
+  "last_session": {
+    "boundary_disagreement": false,
+    "boundary_missing_token_count": null,
+    "closed": false,
+    "manifest_verified": true,
+    "missing_ready_tokens": 2204,
+    "missing_seen_tokens": 2204,
+    "ready_tokens": 0,
+    "registered_tokens": 2204,
+    "seen_tokens": 0,
+    "session_id": "4a102dcaf4ff4e6098ca865f8679ca2c",
+    "snapshot_verified": true,
+    "universe_fresh": false
+  },
+  "manifest": {
+    "complete_sessions": 0,
+    "coverage_complete": false,
+    "incomplete_sessions": 61,
+    "invalid_sessions": 0,
+    "open_sessions": 5,
+    "sessions_with_manifest": 66,
+    "sessions_with_verified_universe_snapshot": 66,
+    "sessions_without_manifest": 538,
+    "stop_boundary_disagreements": 0
+  },
+  "ready_tokens": 0,
+  "tokens_seen": 0
+}

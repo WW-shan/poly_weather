@@ -1,0 +1,22 @@
+{
+  "captured_at_utc": "2026-11-22T18:19:48Z",
+  "family": [
+    "82218     1 24:07  67616 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+    "82220 82218 24:07  33776 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+    "82221 82218 24:07  46624 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+    "82222 82218 24:07  85648 /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+  ],
+  "manifest_count": 3515,
+  "status_bytes": 3372,
+  "status_key": {
+    "error": "RuntimeError: L2 stream failed to connect",
+    "fee_schedule_status": "complete",
+    "manifest_path": null,
+    "pid": 82222,
+    "ready_tokens": 0,
+    "registered_tokens": 2848,
+    "session_confirmed": false,
+    "status": "error"
+  },
+  "tape_size": 14855394863
+}

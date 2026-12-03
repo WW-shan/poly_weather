@@ -1,0 +1,12 @@
+{
+  "bytes": 3133685,
+  "legacy_full_missing_tokens_stops": 14,
+  "max_line_bytes": 178081,
+  "max_line_bytes_after_row_1100": 3401,
+  "max_line_number": 1084,
+  "path": "data/tape/l2/events_20261121.jsonl",
+  "rows": 1142,
+  "sha256": "f111e92f793b5d36ad34ac0b78cace2e0dcf3164f2a6e308bae180b64ac86c95",
+  "start_boundaries": 574,
+  "stop_boundaries": 568
+}

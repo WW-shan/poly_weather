@@ -1,0 +1,54 @@
+{
+  "active_session": "fd1062c3eefa44df9cffbbd2f90954b9",
+  "files": [
+    {
+      "bytes": 497200250,
+      "evidence_dirs": [
+        "l2_boundary_5d58_20261125T2035Z"
+      ],
+      "path": "data/tape/l2/events_20261124_5d58ec3b3c0b4f1fa200a5d1233c9550.jsonl",
+      "reason": "nonclean: 3 timestamp/stale overlaps; replay complete, 0 gaps, 0 replay anomalies",
+      "session_id": "5d58ec3b3c0b4f1fa200a5d1233c9550",
+      "sha256": "83cc36a2036f4832907db94820367ff1e0be1c3899b43806557c0da812adc60b",
+      "status": "complete_native_session_rejected"
+    },
+    {
+      "bytes": 172102750,
+      "evidence_dirs": [
+        "l2_boundary_8f6b_20261125T2035Z"
+      ],
+      "path": "data/tape/l2/events_20261124_8f6be7a083ea4a879f6a259a4545cab7.jsonl",
+      "reason": "controlled restart for code rollout; replay coverage incomplete by design",
+      "session_id": "8f6be7a083ea4a879f6a259a4545cab7",
+      "sha256": "d344bda1825287e09ac0aadedfed617cac2760291ca22ed26cc66c19a02e4b9f",
+      "status": "incomplete_controlled_restart"
+    },
+    {
+      "bytes": 156896694,
+      "evidence_dirs": [
+        "l2_boundary_880c_20261125T2035Z"
+      ],
+      "path": "data/tape/l2/events_20261124_880c14d0bd4e4680963d2a88798e627a.jsonl",
+      "reason": "controlled restart for code rollout; replay coverage incomplete by design",
+      "session_id": "880c14d0bd4e4680963d2a88798e627a",
+      "sha256": "bc26c1bbe69ac5847485cd6ac146f37efc35e934185b826de5705e4296398f12",
+      "status": "incomplete_controlled_restart"
+    },
+    {
+      "bytes": 1330076921,
+      "evidence_dirs": [],
+      "path": "data/tape/l2/events_20261124_eb616525d4bc4c458dd239ec28414081.jsonl",
+      "reason": "complete but nonclean: 5 timestamp/stale overlaps; replay complete 0 gaps; depth run aborted after nonclean classification",
+      "session_id": "eb616525d4bc4c458dd239ec28414081",
+      "sha256": "b4d16e302cdcc262c3086d97a9d437264801a6bddf8ff5d472ee1be35835225b",
+      "status": "complete_native_session_rejected"
+    }
+  ],
+  "generated_at_epoch": 1795552614,
+  "generated_at_utc": "2026-11-24T20:36:54Z",
+  "retained_clean_sessions": [
+    "6ebda26c192540ce8e6043a3c68e907f",
+    "78e64766f2754a2e9428eb5d65cbc97a"
+  ],
+  "schema": "poly_weather.l2_cleanup_audit_v1"
+}

@@ -1,0 +1,178 @@
+{
+ "books.jsonl": {
+  "rows": 11232860,
+  "first_ts": 1791900485,
+  "last_ts": 1795206780,
+  "unique_conditions": 17263,
+  "duplicate_cond_ts": 0,
+  "out_of_order_cond_ts": 0,
+  "invalid_ts": 0,
+  "invalid_cond": 0,
+  "invalid_price": 0,
+  "crossed": 0,
+  "negative_size": 0,
+  "missing_price": 0,
+  "unique_snapshot_ts": 12379,
+  "max_snapshot_gap_s": 1139147,
+  "snapshot_gaps_over_600s": 54,
+  "window_coverage_600s": {
+   "2026-11-20T00:00:00Z": {
+    "snapshots": 870,
+    "coverage": 0.85625,
+    "silence_s": 12420,
+    "max_internal_gap_s": 533,
+    "gaps_over_threshold": 1
+   }
+  }
+ },
+ "gt.jsonl": {
+  "rows": 1486379,
+  "first_ts": 1791917595,
+  "last_ts": 1795206779,
+  "out_of_order": 873244,
+  "duplicate_full_key": 0,
+  "invalid_ts": 0,
+  "invalid_cond": 0,
+  "invalid_side": 0,
+  "invalid_price": 0,
+  "invalid_size": 0,
+  "missing_asset": 0,
+  "missing_wallet": 0,
+  "unique_conditions": 20279
+ },
+ "trades.jsonl": {
+  "rows": 275676,
+  "first_ts": 1791901856,
+  "last_ts": 1795206689,
+  "out_of_order": 102365,
+  "duplicate_full_key": 0,
+  "invalid_ts": 0,
+  "invalid_cond": 0,
+  "invalid_side": 0,
+  "invalid_price": 0,
+  "invalid_size": 0,
+  "missing_asset": 0,
+  "missing_wallet": 0,
+  "unique_conditions": 14370
+ },
+ "universe_hist.jsonl": {
+  "snapshots": 1991,
+  "rows": 3035920,
+  "first_ts": 1791939474,
+  "last_ts": 1795209557,
+  "out_of_order_snapshots": 0,
+  "duplicate_cond_in_snapshot": 0,
+  "invalid_cond": 0,
+  "missing_end": 0,
+  "invalid_end": 0,
+  "highest_temp_conditions": 2082493,
+  "unique_conditions": 22216
+ },
+ "pyes_ledger.jsonl": {
+  "missing": true
+ },
+ "activity": {
+  "files": 8,
+  "rows": 79801,
+  "duplicates": 0,
+  "cross_file_duplicates": 1,
+  "bad_rows": 0,
+  "wallets": {
+   "0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d": 79801
+  },
+  "types": {
+   "CONVERSION": 3396,
+   "TRADE": 59948,
+   "MERGE": 15677,
+   "REDEEM": 767,
+   "TAKER_REBATE": 7,
+   "MAKER_REBATE": 6
+  },
+  "first_ts": 1791979208,
+  "last_ts": 1792670397,
+  "conditions": 3180,
+  "highest_conditions": 2950,
+  "per_file": {
+   "2026-10-15_24h.jsonl": {
+    "rows": 10144,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1791979208,
+    "last_ts": 1792065584,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 771
+   },
+   "2026-10-16_24h.jsonl": {
+    "rows": 10524,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792065604,
+    "last_ts": 1792151997,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 750
+   },
+   "2026-10-17_24h.jsonl": {
+    "rows": 10235,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792152003,
+    "last_ts": 1792238400,
+    "outside": 1,
+    "wallets": 1,
+    "conditions": 732
+   },
+   "2026-10-18_24h.jsonl": {
+    "rows": 10452,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792238400,
+    "last_ts": 1792324764,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 772
+   },
+   "2026-10-19_24h.jsonl": {
+    "rows": 9759,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792324803,
+    "last_ts": 1792411187,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 797
+   },
+   "2026-10-20_24h.jsonl": {
+    "rows": 9681,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792411217,
+    "last_ts": 1792497599,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 734
+   },
+   "2026-10-21_24h.jsonl": {
+    "rows": 8876,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792497617,
+    "last_ts": 1792583949,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 715
+   },
+   "2026-10-22_24h.jsonl": {
+    "rows": 10130,
+    "duplicates": 0,
+    "bad": 0,
+    "first_ts": 1792584012,
+    "last_ts": 1792670397,
+    "outside": 0,
+    "wallets": 1,
+    "conditions": 740
+   }
+  }
+ }
+}

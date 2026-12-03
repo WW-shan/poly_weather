@@ -1,0 +1,27 @@
+[
+  {
+    "bytes": 41699435,
+    "path": "data/research/cleanroom_20261124_final_live/L2_EDAA_DEPTH.jsonl",
+    "sha256": "4fc0fd35c0376eb8694fe0ee87231686c7bb756f3d7875288d40396c5ff7c1cd"
+  },
+  {
+    "bytes": 39252185,
+    "path": "data/research/cleanroom_20261124_final_live_da43/L2_64CDE_DEPTH_SCOPED.jsonl",
+    "sha256": "ab1c3c665b4c13c7a4deaa9f23f308298998d971470963bcb88ffb6cfb3c12f1"
+  },
+  {
+    "bytes": 33428395,
+    "path": "data/research/cleanroom_20261124_rest_depth/L2_325D_DEPTH.jsonl",
+    "sha256": "de231f433f68d6981d3143760650a7736fcf5e917284a7cfb03c436b523af998"
+  },
+  {
+    "bytes": 38326524,
+    "path": "data/research/cleanroom_20261124_rest_depth/L2_4873_DEPTH_SCOPED_IDENTITY_V2.jsonl",
+    "sha256": "c93c88cc8895f28f9c893b75242873926ecab2d02202364fc5f5d5556395fb4c"
+  },
+  {
+    "bytes": 39116868,
+    "path": "data/research/cleanroom_20261124_rest_depth/identity_final/L2_4873_IDENTITY.jsonl",
+    "sha256": "4101e06bb81c49472715225eb1556ec0bf0b0aec5e5f45d1b4bc818cedff5fa7"
+  }
+]

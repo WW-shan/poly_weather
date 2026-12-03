@@ -1,0 +1,75 @@
+{
+ "bootstrapped_tokens": 0,
+ "cache_stats": {
+  "buffer_drops": 0,
+  "buffer_order_entries": 0,
+  "buffer_pending_total": 0,
+  "buffer_token_cap_drops": 0,
+  "buffer_total_cap_drops": 0,
+  "invalidations": 0,
+  "max_buffered_events_per_token": 5000,
+  "max_buffered_events_total": 100000,
+  "ready_tokens": 0,
+  "registered_tokens": 2204,
+  "server_time_regressions": 0,
+  "shard_generations": {
+   "0": 1,
+   "1": 1
+  },
+  "shards": 2,
+  "stale_changes": 0
+ },
+ "empty_tokens": 0,
+ "errors": [
+  {
+   "error": "",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795233830.405538
+  },
+  {
+   "error": "",
+   "kind": "connection",
+   "shard": 1,
+   "ts": 1795233830.915413
+  },
+  {
+   "error": "",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795233831.910763
+  },
+  {
+   "error": "",
+   "kind": "connection",
+   "shard": 1,
+   "ts": 1795233832.389337
+  },
+  {
+   "error": "",
+   "kind": "connection",
+   "shard": 0,
+   "ts": 1795233834.416279
+  }
+ ],
+ "event_types": {},
+ "events_written": 25,
+ "files": [
+  "events_20261121.jsonl"
+ ],
+ "manifest_path": "session_manifests/1241b66dcbcd4acb82a82257ee135635.json",
+ "manifest_sha256": "31d6746972c87e00f2aecddef759ac8c672b71767419c8aee90c13db4dd89746",
+ "missing_tokens": [],
+ "pid": 80276,
+ "ready_tokens": 0,
+ "registered_tokens": 2204,
+ "schema": "clob_l2_collector_status_v1",
+ "session_id": "1241b66dcbcd4acb82a82257ee135635",
+ "shards": 2,
+ "status": "starting",
+ "universe_age_seconds": 12933.588,
+ "universe_fresh": false,
+ "universe_max_age_seconds": 3600.0,
+ "updated_at_epoch": 1795233835.0357382,
+ "updated_at_utc": "2026-11-21T04:03:55Z"
+}

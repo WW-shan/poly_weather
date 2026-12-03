@@ -1,0 +1,103 @@
+{
+  "bounded": true,
+  "buffer_drops": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "buffer_pending_total": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "errors_last": [
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294508.793053
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294509.402001
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294510.226487
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294510.762976
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 0,
+      "ts": 1795294512.582253
+    },
+    {
+      "error": "ConnectionResetError (no message)",
+      "kind": "connection",
+      "shard": 1,
+      "ts": 1795294513.128154
+    }
+  ],
+  "event_types_last": {},
+  "family_rss_kb": {
+    "first": 222944,
+    "last": 247888,
+    "max": 247888,
+    "median": 239472.0,
+    "min": 222944
+  },
+  "l2_footprint_bytes": null,
+  "l2_rss_kb": {
+    "first": 82432,
+    "last": 95232,
+    "max": 95232,
+    "median": 95024.0,
+    "min": 82432
+  },
+  "pid_sets": [
+    [
+      29644,
+      29646,
+      29647,
+      29648,
+      30265
+    ]
+  ],
+  "pid_stable": true,
+  "pids_changed": false,
+  "ready_tokens": {
+    "first": 0,
+    "last": 0,
+    "max": 0,
+    "min": 0
+  },
+  "recorded_sha256": "95de93a6a5d5d3bc3a30643e82368963c5014646888a0bb56faafa7a203a1a4f",
+  "samples": 60,
+  "status_bytes": {
+    "first": 4020,
+    "last": 3767,
+    "max": 4022,
+    "median": 3779.0,
+    "min": 2989
+  },
+  "status_last": "starting",
+  "swap_used_mib": {
+    "first": 814.5,
+    "last": 814.5,
+    "max": 814.5,
+    "median": 814.5,
+    "min": 814.5
+  }
+}

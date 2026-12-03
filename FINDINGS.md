@@ -22199,3 +22199,1455 @@ ledger**；已停止并把 state、heartbeat、quote audit、forward heartbeat�
 `scripts/com.polyweather.target-v4-checkpoint.plist`，当前由独立 launchd
 每 5 分钟检查一次。相关回归 7 个，target/adverse/watchdog 组合回归 331 个；
 全仓回归 **1868 passed**。
+
+## 591. 内存死机根因修复、Deadline Ladder V7 与只读 live-book 验证（2026-11-02 04:3x CST）
+
+### 591.1 死机根因
+
+2026-11-01 的 shutdown-stall 样本记录了 **38 个同时运行的 Python
+shadow worker**，每个约 0.9-1.0 GB；watchdog 冷启动时一次性放行全部历史
+arm，在 16 GB 主机上把内存/compressor 推高。修复不是在业务层“重启试试”，
+而是从 supervisor 根因收口：
+
+- 默认只监督 `ACTIVE_DAEMONS`，历史 27 臂、target-v4、failed b250 不再拉起；
+- 每个 tick 最多启动 6 个进程；
+- 保留 2 GiB 机器级 reserve，并对重型 daemon 做保守内存估算；
+- 同一 tick 的新启动也计入预算，避免并发子进程绕过限制；
+- 子进程日志句柄在 `Popen` 后立即关闭，长生命周期 watchdog 不再泄漏 fd；
+- `.pids` 只保留当前 active set 和 watchdog 自身。
+
+回归覆盖内存预算、轻/重进程优先级、启动突发限制、pid 清理、日志 fd 和
+当前白名单。运行态实测 swap 为 0；新审计器多周期 RSS 约 219-272 MB，
+没有随 cycle 持续增长。
+
+### 591.2 Deadline Ladder 数据修复与 V7
+
+原始 deadline-ladder 的 `interval=max` 查询返回全空，不是市场不存在。
+使用显式、不重叠的 14 天 `startTs/endTs` 分片后，239 个 token 中 224 个
+有非空历史；剩余 15 个来自同一 volume=0、lastTrade=0、bid=0、ask=1 的
+不可交易事件。
+
+- V4：86 fills，0.5c 净 **+$43.50**，67/72 正收益日；top-five
+  ladder 集中度 **79.49%**，不可晋级。
+- V5：41 fills，0.5c 净 **+$14.145**；top-five event 集中度
+  **83.65%**，REJECTED。
+- V6：77 fills，0.5c 净 **+$18.57**；top-five event 集中度
+  **82.07%**，REJECTED。
+- V7：2,705 events、54 ladders、370 tokens、8 categories、298 fills、
+  44 traded ladders；0 / 0.5c / 1c 净
+  **+$91.775 / +$76.875 / +$61.975**。0.5c 下 167 个正收益日、
+  top-five **36.34%**、event-cluster CI **[+$55.83, +$100.78]**，
+  全部冻结 screen gates 通过。
+
+V7 只是历史价格/成交代理层面的 screen pass，不是可实盘策略。
+
+### 591.3 只读 live-book 审计
+
+新增 `scripts/deadline_ladder_live_audit.py`，只读取 Gamma/CLOB，不具备
+下单、签名或私钥路径。修复了三个真实问题：
+
+- token 不再按 `clobTokenIds` 位置假定 YES/NO，而是按 `outcomes` 标签映射；
+- 缺少 `enableOrderBook=true` 的市场 fail-closed；
+- 每 30 分钟刷新时强制绕过永久缓存，避免 open universe 冻结。
+
+真实烟测及 supervisor 接管后，每个 cycle 读取 **478/478** 本书，覆盖
+58 个 ladder；mid-gap 每周期约 3-6 个，但可见 NO ask + YES ask +
+displayed depth + 0.5c fee 后的**可执行 pair 为 0**。最近一次完整初始
+probe 的 6 个 mid-gap 全部为负 executable edge，因此不能把 V7 当成
+live edge。
+
+后续只读审计在 cycles 225-239（2026-11-02 11:52:30-11:59:31Z）发现
+**1 个**可执行 ladder：`will-perena-launch-a-token-by`，买
+2027-06-30 NO @ 0.43 + 2027-12-31 YES @ 0.55，pair cost 0.98，显示深度
+9-10 股，扣 0.5c/leg 后净 **+1.0c/share**。这是同一个 ladder 连续 15 个
+cycle，不是 15 个独立机会；按 top-of-book 深度计算总净容量只有
+**$0.09-$0.10**。20:01-20:22Z 网络中断和 universe refresh 后该 edge 消失。
+因此它是真实的 live-book 观察，但仍不足以晋级或下单。
+
+### 591.4 当前运行态
+
+- `com.polyweather.watchdog` 由 launchd KeepAlive 托管，新 supervisor
+  PID 3429；只读审计器由其拉起，PID 3463。
+- 当时 active set 为 12 个：核心 recording/settlement 服务、两个当时
+  仍在跑的 120h paper finalists、两个控制 shadow，以及只读 deadline
+  audit。两个 finalist 已于 2026-11-03 terminal fail 并退役，见 §592。
+- 旧 27 臂、target-v4、failed b250 没有重启。
+- 不实盘、不加杠杆、不降 120h/30d/coverage/acceptance/maxDD/
+  concentration gate，不 push、不 commit。
+
+### 591.5 验证
+
+- 全仓 `python3 -m pytest -q`：**2120 passed in 90.88s**；
+- deadline live/audit + watchdog focused：**74 passed**；
+- 2 分钟真实烟测：4 cycles、478/478 books、no exception；
+- `py_compile` 与 `git diff --check` 通过；
+- 运行态 swap=0，watchdog 与审计器稳定。
+
+**决策仍是 NO-GO。** V7 值得继续做 live-book 验证，但尚无已验证实盘策略。
+
+## 2026-11-02 Kalshi cross-game parlay execution-aware screen
+
+arXiv `2607.14430` reports a systematic cross-game parlay YES mark-up on Kalshi.
+The paper's statistic is a calibration/price diagnostic and excludes fees, so
+it does not establish that the NO side is executable at a profit. A new
+preregistered test therefore bought the observed parlay NO execution after a
+strict causal leg-price match.
+
+Protocol: 30 fixed UTC dates (2026-10-03 through 2026-11-01), 2-minute entry
+windows, latest non-block leg prints within 300 seconds, 6-11 legs, every leg
+from a distinct game, 30-240 minutes to expiry, first NO-buy print per parlay,
+one-tick adverse slippage, and 0.5c/1c fee scenarios. The prereg SHA-256 is
+`aca834c8a9a4c8e3767065a803cfbac8d2af2fc26a9bfce8823afd910f33d7aa`.
+
+The collector scanned **3,489,589** public trade rows and found **11,922**
+first NO-buy candidates. After all causal, leg-count, cross-game, staleness,
+and horizon filters, **267** fully settled observations remained across 28
+dates. Only 14 had a positive gross edge. The maximum was **+0.551c/share**,
+the median was **-0.160c/share**, and zero observations met the 2c primary
+threshold.
+
+The all-eligible zero-cost diagnostic was +$0.674, but its day CI was
+[-$5.112, +$4.894] and top-five parlay concentration was 246.8% of net. With a
+0.5c fee and 1c slippage the result was **-$3.331 / -1.247c per share**; with a
+1c fee it was **-$4.666** and the day CI was entirely negative
+[-$11.090, -$0.087].
+
+**REJECTED.** The paper's parlay mark-up does not survive on the executable
+taker NO side in this sample. No live/paper arm was launched. Retuning the
+threshold on these dates would be sample mining. Production remains **NO-GO**.
+Artifacts:
+`data/research/strategy_search_2026-11-01/kalshi_parlay_no_2026-11-02/`.
+
+## 2026-11-03 Kalshi cross-city weather favorite A/B holdout
+
+The NYC Kalshi weather exploration was designated as training only. A new
+60-day holdout was frozen across eight non-NYC maximum-temperature series:
+Austin, Chicago, Denver, Los Angeles, Miami, Boston, Seattle, and Washington
+DC. Houston was removed by a documented pre-outcome amendment because it had
+zero settled markets in the window.
+
+The sample covered 2,880 markets with 100% 60-minute candle coverage and 355
+independent event entries. The rule used the first eligible candle with YES
+midpoint 0.75-0.95, YES spread at most 10c, volume at least five shares, and
+1-12 hours until the fixed local-midnight close. Hourly quote closes were
+treated as known at their `end_period_ts`.
+
+The external favorite-NO arm had a 12.39% NO win rate. Its zero-cost net was
+**-$16.140**, event CI **[-$28.080, -$3.900]**; at 0.5c fee plus 1c slippage
+it was **-$21.465**, CI **[-$33.405, -$9.225]**. Only one of eight cities was
+positive.
+
+The symmetric favorite-YES control had an 87.61% YES win rate. Zero-cost net
+was +$2.780, but the event CI was **[-$9.410, +$14.570]**. At 0.5c plus
+slippage it lost **-$2.545**; at 1c plus slippage it lost **-$4.320**. Four
+cities were positive and four negative.
+
+**REJECTED for both directions.** The external direction fails even before
+costs, while the reverse direction survives only a no-cost diagnostic and has
+a zero-crossing CI. Candle volume is not historical depth, so no live
+authorization follows. Production remains **NO-GO**.
+Artifacts:
+`data/research/strategy_search_2026-11-01/kalshi_weather_cross_city_2026-11-02/`.
+
+## 592. 两个 120h finalist terminal fail、进程退役与 active set 收口（2026-11-03）
+
+### 592.1 权威终态证据
+
+两个 finalist 的 120h gate 都已生成不可变 `.fail` marker。两个报告
+settlement coverage 均为 **100%**，因此失败不是未结算样本掩盖，也不是
+coverage 不足导致的假失败。
+
+| arm | age | fills | buy$ | edge | c/share | realized | eq_mkt | cashDD | verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| lowonly | 120.2h | 128 | 4,281 | -17.41% | -13.46 | -$747.44 | -$1,094.67 | $924.75 | `FAIL:fillsrealequnit` |
+| cap1000 | 121.3h | 380 | 2,739 | -4.56% | -3.42 | -$125.03 | -$165.70 | $208.56 | `FAIL:realequnit` |
+
+报告及 SHA-256：
+
+- `data/forward_h12/gate/shadow_combined_lowonly_m3_s250_atcap3c_8095_120h_20261102T161943Z.txt`
+  = `5356065413619810ff66d35ee4e55990165d81c7fb64c7270f02a9d1aecffd48`
+- `data/forward_h12/gate/shadow_combined_cap1000_q25_low20_atcap3c_8095_120h_20261102T190107Z.txt`
+  = `4056caf1864f8724c3c1da872b35a5cbfbbbfc8d856bc5da61c34beed80c1ac9`
+
+### 592.2 根因与修复
+
+失败测试已经准确暴露根因：`.fail` marker 出现后，两个 arm 仍留在静态
+`watchdog.ACTIVE_DAEMONS` 中，因此旧 supervisor 持续运行并可能在退出后
+重新拉起它们。修复不是改测试绕过 marker，而是完成真正退役：
+
+- 从 `ACTIVE_DAEMONS` 移除两个 terminal-failed finalist，当前只剩 **10**
+  个核心/审计进程；
+- 清空 `FINALIST_COMBINED_ARMS`，使所有 historical combined arm 在
+  `--all-arms` 下重新按重型进程估算；
+- 保留 `PROCS`、state、报告和 marker 作为只读历史证据，不再产生新样本；
+- 修复移除 finalist 后暴露的 `final_audit` 覆盖漏洞：显式
+  `expected_arm` 即使已退出 active set，也仍必须接受 uncovered / stale
+  interval 检查，不能因退役而跳过历史账本缺口；
+- 更新 watchdog 与 forward-h12 回归，锁死“有 terminal `.fail` 的 arm 不在
+  active set”这一不变量。
+
+### 592.3 安全重载与运行态
+
+- `com.polyweather.watchdog` 从 PID **26700** 安全重载到 **14520**；
+  新日志明确为 **10 active daemon(s)**。
+- 新 supervisor 先把两个 finalist 从 `.pids` 剪除；随后终止旧进程
+  **4677/4679**。cap1000 在 SIGINT 宽限后升级 SIGTERM，最终两者均退出。
+- 等待超过一个 watchdog tick 后，两个 PID 和对应 `combined_shadow.py`
+  命令行均不再出现，也没有被重新拉起。
+- 未重启两个现有 control shadow：PID **85904/85906** 保持不变。
+  sweeper 在重载后因既有 tape staleness 正常重启为 PID 14596。
+- 当前 active set：recorder、sweeper、weather、shadow、shadow_vg、
+  post_settle、adjudicate、prereg、gate_watch、deadline-ladder live audit。
+- 运行态 host swap **0**；没有旧 27 臂、target-v4、failed b250 或两个
+  terminal-failed finalist。
+
+### 592.4 决策
+
+没有可晋级策略，也没有 current paper finalist。生产保持 **NO-GO**；
+不实盘、不加杠杆、不降 120h/30d/coverage/acceptance/maxDD/concentration
+gate，不 push、不 commit。
+
+### 592.5 最终验证
+
+- 全仓 `python3 -m pytest -q`：**2152 passed**；
+- 独立 `python3 scripts/test_pmlib_fetch.py`：全部通过；
+- watchdog / finalist / final_audit / forward-h12 / Kalshi / archive
+  focused regression：**174 passed**；
+- `py_compile` 与 `git diff --check` 通过；
+- archive manifest：**10,505 rows**，expected path missing/extra 为 **0/0**，
+  missing / size / mtime / SHA-256 mismatch 均为 **0**；
+- 运行态：**10** 个 active daemon、swap **0**、无 finalist 或历史臂复活。
+
+## 593. Book chunk 超时、全局 breaker 与 recorder 反复 stale 的根因修复（2026-11-03）
+
+### 593.1 现象
+
+研究期间 recorder 多次出现随机 `book chunk fetch failed at index N`，随后
+`pmlib.fetch` 触发 3-failure circuit breaker，导致 `books_commit.json` 在
+watchdog 的 1200 秒阈值附近反复 stale。失败 chunk index 每次不同（0/1/3），
+说明不是固定 token 损坏，而是 100-token `/books` chunk 在高并发下接近或
+超过原 10 秒硬超时。
+
+### 593.2 根因
+
+- `scan.books(strict=True, budget=...)` 把每个 chunk 的 timeout 硬限制为
+  10 秒；满量快照有 28 个 chunk、4 个 worker，成功时尾部 chunk 已接近该
+  上限。
+- 任一 chunk 两次超时会让整个完整快照 fail-closed；这本应保留。
+- book 抓取与 trade polling 共用进程级 circuit breaker。几个 book chunk
+  失败会写入 breaker 状态，随后 trade polling 和下一轮 book 抓取被共同
+  short-circuit，扩大一次局部超时的影响面。
+
+### 593.3 修复
+
+- budget 模式单 chunk timeout 从 **10s** 提升到 **20s**。
+- strict book 抓取的失败 chunk 改为递归二分重试；只有单-token leaf 仍失败
+  时才让整个快照失败，保持完整性而不是发布部分 book。
+- `pmlib.fetch` 新增显式 `breaker=False`；book chunk 抓取使用该模式，失败
+  仍由快照自身 fail-closed 处理，但不再污染 trade polling 的 circuit
+  breaker。成功请求会清空 breaker，允许代理恢复后立即解除 short-circuit。
+- 新增测试覆盖 20 秒 timeout、失败 chunk 递归拆分恢复，以及 open breaker
+  下 book fetch 仍可探测且失败不增加 breaker 计数。
+
+### 593.4 验证
+
+安全重启 recorder（PID **25355** -> **26222**）后连续获得两次完整提交：
+
+- `snapshot_ts=1793694235`（889 正常 buckets，542 tombstones）；
+- `snapshot_ts=1793694415`（888 正常 buckets，543 tombstones）。
+
+第二次提交距离 checkpoint 时约 118 秒，低于 1200 秒 stale 阈值；recorder
+RSS 约 **61 MB**，host swap 仍为 **0**。未重启任何历史策略或 terminal
+finalist。生产继续保持 **NO-GO**。
+
+## 594. Kalshi complete-ladder OOT 与跨平台结算可比性（2026-11-03 晚）
+
+### 594.1 Kalshi 6 桶混合 LP 的 August OOT
+
+Sep–Oct 主样本：480 个完整 6 桶高温 ladder、480 个唯一 winner、382 个有共同
+小时快照，事件覆盖 **79.58%**，低于冻结的 98% coverage gate；0 个 cost<$1。
+最低 cost **1.0100**、p1 **1.0125**、中位 **1.0200**。官方结论只能是
+**DATA_BLOCKED**。
+
+在读取 8 月数据前冻结的 OOT：
+
+- 8 个相同 series；
+- 事件日期严格为 2026-08-01..08-31；
+- 结算拉取窗口放宽到 9 月 1 日以覆盖 8/31 事件，再按 ticker 日期过滤，
+  9/1 事件不会混入；
+- 同样的 6 桶完整性、唯一 winner、1 tick、0.5c/1c fee、volume≥5 与 98%
+  coverage gate。
+
+Kalshi 这 8 个 high-temp series 在 2026-08-25 才创建，因此实际可得 August
+事件是 08-26..08-31 每日 6 个，共 **48** 个完整 ladder，不是漏拉整月数据。
+OOT 结果：34 个有共同快照，覆盖 **70.83%**，0 个 cost<$1，最低 cost
+**1.0125**、p1 **1.0137**、中位 **1.0220**。官方结论仍为
+**DATA_BLOCKED**；不降门槛、不把 0 机会诊断改写成“已 REJECTED”。
+
+审计过程中修复了 scanner 的一个完整性漏洞：原先某个预注册 city series
+完全为空时，事件覆盖率仍可能很高；现在 `all_series_retrieved=false` 会强制
+`DATA_BLOCKED`，并有回归测试。
+
+### 594.2 Kalshi/Polymarket 同城同日结算可比性
+
+该审计只看结算规则、站点与最终 winner，不读取价格、盘口、volume 或 P&L。
+范围为 Austin、Chicago、Denver、Los Angeles、Miami、Seattle 的
+2026-09-02..2026-10-31，共 360 个 city-date。
+
+- 匹配 358 个，覆盖 **99.44%**；
+- 最终 winner 落在同一整数 °F 区间的只有 **96/358 = 26.82%**；
+- 两边 settlement source family 相同的 pair：**0/358**；
+- 名义站点相同：249/358，但其中同 winner 仍只有 67/249 = **26.9%**；
+- 未匹配的 2 个是 Chicago/Denver 的 2026-10-14：Polymarket 尚无唯一
+  resolved winner，不能伪造结果。
+
+结构性差异：
+
+- Kalshi 使用 The Weather Company / CLI；
+- Polymarket 使用 NOAA；
+- Chicago：Kalshi 参考 KMDW，Polymarket 使用 KORD；
+- Denver：Polymarket 大部分日期用 KBKF，最后 9 个 resolved 日期切到 KDEN；
+- Polymarket 在样本中从 `weather.gov?site=` 切到
+  `aviationweather.gov?ids=`。
+
+官方 verdict：**BASIS_RISK_ONLY_NOT_RISKLESS**。同城同日不能当作同一结算
+事件，因此不能构建无风险跨平台对冲。即使名义站点相同，历史 winner 一致率
+也只有约 27%，无法用历史巧合替代相同结算规则。
+
+审计代码另修了两个证据质量 bug：Aviation Weather METAR URL 的 `ids=`
+站点未被解析；`min_matched_city_dates` 误与 360 比较而不是冻结的 180。
+
+### 594.3 决策
+
+- 两个 Kalshi ladder 结论均为 **DATA_BLOCKED**，无可执行 edge 诊断；
+- 跨平台 weather 同城 hedge 是 **BASIS_RISK_ONLY_NOT_RISKLESS**；
+- 没有新 paper finalist，没有重启任何 retired arms；
+- 生产保持 **NO-GO**：不实盘、不加杠杆、不降 gate、不 push、不 commit。
+
+证据：`kalshi_ladder_mixed_lp_2026-11-03/`、
+`cross_platform_weather_settlement_2026-11-03/`。
+
+## 595. 宿主重启后的运行态恢复（2026-11-03 23:0x CST）
+
+2026-11-03 22:50 CST 宿主关机/重启，uptime 归零；`.pids` 中 11 个旧 PID
+全部随系统退出。没有发现 Python `MemoryError`、fatal traceback 或 kernel
+panic；系统留下 `shutdown_stall` 诊断。重启后内存充足，swap 只用了约 12 MB。
+
+安全恢复过程：
+
+- 先跑 watchdog/recorder/scan/pmlib/weather/post-settle/gate/audit 核心回归
+  **114 passed**，compileall 与 `git diff --check` 通过；
+- 通过既有 `com.polyweather.watchdog` LaunchAgent 拉起，而不是会话内
+  `nohup`（后者会被会话回收）；
+- watchdog 仍只监督默认 **10** 个 active daemon，不带 `--all-arms`；
+- 首轮按内存/启动节流拉起 6 个，第二轮拉起剩余 4 个；
+- 最终 **11/11** PID 存活，recorder 新 book commit 正常，swap 约 12 MB，
+  adjudicate RSS 约 1.6 GB 且未见继续增长；
+- 旧 27 arms、target-v4、failed b250、两个 terminal-failed finalist 均未复活。
+
+## 596. Deadline ladder whole-event mixed LP（2026-11-04）
+
+在 V7 的 54 个完整 cumulative ladder 上，把每个 deadline 区间和“永不发生”
+作为互斥结算状态，对所有 YES/NO 腿做线性规划，目标是在每个状态至少回收
+$1 的前提下最小化价格、1c slippage 和费用。预注册了全部 740 条 YES/NO
+token history、60 秒对齐、0.5c/1c fee，以及一轮 ladder 只取第一个 cost<$1
+机会。
+
+数据抓取一开始被 pmlib 全局 breaker 截断到 60.14%，随后确认本地代理端口
+消失；研究抓取改为 `breaker=False` 并只补缺失 token，恢复代理后达到
+**740/740 = 100%** 覆盖。60.14% 和 74.73% 的中间结果均未作为结论。
+
+正式结果：
+
+- 54 个 ladder，8 个出现 cost<$1 的保证收益篮子；
+- 0.5c 净 **+$6.10**，1c 压力净 **+$5.70**；
+- event bootstrap CI95 **[$3.225, $9.225]**；
+- top-one **29.51%**，top-five **90.98%**；
+- 只有 3 个类别（ai / tech / gaming），低于冻结的 4 类门槛。
+
+更重要的是，8 个 LP 解全部只有两条非零腿（较早 NO + 较晚 YES），且
+**8/8** 都与 V7 在同一 ladder、同一 UTC 日期已有 pair 机会。它没有发现
+V7 之外的机制，只是同一 pair 的另一种选择方式。
+
+官方 verdict：**NO_WHOLE_LADDER_MIXED_LP_EDGE**。不调门槛，不晋级。
+
+## 597. Clash Verge 升级后的代理 service 失效与恢复（2026-11-04）
+
+Clash Verge 自动升级到 2.5.10 后，后台 service 进入 `NeedsReinstall`，本地
+10808 端口消失。表现为：
+
+- recorder 反复 `book chunk fetch failed`，book commit 最终 stale 约 1 小时；
+- sweeper / shadow / weather 的 Polymarket 请求失败；
+- pmlib 的 smart-search fallback 不存在，无法自动恢复；
+- 临时用完整 profile 启动 `verge-mihomo`，并通过本地控制 API 将 mixed-port
+  临时改回 10808 后，CLOB、Gamma 和 Kalshi 请求恢复。
+
+网络恢复后 recorder 已于 00:15:59 CST 写出新的完整 book commit，RSS 约
+59MB，host swap 仍约 12MB。临时 core 是当前会话的 sidecar；系统级永久修复
+仍需在 Clash Verge UI 重新安装 service，不能把 10808 端口恢复当作已永久解决。
+
+运行态没有恢复任何旧策略或 terminal-failed arm。生产保持 **NO-GO**。
+
+## 598. Data API v1 退役与 recorder 空盘探测根因修复（2026-11-04 00:4x CST）
+
+### 598.1 第二个独立根因：v1 交易 API 已整体退役
+
+代理恢复后，recorder 的 book 请求已恢复，但 sweeper 仍持续报
+`trade fetch failed`。直接请求确认不是代理或单个市场损坏：
+
+```text
+GET https://data-api.polymarket.com/trades?limit=1
+HTTP 410
+{"error":"Data API v1 has been retired","migration":".../v2/"}
+```
+
+v1 的 `/trades`、`/positions`、`/activity`、`/prices-history` 均返回 410。
+当前运行链路中受影响的权威路径已迁移到 Data API v2：
+
+- sweeper 使用 `/v2/trades?condition=<conditionId>&limit=500`；
+- 游标改为 `pagination.next_cursor`，不再发送已废弃的 `market`/`offset`；
+- recorder 的全局 feed 与 non-weather condition feed 同样迁移到 v2；
+- `token_id` / `condition_id` / `proxy_wallet` 映射回内部
+  `asset` / `conditionId` / `wallet`；
+- 缺 envelope、缺 cursor、非 list、非 object 或页上限耗尽均 fail closed。
+
+真实 API 冒烟测试已覆盖单 condition 成交、non-weather condition feed、
+全局 v2 envelope 与 cursor 翻页。
+
+### 598.2 recorder 反复 stale 的第三个根因：逐 token 验证空盘口
+
+v2 修复后 recorder 仍出现过两轮 `book snapshot incomplete: budget exhausted`。
+现场证据显示，在新 universe **1762** 个条件时，多 token `/books` 会遗漏大量
+无挂单 token；旧实现为每一个遗漏 token 发一个 single-token 请求，4 个 worker
+约产生 **220-240 CLOB 连接/分钟**，120 秒预算耗尽时仍在探测。
+
+修复不是提高 budget 或发布 partial snapshot，而是改为有界批量确认：
+
+- 对完整 missing set 重新发起同一批 `/books` 请求；
+- 只有连续 **2** 次成功返回空集合，才把该批 token 确认为 empty；
+- 任一批请求失败、返回 foreign token 或 4 轮内仍不能确认，均 fail closed；
+- 不再逐 token fan-out，避免每次快照重复制造数百个请求。
+
+新增回归覆盖 120 个同时空盘 token，只允许 `initial + 2 batch confirmations`
+三次调用，并验证全部 tombstone 正常写入。
+
+### 598.3 验证与运行态
+
+- 全仓测试：**2214 passed in 94.35s**；
+- 受影响 focused regression：**64 passed**；
+- `compileall` 与 `git diff --check` 通过；
+- recorder 新完整提交：`snapshot_ts=1793724097`，expected **1762**，
+  normal **898**，tombstone **864**，从开始请求到完成约 **20s**；
+- sweeper 新代码首轮：**1766 markets / +17,153 prints / errs 0 / 555s**，
+  第二轮继续正常追赶；
+- Python 进程总 RSS 约 **1.49 GiB**，swap **12.31 MB**，无 MemoryError、
+  fatal traceback 或新增 crash report；
+- 仍只有当前 10 个 active daemon 和只读 deadline-ladder auditor，没有恢复
+  旧 27 arms、target-v4、failed b250 或两个 terminal-failed finalist。
+
+生产继续保持 **NO-GO**。Clash Verge 侧 core 仍是当前登录会话的临时
+`com.polyweather.mihomo-sidecar`；永久修复仍需在 Clash Verge UI 重新安装
+service，不能把 10808 临时恢复写成永久解决。
+
+## 599. Deadline-ladder V8：独立 tag 目录复现因集中度失败（2026-11-04）
+
+在 V8 预注册（SHA-256
+`112b167119b12fcf9f2920df5cda8971a19d36f8fccf1de498d83af8f27bbe51`）后，
+抓取 10 个未参与 V7 的 tag：politics、sports、world、entertainment、
+science、health、climate、pop-culture、movies、music。按每个 tag 的 closed
+events 前 500 个体量排序，按 event slug 去重，并在构建 ladder 前剔除
+**57** 个与 V7 catalog 重叠的 event。
+
+样本与数据质量：
+
+- 726 个 event，11 个完整 cumulative ladder；
+- 204/204 个所需 YES token history 已取得；
+- 189 个非空，15 个空历史全部满足
+  `volume=0 / lastTradePrice=0 / bestBid=0 / bestAsk=1`，可证明未交易；
+- missing / invalid / fetch error 均为 0；
+- 70,011 个价格点。
+
+结果：
+
+| fee / leg | fills | net | profitable dates | ladders | top-5 share |
+|---:|---:|---:|---:|---:|---:|
+| 0.0 | 30 | +$17.095 | 29 | 8 | 87.13% |
+| 0.5c | 30 | **+$15.595** | 26 | 8 | **88.14%** |
+| 1c | 30 | +$14.095 | 21 | 8 | 89.36% |
+
+0.5c 的 event bootstrap CI95 为 **[$8.405, $23.915]**，top-one 为
+**31.29%**，类别数为 4；这些 gate 通过。唯一失败的是
+`max_top5_event_share=0.50`：实际 **88.14%**。前五个 ladder 合计
+**$13.745**，移除后只剩 **$1.850**，所以正 headline 不是可晋级的广谱 edge。
+
+官方 verdict：**REJECTED — SCREENING_ONLY**。不在同一 catalog 上加 tag、
+调阈值或降低集中度门槛。证据：
+`data/research/strategy_search_2026-11-01/deadline_ladder_oot_v8_2026-11-04/`。
+
+生产仍为 **NO-GO**，没有启动新 paper arm。
+
+## 600. Polymarket weather complete-ladder L2 组合套利：真实深度下零机会（2026-11-04）
+
+### 600.1 为什么放弃跨平台联合状态 LP
+
+曾准备把 Kalshi 与 Polymarket 的完整温度阶梯组成联合状态 LP，但该问题在
+数学上不能产生单边 whole-ladder LP 之外的新套利。若两边的持仓收益分别为
+`u(a)` 和 `v(b)`，联合约束是 `u(a)+v(b) >= 1`，等价于
+`min u + min v >= 1`；在两边成本函数都满足线性缩放时，联合最优成本恰好是
+两边各自 whole-ladder 最优成本的较小值。因此该方向只会增加两个平台的执行、
+资金和结算风险，没有独立信息增益，未消耗新数据。
+
+外部检索给出的更强方向是**单平台完整 negRisk 阶梯的真实深度组合套利**：
+arXiv:2610.23517 与 arXiv:2608.00666 都强调逻辑关系发现、协议可执行性和
+显示深度；SSRN 7175258 / 6984101 则明确反对把跨平台同事件当作无风险。
+
+### 600.2 冻结样本与实现
+
+新实验只使用 Polymarket 内部完整 11 桶温度事件：
+
+- 事件 slug 日期固定为 **2026-11-01 / 2026-11-02**，共 **105** 个 event
+  （80 Celsius、25 Fahrenheit）；
+- catalog 在任何 book price 读取前由 `universe_hist.jsonl` 生成，SHA-256
+  `e5942640229bc6c8ba8164bae4f286f2ed2fffbb1e096762b6dd6e3b5d757332`；
+- 冻结 `books.jsonl` 前缀 2,882,551,273 bytes 与
+  `books_empty.jsonl` 前缀 295,828,786 bytes；
+- 同一 timestamp 的 11 个 condition 必须同时出现在正常 book 或显式
+  tombstone sidecar；
+- 缺失 normal book 只允许零 quantity bound，绝不 forward-fill；
+- 每 300 秒取该 event 的第一个完整快照，连续两个 bucket 才确认；
+- 5 股最小腿、显示 best-ask size 上限、$100 event budget、0.001 tick、
+  精确 weather fee `q*0.05*p*(1-p)` 上取整到 5 位并加 0.00001/share，
+  1c 费用压力翻倍为 0.10；
+- 整数 MILP 最大化全 11 个结算状态中的最小 payout 减 all-in cost。
+
+预注册后发现两个纯配置键实现错误；两次都在进入 book 迭代前以 `KeyError`
+退出，未读取任何 book price、LP 或 P&L。修正只增加向后兼容的键名和显式
+scanner 配置，策略、门槛、样本完全未改。PREREG 修订说明见
+`weather_l2_combinatorial_arb_2026-11-04/PREREG_AMENDMENT.md`。
+
+### 600.3 结果
+
+最终 PREREG SHA-256：
+`991806d81b08daacb0a25ca7c4b7f951ba23ebb4f78c9c7e917e694d6689e0a0`。
+
+- 105 个 event 中 **103/105 = 98.10%** 找到完整 universe snapshot；
+- 105/105 有唯一赢家，resolution / unique-winner coverage 均 100%；
+- 16,679 个采样完整 event snapshot 参加了连续深度约束 LP；
+- **正的上界为 0 个；最大 upper-bound net = $0.00**；
+- 因为连续松弛已经没有正收益，整数 MILP 候选调用为 **0**；
+- confirmed entries、accepted events、deployed capital、P&L 均为 **0**。
+
+这不是 `DATA_BLOCKED`：coverage gate 通过，settlement gate 通过。失败的是
+opportunity、breadth、capital、edge 和 return gates。官方 verdict：
+**REJECTED**。
+
+### 600.4 结论
+
+在真实 top-of-book ask/size、精确 weather fee、5 股最小订单、两次确认和
+$100 event budget 下，2026-11-01/02 的天气完整阶梯没有任何可执行组合套利。
+不要把 mid/last-trade 当 ask depth，不要降低 edge 或 concentration gate，
+不要把本结果包装成跨平台无风险套利，也不要启动 paper/live arm。
+
+证据：`data/research/strategy_search_2026-11-01/weather_l2_combinatorial_arb_2026-11-04/`。
+全仓验证 **2,245 passed in 94.97s**。生产仍为 **NO-GO**，不上真钱、不加杠杆、
+不 commit、不 push。
+
+## 601. Reward-aware maker：返佣公式可审计，但奖励分母不可得，当前仍为 DATA_BLOCKED（2026-11-04 02:0x CST）
+
+v2 数据补全了目标地址 2026-09-28..10-04 的奖励期：
+
+- liquidity reward **$773.262**；
+- maker rebate **$526.743**；
+- 直接补贴合计 **$1,300.005**；
+- 同期 user volume **$351,328.613**，即奖励 **22.01bp**、返佣
+  **14.99bp**、直接补贴 **37.00bp**；
+- v2 cumulative PnL 在 2026-09-27 00Z..10-05 00Z 的增量为交易仓位
+  **+$476.336**、wallet income **+$1,401.894**、economic PnL
+  **+$1,878.231**；wallet income 占 **74.64%**。
+
+这说明“奖励敏感做市”值得研究，但不能把补贴池直接当我们的收益。目标全账本仍是
+交易主导：realized market PnL **+$35,438.874**、unrealized
+**-$1,428.854**、maker rebate **+$6,531.087**、reward **+$773.262**、
+fees paid **-$8,630.300**、economic PnL **+$41,947.949**。
+
+### 601.1 返佣公式通过实付对拍
+
+官方逐市场返佣可写成“own maker fee equivalent × 25%”。用 v2
+`/trades?taker_only=true/false` 的差集还原目标 2026-09-30 maker-only 成交
+**5,794 笔**，公式 `0.25 * size * 0.05 * price * (1-price)` 得
+**$89.742308**，CLOB `/rebates/current` 实付 **$89.936896**，差
+**-$0.194588（0.22%）**；另两日 09-29 和 10-04 的误差为 **-0.32%** 与
+**-0.11%**。三天合计误差 0.11%–0.32%，因此返佣可作为审计估算进入研究
+账本，但仍需实付校准，不能伪造 income。
+
+对当前两臂全部 fill 做同口径估算：
+
+| arm | fill cost | formula rebate | state realized |
+|---|---:|---:|---:|
+| `data/shadow` | $88,297.626 | $472.416 | -$3,671.496 |
+| `data/shadow_vg` | $87,049.927 | $463.337 | -$3,403.123 |
+
+返佣约 **53bp of fill cost**，远不足以覆盖当前累计亏损。
+
+### 601.2 单边条件是主要亏损源
+
+只取已结算且当前库存为零的条件（`merge gain + settle pnl + formula rebate`）：
+
+| arm / group | conditions | cost | rebate | merge+settle | net | bp |
+|---|---:|---:|---:|---:|---:|---:|
+| shadow both-leg | 1,786 | $77,251.99 | $408.45 | -$480.62 | -$72.18 | -9.3 |
+| shadow one-leg | 1,080 | $8,385.48 | $52.15 | -$3,275.71 | -$3,223.56 | -3,844.2 |
+| vg both-leg | 1,786 | $74,741.52 | $393.67 | +$312.58 | +$706.24 | +94.5 |
+| vg one-leg | 1,452 | $9,398.93 | $56.96 | -$3,843.95 | -$3,786.99 | -4,029.2 |
+
+这是归因，不是因果 A/B。项目已经测试过 pair completion、flatten、补腿延迟、
+merge-first、pair-at-cap 等机制，均未通过正式门；不得据此重开旧臂或继续扫阈值。
+
+### 601.3 奖励分母仍不可得
+
+公开 `market_competitiveness` 不是 `sum_n Q_min(n)` 的可替代字段。对 8 个活跃
+天气奖励市场用完整 CLOB 盘口逐档重建 `Q_min`，与字段值无稳定数值关系
+（例如 API 0.161778 vs 聚合重建 502.765；API 27.656439 vs 1,384.188）。
+`/rewards/user/percentages` 需要 CLOB L2 auth，无凭据返回 HTTP 401；
+公开 `/rewards/user/markets` 对目标地址查询返回 `maker_address=0x0`、earnings 0。
+目标奖励周是 2026-09-28..10-04，本地 tape 从 2026-10-13 才开始，无法做该周的
+本地因果复现。故奖励策略仍为 **DATA_BLOCKED**，不是可晋级正结果。
+
+### 601.4 外部对照
+
+- arXiv:2610.26789 在 417 个真实 Polymarket 市场重建订单级数据并训练做市
+  agent；其 held-out 评估没有一个配置建立正的平均组合价值，且单 seed。
+- arXiv:2607.17991 给出考虑库存和结算风险的二元市场最优报价理论，但没有
+  本项目可执行回测。
+- arXiv:2607.06166 说明“预测更准”不等于利润，需要 proper betting。项目已有
+  天气模型 Brier 劣于市场、value-bet 为负的记录；该路线不能救天气模型。
+
+**决策：** 不启动 reward-aware paper/live arm，不把 rewards/rebate 池
+当 P&L，不恢复 `shadow_rs` 或旧 C6 臂。生产维持 **NO-GO**，不上真钱、不加
+杠杆、不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/reward_maker_audit_2026-11-04/`
+的 `README.md` 与 `EXPLORATORY_AUDIT.json`（非预注册探索审计）。
+
+## 602. 外部天气奖励做市：单日正格不稳，三日独立 L2 也不支持晋级（2026-11-04 02:2x CST）
+
+对 §601 的外部单日样本做了覆盖率审计。2026-08-02 最新奖励快照有 **457**
+个天气市场、合计 **$17,240.996/day** 配置容量，天气池中位数 **$29/day**。
+但外部 collector 只抓 top-250 奖励市场：
+
+- 最新天气 universe 中只有 **49/457（10.7%）** 进入盘口样本，
+  代表奖励率 **$5,922/day（34.3%）**；
+- `simple` / `size_filtered` 的 >=240 分钟样本分别只覆盖
+  **24** 和 **18** 个最新天气市场；
+- 外部唯一正格 `1x band_edge/single + size_filtered + >=240min` 为
+  **30 市场 +$33.20**，event CI95 **[-$3.94, +$89.30]**，单一 event
+  占净收益 **68.7%**；去掉 240 分钟存活筛选后同配置为
+  **-$88.66**。因此这是 `DATA_BLOCKED`，不是 alpha。
+
+另取 Marketlens 的 NYC 2026-07-16..18 独立三日全深度样本
+（33 个温度桶、3 个 event day、20,641 个约 5 分钟快照，CC BY 4.0，
+commit `6eb9b8efda545eddafb2a8f75acb4bcbca6db019`），按固定
+`1x band_edge`、simple/size_filtered、穿价即丢弃、成交后持有到结算、
+已验证返佣公式和 0/0.5/1c fee stress 重放。CLOB 历史元数据保留
+`max_spread=4.5c` 和 `min_size=20/50/100`，但 **rates=None**，无法还原
+真实 July payout；因此用 2026-08 天气池中位数 **$29/day** 只作外部参照。
+
+observed competition、0 fee 下：
+
+| 配置 | fills | 结算 PnL | rebate | 盈亏平衡池 | $29/day 时 PnL | 正 event day |
+|---|---:|---:|---:|---:|---:|---:|
+| single / simple | 42 | -$131.80 | $8.14 | $52.61 | **-$55.49** | 1/3 |
+| single / size_filtered | 92 | -$213.20 | $14.69 | $66.66 | **-$112.16** | 1/3 |
+| two / simple | 81 | -$82.40 | $16.58 | $19.66 | **+$31.27** | 2/3 |
+| two / size_filtered | 139 | -$597.90 | $26.12 | $218.94 | **-$496.04** | 1/3 |
+
+只有 two/simple 在聚合上为正，但最差 event day 为 **-$77.60**，
+0.5c/share fee stress 即翻为 **-$3.98**、正日数降为 1/3；1c 时为
+**-$39.23**。4x 竞争压力下仍为 +$29.97，但不能修复跨日符号和 fee 脆弱性。
+size_filtered/two 的盈亏平衡池 **$218.94/day** 已接近天气池 P99。
+
+**结论：`DATA_BLOCKED — DO NOT PROMOTE`。** 单日正格依赖存活筛选、跨
+midpoint 不成立、CI 跨零且高度集中；独立三日样本没有同时在三个 event day
+为正且通过 fee stress 的配置。两套数据都缺真实 reward payout 和完整竞争
+分母。不得据此启动 reward-aware arm、恢复旧 C6/`shadow_rs`，也不得在看到
+这些结果后继续按城市、日期、size 或 midpoint 扫参数。生产仍为 **NO-GO**；
+不上真钱、不加杠杆、不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/external_weather_lp_2026-11-04/`。
+
+## 603. 外部 favorite-NO 论文信号的可执行复现：均值价正收益在真实 ask 上消失（2026-11-04 02:3x CST）
+
+arXiv:2610.13593v1 报告 Polymarket 日最高温市场在最后 1–12 小时存在
+favorite 高估：YES 价格 0.75–0.95 的 Buy-NO 诊断在 2026-07 有 **184 笔**、
+NO 胜率 **20.7%**、扣费 ROI **+50.71%**，event CI95
+**[1.76, 102.98] c/$1**。论文自己明确说明该结果用 mean taker price，
+**没有订单簿深度、spread 或 slippage**，因此不是可执行利润。
+
+用独立 Dinesh 五城市 top-of-book 数据集（1,216 个气候市场；159 个六桶且
+6 个 authoritative label、唯一赢家的 city-day；954 个合约）按论文固定
+0.75–0.95 价带复现，主时点取约当地 16:00 峰值前 **6 小时**，买入实际
+NO 报价 `1 - YES bid + 1c`、5 股、持有到结算、精确天气费。结果：
+
+| 样本 | fills | events | NO 胜率 | 净 PnL | ROI | event CI95 |
+|---|---:|---:|---:|---:|---:|---|
+| 全部 | 50 | 50 | 10.0% | **-$4.19** | -1.7% | [-$8.14, +$0.47] |
+| 论文重叠 7 月 | 30 | 30 | 13.3% | -$1.88 | -1.3% | [-$5.38, +$2.32] |
+| **论文后 8/1–9/13** | **20** | **20** | **5.0%** | **-$2.31** | **-2.3%** | **[-$3.72, -$0.24]** |
+
+paper 后切片在精确费用下 event CI 排除零，9 个日期只有 1 个为正；0.5c/1c
+费用压力也为负。9h 只有 6 笔、12h 只有 3 笔 post-paper fills，CI 均跨零且
+被单一 event 支配，不能翻案。该结果与本地 `favorite_no_taker_2026-11-02`
+的 450 笔可执行测试一致（0/0.5/1c 净 **-$173.60 / -$184.43 / -$195.25**）。
+
+**决策：REJECTED。** 不得把论文 mean-price 结果映射成实盘 ask，不得重开
+favorite-NO、调价带/时点/城市，或把稀疏的 9/12h 正格包装成新策略。生产
+维持 **NO-GO**；不上真钱、不加杠杆、不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/favorite_no_external_2026-11-04/`。
+
+## 604. `adjudicate --watch` 保留 1.5GB 高水位的内存 bug 已修复（2026-11-04 02:5x CST）
+
+**症状：** 11 个守护进程全部存活、swap 仅 12.31MB 时，
+`adjudicate --watch --interval 3600 --equity-live` 在每小时 equity 扫描
+结束后仍保持 **约 1.53GB RSS**，空闲 CPU 为 0。进程未崩，但长驻高水位
+会在后续并发启动或研究进程叠加时再次把 16GB 主机推入内存压缩/交换。
+
+**根因：** `adjudicate` 的每个 watch 周期都会：
+1. 读取两个 arm 的全部事件；
+2. 为它们曾持有的 **3,756 个 condition** 建立共享 book index；
+3. 扫描 2.7GB `books.jsonl` + 307MB tombstone sidecar；
+4. 跑 equity/mark/queue replay。
+
+这是 read-only 工作，但 Python/macOS 在周期结束后不会把 allocator 的
+1.5GB 高水位归还 OS；原实现又在同一进程里 `sleep(3600)`，所以高水位整小时
+常驻。不是单个周期无限增长，而是“重扫描进程长驻 + 高水位不释放”的架构问题。
+单纯改 sleep 顺序或调用 `gc.collect()` 不能保证归还这部分内存。
+
+**修复：** watch 模式每轮结束立即 `os.execv` 成新的同参数进程，并加内部
+参数 `--sleep-before-cycle`。新进程先以低内存 sleep 一个 interval，再跑
+单轮，然后再 exec。这样重扫描只存在于单轮期间，空闲阶段释放地址空间。
+不改变任何策略、门槛、账本或成交逻辑。
+
+**TDD：**
+- RED：3 个新回归先失败（缺少 recycle argv/sleep guard/exec helper）。
+- GREEN：加入 `_recycle_argv`、`_sleep_before_recycled_cycle`、
+  `recycle_for_next_interval` 后 3/3 通过。
+- 定向回归：`test_adjudicate + test_watchdog + test_equity_curve`
+  **59 passed**。
+- 全仓：**2,248 passed in 98.59s**。
+- `compileall`、`git diff --check`：PASS。
+
+**运行态验证：** 只重启 adjudicate；watchdog 在 5 秒内拉起 PID **12898**。
+单轮运行时 RSS 峰值约 **1.5GB**，结束后进程命令变为
+`adjudicate.py --watch --interval 3600 --equity-live --sleep-before-cycle`，
+空闲 RSS **20.7MB**，下一次扫描前保持低内存。其余 10 个守护进程未动，
+swap **12.31MB**，book commit 与 `gt.jsonl` 持续刷新。
+
+**决策：** 保留该修复；不因内存问题重启其他进程，不改变生产 NO-GO、
+120h/30d/coverage/acceptance/maxDD/concentration gates。未 commit、未 push。
+
+## 605. 外部 favorite-NO 样本上的对称 favorite-YES 对照：接近零且 CI 跨零（2026-11-04 03:0x CST）
+
+为了检查 favorite-NO 的失败是否只是方向选错，在同一批 50 个 6h 天气
+观察点上做机械对称控制：买 `YES ask + 1c`、持有到结算、付精确天气费。
+这是**事后对照，不是独立样本**。1 股主统计下：
+
+| 样本 | fills | YES 胜率 | 净 PnL | ROI | event CI95 | 正日期 |
+|---|---:|---:|---:|---:|---:|---:|
+| 全部 | 50 | 90.0% | **+$0.1701** | +0.38% | **[-$4.4265, +$4.0838]** | 18/23 |
+| 7 月 | 30 | 86.7% | -$0.9452 | -3.53% | [-$5.0406, +$2.3509] | 10/14 |
+| 8/1–9/13 | 20 | 95.0% | +$1.1153 | +6.27% | **[-$0.9997, +$2.4034]** | 8/9 |
+
+5 股机械放大后全样本为 **+$0.8504**，CI95
+**[-$22.1325, +$20.4192]**。post-paper 的 20 笔里 19 胜 1 负；唯一亏损
+为 -$0.8177（1 股），去掉后为 +$1.9330，不能当作稳定信号。
+
+**决策：`DATA_BLOCKED — DO NOT PROMOTE`。** 样本与已拒绝的 favorite-NO
+完全重叠，只有 top-of-book，无深度/成交 tape，且 post 切片只有 20 笔。
+不得据此调价带、时点、城市或日期，也不得把它包装成新的正结果。生产
+维持 **NO-GO**。
+
+证据：`data/research/strategy_search_2026-11-01/favorite_yes_control_2026-11-04/`。
+
+## 606. 慢信息高概率 YES 预注册筛选：142 笔毛收益仍显著为负（2026-11-04 03:0x CST）
+
+外部 FLB 论文报告 ≥90c 的成交毛收益约 +0.83c/$1；配套钱包论文又把最大
+slow-information 桶归因于 Politics 的 underpriced high-probability YES。
+为检验该机制是否能映射成可执行规则，预先冻结了独立于天气/体育的筛选：
+只用 Dinesh 的 `source=api` 标签，排除已看过的 climate 和论文明确不支持的
+sports；每个 slug 在首个双边有效且 `YES ask + 1c >= 0.90` 的报价入场，
+5 股，持有到权威结算，费用 0/0.5c/1c。协议和执行 SQL 在结果前已哈希。
+
+样本 795 个标签、97 个 question 中，142 个合约、72 个 question 簇触发。
+实际 YES 胜率只有 **71.1%**，远低于 >90c 的入场价：
+
+| fee/share | fills | 胜率 | 净 PnL | ROI | question-cluster CI95 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 142 | 71.1% | **-$186.10** | -26.93% | **[-$267.60, -$113.20]** |
+| 0.5c | 142 | 71.1% | **-$189.65** | -27.44% | **[-$271.70, -$116.53]** |
+| 1c | 142 | 71.1% | **-$193.20** | -27.96% | [-$275.60, -$119.65] |
+
+6 个有成交类别和 3 个预注册时间块全部为负；top question 只占正 PnL 的
+6.15%，不是单一事件造成。即使去掉 58 笔因 1c slippage 封顶到 $1.00 的
+入场，剩余 84 笔仍亏 **-$106.10 毛 / -$108.20 at 0.5c**。每个预注册
+价格带也为负。
+
+**决策：REJECTED。** 外部“高概率买入”的流量规律没有转化为本样本上的
+first-cross 可执行策略。不得在看到结果后改阈值、价格上限、时点、类别或
+费用救结果；不启动任何 live/paper arm。生产维持 **NO-GO**。
+
+证据：`data/research/strategy_search_2026-11-01/slow_information_high_prob_yes_2026-11-04/`。
+
+## 607. “What Is the Alpha on Polymarket” 全文审计：赢家样本的事后分类，不是可执行规则（2026-11-04 03:2x CST）
+
+通过 Google Scholar 缓存取得 SSRN 6625018 全文并核对。其主要结论是：273 个
+Polydata “most-analyzed”钱包、$9.5B 累计成交量、$177M realized PnL；83%
+钱包盈利，而总体参与者盈利比例更低。作者自己明确承认样本不是随机抽样，
+而是活动度/知名度/用户请求驱动的赢家偏置面板。全文没有公开可复现的逐笔
+策略定义、入场时间、可执行报价、深度、费用、滑点或前向样本。
+
+所谓 11 个 regime 是按钱包行为与事后 PnL 做的描述性归类。S1“慢信息”
+贡献约 $140M 的说法没有事件级反事实，也没有证明一个机械高概率 YES 规则
+能复制它。配套 Paper I 同样把“93% event win rate / 58% trade win rate”
+解释为 DCA hold-to-resolution，但没有提供可执行的 p_true 估计。
+
+**结论：LITERATURE_ONLY / NO PROMOTION。** 该文可以作为研究假设来源，
+不能作为策略证据；更不能把“赢家持有高概率 YES”直接映射成对所有 ≥90c
+YES 的无条件买入。先前 §606 的可执行筛选已给出反例。不得从该文继续抄
+价带、城市、类别或 DCA 参数。
+
+## 608. 多模型 previous-day1 集合预报前向 OOS：三天全部落后市场，REJECTED（2026-11-04 03:2x CST）
+
+按 §324.2 的边界，在未参与调参的 2026-10-23..25 上冻结并复测原始
+equal-weight previous-day1 集合（ECMWF/ICON/GEM/Météo-France/UKMO；
+GFS 全为空，实际 5 个有效成员）。T-24h 前 1h 内最近的双边报价（只准用历史，不能借用之后报价），严格 CLOB winner，
+15c 分歧触发，5 股，持有到结算。
+
+严格结算覆盖 **1,541/1,541 = 100%**；其中 1,411 个首次核验、130 个因并发
+瞬时坏响应强取重试后全部验证，未使用 legacy winner。T-24h 有报价的条件为
+**1,049/1,541 = 68.07%**，低于 95% 门槛，因此本来也只能是 data-blocked。
+
+但预测门先失败，且不是边缘结果：
+
+| 日期 | 配对条件 | ensemble Brier | market Brier | market − ensemble |
+|---|---:|---:|---:|---:|
+| 10-23 | 359 | 0.12680 | 0.08083 | **-0.04597** |
+| 10-24 | 345 | 0.11826 | 0.08259 | **-0.03567** |
+| 10-25 | 345 | 0.11339 | 0.08926 | **-0.02413** |
+| **全部** | **1,049** | **0.11958** | **0.08418** | **-0.03419** |
+
+147 个 city-day cluster bootstrap 的 event CI95 为
+**[-0.04520, -0.02294]**，只有 27.9% 的 event 支持集合预报。
+
+执行诊断同样为负：taker at ask+1c、exact weather fee **311 fills /
+-$85.03 / CI [-$156.00, -$12.54]**，仅 1/3 天为正；2x fee 为 **-$97.50**。
+maker 在 touch 挂单、队列前置 **5 股**、12h 成交窗口、actual prints：
+241 fills / 922.24 股；gross **-$21.13**，0.5c **-$25.74**，1c **-$30.35**，
+均仅 1/3 天为正。
+
+期间修复了两个实现 bug。第一，`ensemble_maker.py` 的 `--queue-mult`
+此前只被解析、从未参与成交模拟，等于永远假设队列 0；修正为先按时间顺序
+消费 direct SELL 和 opposite BUY/mint，再扣掉 `queue_mult * size` 股前置
+队列，默认 0 时与旧行为一致。第二，`ensemble_forecast.load_books` 原先在
+目标时点前无报价时会借用目标后至多 1h 的 book，属于偷看未来；现在只接受
+`ts <= decision_ts` 且不跨越 tombstone 的报价。两处 TDD 均先 RED：队列
+测试期望 `(110,1)` 而旧实现返回 `(105,4)`；因果测试中 future-only 条件
+被错误纳入。修复后 targeted tests **5 passed**。
+
+**决策：REJECTED。** 不调 model 权重、Gaussian σ、阈值、lead、日期或
+queue/fee 假设；不启动 paper/live arm。集合预报这条实现线关闭。
+
+证据：`data/research/strategy_search_2026-11-01/ensemble_forward_oos_2026-11-04/`。
+
+**第二次循环复核（2026-11-04 03:51–03:56 CST）：** 03:51:05 进入下一轮，
+运行期实测 RSS 峰值 **1,786,848 KB（约 1.704 GiB）**；03:56:16 日志写出
+`recycling adjudicator before next cycle`，exec 后 8 秒 RSS 为 **20,704 KB
+（约 20.2 MiB）**。循环命令仍带 `--sleep-before-cycle`，说明不是一次性偶然
+回落，而是每次重扫描后都会释放高水位。核验时 swap 仍为 **12.31MB**，11 个
+守护进程全部存活；book commit 为 expected 1,899 / normal 960 / tombstone
+939、年龄 37s，`gt.jsonl` 年龄 32s，均持续刷新。未重启其他进程，未启动
+任何过时臂或新 paper/live arm。
+
+## 609. Kalshi Politics 固定校准矩阵 OOS：Brier 反而变差，交易与覆盖率双失败（2026-11-04 04:5x CST）
+
+按 arXiv:2602.19520v2 的外部 `Politics / 1w-1mo / Small` cell，冻结
+`p* = sigmoid(0.2819963010577742 + 1.4781816096311615 * logit(raw))`，
+在 Kalshi 2026-09-01..10-31 已结算 Politics/Elections 市场做独立 OOS。
+决策点为 close 前 7 天，使用决策前 1 小时内最近的正成交量小时 candle；
+YES 用 `ask + tick`，NO 用 `1 - bid + tick`，5 股、精确二次费用、最低
+after-cost edge 5c、每个 event 最多一笔、持有到权威结算。PREREG 在结果前
+冻结并通过 SHA256 校验。
+
+采集覆盖全部 4,729 个 Politics/Elections series：最终 855 个事件、4,963 个
+合格市场；其中 1,739 个在 T-7d 后才开盘，按预注册排除；3,224 个进入
+决策时点。由于多数市场在目标小时没有正成交量 candle，最终只有 **150 个
+因果报价观测 / 85 个 event cluster**，真实 quote coverage 仅 **4.65%**。
+`CANDLE_MANIFEST.coverage=1.0` 只是 API 返回记录覆盖率，不是报价覆盖率。
+
+| 指标 | 结果 |
+|---|---:|
+| raw Brier | **0.15093** |
+| calibrated Brier | **0.15866** |
+| event 均值 `raw - calibrated` | **-0.013438** |
+| event CI95 | **[-0.027698, -0.000693]** |
+| trade fills / events | 35 / 35 |
+| exact-fee net | **-$13.66** |
+| 2x-fee net | **-$15.97** |
+| trade event CI95 | **[-$42.11, +$13.44]** |
+| 9 月 / 10 月 | **-$8.12 / -$5.54** |
+
+表面胜率 68.57% 没有转化为正收益：34 笔 YES 平均入场 **0.7565**，净亏
+**-$15.82**；唯一一笔 NO 盈利 $2.16。重校准映射在可用样本上显著变差，
+按预注册规则先验为 **REJECTED**；即使暂不看 Brier，coverage、event 数、
+fill 数、两个月符号和 2x fee 也全部失败。不能把它写成“data-blocked but
+promising”。
+
+采集过程中修复了六个实现问题：`/events` 不支持 `max_close_ts`，旧的全量
+分页在 284 页后仍被无关体育/加密流量拖住；改为完整 series-scoped 查询；
+代理/SSL/429 改为 6 次指数退避；T-7d 后开盘市场不再污染 coverage 分母且
+不再请求 candle；`/historical/markets` 的互斥 filter 不再同时传；历史市场
+candle 走 archived endpoint；CLI 摘要补上 `json` import。最终因果/费用
+审计 0 errors，缓存复跑退出码 0 且 `RESULT.json` SHA256 完全不变。
+
+**决策：REJECTED；生产 NO-GO。** 不重拟合校准、不改 horizon/edge/fee/
+category/side，不启动 paper/live arm，不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/kalshi_politics_calibration_2026-11-04/`。
+
+
+## 610. `adjudicate` 第三轮 exec 回收复核：高水位再次归零（2026-11-04 04:56–05:01 CST）
+
+04:56:16 新一轮 equity 扫描启动；04:58:33 进程仍按预期处于计算态，
+100% CPU、RSS **1,476,368 KB（约 1.408 GiB）**。05:01:14 日志写出
+`recycling adjudicator before next cycle to release retained equity-index memory`，
+exec 后同一 PID 的 RSS 立即降到 **20,752 KB（约 20.3 MiB）**、CPU 0%。
+这已是连续第三次观察到的“运行高水位 → exec → 低内存空转”轨迹，排除了
+只发生一次的偶然回落。
+
+复核时 11 个守护进程全部存活，swap 为 **4.31MB**（低于前两次的 12.31MB）；
+book commit 为 expected 1,921 / normal 943 / tombstone 978、年龄约 98s，
+非天气 commit 为 expected 85 / normal 79 / tombstone 6、年龄约 94s，
+`data/tape/gt.jsonl` 年龄约 2s。没有重启其他进程，没有启动任何旧策略臂或
+paper/live arm。高内存只存在于每小时扫描窗口内，扫描结束后由 `execv`
+释放，不再是常驻 1.5GB 的泄漏。
+
+证据：`scripts/adjudicate.py`、`scripts/test_adjudicate.py`、
+`logs_adjudicate.txt`。
+
+
+## 611. Kalshi 加密阈值阶梯结构 carry：全样本零可执行 pair，REJECTED（2026-11-04）
+
+预注册并冻结了同一到期事件中的结构关系：若 `H > L`，高 strike 的 YES
+蕴含低 strike 的 YES，因此买“低 strike YES + 高 strike NO”至少收回 $1。
+每条腿使用同一分钟事件 candle、显示 ask、一个 market tick，并按 Kalshi
+二次公式逐单向上取整收取精确费用；每个 event 最多保留 all-in cost 最低的
+一个 pair，持有到权威结算。PREREG SHA256 为
+`6623cd9744f2ad6f448234c67ef8502516cd6adfc296a0401ee8cca6d4fe702c`。
+
+2026-09-01..10-31 的五个冻结 series 共得到 **5,713 个合格 threshold
+event / 1,193,933 个合格 market-event 记录**。事件级 candle 返回覆盖
+**5,712/5,713 = 99.98%**，有同步因果分钟的 event 为 **5,673/5,713 =
+99.30%**；但单个 market 的 causal 双边报价覆盖仅
+**155,199/1,193,933 = 13.00%**。在所有同步报价上逐 event 扫描全部
+lower/higher strike pair 后，含一个 tick 与双边精确费用仍低于 $1 的 pair
+为 **0**，因此 exact-fee 和 2x-fee 都是 0 fills、$0.00 PnL。
+
+事件响应覆盖门通过，但 filled events、entry days、series with fills、
+exact/2x 正收益、event CI、9/10 月符号和集中度门全部失败。按冻结规则，
+这是 **REJECTED**，不是 data-blocked-but-promising；不能因为零机会就放宽
+tick、fee、120 秒 stale、15 分钟 horizon 或 edge。`KXDOGED` 有 88,005 条
+已结算记录但 0 个合格 event，因为该 series 的市场使用
+`strike_type=custom`，不属于冻结的 pure-threshold 规则。
+
+实现采用逐 UTC 日流式分组、事件级有界并发和原子缓存，避免把全部 127 万
+market-event 同时留在内存；运行期采样 RSS 约 **130-152 MiB**，swap
+**4.31 MiB**。完成 7,239 次网络响应、3,568 次重试，落盘 7,428 个 JSON
+缓存（3,148,671,696 bytes），耗时 4,368.6 秒。审计零 errors；由于 0 笔
+成交，逐笔 row-level 检查为空集，但 summary、2x fee、gates 和 verdict
+均被独立重算。SHA256、PREREG 和全部关键证据已校验。
+
+**决策：REJECTED；生产 NO-GO。** 不启动 crypto ladder paper/live 臂，
+不改参数重扫同一样本，不 commit、不 push。若未来重启这条线，必须使用新的
+预注册和更深或更高频的报价数据，并显式模拟两腿执行与 leg risk。
+
+证据：`data/research/strategy_search_2026-11-01/kalshi_crypto_ladder_arb_2026-11-04/`。
+
+
+## 612. Polymarket 完整天气阶梯扩容 OOS：历史快照不同步，DATA_BLOCKED；两个训练方向提前淘汰（2026-11-04）
+
+把先前 2026-11-01..02 的完整 11-outcome 天气阶梯 L2 组合套利测试，扩大到
+2026-10-13..31 的 **770 个完整 event / 8,470 个 outcome / 18 个 event
+date / 49 个城市**。沿用原冻结参数：300 秒决策间隔、持有区间 24h 到 1h、
+同一时间戳完整 universe、显示 ask size、每腿 5 股、一个 tick、5%/10% 精确
+天气费、两次连续 bucket 确认、$100/event、$5,000 组合现金。PREREG SHA256
+为 `6b6c18647c84bf9aee1583867c7c3901160ed7840a4f520d5267d806cb81967a`，
+价格扫描前已冻结全部输入前缀。
+
+历史 tape 没有在大多数早期日期把一个 event 的 11 个 condition 写在同一个
+时间戳。最终只有 **167/770 = 21.69%** 的事件至少有一个完整同步快照，低于
+95% 覆盖门，正式结果是 **DATA_BLOCKED**。扫描仍处理了 **25,400 个完整
+决策快照**，其中 24,830 个给出有限 continuous-LP upper bound；**0 个**
+candidate、0 个 MILP solve、0 个 entry。解析覆盖为 762/770 = 98.96%，
+唯一 winner 也是 762/770；8 个未解决事件没有被当作赢或输。
+
+只有 **2026-10-30 和 10-31 两天实现 98/98 事件完整同步**：共 21,398 个
+完整快照，仍然 0 个 candidate。加上此前重叠外的 105-event 11/01..02
+样本，真正同步的 203 个 event-day 都没有可执行 basket。但 98-event 子集是
+覆盖门失败后的诊断，不能替代正式 DATA_BLOCKED。
+
+原始 tape 中 7,688/8,470 个 condition 至少出现过，782 个完全没出现，
+435 个 event 至少缺一个 condition；其余事件虽有全部 condition，但刷新
+时间分散。扫描器拒绝 forward-fill 或拼接异步报价是正确的。独立审计
+`AUDIT.json` 为 PASS，复核了 PREREG、catalog、result、resolution 和
+append-only 输入前缀哈希、全部计数、gates 与 verdict。
+
+另外两个方向只做训练段后被淘汰，未打开 10/24 后 holdout：
+
+1. 天气 bucket 的短周期订单流 continuation。10/13..23 的 566,198 条
+   book row、88,724 笔 trade 和 31,480 个 10 分钟 feature panel 中，极端
+   flow 对未来 10 分钟 mid 只有约 **+0.42c/-0.32c** 的方向性，但按 ask
+   进、bid 出并加一个 tick 后，top/bottom decile 已经亏 **-5.94c /
+   -4.53c per share**，加 0.5c/side 后更差。60 分钟 horizon 也未越过
+   价差。
+2. Kalshi NYC 六桶天气阶梯的 `p_i ∝ mid_i^alpha` 时变校准。67 个完整
+   T-12h training event 拟合 alpha **1.05**，基本等于 identity；chronological
+   validation 的 log loss **0.822** 反而差于 raw **0.801**。T-6h 只有
+   13 个完整事件，T-3h/T-1h 各 3 个，无法支持冻结模型。
+
+**决策：完整阶梯扩容实验 DATA_BLOCKED，两个训练方向 DROP BEFORE OOS；
+生产 NO-GO。** 不降低同步/覆盖门槛，不把 98 个完整 day 重标为正式通过，
+不启动 paper/live arm，不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/polymarket_weather_complete_ladder_oct13_31_2026-11-04/`；
+训练淘汰记录：`data/research/strategy_search_2026-11-01/NEXT_DIRECTION_SCREENING_2026-11-04.md`。
+
+
+## 613. 天气 ladder 相邻桶滞后修正：低成交量伪影，holdout 前淘汰（2026-11-04）
+
+提出并只在新乡训练集上检查另一条相对价值机制：当 Kalshi NYC 六桶高温
+ladder 整体移动时，若某个内部桶过去一小时的中位价变化落后于左右邻桶，
+则反向交易其收敛，持有到结算。信号在 close-12h..close-1h 内寻找最早满足
+条件的共同 60 分钟 candle，要求所有六桶当前与前一 candle 对齐，取内部桶
+`delta_i - 0.5*(delta_{i-1}+delta_{i+1})` 绝对值最大且 >=3c 的一个。
+
+不限制成交量时，67 个训练事件中 39 笔信号在精确 Kalshi 费用下净
+**+$12.02**，时间前后半段分别 +$6.48 / +$5.54，看似稳定；但 top-five
+event 已占正 PnL 的 **53.03%**。进一步要求当前与前一 candle 都至少成交
+5 股后，只剩 19 笔，exact-fee 净 **-$1.07**，event CI95
+**[-$12.64, +$10.72]**，2x-fee 净 **-$2.24**；9 月 **-$2.76**、10 月
+**-$0.48**。正结果完全依赖低成交量/陈旧 candle 标记，而不是可执行流动性。
+
+**决策：DROP BEFORE OOS。** 没有打开 8 城市 holdout，没有降低 5 股活动量
+要求，没有启动 paper/live arm。该训练诊断补强了本项目的执行约束：只有
+成交量足够、精确费用后仍成立的 ladder 信号才能进入冻结 OOS。
+
+证据：`data/research/strategy_search_2026-11-01/NEXT_DIRECTION_SCREENING_2026-11-04.md`。
+
+
+## 614. Kalshi ASOS 锁定状态可行性：结算源基差过大，PnL 前淘汰（2026-11-04）
+
+考虑用 ASOS 站点的当日运行最高温重建 Kalshi 高温桶的数学锁定状态。该方向
+只有在 ASOS 日最高温能够稳定重现 Kalshi 的获胜桶时才可能安全；Kalshi 规则
+实际按 The Weather Company/CLI 结算，而不是原始 ASOS。
+
+在读取任何价格或 PnL 前，对 ASOS 日均最高温与 Kalshi finalized winner
+bucket 做映射审计，并对取整/向上/向下等口径取最佳结果：
+
+| city | station | events | best match |
+|---|---|---:|---:|
+| Austin | KAUS | 60 | **68.3%** |
+| Chicago | KMDW | 60 | **70.0%** |
+| Denver | KBKF candidate | 21 | **33.3%** |
+| Los Angeles | KLAX | 21 | **66.7%** |
+| Miami | KMIA | 21 | **66.7%** |
+| Seattle | KSEA | 21 | **71.4%** |
+
+最好的城市也只有约 71%，远低于锁定策略所需的 98%+ settlement mapping；
+Denver 候选站更只有约三分之一。这个偏差就是结算源/站点/舍入口径基差，
+不是可交易锁定。未读取价格、未计算 PnL、未启动 OOS。
+
+**决策：DROP BEFORE PNL。** 不构建 Kalshi ASOS taker，不把 ASOS 锁定写成
+保证结果。若未来重启，必须提供因果可追溯、历史归档且与规则版本精确对应的
+The Weather Company/CLI observation feed。
+
+证据：`data/research/strategy_search_2026-11-01/NEXT_DIRECTION_SCREENING_2026-11-04.md`。
+
+
+## 615. Kalshi 互斥政治事件互补篮子：headline 正收益来自零成交量 quote，REJECTED（2026-11-04）
+
+测试 Kalshi 互斥政治/elections event 的两种完整篮子：全 YES；一个 YES +
+其余全部 NO。由于恰好一个 outcome 获胜，两者都保证结算 $1。冻结样本为
+2026-09-01..10-31、`mutually_exclusive=true`、2–20 个候选、无 MVE、全部
+finalized 且恰好一个 YES、共享 close、总成交量 >=1,000；共 **309 events /
+2,312 markets / 146 series**。决策使用 close-24h..close-1h 的一分钟 event
+candle，要求所有候选在完全相同 `end_period_ts` 有双边报价；每腿 1 份、一个
+tick、逐单精确 Kalshi 费用，最低 basket edge 5c，每个 event 只取最早一次。
+
+首次执行在 `bid=0` 导致 NO base=1.0 + tick 不可交易时崩溃，未写任何
+RESULT/trade/gate；回归测试修复为跳过非法 family。PREREG 参数未变，代码
+修复记录在 `PREREG_AMENDMENT.md` 与 `CODE_AMENDMENT.json`。官方 PREREG
+SHA256 为 `733f436ffc9be41e0019769d73a416c0126875bf270ccacef57a7a194fd1eb9f`。
+
+正式结果：
+
+| 指标 | 结果 |
+|---|---:|
+| 完整同分钟报价覆盖 | **183/309 = 59.22%** |
+| fills / events | **16 / 16** |
+| entry days | **8** |
+| series with fills | **14** |
+| exact-fee net | **+$9.612** |
+| 2x-fee net | **+$9.012** |
+| event CI95 | **[$7.382, +$11.723]** |
+| 9 月 / 10 月 | **+$4.512 / +$5.100** |
+| top event / top series share | **10.12% / 14.25%** |
+| payout | 全部恰好 $1 |
+
+经济、月份、CI 和集中度门通过，但 quote coverage 59.22% <95%、fills 16
+<100、days 8 <20，官方 verdict 为 **REJECTED**。
+
+随后审计 16 笔的每个 leg 成交量：**15/16 至少一条腿 volume=0**。要求每腿
+>=5 股后只剩 `KXNH1D-26` 一笔，exact net **+$0.14**；要求 >=10 股后为
+0 笔。headline +$9.612 主要是零成交量/陈旧 candle 报价，不是可执行收益。
+该成交量检查明确标为 post-hoc diagnostic，不能改写官方 REJECTED。
+
+`AUDIT.json` PASS，独立复核每腿 fee、entry、tick、event 唯一性、summary、
+gates 和 verdict；`DIAGNOSTIC_VOLUME_FILTER.json` 保存零成交量拆解。
+
+**决策：REJECTED；生产 NO-GO。** 不把 zero-volume quote 当套利，不降低
+coverage/fill 门槛，不把重复快照算独立事件。未来若重启，必须使用新的
+预注册 universe，并在每条腿上有可观察 size/depth 和足够独立事件；不启动
+paper/live arm，不 commit、不 push。
+
+证据：`data/research/strategy_search_2026-11-01/kalshi_politics_complement_basket_2026-11-04/`。
+
+
+## 616. Kalshi 互补篮子两处数学/数据 bug 修复；June-Aug V3 仅 1 笔有效，REJECTED（2026-11-04）
+
+对上一节 Kalshi 互斥政治事件篮子做独立复核后，发现两处会直接制造虚假正收益的
+问题：
+
+1. **历史 candle schema 读错。** Kalshi 历史接口使用
+   `yes_bid.close`、`yes_ask.close`、`volume`，原解析器只接受实时接口的
+   `close_dollars`、`volume_fp`，首轮因此显示 591/609 event 有数据但 0 个有效
+   quote。修复为先读实时字段、再回退历史字段，并加回归测试；原失败结果完整
+   保存在 `aborted_historical_schema_2026-11-04/`。
+2. **二元 `one_yes_no_others` 不是 $1 互补。** 两个 outcome 时，买 A YES +
+   B NO 的结算为 A 赢 **$2**、B 赢 **$0**，最差保底为 0。正确的
+   `one_yes_no_others` worst-case floor 为 `n-2`，仅当 `n>=3` 时至少为 $1。
+   修复后拒绝所有二元 `one_yes_no_others`，按 `payout_floor - all_in_cost`
+   选择 basket，并审计每笔 family、腿数和 payout floor。V2 的 53 笔结果中
+   52 笔属于二元伪套利，已完整归档在
+   `aborted_binary_family_2026-11-04/`，不作为经济结果。
+
+这也推翻了旧 Sep–Oct 实验的 headline：原 16 笔中 13 笔是无效二元
+`one_yes_no_others`，原 **+$9.612** 不成立。剩余 3 笔 all-YES 在 exact fee 下
+合计 **+$0.72**、2x fee 下 **+$0.48**；每腿要求 >=5 股活动量后只剩
+`KXNH1D-26` 一笔，exact **+$0.14**、2x **+$0.09**。旧实验的官方
+**REJECTED** 不但不变，而且理由更强：大部分 headline 根本不是风险套利。
+更正证据：`kalshi_politics_complement_basket_2026-11-04/CORRECTION_2026-11-04.md`。
+
+随后在完全独立的 **2026-06-01..08-31** 样本上重新冻结 V3：从全部 4,729 个
+Politics/Elections series 收集到 **609 events / 3,505 markets / 80 个日期 /
+219 series**，与 Sep–Oct 的 event ticker 重叠为 **0**；6/7/8 月分别为
+233/137/239 个 event。PREREG_V3 在读取任何 candle 价格前冻结，SHA256 为
+`1d4093d4c8cb49652fcaea2f1947ad99d3b4a0b40308aadb22057230558bdaab`。
+
+V3 正式结果：
+
+| 指标 | 结果 |
+|---|---:|
+| 全部 event | **609** |
+| 共同分钟双边 quote 覆盖 | **260/609 = 42.69%** |
+| 每腿 >=5 股活动量的共同分钟覆盖 | **102/609 = 16.75%** |
+| 修复后 fills | **1** |
+| 有效 all-YES complement | **1** |
+| 有效 one-YES floor basket | **0** |
+| entry days / series / months | **1 / 1 / 1** |
+| exact-fee guaranteed-floor net | **+$0.14** |
+| 2x-fee guaranteed-floor net | **+$0.04** |
+| event CI95 exact / 2x | **[+$0.14,+$0.14] / [+$0.04,+$0.04]** |
+| top event / series share | **100% / 100%** |
+| 最小单腿活动量 | **8 股** |
+
+唯一有效交易是 `KXTRUTHSOCIAL-26JUN06` 的 9 笔 all-YES basket，all-in cost
+$0.86、payout floor $1。覆盖率 42.69% <95%、fills 1 <100、days 1 <20、
+series 1 <10、months 1 <3，且集中度 100% 失败，所以按冻结规则
+**REJECTED**。`AUDIT.json` PASS，0 errors，独立复核 family 数学、payout
+floor、fee、tick、活动量、summary、gates 和 verdict。
+
+**决策：REJECTED；生产 NO-GO。** 不降低 coverage/breadth/activity 门槛，
+不把 candle volume 当作盘口 depth，不恢复任何伪套利 headline；没有启动
+paper/live arm，也没有 commit/push。
+
+证据：
+`data/research/strategy_search_2026-11-01/kalshi_politics_complement_basket_jun_aug_2026-11-04/`；
+旧实验更正：
+`data/research/strategy_search_2026-11-01/kalshi_politics_complement_basket_2026-11-04/CORRECTION_2026-11-04.md`。
+
+
+## 617. Kalshi 体育 all-YES 完整事件篮子：942 个高流动性事件、0 个低于 $1，DATA_BLOCKED（2026-11-04）
+
+新开一条与政治样本不重叠的体育方向：在 **2026-10-01..10-20** 的 16 个
+高频全场比赛/网球胜者 series 中，只买 **all-YES** 完整事件篮子。禁止
+`one_yes_no_others`，避免再次引入二元伪套利。
+
+样本在 candle 价格读取前按元数据冻结：**942 events / 2,065 markets / 20 天 /
+16 series**，其中 761 个二元 event、181 个三元 event；全部恰好一个 YES
+winner、共同 close timestamp、互斥、总成交量 >=1,000。16 个 series 覆盖
+MLB/WNBA/NBA/NFL/NHL/ATP/WTA/EPL/Serie A/Bundesliga/La Liga/Liga MX/
+Eredivisie/UEL/UECL/Brasileiro。PREREG SHA256 为
+`fd4aba60ea0d0fe07120c93319852e1fb924d7fe4ecd1b2e289adebf8a21693f`。
+
+正式结果：
+
+| 指标 | 结果 |
+|---|---:|
+| eligible events | **942** |
+| 共同分钟完整 quote 覆盖 | **942/942 = 100%** |
+| 每腿 >=5 股活动量覆盖 | **938/942 = 99.58%** |
+| 5c edge 下 fills | **0** |
+| exact-fee / 2x-fee PnL | **$0 / $0** |
+| 官方 verdict | **DATA_BLOCKED** |
+
+由于冻结规则要求至少 100 笔才可称为通过，0 笔按预注册只能记为
+`DATA_BLOCKED`。但这并不是缺数据：quote 覆盖 100%、938 个 event 有活跃共同
+分钟。post-hoc 成本诊断显示 **0** 个 event 的全 YES cost < $1.00；有 236 个
+event 的最小 cost < $1.05，但最接近的
+`KXWTAMATCH-26OCT03BEJOSA` 也是 **$1.02**，即 exact fee 后 **-2.0c/share**。
+所以这批高流动性体育市场在所有活跃快照上都没有真正的 all-YES 正保底。
+
+`AUDIT.json` PASS，0 errors；独立复核 all-YES-only family、$1 floor、fee、
+tick、每腿活动量、半段汇总、gates 和 verdict。没有启动 paper/live arm，
+没有降低 5c/100 fills/20 days/10 series/两半段门槛。生产仍 **NO-GO**。
+
+证据：
+`data/research/strategy_search_2026-11-01/kalshi_sports_complement_oct1_20_2026-11-04/`。
+
+
+## 618. Kalshi 体育 in-play 动量/反转训练筛选：四规则全部未过，holdout 未打开（2026-11-04）
+
+在体育 all-YES 套利关闭后，改测完全不同的 in-play 方向。训练窗口固定为
+**2026-10-01..10-10**，仅使用前面体育样本中的二元（2-outcome）event，
+逐分钟计算 mid price 的 5/15 分钟变化；只预注册四个规则：
+
+| id | lookback | 方向 |
+|---|---:|---|
+| M5 | 5 分钟 | 动量 |
+| R5 | 5 分钟 | 反转 |
+| M15 | 15 分钟 | 动量 |
+| R15 | 15 分钟 | 反转 |
+
+规则要求绝对 mid move >= 10c；当前与 lookback candle 两侧都必须有双边 quote
+且每腿 volume >=5；入场为当前 ask + 1 tick，精确 Kalshi 手续费、1 份、持有到
+结算。训练窗口实际加载 **384 个二元 event**，分布在 **7 个 series**；四个候选
+都只在其中 **3 个 series** 产生 fills，低于 8-series 门槛。
+
+训练结果：
+
+| id | fills | days | series | exact net | 2x net | event CI95 |
+|---|---:|---:|---:|---:|---:|---|
+| M5 | 135 | 10 | 3 | **-$10.79** | -$13.27 | [-$21.51, +$0.19] |
+| R5 | 135 | 10 | 3 | **+$1.31** | **-$1.26** | [-$9.68, +$12.06] |
+| M15 | 136 | 10 | 3 | **-$8.99** | -$11.46 | [-$19.47, +$1.47] |
+| R15 | 136 | 10 | 3 | **-$0.55** | -$3.06 | [-$11.07, +$9.92] |
+
+没有任何候选满足预注册的 >=50 fills、>=8 days、>=8 series、exact 和 2x
+同时为正。R5 的 exact 正号在 2x fee 下消失，event CI 跨零，且正 PnL 主要
+来自一个 series（top series share 77.11%）。因此 **holdout 没有打开**：
+`2026-10-21..10-31` 仍未被用于这个方向。
+
+**决策：TRAINING_REJECTED，DROP BEFORE OOS。** 不继续调 5/15 分钟窗口、
+10c 阈值、方向或退出方式；不启动 paper/live arm，生产仍 **NO-GO**。
+
+证据：
+`data/research/strategy_search_2026-11-01/kalshi_sports_inplay_momentum_2026-11-04/`。
+
+
+## 619. Kalshi 体育 all-NO 完整事件篮子：422 个活跃事件仍无 0c 保底，TRAINING_REJECTED（2026-11-04）
+
+在体育 all-YES 和 in-play 方向关闭后，测试了一条结构不同但仍合法的方向：
+对 `n` 个互斥 sports winner outcome 各买 1 份 **NO**。若恰好一个 outcome
+获胜，则赢家 NO 为 0、其余 `n-1` 个 NO 各为 $1，因此保底 payout 是
+`n-1`；二元为 `$1`，三元为 `$2`。这不是已禁止的二元
+`one_yes_no_others`（其 payout 为 $2/$0），也不是 all-YES。
+
+训练协议在读取 all-NO 成本前冻结，SHA256 为
+`1dc7ac04b2ff3bb27d6450dbfbff560c8c77166ddfc1e4650f48b7d4d384566a`。
+窗口为 **2026-10-01..10-10 close date**，只复用已审计的体育 metadata
+snapshot 和 event-candle cache，holdout `2026-10-21..10-31` **未打开**。
+
+冻结样本：
+
+| 指标 | 结果 |
+|---|---:|
+| eligible events | **424** |
+| eligible markets | **888** |
+| 二元 / 三元 event | **384 / 40** |
+| close dates / series | **10 / 14** |
+| 完整共同分钟 quote 覆盖 | **424/424 = 100%** |
+| 每腿 >=5 股活跃共同分钟覆盖 | **422/424 = 99.53%** |
+
+规则为窗口内按时间升序取第一个合格快照；每腿 `1 - yes_bid + 1 tick`、
+精确 Kalshi fee、1 份、持有到结算；basket 至少 5c edge；2x-fee stress
+必须复用 exact 的同一入场。正式结果在 5c 门槛下 **0 fills**、exact/2x
+PnL 均为 **$0**，所有 breadth/economic gates 失败，正式 verdict 为
+**TRAINING_REJECTED**。
+
+post-hoc 最低成本诊断确认这不是数据缺失：422 个有效活跃 event 中，
+二元最低 all-in cost 为 **$1.030**（best edge **-3.0c**），三元最低为
+**$2.035**（best edge **-3.5c**）。**0 个 event** 达到 `n-1` floor，
+**0 个 event** 达到 5c edge，因此即使把 edge 门槛临时降到 0c，这批训练
+样本也没有候选。诊断仅用于解释，不进入冻结决策。
+
+发布前修复并测试了若干完整性问题：显式校验互斥、恰好一个 winner、2/3 个
+唯一 binary ticker、共同 close time；覆盖率只统计入场窗口；2x fee 不再
+重新选时点；训练入口校验协议哈希；汇总改为验证 `n-1` floor，而不是继承
+all-YES 的 `$1` 字段。`AUDIT.json` 为 **PASS / 0 errors**，独立缓存重算
+的 result、Markdown、audit 和两份诊断文件逐字一致。
+
+**决策：TRAINING_REJECTED；holdout 不打开。** 不调 5c、5 股、24h window
+或三元范围；不恢复 all-YES、二元 `one_yes_no_others`、in-play momentum、
+favorite-NO 或其他已淘汰方向。没有启动 paper/live arm，生产仍 **NO-GO**。
+
+证据：
+`data/research/strategy_search_2026-11-01/kalshi_sports_all_no_basket_2026-11-04/`。
+
+
+## 620. Brazil 2026 runoff count-lag 外部事件复现：单次 5 股交易 exact +$1.866，仅支持 watch-only（2026-11-04）
+
+在本地结构和天气预报方向持续失败后，转向一个完全不同的信息机制：选举计票
+本身已经给出近乎确定的赢家，而预测市场尚未完成定价。依据公开论文
+*Reading the Count* (arXiv:2611.00338v1)，巴西 2026 总统决选夜 Arvor 的实时
+市级外推在计票约 1.53% 时已给 Lula **P=0.998477**，而 Kalshi Lula 合约仍在
+约 0.60 成交。
+
+这次实验是**论文发布后的外部复现，不是 OOS**，因此不可能升级为策略。冻结
+协议 SHA256 为
+`b333ac72353494b174444cffa78979e34e2af218c24263414def8dbd56c2e434`。信号只用
+Arvor GitHub commit 的公开时间；成交只用 Kalshi 公共
+`KXBRPRES-26-LULA` taker YES trades。
+
+规则：首个 `P>=0.99` 且计票 >=1% 的快照为信号；从信号起 10 分钟内，取第一
+个能凑满 5 份的 UTC 分钟，成交价为该分钟实际观察到成交的 quantity-weighted
+VWAP + 1c adverse slippage；exact Kalshi fee、持有到结算；另做 2x-fee 和
+5% settlement haircut 压力。
+
+复现结果：
+
+| 指标 | 结果 |
+|---|---:|
+| Arvor commit rows / snapshot files | **85 / 85** |
+| Kalshi window trade rows / pages | **7,282 / 8** |
+| signal P(Lula) | **0.998477** |
+| counted share | **1.530%** |
+| signal commit | `2026-10-25T22:14:36Z` |
+| 首个 5 股可成交分钟 | `2026-10-25T22:14:00Z` |
+| observed VWAP | **0.598740** |
+| +1c entry | **0.608740** |
+| contracts | **5.00** |
+| exact fee | **$0.09** |
+| exact net | **+$1.8663** |
+| 2x-fee net | **+$1.7763** |
+| 5% haircut net | **+$1.6163** |
+
+实际使用的两笔 taker YES 分别在信号后 2.07 秒和 4.17 秒成交，因果顺序成立。
+信号后至 `23:24Z`、成交价 <=0.95 的 taker YES 共 **887,283.5 份**，VWAP
+0.802719，gross paper capacity **$175,043.85**；但这忽略 depth、market
+impact 和单事件集中度，不是可实现收益。
+
+`AUDIT.json` 为 **PASS / 0 errors / source_recomputed=true**：从 94 个原始
+缓存文件重新推导信号和首分钟 entry，并验证 fee、压力情景与协议 sidecar。
+离线缓存重跑生成一致结果。
+
+**决策：EVENT_STUDY_SUPPORTED_FOR_WATCH_ONLY。** 只有 1 个 event cluster，
+且论文已先发布结果，远低于未来 watch-only 所需的 20 events / 10 dates；历史
+ask depth 不可得。论文还发现首轮夜市场快于模型、州级外推收益近零，因此该
+异常是偶发性的。不启动 paper/live arm，不加杠杆，不放松任何门槛；生产仍
+**NO-GO**。
+
+证据：
+`data/research/strategy_search_2026-11-01/brazil_runoff_count_lag_2026-11-04/`。
+
+
+## 621. Polymarket NBA 组合套利 mid 前置筛查：通过 breadth gate，仅允许 watch-only L2（2026-11-04）
+
+在 Kalshi 体育结构篮子和 Brazil count-lag 之后，测试了论文
+*Arbitrage Analysis in Polymarket NBA Markets* (arXiv:2605.00864) 的支付恒等式：
+
+```text
+买 favorite moneyline YES + 买 underdog spread YES
+最差结算至少回收 $1
+```
+
+该实验只使用公开 `epinnock/polymarket-nba` 2025-26 数据，明确不做可执行性
+宣称。冻结协议 SHA256 为
+`ef105b3c621f25ce0014a0e7b0c97d60ec2b1231ea6405f31b48b2b867bdc867`。
+关键规则：只使用每个二元市场的 first-outcome token，另一侧仅在同一市场内用
+`1-p` 推断；赛前 60 分钟选 favorite 和主 spread line；UTC 分钟末严格 as-of，
+quote 最大 90 秒；两条腿的市场都必须在评估分钟前 300 秒内出现真实成交；
+连续 2 分钟 proxy cost `<=0.97` 才算确认 episode；开赛后 2 小时以外的
+`late_uncertain` 不进入决策。
+
+最终覆盖 **1,363** 个 eligible game、**1,293** 个可构造 pair，其中
+**1,117** 个 pair 至少有一个双边成交活跃分钟（86.39%）。确认 episode
+**247** 个，分布在 **134** 场、**88** 个比赛日；其中 **129** 场有
+in-game-active episode。冻结的 20 场 / 10 日 / 10 场 in-game 门槛通过。
+
+这次筛查修复并保留了以下问题：
+
+- 公开价格只有 first-outcome token；初始协议误要求第二 token，导致零配对；
+- spread 的 first-outcome 是 favorite-side，dog-side 必须同市场取补码；
+- 长时间不变的 `0.5` 是空盘/无成交 stale book，不能当 live quote；
+- 同一 DuckDB connection 的两个流会互相覆盖结果；
+- `preserve_insertion_order=false` 下 event 流未显式排序，曾产生非确定结果。
+
+两个错误 run 分别保存在 `INVALIDATED_RUN_1/` 和 `INVALIDATED_RUN_2/`，
+均不得作为证据。修复后两次全新 replay 的 result、event summaries、episodes
+和 selected pairs **逐字一致**。
+
+边界仍然很强：公开数据没有 ask depth；mid `<=0.97` 不代表可执行 edge；
+moneyline trades coverage 有 908/1,293 为 capped。这里没有 PnL、fills、
+fee、depth 或资金容量结论。
+
+**决策：`WATCH_ONLY_L2_PREREG_REQUIRED`。** 不启动 paper/live arm，不交易，
+不加杠杆，不放松 gates；生产仍 **NO-GO**。唯一允许的下一步是另立冻结的
+只读 top-of-book/L2 watch，用真实 ask、displayed depth 和持续时间验证。
+
+证据：
+`data/research/strategy_search_2026-11-01/polymarket_nba_mid_prescreen_2026-11-04/`。
+
+
+## 622. Polymarket NBA L2 watch-only 采集器启动：只读、7 天自停、无下单路径（2026-11-04）
+
+NBA mid-price 前置筛查通过 breadth gate 后，按预注册规则启动了独立的
+**read-only L2 watch**，而不是 paper/live arm。协议 SHA256 为
+`63e42dc3dd131987bad56313b5e944131591dfb935cbef0f2aec8cad780feb18`。
+
+规则：
+
+- 只监听 Gamma NBA series `10345` 的完整 game event；
+- 赛前 `T-30m` 锁定每场一个 pair：favorite moneyline YES + underdog spread YES；
+- 5 秒轮询选定两腿的 CLOB `/books`，记录 best bid/ask、displayed size 和 top levels；
+- ESPN scoreboard 每 10 秒刷新；状态超过 30 秒即 fail-closed；postgame 停止；
+- episode 至少同时满足：raw edge >=1c、bottleneck >=5 shares 且 >=$10 notional、
+  连续 3 个快照、持续 >=10 秒；
+- 7 天自停；没有 watchdog 集成，没有paper/live arm，没有私钥/钱包/下单代码。
+
+发布前验证：两套新测试 28 passed，全仓 pytest **2383 passed in 96.69s**，
+compileall 和 `git diff --check` 均通过；`--once` 干跑正确识别当前 **14** 场
+NBA game event，并用真实当前盘口手动验证 favorite/main-line 选择和
+top-of-book/depth 计算。修复了 normalized universe 的 event id 映射 bug。
+
+普通 `nohup` 子进程被宿主环境回收，因此改用 detached tmux session
+`polyweather-nba-l2` 持久化。启动后 PID 44017，心跳连续推进，初始 RSS 约
+126 MB，swap 约 4.56 MB，errors 为 0。旧 27-arm、target-v4、failed b250、
+两个 terminal-failed 120h finalist 均未恢复。
+
+**当前状态：`DATA_COLLECTING`，不是策略结论。** 采集满独立样本后必须用
+另立的冻结 evaluator 重算 episode，门槛仍是 20 场 / 10 个比赛日 / 10 场
+in-game，且 in-game quote coverage 中位数 >=0.8。没有 PnL，没有可执行 fills，
+生产仍 **NO-GO**。
+
+证据：
+`data/research/strategy_search_2026-11-01/polymarket_nba_l2_watch_2026-11-04/`。

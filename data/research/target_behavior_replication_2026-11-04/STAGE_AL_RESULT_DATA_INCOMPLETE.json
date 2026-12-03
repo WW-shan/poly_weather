@@ -1,0 +1,36 @@
+{
+  "first_signal_utc": "2026-11-06T01:35:39.835702+00:00",
+  "kind": "stage_al_chain_observed_paper_copy_partial_v1",
+  "last_signal_utc": "2026-11-06T02:11:03.339830+00:00",
+  "launch_utc": "2026-11-06T01:35:28.459763+00:00",
+  "live_account_orders_signed": 0,
+  "missing_required_outputs": [
+    "SUMMARY.json",
+    "README.md",
+    "PAPER_FILLS.jsonl",
+    "UNIVERSE.jsonl",
+    "SHA256SUMS"
+  ],
+  "orders_submitted": 0,
+  "paper_fees_usd": 0.79957,
+  "paper_fills": 20,
+  "paper_notional_usd": 45.645,
+  "paper_shares": 100.0,
+  "partial_bytes": 122868,
+  "partial_path": "data/research/target_behavior_replication_2026-11-04/stage_al_chain_paper_copy_formal_20261106T0136Z/SIGNALS.partial.jsonl",
+  "partial_sha256": "310f0cbb4291b2825e84b3a6ab09590b5c187c9047ff4739bd85a4f632a947b4",
+  "pnl_claim": "NONE",
+  "production": "NO-GO",
+  "reject_reasons": {
+    "cache_not_ready": 4,
+    "filled": 20,
+    "insufficient_visible_depth": 1,
+    "slippage_exceeds_limit": 79
+  },
+  "settlement_claim": "NONE",
+  "signals": 104,
+  "status": "DATA_INCOMPLETE",
+  "unique_conditions": 40,
+  "unique_order_hashes": 99,
+  "unique_transactions": 89
+}

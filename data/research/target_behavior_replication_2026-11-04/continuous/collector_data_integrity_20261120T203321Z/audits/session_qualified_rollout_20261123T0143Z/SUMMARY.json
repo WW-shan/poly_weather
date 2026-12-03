@@ -1,0 +1,99 @@
+{
+ "captured_at_utc": "2026-11-23T02:21:00Z",
+ "completed_session": {
+  "bad_json": 0,
+  "file": "data/tape/l2/events_20261123_e3737576a053410e84997dd8f7c51e34.jsonl",
+  "missing_token_count": 0,
+  "ready_tokens": 728,
+  "registered_tokens": 728,
+  "rows": 1057378,
+  "rows_without_matching_session": 0,
+  "session_complete": true,
+  "session_id": "e3737576a053410e84997dd8f7c51e34",
+  "size": 836214846,
+  "start_boundaries": 1,
+  "stop_boundaries": 1
+ },
+ "completed_sessions": [
+  {
+   "file": "data/tape/l2/events_20261123_e3737576a053410e84997dd8f7c51e34.jsonl",
+   "missing_token_count": 0,
+   "ready_tokens": 728,
+   "registered_tokens": 728,
+   "session_complete": true,
+   "session_id": "e3737576a053410e84997dd8f7c51e34"
+  },
+  {
+   "file": "data/tape/l2/events_20261123_7d469aa889d14f2e860f602fb1c293ed.jsonl",
+   "missing_token_count": 0,
+   "ready_tokens": 740,
+   "registered_tokens": 740,
+   "session_complete": true,
+   "session_id": "7d469aa889d14f2e860f602fb1c293ed"
+  },
+  {
+   "file": "data/tape/l2/events_20261123_8babb8b60b6d4846a538432fe68a80a8.jsonl",
+   "missing_token_count": 0,
+   "post_stop_universe_drift": {
+    "current_tokens": 782,
+    "extra_in_session": 2,
+    "missing_from_session": 18,
+    "session_tokens": 766
+   },
+   "ready_tokens": 766,
+   "registered_tokens": 766,
+   "rows_verified": 871903,
+   "session_complete": true,
+   "session_id": "8babb8b60b6d4846a538432fe68a80a8"
+  }
+ ],
+ "current_scope": {
+  "conditions": 383,
+  "min_vol24": 500.875504,
+  "non_family": 0,
+  "tokens": 766,
+  "under_500": 0
+ },
+ "current_session": {
+  "errors": [],
+  "file": "data/tape/l2/events_20261123_427fdcb064c3466fb9e73d36606d76c8.jsonl",
+  "missing_token_count": 0,
+  "ready_tokens": 766,
+  "registered_tokens": 766,
+  "session_id": "427fdcb064c3466fb9e73d36606d76c8",
+  "start_boundaries": 1,
+  "stop_boundaries": 0
+ },
+ "limitations": [
+  "A session snapshot is fixed at its start; the recorder-owned universe can legitimately roll during a bounded period.",
+  "The completed session is clean for its registered snapshot, not for the current post-roll universe."
+ ],
+ "new_pids": [
+  45575,
+  45581,
+  45583,
+  45584
+ ],
+ "old_pids": [
+  96321,
+  96323,
+  96324,
+  96325
+ ],
+ "restart": "graceful launchctl SIGTERM; launchd restarted with exit code 0; old family fully exited before new family started",
+ "schema": "poly_weather_session_qualified_rollout_audit_v1",
+ "scope": {
+  "family": "highest-temperature",
+  "min_vol24": 500,
+  "non_family": 0,
+  "under_500": 0
+ },
+ "universe_drift": {
+  "current_conditions": 391,
+  "current_tokens": 782,
+  "current_tokens_missing_from_stopped_session": 18,
+  "result": "DATA_INCOMPLETE",
+  "stopped_session_tokens": 766,
+  "stopped_session_tokens_not_current": 2
+ }
+}

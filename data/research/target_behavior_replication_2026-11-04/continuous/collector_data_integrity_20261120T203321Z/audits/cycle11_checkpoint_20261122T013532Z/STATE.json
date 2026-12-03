@@ -1,0 +1,54 @@
+{
+  "blocker": "Depth provenance is not full over the eligible d45 subset (617/717), and own maker queue/fills/cancel-replace/fee receipts need the private authenticated user channel.",
+  "budget_used": {
+    "d45_replay_max_rss_bytes": 75661312,
+    "full_suite_max_rss_bytes": 705036288,
+    "research_gate_peak_footprint_bytes": 64406056
+  },
+  "current_hypothesis": "Public L2 replay is session-complete; depth bridge has 73 top-mismatch rows in the eligible d45 subset and the 30-minute gate sample is too narrow for production acceptance.",
+  "cycle": 11,
+  "d45_replay": {
+    "bad_json": 0,
+    "coverage_complete": true,
+    "deltas_without_book": 445,
+    "invalid_events": 0,
+    "pending_deltas_dropped": 0,
+    "ready_tokens": 0,
+    "server_time_regressions": 15
+  },
+  "data_state": "DATA_INCOMPLETE",
+  "depth_tape": {
+    "depth_available": 20034,
+    "depth_missing": 2720,
+    "depth_top_mismatches": 1849,
+    "empty_rows": 15042,
+    "rows": 37796,
+    "session": "d45a752e7dda436faebc2146477d6717"
+  },
+  "goal_id": "01a1fa80-b1f3-71b0-b963-bf14b29b7cd7",
+  "incumbent": null,
+  "last_checkpoint_utc": "2026-11-22T01:35:32Z",
+  "live_l2": {
+    "errors": [],
+    "missing_token_count": 0,
+    "ready_tokens": 2656,
+    "registered_tokens": 2656,
+    "session_id": "b2992f92ed99455fb4157fda24a6f3ea",
+    "status": "running",
+    "updated_at_utc": "2026-11-22T01:35:30Z"
+  },
+  "mission_id": "collector_data_integrity_20261120T203321Z",
+  "next_action": "Wait for the current open L2 session to stop naturally, then rollout the cooldown fix and run a >=5 minute soak. Separately expand the depth audit over a window with enough eligible conditions and reconcile top mismatches before any production gate.",
+  "no_progress_cycles": 0,
+  "progress_signature": "d45 replay coverage_complete=true, 2866/2866 ready, 0 pending drops; depth tape 20034 available/2720 missing/1849 top mismatches; eligible d45 subset 617/717 available. Full suite 3619 passed, 5 skipped, 705036288 max RSS, 0 swaps. Research gate fixed to use weather family and separate current/hist universe, but 5/5 fail on server provenance 0.828929 <0.95.",
+  "research_gate": {
+    "completed": 0,
+    "error": "server book provenance 0.828929 < 0.95 (eligible d45 subset 617/717)",
+    "failed": 5,
+    "run": "strategy_lab_20261122T012746Z",
+    "status": "partial"
+  },
+  "same_blocker_cycles": 0,
+  "schema": "target_research_state_v1",
+  "status": "DATA_INCOMPLETE"
+}

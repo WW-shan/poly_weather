@@ -1,0 +1,102 @@
+{
+  "collector_family_rss_kib": {
+    "first": 225328.0,
+    "last": 216288.0,
+    "max": 228640.0,
+    "median": 228000.0,
+    "min": 209360.0
+  },
+  "duration_seconds": 64.36642169952393,
+  "family_process_count": {
+    "first": 4.0,
+    "last": 4.0,
+    "max": 4.0,
+    "median": 4.0,
+    "min": 4.0
+  },
+  "finished_utc": "2026-11-21T12:17:28+00:00",
+  "l2_rss_kib": {
+    "first": 90832.0,
+    "last": 83600.0,
+    "max": 91472.0,
+    "median": 91008.0,
+    "min": 76864.0
+  },
+  "limitations": [
+    "HTTP-451/error path only; no market-data processing exercised",
+    "Not a data correctness or strategy gate pass"
+  ],
+  "memorystatus_level": {
+    "first": 81.0,
+    "last": 81.0,
+    "max": 81.0,
+    "median": 81.0,
+    "min": 81.0
+  },
+  "pages_compressor": {
+    "first": 26311.0,
+    "last": 27953.0,
+    "max": 28200.0,
+    "median": 26296.0,
+    "min": 26260.0
+  },
+  "pages_file_backed": {
+    "first": 639853.0,
+    "last": 633929.0,
+    "max": 639853.0,
+    "median": 633932.5,
+    "min": 625311.0
+  },
+  "pages_free": {
+    "first": 8521.0,
+    "last": 10050.0,
+    "max": 15632.0,
+    "median": 11933.0,
+    "min": 8116.0
+  },
+  "pages_inactive": {
+    "first": 555071.0,
+    "last": 563030.0,
+    "max": 563030.0,
+    "median": 556602.5,
+    "min": 554959.0
+  },
+  "pages_wired": {
+    "first": 154144.0,
+    "last": 153881.0,
+    "max": 160104.0,
+    "median": 154020.5,
+    "min": 153286.0
+  },
+  "parent_rss_kib": {
+    "first": 62448.0,
+    "last": 64912.0,
+    "max": 64944.0,
+    "median": 64944.0,
+    "min": 62448.0
+  },
+  "pids": [
+    84288,
+    84293,
+    84294,
+    84295
+  ],
+  "samples": 60,
+  "schema": "collector_memory_after_replay_v1",
+  "started_utc": "2026-11-21T12:16:24+00:00",
+  "status": "PASS_MEMORY_ONLY",
+  "swap_used_mib": {
+    "first": 1364.25,
+    "last": 1356.25,
+    "max": 1364.25,
+    "median": 1356.25,
+    "min": 1356.25
+  },
+  "tape_scan_count": {
+    "first": 0.0,
+    "last": 0.0,
+    "max": 0.0,
+    "median": 0.0,
+    "min": 0.0
+  }
+}

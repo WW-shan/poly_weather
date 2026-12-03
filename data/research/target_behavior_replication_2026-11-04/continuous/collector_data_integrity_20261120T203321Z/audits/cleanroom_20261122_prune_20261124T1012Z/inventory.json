@@ -1,0 +1,120 @@
+{
+  "files": [
+    {
+      "bytes": 4379,
+      "path": "FINAL_CLEANROOM_SUMMARY_20261123.json",
+      "sha256": "03c87ba5e386ef0e7cdb2b5953038650ef4a34afd68bfcb6073aac829940e1c0"
+    },
+    {
+      "bytes": 46682,
+      "path": "L2_20261122_BOUNDARY_INDEX.json",
+      "sha256": "7458dd4ff3fcb380ff94ac6bf3a9a10df0d85cb05fd4bc9d283067a856d4dc42"
+    },
+    {
+      "bytes": 1709,
+      "path": "L2_20261122_PURGE_MANIFEST.json",
+      "sha256": "2fe476d33d45f1bd13917edec45fc5c7c07e206ea24e49bf108945aed022dde9"
+    },
+    {
+      "bytes": 797978,
+      "path": "L2_20261122_SESSION_BOUNDARIES.jsonl",
+      "sha256": "b12d9f50938380e30ef993103c05199016405e83f9121b3e0aa608b6f5f5bb64"
+    },
+    {
+      "bytes": 902,
+      "path": "L2_20261123_LEGACY_BOUNDARY_INDEX.json",
+      "sha256": "9ff2c3a64e0353ca16052eb22c4169b4f753cefcfad711640c76db34fa8a9f82"
+    },
+    {
+      "bytes": 577,
+      "path": "L2_20261123_LEGACY_FILE_INDEX.json",
+      "sha256": "4d41cf0fae90e91ff2c22052677228926a2bb67d41113774a879a703cd90c3bb"
+    },
+    {
+      "bytes": 1040,
+      "path": "L2_20261123_LEGACY_PURGE_MANIFEST.json",
+      "sha256": "698c535465d145581349d287700f0d8d4797873c5cfc6c113dad625a812a2109"
+    },
+    {
+      "bytes": 2831,
+      "path": "L2_20261123_SESSION_QUALIFIED_AUDIT.json",
+      "sha256": "8a27bf52028aa1d207432e2a91b29fa54982649652753b1984e1ca5b0598c847"
+    },
+    {
+      "bytes": 1419,
+      "path": "L2_ARCHIVE_MANIFEST.json",
+      "sha256": "d56c530ecb6ef14c86286a255671c33048f15e4e1ead342654a46ae9f6422117"
+    },
+    {
+      "bytes": 1836,
+      "path": "L2_COMPRESSION_MANIFEST.json",
+      "sha256": "88cdbf9e6b99e86f2215284c69a5d6edf3e8eaaf6c525f69b7b53aff24fdff53"
+    },
+    {
+      "bytes": 610,
+      "path": "L2_LEGACY_PURGE_SHA256SUMS",
+      "sha256": "15a9c684c40bb1ab3d424d056728ddf93fdce84e3c980d14f4eb2fa7d6a9f24b"
+    },
+    {
+      "bytes": 13511407,
+      "path": "PURGE_HASH_MANIFEST_20261123.json",
+      "sha256": "4ea7700de24f8ff3b04b1c7bedfa2637a188d7a2a0e483a96f0d7b746deff2f1"
+    },
+    {
+      "bytes": 621802,
+      "path": "PURGE_HASH_MANIFEST_20261123_V2.json",
+      "sha256": "96def52da5606888bd977d133fa3a07b10538d5a06e48db290e2b1b3eaa3a6f9"
+    },
+    {
+      "bytes": 42911,
+      "path": "PURGE_PLAN_20261123.json",
+      "sha256": "ab8cb223cef47a5540324b8d8560f943179d8e3d893ba54e3a2d128f0623501a"
+    },
+    {
+      "bytes": 27390,
+      "path": "PURGE_PLAN_20261123_V2.json",
+      "sha256": "b4216e13787d1523c59b3a2a9584505ebea4f3d993befd7c86c89a484ff17598"
+    },
+    {
+      "bytes": 8065,
+      "path": "PURGE_RESULT_20261123.json",
+      "sha256": "21bf9da273eada76024b66e28eb09d87afec4d24df8a8245f41b4d7b17a9a515"
+    },
+    {
+      "bytes": 27238,
+      "path": "PURGE_RESULT_20261123_V2.json",
+      "sha256": "70e43d529c5ddda63cdf3d4871c7fb7b68c7df437ab15eee0a47edc71e3ebce4"
+    },
+    {
+      "bytes": 478556,
+      "path": "RAW_CACHE_MANIFEST.json",
+      "sha256": "dc1b0e8b26de5128a5978054e7e49f9c0a781a41fca88350a4ed133b950f8a36"
+    },
+    {
+      "bytes": 4916,
+      "path": "RAW_CACHE_PURGE_MANIFEST_20261123.json",
+      "sha256": "c3f2276f1526f9c9c7e5313ae3d5113f78c416c3bec6fae2931d6072d099eacf"
+    },
+    {
+      "bytes": 892,
+      "path": "README.md",
+      "sha256": "f74a8c31a9ee54dfe527f21a5abe0778d600365aa34350a7b605cbdd13f0db69"
+    },
+    {
+      "bytes": 10532,
+      "path": "REMOVAL_INVENTORY.json",
+      "sha256": "0e4b8df3c677c3ab8707bd38490b48acb2aed966e300c940c4358eb933a2ba03"
+    },
+    {
+      "bytes": 2028,
+      "path": "SHA256SUMS",
+      "sha256": "d37b52ea062ce1530525cd785f815cfdc3140e0e3611d108c2986d224c1dc9b4"
+    },
+    {
+      "bytes": 2592,
+      "path": "VERIFICATION.json",
+      "sha256": "2c251c3ff9eb11f09fd56136a1ed1aef48da8b8a346a7b2c956099d69ee0b9df"
+    }
+  ],
+  "root": "data/research/cleanroom_20261122T224442Z"
+}

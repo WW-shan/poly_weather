@@ -1,0 +1,16 @@
+[
+  {
+    "bytes": 4124171611,
+    "known_sha256": "66c78f7fb1b59bd6b165f5b27ac5d0140a2b7a4dc5c68cdb9a44da4584ca7bea",
+    "path": "data/tape/l2/events_20261128_d40f8e08439548d68320276488001c27.jsonl",
+    "reason": "admitted but insufficient for final MM proof; superseded by Rust refactor",
+    "session_id": "d40f8e08439548d68320276488001c27"
+  },
+  {
+    "bytes": 4062846426,
+    "known_sha256": "f188f10e360b3482c4600c747efcd271a60a36c63785e639ed4d94f59a77803f",
+    "path": "data/tape/l2/events_20261129_b2723bf0687547efbc31243b1a042751.jsonl",
+    "reason": "admitted but insufficient for final MM proof; superseded by Rust refactor",
+    "session_id": "b2723bf0687547efbc31243b1a042751"
+  }
+]

@@ -1,0 +1,175 @@
+{
+  "before_status_bytes": 3120,
+  "before_status_pid": 81892,
+  "checks": {
+    "freshness_present": true,
+    "manifest_digest_matches": true,
+    "manifest_schema_v2": true,
+    "new_family_count": 4,
+    "old_children_remaining": 5,
+    "old_parent_exit_within_5s": true,
+    "one_launchd_parent": true,
+    "status_bounded_missing": true,
+    "status_bytes_under_10k": true,
+    "status_manifest_present": true,
+    "status_matches_latest_start": true,
+    "status_session_present": true,
+    "universe_fresh_false": true
+  },
+  "latest_start_boundary": {
+    "boundary": "start",
+    "manifest_path": "session_manifests/c32a01ab44d04fdba1f0a96f523efd44.json",
+    "manifest_sha256": "6ab6c67cd530569dd9bf8e70f4241acf5a0299a0a2e5b13643944c918a88fb94",
+    "received_ts": 1795234400.807019,
+    "registered_tokens": 2204,
+    "schema": "poly_weather.clob_l2_session_boundary_v1",
+    "session_id": "c32a01ab44d04fdba1f0a96f523efd44",
+    "shard_count": 2,
+    "universe_age_seconds": 13504.373,
+    "universe_fresh": false,
+    "universe_max_age_seconds": 3600.0,
+    "written_ts": 1795234400.8070269
+  },
+  "manifest_check": {
+    "path": "/Users/ww/Project/poly_weather/data/tape/l2/session_manifests/c32a01ab44d04fdba1f0a96f523efd44.json",
+    "schema": "poly_weather.clob_l2_session_manifest_v2",
+    "sha256_match": true,
+    "token_count": 2204,
+    "universe_fresh": false
+  },
+  "new_family": [
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "elapsed": "00:01",
+      "pid": 83755,
+      "ppid": 83752,
+      "rss_kb": 29376
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "elapsed": "00:01",
+      "pid": 83756,
+      "ppid": 83752,
+      "rss_kb": 26912
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000",
+      "elapsed": "00:01",
+      "pid": 83757,
+      "ppid": 83752,
+      "rss_kb": 46000
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py sync-wallet --name target --address 0x496f76bd5cf4c2819c710ae90ed1c84b2dc6fa5d --now 1795234400 --bootstrap data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_cy_h061_forward_conversion_tail_prereg_20261110T0834Z/ACTIVITY_ALL_FINAL.jsonl",
+      "elapsed": "00:01",
+      "pid": 83758,
+      "ppid": 83752,
+      "rss_kb": 26128
+    }
+  ],
+  "new_parent_pid": 83752,
+  "old_children_alive": [
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+      "elapsed": "09:18",
+      "pid": 81890,
+      "ppid": 81887,
+      "rss_kb": 31776
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+      "elapsed": "09:18",
+      "pid": 81891,
+      "ppid": 81887,
+      "rss_kb": 38448
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000",
+      "elapsed": "09:18",
+      "pid": 81892,
+      "ppid": 81887,
+      "rss_kb": 96576
+    },
+    {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/fetch_resolution_times.py --conditions-file /Users/ww/Project/poly_weather/data/lake/conditions.json --out /Users/ww/Project/poly_weather/data/lake/resolution_times.json --settled-cache /Users/ww/Project/poly_weather/data/settled_cache.json",
+      "elapsed": "02:18",
+      "pid": 82935,
+      "ppid": 81887,
+      "rss_kb": 59312
+    },
+    {
+      "command": "curl -sS --compressed --max-time 45 -x socks5h://127.0.0.1:10808 -H Accept: application/json https://gamma-api.polymarket.com/markets/keyset?closed=true&limit=91&condition_ids=0xcf59d1912ec9801cdcba38044fbe64304362d678fb89c122b2a312b15b010cca&condition_ids=0xcf5c31054faff8ed59fe87281a7e8961a7b89f74a54cc84ee9b433e2867e9c7e&condition_ids=0xcf5d455164414586716ac7332250e1cd242c2a2e54c4dfd7f76fc5e3ab738005&condition_ids=0xcf5e894c56e54f9cacb3b6446dcd31a9027fa25224f62ee9d441944b87e52c8c&condition_ids=0xcf62035483958c222f922190afd2e29b0c4c0c3be684d3f9bc3f8181a38e6d82&condition_ids=0xcf62fef0f7c21a4ddb7ee11c7d1e50ccbf1717d3c5862cdba444e53fec34ef8b&condition_ids=0xcf64612b029bd775e68d564c6ef03dfdf0a1276b7a9ad2bfb751355a76319569&condition_ids=0xcf680f566dd8035c6718e45e1e8d9eac133d0b79877c3f357413a4875f0e98af&condition_ids=0xcf6de17a782838edbfa1025b6a4497a7565ac2c80617dbd65ff5a73697590e4a&condition_ids=0xcf6eee4d77ac993440dddc06ece2fc69e54cadd831f3d68a6d97d82e140eeb90&condition_ids=0xcf71dc001f8c027701a5225228eb9110cc68f9d511080c81553503e71cb7e01f&condition_ids=0xcf72d528f62e55dba8e45dbe3881335128a70c2b105985ac60c90b5f5397190b&condition_ids=0xcf7963b994685713b8419719dbb3eb156569a58c146fc527a098c752f4e3b5a4&condition_ids=0xcf7cacd74dec51472a8859d0a6f796fa80f1198ff00890eae8f8f6a54c154dec&condition_ids=0xcf7e26f0107c19c8b12286ae8e34dc457024cbc834dcd4ef09ac2311d91d9a96&condition_ids=0xcf8056afe63f514573f45cf20112d6d3c27c7002d3f7168945013a4fb737bbbb&condition_ids=0xcf849c7192f5b4ae8bdcf8c50a31102d3f766839d88efc1f940709442039f321&condition_ids=0xcf8cc05e37d5a35ad92662bcd898921c34adbd5e826bce4d923088558d215ee0&condition_ids=0xcf8f8a734ad5f11a9a4ae0cbea0807898bd7297079ec14ba06d7689ee144d946&condition_ids=0xcf9a9f600af14996d8692d69e05883c16e568e29c7b714bdccb84d67f30fe045&condition_ids=0xcf9f6bf19d390cf0a124af5f874b8cff728639676fe7c5eb093ecc8b87173cc2&condition_ids=0xcf9f7562420ead8827432b4306684cf7077175238b13ec74b2dd82366586af4f&condition_ids=0xcfa57a65f18dc7c4f097da02203caf6132371bd15721cf04524545ef100cf7ff&condition_ids=0xcfa93667f5c00a1b842cef9386af3b15845df57c5a3ab47f36c5ba37b9eefbcf&condition_ids=0xcfab99df2c4545fc3712c7d84fb4440d15c7735e5bdcea0badb0a9dfc133c50c&condition_ids=0xcfb12392ff69891f92a097a5f0e15f95c62cb210356b04f444b60a7236f6250e&condition_ids=0xcfb1df846a8aa5164259ade516fd980c6bb436c910f0ae82e76d6c10d74bd1e8&condition_ids=0xcfb50e8d1ce07ebf9869a3e0600b4182abbebbcb758083e2c2c73aeba233f3a7&condition_ids=0xcfb7019ded0cfcd6d456d582304ca2b061a9359884096d02a26527cbeb4601e8&condition_ids=0xcfb884b0d65152fdf93b36c7780d872fbdeaf789dcede8683b26a159c212ef0e&condition_ids=0xcfb9d1c774fa54ce062fd0679b00a1ef17862c831eca2df893f6edfdfd5728b9&condition_ids=0xcfbb46646f2b35d8244312a5a5a03eb10e36b35cfee76f1c3ad8b1e9a88dc5be&condition_ids=0xcfbf280e319cd4a3e022cc2295d7682cced5f16877f5a35e24f2b40510ec9e00&condition_ids=0xcfbf6f8be58e54a4742dbd4e70ab11b5be75c7e0cd9f392bcf42adc048a24b13&condition_ids=0xcfc25a3e78e517386d4f4bb1bcb1e43da0adcced2df2487074a6b27bfe09228d&condition_ids=0xcfc8c1334c2997c382e59404f4f2e48ceaf999c7e48f2dbba63f141d3fe6c783&condition_ids=0xcfca59ebcc6d879a5db2da5ec6f188f757d028ade28d60fd7dd2b1dabdd64fed&condition_ids=0xcfcbef32c6db2d040fa6f0641e0b691b469ad43c6d8627e5b2d8ce5463976f47&condition_ids=0xcfcc265edc36ea1f1d74a180d9bc16b46b7d81b509eac5a955d0da6320008ad5&condition_ids=0xcfcd55a3135d1e06e0c878751e317472123833bdecfd677045358dcf6269569a&condition_ids=0xcfd01231f414dce50ac70bc82f0e89036e2765d78356f27df87cbbd26b70264b&condition_ids=0xcfd14a91ae69c74c2902516b2964ad79e270341744617ba13a4fccdba1b79a52&condition_ids=0xcfd17833c7887274c7c667601b8b8d54b058df6b4f857366a72d8c550a615d2a&condition_ids=0xcfd5585d0297a37a76aecc8ecd5e9eb18c4863179e406d6c48514dcbccc0f881&condition_ids=0xcfd84a68aab927161fd4fe682873c3eeae68ef8f44740167133190668c48b133&condition_ids=0xcfd960292d0c8bd5dd09fa456d06847cc0c526d419e9c10bdba0bd12d7c06548&condition_ids=0xcfde906998d3e9af732478e708584a14b053e7b32054c1f74f59ddb1834af436&condition_ids=0xcfdf507e7677114ebd2da6371b167c8e2f19b1a048f1b9f92f139c9553fc9364&condition_ids=0xcfe018d6d5065067aadb2134cafaf74d45a899f68a49fa14019f30986b05095b&condition_ids=0xcfe04cae1097d62e48778e4116e5f37ab2002434ba80286d8873d16d82c02289&condition_ids=0xcfe14750a2bbfccf35c0a91d2b587c5861d1b6ae0137233a9e53d8117e648955&condition_ids=0xcfe42100b6e79469ecacd4ef24e195fd825597e985dbf4e065aff82336315bb1&condition_ids=0xcfeaa31441de5f9c8c822f265cbdab3791d72ced0f0e8db9bc4d793225a86941&condition_ids=0xcfeb97dcf21dceb74affeb48f17016155c875eef504db315cb6a6516703debff&condition_ids=0xcfec1f7da163f88e06fdfbb583a41e346526e248df07e7e2d8c580523d29f543&condition_ids=0xcfec50355e605958d1221af4d0384397fc41712f8aedeb1af846b4eae41a381e&condition_ids=0xcfedabcf2fe5ab07664a472be66c466a01b48e5ea3800c2ee5d650b62df2fc83&condition_ids=0xcfee05f843a79ae9851260dcf981062e65caea0ec72ed2c429049e3b9e6dc147&condition_ids=0xcfeec50a34d9429bfdc60d180f391b828924b88bd40c5b2361a43b7375b7a533&condition_ids=0xcff0955d8cd68a73866ed71e5272d2cd2a4f765082d988c150094ac9f85146ce&condition_ids=0xcff1910b258188b81aa5a826cdf40404109dffb8a439f60877b85e0925c9d4ff&condition_ids=0xcff1df8308c3d849a4aff72c3a2002e5a8619f87d024e2b8a9251d59ff7a0fea&condition_ids=0xcff9a6434b2bb024476dda136f5f7148fdd442a032935079f0c42309160c75ed&condition_ids=0xd0049e6f27460b94861d228e1df3f597c81177019d975fd6b29e4563750a36eb&condition_ids=0xd0067589b4f06472988b96979e854b99e7bb3f88212e8a0989cc421f4a453520&condition_ids=0xd007a142e12e2eaca2c5b2c67e7ff787beb70a630583d4659d833757d58d30aa&condition_ids=0xd007f7d800b8bddd82ebc0f5da4dc6d8ee6141654b676c196c230fdcc6429fb7&condition_ids=0xd0088eb84150d5ab6eafb4d402d04a1969f742854114784523daceaed5ccf9ab&condition_ids=0xd00d70faaedbc820cb6ad5a5086e80fe074c3292ff83bc25aefb4b5609752536&condition_ids=0xd0137402144594f8ad3ebc97d7c0bd64c2ad288a8d49c16b228aefd9a8635ac4&condition_ids=0xd01447298e4b95c7f93f3906b2e179fe13ded47e334fdf8fda6f3e2776217598&condition_ids=0xd01472846a3d91066b8cdb508f97d98491c5067d3ad65ad08bfefb2d79cf8fdb&condition_ids=0xd019814684d67767b960181088739e0d5a2a8ef4431be1c109435d677a956380&condition_ids=0xd026116b6d3e73576e00780eebf2ce6af5be208b1884e63801bc75566aadd83a&condition_ids=0xd02b21502df7078c23d9c7e7ffe34b4d09df460d990725f51e254855550710da&condition_ids=0xd02ff11bf42eefbabe18fe7f130078cc846be946ccdfc2fa1defe9a24010063c&condition_ids=0xd0314e01ae6bdbae2b3efbb835f07b8db72215b5f34439dddfc9ba395c0702f1&condition_ids=0xd0322f7525e0feedb936ba441dad69071cf60283eb7c4e32c261ce9d0e183797&condition_ids=0xd0323ea4203eb291ea2f61f45b1c9f23b1d14349d9ff7ad8b3507cf4f89f4b31&condition_ids=0xd035063fec99f6c59829d54a63bacff17f1c196dc06a9ff31d17cfbb300009e6&condition_ids=0xd0372bf08ccdbd757ae330967308f463d714c253c7a17cdd3047b2763f73c8fa&condition_ids=0xd037d8958749940833c27d078180271d80cb73ed639e65161cc7706f02b83d2f&condition_ids=0xd039910ff6e98cee3b7095722ece0e7099a70401a91a7d0d668417b8df640aa1&condition_ids=0xd03a873555896b43475c48ea00c7e0cb33ca97b14fd68b9a10df6122a0eaffe6&condition_ids=0xd040a0a4704762771b10fc2b010ef38d98998cefa78c37031312b5bdd06bda12&condition_ids=0xd0436dcec46a203125a2f8448296e6332dbe3d012fc5af4398d4aac4f770bb68&condition_ids=0xd04cf365d356e35b69431778415d87925c0add8c4c9de0a5d2250e0bec1eedf2&condition_ids=0xd04f05d59d2707d4ef70dccd705b1662d4b49bf59198d3a01c73b7442c8f6a61&condition_ids=0xd0536d9612e041312235baceac52bde48821e8aad4607533513b3782904b7d49&condition_ids=0xd05500f559ca33b662a8e02d1d18cd055b119c343c4744c69a4263f554e9bd80",
+      "elapsed": "00:01",
+      "pid": 83739,
+      "ppid": 82935,
+      "rss_kb": 5536
+    }
+  ],
+  "old_parent_exit_seconds": 3.133,
+  "old_parent_pid": 81887,
+  "status": {
+    "bootstrapped_tokens": 0,
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "invalidations": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 0,
+      "server_time_regressions": 0,
+      "shard_generations": {},
+      "shards": 0,
+      "stale_changes": 0
+    },
+    "empty_tokens": 0,
+    "errors": [],
+    "event_types": {},
+    "events_written": 1,
+    "files": [
+      "events_20261121.jsonl"
+    ],
+    "manifest_path": "session_manifests/c32a01ab44d04fdba1f0a96f523efd44.json",
+    "manifest_sha256": "6ab6c67cd530569dd9bf8e70f4241acf5a0299a0a2e5b13643944c918a88fb94",
+    "missing_token_count": 2204,
+    "missing_tokens_sample": [
+      "100001983092186791456652312430989586218728301742344914728829049991840827119191",
+      "100052563039343550408364586507506112589764539895167581458415104032912797916355",
+      "100164429743717183636104631440528069848065321637355228370474072681794189342480",
+      "100184074340595391814915848250474683549769273692890064089501453823332938624800",
+      "100207903905295099179723092568115790678872239136372177533440743094075417471328",
+      "100213175044492826925172035070210311622583835965106074236181339695388404302189",
+      "100234782524830961672489200590742863256519371076546117762391608074652451906476",
+      "100247837909897975052071970387886797671391386884719083794074623049647957833263",
+      "100265010344700938824624217026747886605801714246723709683374879128561039359028",
+      "100381003166406704808141434395907369711087098043455561119735955146808736573916",
+      "100555623557397783560362811159004484339138506864524701814970328576509676727204",
+      "100598572980559260394981201086697591291682723780646568151051174617513731524337",
+      "100741832747592554959130542559556915681459479736620633114572356011743597357352",
+      "100753336796197337763350167899615887849394763723152761590802684717184687471205",
+      "100761018035678102894124408543802659801440930266402974242965828566339205177636",
+      "100783214775308059890179618772784445143222529726320944754478201213870368764644",
+      "100821477662366838987623385874756526076154060499844847750252916181212169986693",
+      "100830894412052252126474210679586760999398120653687309086983729387070830149789",
+      "100844080841331702110819471362081114463111002437397658924876553422318127322350",
+      "100857354293116065237186757263743657630542330403305610657917669477442617732414"
+    ],
+    "pid": 83757,
+    "ready_tokens": 0,
+    "registered_tokens": 2204,
+    "schema": "clob_l2_collector_status_v1",
+    "session_id": "c32a01ab44d04fdba1f0a96f523efd44",
+    "shards": 2,
+    "status": "starting",
+    "universe_age_seconds": 13504.373,
+    "universe_fresh": false,
+    "universe_max_age_seconds": 3600.0,
+    "updated_at_epoch": 1795234400.893624,
+    "updated_at_utc": "2026-11-21T04:13:20Z"
+  },
+  "status_bytes": 2837,
+  "verdict": "FAIL"
+}

@@ -1,0 +1,48 @@
+{
+  "captured_at_utc": "2026-11-22T18:18:48Z",
+  "cycle": 13,
+  "data_state": "DATA_INCOMPLETE",
+  "goal_id": "01a1fa80-b1f3-71b0-b963-bf14b29b7cd7",
+  "mission_id": "collector_data_integrity_20261120T203321Z",
+  "network_probe": {
+    "clob_direct": "timeout after 8s",
+    "clob_proxy": "HTTP 451",
+    "data_api_proxy": "HTTP 451",
+    "gamma_proxy": "HTTP 200 on HEAD probe; subsequent bounded GET failed with empty body/SSL_ERROR_SYSCALL",
+    "websocket": "ConnectionResetError on both shards"
+  },
+  "production": "NO-GO",
+  "records": {
+    "FINDINGS.md": "cc090122eba9f793c8f2273b9666642cfb0ed41785a323916300aa54c91ae3f4",
+    "HANDOFF.md": "18cc767bd38769b46c754999697961938bf4698ddddbb90d20426fc2b512b6e6",
+    "HYPOTHESES.tsv": "68843efcb91521f33bd7d834b764e9b97b773d531de10cd63eea6a991220038b",
+    "LEDGER.jsonl": "cde8c42b83218c4eeb44dd3426efeab3fcdc27cf29e41ecd9c08b5f0630a387d",
+    "MISSION.md": "503827cce6ff04bf25b109465f7d51d9ade13b36e521d0150511a8e1ac3901ea",
+    "NEXT_ACTION.md": "80aeb586e51e72e6917ec3a3d947bce0d9603d23e2e0d0c3b718423c07b0fab9",
+    "PARAMETER_EFFECTS.tsv": "8fd5e38cc6af2ba1890e13b156054090c741e39a4a8b1985b46f2512c2a21880",
+    "STATE.json": "38b9d374fed74e58ddfb6d61d568d96677d7cf0b02c8fb9b709f527bfe502a1f",
+    "TRIALS.tsv": "d4b3d13a6c6961800f1a1d7d0191916186a9b2298a3232a4cc35b46d1fc25eba"
+  },
+  "runtime": {
+    "family_pids": [
+      82218,
+      82220,
+      82221,
+      82222
+    ],
+    "manifest_count": 3515,
+    "tape_size": 14855394863
+  },
+  "schema": "poly_weather.mission_checkpoint_manifest_v1",
+  "status": "BLOCKED_EXTERNAL",
+  "tape_sha256": "abf3a321eb3a617a03986001f3575a2f65a78068342c8f4db766babd0b58e6f0",
+  "verification": {
+    "error_present": true,
+    "family_same": true,
+    "manifest_frozen": true,
+    "no_manifest_ref": true,
+    "status_bounded": true,
+    "tape_frozen": true,
+    "unconfirmed": true
+  }
+}

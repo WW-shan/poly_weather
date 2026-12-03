@@ -1,0 +1,187 @@
+{
+  "generated_at_utc": "2026-11-21T11:56:44Z",
+  "inputs": [
+    {
+      "bad_json": 0,
+      "bad_json_samples": [],
+      "book": {
+        "ask_levels": 122242,
+        "bid_levels": 122002,
+        "levels": {
+          "count": 4393,
+          "max": 175,
+          "min": 0,
+          "zero": 3
+        },
+        "rows": 4393,
+        "with_hash": 4393,
+        "with_tick_size": 4326,
+        "with_timestamp": 4393
+      },
+      "boundaries": {
+        "manifest_refs": 0,
+        "session_complete_false": 0,
+        "session_complete_true": 0,
+        "starts": 0,
+        "stops": 0,
+        "universe_fresh_false": 0,
+        "universe_fresh_true": 0
+      },
+      "elapsed_seconds": 0.478,
+      "empty_lines": 0,
+      "envelope_keys": {
+        "event,generation,received_ts,schema,shard,written_ts": 99996,
+        "received_ts,schema,status_event,written_ts": 4
+      },
+      "event_keys": {
+        "asks,asset_id,bids,event_type,hash,last_trade_price,market,tick_size,timestamp": 4326,
+        "asks,asset_id,bids,event_type,hash,market,timestamp": 67,
+        "asset_id,event_type,fee_rate_bps,market,price,side,size,timestamp,transaction_hash": 33,
+        "event_type,market,price_changes,timestamp": 95570
+      },
+      "event_types": {
+        "event:book": 4393,
+        "event:last_trade_price": 33,
+        "event:price_change": 95570,
+        "status:connected": 3,
+        "status:disconnected": 1
+      },
+      "lines": 100000,
+      "max_line_bytes": 6132,
+      "max_lines": 100000,
+      "maxrss_kib": 18300928,
+      "path": "data/tape/l2/events_20261119.jsonl",
+      "price_change": {
+        "changes": 191140,
+        "currencies": {},
+        "rows": 95570,
+        "sides": {
+          "BUY": 95570,
+          "SELL": 95570
+        },
+        "with_best_ask": 191140,
+        "with_best_bid": 191140,
+        "with_hash": 191140
+      },
+      "received_ts": {
+        "count": 100000,
+        "max": 1795117752.465386,
+        "min": 1795117630.009909,
+        "nonpositive": 0
+      },
+      "sample_complete": false,
+      "sampled_bytes": 80272663,
+      "server_timestamp": {
+        "count": 99996,
+        "invalid": 0,
+        "max": 1795117752263.0,
+        "min": 1795111137688.0,
+        "nonpositive": 0
+      },
+      "size_bytes": 11821417142,
+      "status": {
+        "events": {
+          "connected": 3,
+          "disconnected": 1
+        },
+        "rows": 4
+      },
+      "unique_tokens_seen": 2360,
+      "unknown_samples": [],
+      "written_ts": {
+        "count": 100000,
+        "max": 1795117752.465392,
+        "min": 1795117630.0099149,
+        "nonpositive": 0
+      }
+    },
+    {
+      "bad_json": 0,
+      "bad_json_samples": [],
+      "book": {
+        "ask_levels": 10369,
+        "bid_levels": 10369,
+        "levels": {
+          "count": 356,
+          "max": 102,
+          "min": 21,
+          "zero": 0
+        },
+        "rows": 356,
+        "with_hash": 356,
+        "with_tick_size": 0,
+        "with_timestamp": 356
+      },
+      "boundaries": {
+        "manifest_refs": 0,
+        "session_complete_false": 0,
+        "session_complete_true": 0,
+        "starts": 0,
+        "stops": 0,
+        "universe_fresh_false": 0,
+        "universe_fresh_true": 0
+      },
+      "elapsed_seconds": 0.45,
+      "empty_lines": 0,
+      "envelope_keys": {
+        "event,generation,received_ts,schema,shard,written_ts": 100000
+      },
+      "event_keys": {
+        "asks,asset_id,bids,event_type,hash,market,timestamp": 356,
+        "asset_id,event_type,fee_rate_bps,market,price,side,size,timestamp,transaction_hash": 178,
+        "event_type,market,price_changes,timestamp": 99466
+      },
+      "event_types": {
+        "event:book": 356,
+        "event:last_trade_price": 178,
+        "event:price_change": 99466
+      },
+      "lines": 100000,
+      "max_line_bytes": 3560,
+      "max_lines": 100000,
+      "maxrss_kib": 18300928,
+      "path": "data/tape/l2/events_20261120.jsonl",
+      "price_change": {
+        "changes": 198932,
+        "currencies": {},
+        "rows": 99466,
+        "sides": {
+          "BUY": 99466,
+          "SELL": 99466
+        },
+        "with_best_ask": 198932,
+        "with_best_bid": 198932,
+        "with_hash": 198932
+      },
+      "received_ts": {
+        "count": 100000,
+        "max": 1795132864.044102,
+        "min": 1795132800.002555,
+        "nonpositive": 0
+      },
+      "sample_complete": false,
+      "sampled_bytes": 74436838,
+      "server_timestamp": {
+        "count": 100000,
+        "invalid": 0,
+        "max": 1795132863862.0,
+        "min": 1795132799822.0,
+        "nonpositive": 0
+      },
+      "size_bytes": 52259785261,
+      "status": {
+        "events": {},
+        "rows": 0
+      },
+      "unique_tokens_seen": 2054,
+      "unknown_samples": [],
+      "written_ts": {
+        "count": 100000,
+        "max": 1795132864.0441191,
+        "min": 1795132800.002578,
+        "nonpositive": 0
+      }
+    }
+  ],
+  "schema": "clob_l2_stream_audit_v1"
+}

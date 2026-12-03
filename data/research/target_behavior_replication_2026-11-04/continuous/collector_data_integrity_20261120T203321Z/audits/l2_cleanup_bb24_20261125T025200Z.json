@@ -1,0 +1,13 @@
+{
+  "bytes": 1014811464,
+  "deleted_at_epoch": 1795546268,
+  "deleted_at_utc": "2026-11-24T18:51:08Z",
+  "evidence_dir": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_boundary_bb24_20261125T0228Z",
+  "path": "data/tape/l2/events_20261124_bb24fe052988421096bc09e7bb9f1e53.jsonl",
+  "reason": "complete session but session_clean=false (2 server-time regressions, 2 stale changes); default task evidence that is ineligible for exact execution/PnL",
+  "replay_sha256": "fcb91e47fa3b25ab4e2ea293589db563bea672df82f5a9fb353adb71717ecd83",
+  "schema": "poly_weather.cleanup_delete_v1",
+  "session_id": "bb24fe052988421096bc09e7bb9f1e53",
+  "sha256": "62be35adf8d02d2f9627fe69beea7dd0eb33c81ce540a8f15c496a22940f191c",
+  "summary_sha256": "71b0d9c0840b770ee96956ae315c4eb5ef6ba843937bbdeebe29283e7fa9cbe0"
+}

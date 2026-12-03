@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/Yt26khPpcjxmbu2/HMNqj1QsJjs</id>
+  <title>arXiv Query: search_query=all:"order flow" AND all:"adverse selection" AND all:"market making"&amp;id_list=&amp;start=0&amp;max_results=12</title>
+  <updated>2026-11-04T09:55:43Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22order+flow%22+AND+(all:%22adverse+selection%22+AND+all:%22market+making%22)&amp;start=0&amp;max_results=12&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>12</opensearch:itemsPerPage>
+  <opensearch:totalResults>2</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2606.05882v2</id>
+    <title>Market Informedness and Market-Maker Profitability: The Trade-Off Between Adverse Selection and Price Discovery</title>
+    <updated>2026-06-17T08:46:30Z</updated>
+    <link href="https://arxiv.org/abs/2606.05882v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.05882v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>This paper studies how market informedness affects market makers' profitability in a computational market environment with heterogeneous learning agents. We develop an agent-based market model in which market makers differ in their information sets and inventory-risk aversion, prices form endogenously, fundamental values evolve exogenously, and market-taker order flow follows a state-dependent self-exciting process. The model provides a controlled computational laboratory for analyzing the interaction between informed trading, adverse selection, price discovery, and liquidity provision. We establish finite-horizon stability properties of the market-taker order-flow process and solve the market-making problem using multi-agent reinforcement learning with centralized training and decentralized execution. The results show that informed market order flow is particularly harmful when aggregate market informedness is low, exposing market makers to severe adverse-selection risk. However, as market informedness increases, market-maker profitability displays an overall upward trend despite local non-monotonicities arising from complex market dynamics and stochastic learning. This suggests that the price-discovery benefits of informed trading can offset its adverse-selection costs. The findings contribute to computational economics by showing how agent heterogeneity, endogenous price formation, and learning-based liquidity provision jointly shape market outcomes.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-04T08:53:39Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Konrad Ochędzan</name>
+    </author>
+    <author>
+      <name>Nino Antulov-Fantulin</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/physics/0603084v3</id>
+    <title>Relation between Bid-Ask Spread, Impact and Volatility in Double Auction Markets</title>
+    <updated>2007-03-12T22:27:37Z</updated>
+    <link href="https://arxiv.org/abs/physics/0603084v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/physics/0603084v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>  We show that the cost of market orders and the profit of infinitesimal market-making or -taking strategies can be expressed in terms of directly observable quantities, namely the spread and the lag-dependent impact function. Imposing that any market taking or liquidity providing strategies is at best marginally profitable, we obtain a linear relation between the bid-ask spread and the instantaneous impact of market orders, in good agreement with our empirical observations on electronic markets. We then use this relation to justify a strong, and hitherto unnoticed, empirical correlation between the spread and the volatility_per trade_, with R^2s exceeding 0.9. This correlation suggests both that the main determinant of the bid-ask spread is adverse selection, and that most of the volatilitycomes from trade impact. We argue that the role of the time-horizon appearing in the definition of costs is crucial and that long-range correlations in the order flow, overlooked in previous studies, must be carefully factored in. We find that the spread is significantly larger on the nyse, a liquid market with specialists, where monopoly rents appear to be present.</summary>
+    <category term="physics.data-an" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.other" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="physics.soc-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2006-03-10T16:28:27Z</published>
+    <arxiv:comment>35 pages, 12 figures, still improved version</arxiv:comment>
+    <arxiv:primary_category term="physics.data-an"/>
+    <author>
+      <name>Matthieu Wyart</name>
+    </author>
+    <author>
+      <name>Jean-Philippe Bouchaud</name>
+    </author>
+    <author>
+      <name>Julien Kockelkoren</name>
+    </author>
+    <author>
+      <name>Marc Potters</name>
+    </author>
+    <author>
+      <name>Michele Vettorazzo</name>
+    </author>
+  </entry>
+</feed>

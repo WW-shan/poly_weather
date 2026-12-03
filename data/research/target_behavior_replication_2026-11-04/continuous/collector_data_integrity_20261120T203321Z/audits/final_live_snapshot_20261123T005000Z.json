@@ -1,0 +1,116 @@
+{
+  "cache_stats": {
+    "buffer_drops": 0,
+    "buffer_pending_total": 0,
+    "repair_required_tokens": 0,
+    "server_time_regressions": 18,
+    "stale_changes": 18
+  },
+  "captured_at_utc": "2026-11-22T23:49:19Z",
+  "collector_pid": 96321,
+  "current_universe": {
+    "conditions": 378,
+    "min_vol24": 500.344035,
+    "tokens": 756
+  },
+  "l2": {
+    "errors": [],
+    "events_written": 1447715,
+    "missing_token_count": 0,
+    "ready_tokens": 750,
+    "registered_tokens": 750,
+    "repair_attempts": 0,
+    "session_confirmed": true,
+    "session_id": "1e67a1e9710f40fb911b0e7898c4cdba",
+    "status": "running"
+  },
+  "lane": {
+    "family": "highest-temperature",
+    "min_vol24": 500.0,
+    "resolution_times": true,
+    "wallet_sync": false,
+    "weather_probabilities": false
+  },
+  "schema": "final_live_snapshot_v1",
+  "session_boundary": {
+    "current_universe": {
+      "conditions": 378,
+      "conditions_with_both_tokens": 378,
+      "family": "highest-temperature",
+      "max_vol24": 19260.898644,
+      "min_vol24": 500.344035,
+      "policy": "highest-temperature>=500",
+      "tokens": 756
+    },
+    "extra_in_session": 36,
+    "missing_from_session": 42,
+    "result": "DATA_INCOMPLETE",
+    "session_universe": {
+      "conditions": 375,
+      "sha256": "bdc58210fbffdd176ceb3aba56bd5f7b6f8f2c4627794fce7c317b4e00f92277",
+      "tokens": 750
+    }
+  },
+  "session_universe": {
+    "conditions": 375,
+    "tokens": 750
+  },
+  "sources": {
+    "books": {
+      "age_seconds": 38.905,
+      "error": null,
+      "status": "fresh"
+    },
+    "l2_events": {
+      "age_seconds": 0.0,
+      "error": null,
+      "status": "fresh"
+    },
+    "l2_status": {
+      "age_seconds": 1.333,
+      "error": null,
+      "status": "fresh"
+    },
+    "print_history": {
+      "age_seconds": 0.12,
+      "error": null,
+      "status": "fresh"
+    },
+    "realtime_trades": {
+      "age_seconds": 182.747,
+      "error": null,
+      "status": "fresh"
+    },
+    "resolution_times": {
+      "age_seconds": 2336.747,
+      "error": null,
+      "status": "fresh"
+    },
+    "universe": {
+      "age_seconds": 803.852,
+      "error": null,
+      "status": "fresh"
+    }
+  },
+  "target_fields_answer": {
+    "l2": {
+      "errors": [],
+      "events_written": 1225793,
+      "missing_token_count": 0,
+      "ready_tokens": 750,
+      "registered_tokens": 750,
+      "repair_attempts": 0,
+      "session_confirmed": true,
+      "session_id": "1e67a1e9710f40fb911b0e7898c4cdba",
+      "status": "running"
+    },
+    "lane": {
+      "family": "highest-temperature",
+      "min_vol24": 500.0,
+      "resolution_times": true,
+      "wallet_sync": false,
+      "weather_probabilities": false
+    },
+    "schema": "final_live_snapshot_v1"
+  }
+}

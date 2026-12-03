@@ -1,0 +1,110 @@
+{
+  "at": null,
+  "files": [
+    "/private/tmp/ee9d_mid_snapshot.jsonl"
+  ],
+  "schema": "clob_l2_replay_v1",
+  "session": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+  "snapshots": {},
+  "summary": {
+    "bad_json": 0,
+    "boundaries": {
+      "start": 1,
+      "stop": 0
+    },
+    "buffered_deltas_applied": 0,
+    "buffered_deltas_stale": 0,
+    "connects": 10,
+    "crossed_books": 0,
+    "deltas_without_book": 0,
+    "disconnects": 0,
+    "event_counts": {
+      "event:book": 1164,
+      "event:last_trade_price": 106,
+      "event:price_change": 442640
+    },
+    "events_after_session_change": 0,
+    "events_after_session_stop": 0,
+    "implicit_session_boundaries": 0,
+    "invalid_events": 0,
+    "large_server_time_regressions": 0,
+    "last_received_ts": 1795559044.8883982,
+    "last_received_utc": "2026-11-24T22:24:04Z",
+    "manifest": {
+      "clean_sessions": 0,
+      "complete_sessions": 0,
+      "coverage_complete": false,
+      "errors": [
+        "ee9dd64dfeaa4d1ebbfafad8cf64bdf2: manifest unavailable: /private/tmp/session_manifests/ee9dd64dfeaa4d1ebbfafad8cf64bdf2.json: [Errno 2] No such file or directory: '/private/tmp/session_manifests/ee9dd64dfeaa4d1ebbfafad8cf64bdf2.json'; /private/tmp/session_manifests/manifests/d0f62b46c6ddd8301bb268092613207ade99f7aafeeaa09d85b7054c659f030e.json: [Errno 2] No such file or directory: '/private/tmp/session_manifests/manifests/d0f62b46c6ddd8301bb268092613207ade99f7aafeeaa09d85b7054c659f030e.json'"
+      ],
+      "incomplete_sessions": 0,
+      "invalid_sessions": 1,
+      "last_session": {
+        "boundary_claim_complete": null,
+        "boundary_disagreement": false,
+        "closed": false,
+        "large_server_time_regression_count": 0,
+        "manifest_verified": false,
+        "missing_ready_sample": [],
+        "missing_ready_tokens": null,
+        "missing_seen_sample": [],
+        "missing_seen_tokens": null,
+        "ready_tokens": 0,
+        "registered_tokens": 952,
+        "seen_tokens": 0,
+        "session_complete": false,
+        "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+        "snapshot_verified": false,
+        "universe_fresh": null
+      },
+      "manifest_root": "/private/tmp",
+      "open_sessions": 0,
+      "sessions": [
+        {
+          "boundary_claim_complete": null,
+          "boundary_disagreement": false,
+          "closed": false,
+          "large_server_time_regression_count": 0,
+          "manifest_verified": false,
+          "missing_ready_sample": [],
+          "missing_ready_tokens": null,
+          "missing_seen_sample": [],
+          "missing_seen_tokens": null,
+          "ready_tokens": 0,
+          "registered_tokens": 952,
+          "seen_tokens": 0,
+          "session_complete": false,
+          "session_id": "ee9dd64dfeaa4d1ebbfafad8cf64bdf2",
+          "snapshot_verified": false,
+          "universe_fresh": null
+        }
+      ],
+      "sessions_with_fresh_universe": 0,
+      "sessions_with_manifest": 0,
+      "sessions_with_verified_universe_snapshot": 0,
+      "sessions_without_manifest": 0,
+      "stale_universe_sessions": 0,
+      "stop_boundary_disagreements": 0,
+      "verified_sessions": 0
+    },
+    "max_pending_per_token": 5000,
+    "max_total_pending": 200000,
+    "out_of_order_books": 0,
+    "out_of_order_deltas": 0,
+    "out_of_order_ticks": 0,
+    "pending_deltas": 0,
+    "pending_deltas_dropped": 0,
+    "pending_deltas_dropped_changes": 0,
+    "pending_total_cap_hits": 0,
+    "ready_tokens": 952,
+    "reconciled_stale_snapshots": 0,
+    "rejected_large_server_updates": 0,
+    "repair_required_tokens": 0,
+    "schema": "clob_l2_replay_summary_v1",
+    "server_time_regressions": 0,
+    "sessions": 1,
+    "stale_generation_events": 0,
+    "superseded_deltas": 0,
+    "tokens_seen": 952
+  }
+}

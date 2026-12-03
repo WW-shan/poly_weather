@@ -1,0 +1,82 @@
+{
+  "generated_utc": "2026-11-24T16:43:07Z",
+  "live_evidence_audit_status": "BLOCKED / NOT READY",
+  "live_status": {
+    "errors": [],
+    "gaps": 0,
+    "missing_token_count": 0,
+    "ready_tokens": 980,
+    "reconnects": 0,
+    "registered_tokens": 980,
+    "status": "running"
+  },
+  "manifest_objects": {
+    "shard_membership": true,
+    "token_universe": true,
+    "universe_snapshot": true
+  },
+  "production": "NO-GO",
+  "requirements": [
+    {
+      "evidence": "verified clean session precedent VERIFIED_L2_9D71_DEPTH_20261124.json plus current native-clean counters",
+      "id": "public_l2_full_depth",
+      "status": "PENDING_CURRENT_SESSION_STOP"
+    },
+    {
+      "evidence": "data/tape/gt.jsonl, trades.jsonl",
+      "id": "public_trade_tape",
+      "status": "COLLECTED"
+    },
+    {
+      "evidence": "universe feeSchedule present on every row",
+      "id": "point_in_time_fee_schedule",
+      "status": "PASS"
+    },
+    {
+      "evidence": "current manifest universe snapshot",
+      "id": "universe_scope_volume_500",
+      "status": "PASS"
+    },
+    {
+      "evidence": "current manifest universe snapshot",
+      "id": "weather_market_family",
+      "status": "PASS"
+    },
+    {
+      "evidence": "current markets have no matured exact resolution in collected window",
+      "id": "settlement",
+      "status": "PNL_PENDING"
+    },
+    {
+      "evidence": "live_evidence_audit reports 0 receipt-backed fills/orders/cancels/fees/queue and missing credentials",
+      "id": "authenticated_own_order_lifecycle",
+      "status": "DATA_BLOCKED"
+    },
+    {
+      "evidence": "requires authenticated own-order lifecycle; public depth is only a conservative model",
+      "id": "maker_queue_position_exact",
+      "status": "DATA_BLOCKED"
+    },
+    {
+      "evidence": "requires receipt-backed account trades",
+      "id": "maker_taker_role_exact",
+      "status": "DATA_BLOCKED"
+    },
+    {
+      "evidence": "requires receipt-backed order lifecycle",
+      "id": "partial_fill_cancel_replace_exact",
+      "status": "DATA_BLOCKED"
+    }
+  ],
+  "result": "PUBLIC_DATA_COLLECTION_RUNNING; EXECUTION_EVIDENCE_BLOCKED",
+  "schema": "poly_weather_backtest_readiness_matrix_v1",
+  "session": "93ed9fa644f64097821d893644ab85b8",
+  "universe_scope": {
+    "conditions": 490,
+    "events": 97,
+    "min_vol24": 500.585491,
+    "non_target": 0,
+    "tokens": 980,
+    "under_500": 0
+  }
+}

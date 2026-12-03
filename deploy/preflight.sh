@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Read-only VPS preflight. Run with sudo so it can inspect the 0600 env file.
+# Read-only VPS preflight for the lean public-data collector.
 set -euo pipefail
 
 ROOT="${1:-/opt/poly_weather}"
 ENV_FILE="${POLY_ENV_FILE:-/etc/poly-weather.env}"
-PY="$ROOT/.venv/bin/python3"
+if [ -x "$ROOT/.venv/bin/python3" ]; then
+  PY="$ROOT/.venv/bin/python3"
+else
+  PY="$(command -v python3 || true)"
+fi
 FAIL=0
 
 ok()   { printf '  [ok]   %s\n' "$*"; }
@@ -50,8 +54,6 @@ raise SystemExit(0 if age <= max_age else 1)
 PY
 }
 
-# Avoid creating root-owned cache/state files. The service runs as
-# polyweather, and the env file is owned by that user in the deployment guide.
 if [ "$(id -u)" -eq 0 ]; then
   if id polyweather >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
     echo "re-running as polyweather (avoid root-owned cache files)"
@@ -64,19 +66,18 @@ fi
 
 echo "== paths =="
 [ -d "$ROOT" ] && ok "root $ROOT" || bad "missing root $ROOT"
-[ -x "$PY" ] && ok "venv python $PY" || bad "missing venv python $PY"
+if [ -x "$ROOT/.venv/bin/python3" ]; then
+  ok "venv python $PY"
+else
+  warn "no project venv; using $PY for read-only diagnostics"
+fi
 
 echo "== python deps =="
-if [ -x "$PY" ]; then
-  if "$PY" -c 'import sys; from importlib.metadata import version; sys.exit(0 if version("polymarket-client") == "0.14.0" else 1)' 2>/dev/null; then
-    ok "polymarket-client==0.14.0"
+if [ -n "$PY" ] && [ -x "$PY" ]; then
+  if (cd "$ROOT/scripts" && "$PY" -c 'import requests, websockets; import research_collector' 2>/dev/null); then
+    ok "collector Python dependencies import"
   else
-    bad "polymarket-client must be exactly 0.14.0; run .venv/bin/pip install -r requirements.txt"
-  fi
-  if "$PY" -c 'from polymarket import AsyncSecureClient, SecureClient; from polymarket.streams import UserSpec; import eth_account, socksio; required=("send_order_heartbeat","create_limit_order","post_orders","place_market_order","merge_multiple_positions","redeem_positions","wait_for_order_fill_settlement"); missing=[m for m in required if not hasattr(SecureClient,m)]; assert not missing, missing; assert hasattr(AsyncSecureClient,"subscribe") and UserSpec' 2>/dev/null; then
-    ok "polymarket SDK live contract (orders/merge/redeem/sell/heartbeat/user-stream) + eth_account + SOCKS"
-  else
-    bad "runtime dependencies missing/stale or SDK contract changed; run .venv/bin/pip install -r requirements.txt (needs polymarket-client==0.14.0 and socksio)"
+    bad "collector dependencies missing; run .venv/bin/pip install -r requirements.txt"
   fi
   if "$PY" -m py_compile "$ROOT"/scripts/*.py 2>/dev/null; then
     ok "scripts compile"
@@ -114,76 +115,47 @@ echo "== disk =="
 free_gb="$(df -Pk "$ROOT" | awk 'NR==2 {printf "%d", $4/1024/1024}')"
 if [ "${free_gb:-0}" -ge 20 ]; then ok "${free_gb}GB free"; else bad "${free_gb}GB free (<20GB)"; fi
 
-echo "== protocol =="
-if [ -x "$PY" ] && (cd "$ROOT" && "$PY" scripts/live.py --check); then
-  ok "CLOB protocol constants reachable"
-else
-  bad "live.py --check failed"
+echo "== collector =="
+if [ -n "$PY" ] && [ -x "$PY" ]; then
+  if (cd "$ROOT" && "$PY" scripts/research_collector.py status >/tmp/polyweather-status.json); then
+    if (cd "$ROOT" && "$PY" - <<'PY'
+import json
+from pathlib import Path
+s = json.loads(Path('data/lake/STATE.json').read_text())
+l = json.loads(Path('data/lake/l2_status.json').read_text())
+workers = sorted((s.get('workers') or {}))
+lane = s.get('lane') or {}
+ok = (workers == ['l2', 'recorder', 'sweeper']
+      and lane.get('weather_probabilities') is False
+      and lane.get('wallet_sync') is False
+      and l.get('status') in {'running', 'starting'})
+print(f"collector={s.get('status')} l2={l.get('status')} "
+      f"ready={l.get('ready_tokens')}/{l.get('registered_tokens')} "
+      f"workers={workers}")
+raise SystemExit(0 if ok else 1)
+PY
+    ); then
+      ok "lean collector lane and L2 status"
+    else
+      bad "collector workers/lane/L2 status do not match the lean profile"
+    fi
+  else
+    bad "research_collector status failed"
+  fi
 fi
 
 echo "== market tape =="
-if tape_out="$(tape_check)"; then
+if [ -n "$PY" ] && [ -x "$PY" ] && tape_out="$(tape_check)"; then
   ok "$tape_out"
 else
   bad "market tape stale/unavailable: $tape_out"
 fi
 
-echo "== quote profile =="
-if [ -x "$PY" ]; then
-  prof="$(cd "$ROOT" && "$PY" scripts/live_combined.py --show-config --profile cap1000_atcap3c 2>&1 || true)"
-  echo "$prof" | tail -8
-  if echo "$prof" | grep -q '"profile": "cap1000_atcap3c"' \
-      && echo "$prof" | grep -q '"q_base_size": 25' \
-      && echo "$prof" | grep -q '"q_premium_size": 10' \
-      && echo "$prof" | grep -q '"q_premium_size_min": 0.9' \
-      && echo "$prof" | grep -q '"q_tail_size": 5' \
-      && echo "$prof" | grep -q '"q_tail_size_min": 0.92' \
-      && echo "$prof" | grep -q '"q_min_leg": 0.8' \
-      && echo "$prof" | grep -q '"q_max_leg": 0.95' \
-      && echo "$prof" | grep -q '"q_min_hours": 3' \
-      && echo "$prof" | grep -q '"q_max_hours": 12' \
-      && echo "$prof" | grep -q '"low_size": 20' \
-      && echo "$prof" | grep -q '"low_min_edge": 0.03' \
-      && echo "$prof" | grep -q '"low_min_leg": 0.8' \
-      && echo "$prof" | grep -q '"low_max_leg": 0.85' \
-      && echo "$prof" | grep -q '"low_min_hours": 24' \
-      && echo "$prof" | grep -q '"low_max_hours": 48' \
-      && echo "$prof" | grep -q '"exposure": 1000' \
-      && echo "$prof" | grep -q '"max_event": 67' \
-      && echo "$prof" | grep -q '"max_quotes": 75' \
-      && echo "$prof" | grep -q '"sleeve_priority": "low-q"' \
-      && echo "$prof" | grep -q '"low_pair_at_cap": true'; then
-    ok "combined 1K at-cap profile and cash caps match the paper candidate"
-  else
-    bad "live quote profile check failed: expected 1K at-cap, $1k cap and $67 event cap"
-  fi
-fi
-
-echo "== forward gate =="
-if [ -x "$PY" ]; then
-  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile cap1000_atcap3c --check-live-gates); then
-    ok "1K 120h forward gate plus conclusion readiness"
-  else
-    bad "1K forward gate or conclusion readiness has not passed"
-  fi
-fi
-
-echo "== live guard =="
+echo "== production guard =="
 if [ -e /etc/poly-weather/ALLOW_LIVE ]; then
-  warn "ALLOW_LIVE is present; real orders are enabled"
+  warn "ALLOW_LIVE is present, but this repository exposes no live service"
 else
-  ok "ALLOW_LIVE absent (live service disabled)"
-fi
-
-echo "== account =="
-if [ -n "${PRIVATE_KEY:-}" ] || [ -n "${POLYMARKET_PRIVATE_KEY:-}" ]; then
-  if (cd "$ROOT" && "$PY" scripts/live_combined.py --profile cap1000_atcap3c --preflight); then
-    ok "live account preflight (1K profile, >=$1000 pUSD)"
-  else
-    bad "live account preflight failed"
-  fi
-else
-  warn "PRIVATE_KEY unset; account preflight skipped (research mode)"
+  ok "ALLOW_LIVE absent"
 fi
 
 echo

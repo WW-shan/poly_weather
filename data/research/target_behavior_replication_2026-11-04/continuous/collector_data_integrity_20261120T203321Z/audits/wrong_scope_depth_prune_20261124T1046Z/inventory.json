@@ -1,0 +1,6 @@
+{
+  "bytes": 6963046804,
+  "path": "data/research/cleanroom_20261124_native_clean_20261124T103239Z/L2_9D71_DEPTH.jsonl",
+  "reason": "pre-fix session sweep produced 15.8M cross-window rows",
+  "sha256": "f23154ac2e9e8ad77c2085f48ec37d8697db4ee543e531cd805f1e8975776a8b"
+}

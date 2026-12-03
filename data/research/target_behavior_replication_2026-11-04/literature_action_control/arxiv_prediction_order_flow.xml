@@ -1,0 +1,195 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/1IsobqPvrWmMB8hRpSqOi8RLFec</id>
+  <title>arXiv Query: search_query=all:"prediction market" AND all:"order flow"&amp;id_list=&amp;start=0&amp;max_results=20</title>
+  <updated>2026-11-04T08:58:00Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:%22prediction+market%22+AND+all:%22order+flow%22&amp;start=0&amp;max_results=20&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>20</opensearch:itemsPerPage>
+  <opensearch:totalResults>8</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2609.14038v1</id>
+    <title>Prediction-Market Seed Capital Recovery from Noise-Dominant Flow</title>
+    <updated>2026-09-12T16:45:25Z</updated>
+    <link href="https://arxiv.org/abs/2609.14038v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2609.14038v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Automated prediction markets require sponsors to prefund liquidity before observing order flow, creating a financing challenge at launch. We study whether nonnegative charges conditioned on observable payoff direction can improve recovery of this prefunded capital while limiting their effect on informed participation. We develop Seed Capital Flow (SCF), a direction-conditioned levy, in a stylized binary cost-function market with informed and liquidity-motivated traders. When order composition differs across directions, SCF concentrates the permitted fee burden on the direction with relatively more liquidity-motivated flow, whereas a uniform fee spreads it across both directions. Under a sufficiently tight common retention constraint, this allocation yields higher expected recovery capacity and can make additional liquidity choices financially viable. Synthetic numerical audits examine robustness to alternative flow patterns, stochastic arrivals, and label misspecification. The results characterize a mechanism-design tradeoff rather than an empirical prediction: the market remains prefunded, recovery is expected rather than guaranteed, and the analysis is limited to an opening-cohort setting.</summary>
+    <category term="cs.CE" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-09-12T16:45:25Z</published>
+    <arxiv:comment>Accepted by FinNLP@EMNLP 2026</arxiv:comment>
+    <arxiv:primary_category term="cs.CE"/>
+    <author>
+      <name>Yankai Chen</name>
+    </author>
+    <author>
+      <name>Bowei He</name>
+    </author>
+    <author>
+      <name>Zhuohan Xie</name>
+    </author>
+    <author>
+      <name>Zhiwei Liu</name>
+    </author>
+    <author>
+      <name>Fan Zhang</name>
+    </author>
+    <author>
+      <name>Xueqing Peng</name>
+    </author>
+    <author>
+      <name>Yan Wang</name>
+    </author>
+    <author>
+      <name>Lingfei Qian</name>
+    </author>
+    <author>
+      <name>Xue Liu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2608.00988v1</id>
+    <title>Exactly solvable model for the diffusive price-dynamics paradox under long-range correlated market-order flow</title>
+    <updated>2026-08-02T04:38:31Z</updated>
+    <link href="https://arxiv.org/abs/2608.00988v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2608.00988v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>We develop an exactly solvable nonlinear time-series model by incorporating the square-root price-impact law into the Lillo--Mike--Farmer (LMF) model to resolve the diffusive price-dynamics paradox under predictable market-order flow. In financial market microstructure, it is well established that the price dynamics are approximately described by Brownian motion at long times. However, it is also well-known that market-order flow is clearly predictable due to long-range correlations, as mathematically formulated by the LMF model. Since market orders have a positive price impact in general, predictable market-order flow seems to contradict Brownian price dynamics. In this work, we resolve this diffusive price-dynamics paradox by developing nonlinear time-series models that generalize the LMF model based on the square-root price-impact law. Our time-series models can be mathematically mapped onto the Lévy-walk framework---an exactly solvable class of non-Markovian stochastic processes developed in statistical physics. We prove that the price dynamics are diffusive at long times under the square-root law even under predictable market-order flow. Our work highlights the crucial practical importance of the square-root law in understanding the microstructural foundation of the Efficient Market Hypothesis.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.stat-mech" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="econ.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.MF" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-08-02T04:38:31Z</published>
+    <arxiv:comment>25 pages, 15 figures</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Yuki Sato</name>
+    </author>
+    <author>
+      <name>Shunta Fujiwara</name>
+    </author>
+    <author>
+      <name>Kiyoshi Kanazawa</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.26245v1</id>
+    <title>OpenMarket: A Synchronized Polymarket-Binance Dataset for High-Frequency Prediction-Market Research</title>
+    <updated>2026-07-28T20:28:16Z</updated>
+    <link href="https://arxiv.org/abs/2607.26245v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.26245v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>OpenMarket began as an attempt to trade Polymarket's BTC 15-minute binary markets against Binance BTC/USDT order flow. The attempt did not produce a tradable edge: out-of-sample, a walk-forward logistic model over 43 microstructure features does not beat, and slightly underperforms, the probability already implied by Polymarket's own order book, and simulated trading nets -0.116 normalized payoff units per attempted trade under stated fee and slippage assumptions. We release the synchronized corpus and infrastructure that attempt produced and, to our knowledge, the first public millisecond-level Polymarket BTC / Binance BTC-USDT paired corpus with explicit pairing metadata. The frozen archive (tag v0.5.2) contains 727,098,247 deduplicated rows across 202 archival snapshots, with event data on 54 observed Polymarket days (57 Binance days) between 2026-02-12 and 2026-05-15, including 2,936,031 explicit lead-lag pairs, alongside a reproducible Rust pipeline for collection, millisecond pairing, Parquet export, and walk-forward calibration. Initial analyses establish Polymarket stylized facts (one-tick top-of-book spreads) and characterize cross-venue timing: an apparent 16 ms median lag on venue source clocks, with relative clock drift bounded to at most 6 ms over the archive but a remaining single-vantage constant-offset ambiguity of approximately plus or minus 99 ms. A synchronization-free event study, measured only on the collector clock, independently shows that Polymarket quotes respond to large Binance moves after a median 347 ms. We position this work as a data-and-methods release whose central empirical result is a null out-of-sample forecasting result.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-28T20:28:16Z</published>
+    <arxiv:comment>23 pages, 7 figures, 3 tables. Dataset: https://huggingface.co/datasets/gregyoung14/openmarket-btc-polymarket. Code: https://github.com/gregyoung14/openmarket (tag v0.5.2)</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Gregory Young</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.18299v3</id>
+    <title>LOPMM: A Low-Order Parlay Market Maker</title>
+    <updated>2026-10-05T23:34:21Z</updated>
+    <link href="https://arxiv.org/abs/2607.18299v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.18299v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Parlays - joint contracts on the simultaneous resolution of several events - are among the most heavily traded products in betting markets, but prediction markets have struggled to offer them natively. The family of parlays over $M$ binary events is exponentially large, and the mechanisms that could price it either cannot be computed at that scale or need to pay for the same information multiple times. We start from an empirical observation that reframes the obstacle. On Kalshi order flow, most of the trades are placed on low-order parlays. For example, on Kalshi 7 days of traded parlay data, $87.03\%$ of the trades have at most 13 legs and $95.13\%$ have at most 20, with trade counts bounded by geometrical decay in increasing leg numbers. Given this concentration, and the structural correlation between parlays that share legs, current designs waste most of either their computation or their subsidy.
+  We propose Low-Order Parlay Market Maker (LOPMM), which keeps a separate book for each combination of legs to stay tractable, then shares information from lower-order parlays into the higher-order ones containing them to reduce the market maker's loss. We formalize the observed concentration as a low-order flow condition. Empirically, LOPMM substantially reduces the cost of supporting parlay trading. On synthetic low-order flow, its losses remain close to that of running the base markets alone. On a replay of 83 Kalshi NBA games, independent parlay books lose \$174,050 in aggregate while LOPMM earns \$31 under the same liquidity parameter. Its computational cost depends on the order (m) of the requested parlay rather than the number (M) of base events, requiring $Θ(4^m)$ work per quote and $Θ(5^m)$ per full trade. We complement these empirical results with theoretical guarantees ...</summary>
+    <category term="cs.GT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-13T19:18:37Z</published>
+    <arxiv:primary_category term="cs.GT"/>
+    <author>
+      <name>Niusha Moshrefi</name>
+    </author>
+    <author>
+      <name>Ranvir Rana</name>
+    </author>
+    <author>
+      <name>Pramod Viswanath</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2607.08199v3</id>
+    <title>Volatility in Prediction Markets: A Structural Approach</title>
+    <updated>2026-10-13T21:03:33Z</updated>
+    <link href="https://arxiv.org/abs/2607.08199v3" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2607.08199v3" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Forward-looking volatility forecasts are central inputs to derivatives pricing, market making, risk management, and volatility-linked trading strategies, with ARCH and GARCH models serving as the canonical workhorses. Such models are natural in standard asset markets, where prices are positive-valued stochastic processes and volatility is typically inferred from return dynamics. Prediction markets have a different structure: prices are bounded probabilities, payoffs are binary, and contracts resolve at known deadlines.
+  We develop and estimate a volatility model tailored to binary prediction markets. The model combines two economic mechanisms: a Wright-Fisher deadline-resolution component, capturing how remaining binary uncertainty is forced to resolve over time, and a Glosten-Milgrom order-flow component, capturing volatility from informed trading as reflected in spreads and volume. Using a large panel of Kalshi contracts, we show that these structural variables carry substantial forecasting power. Plain ARCH/GARCH benchmarks are dominated by structural specifications; scaling the structural variance by a GARCH multiplier gives the best overall forecasts.The two layers play distinct roles: the structural term sets the level of conditional variance, while the GARCH recursion corrects the timing of interval violations.The model also provides an interpretable measurement framework: volatility is highest near fifty-fifty prices, rises near resolution, and varies across categories with the timing and discreteness of information arrival. Economics contracts are closer to smooth deadline-resolution dynamics, while sports contracts exhibit more event-concentrated, jump-like behavior. Across major categories, re-estimating the model within each category does not improve out-of-sample performance, suggesting that the pooled structural specification transfers beyond the headline result.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-07-09T07:57:43Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Weiye Xi</name>
+    </author>
+    <author>
+      <name>Ciamac C. Moallemi</name>
+    </author>
+    <author>
+      <name>Mallesh Pai</name>
+    </author>
+    <author>
+      <name>Shouqiao Wang</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2606.31675v1</id>
+    <title>Settlement Manipulation in Prediction Markets</title>
+    <updated>2026-06-30T13:52:08Z</updated>
+    <link href="https://arxiv.org/abs/2606.31675v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2606.31675v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction markets increasingly list contracts settling on an asset price that holders can move by trading the underlying. We build a model showing that such contracts transfer wealth from prediction-market liquidity traders to manipulators and harm price discovery in the underlying, even as it becomes more liquid. After the launch of Polymarket's five-minute Bitcoin contract, settlement-time spot order flow spikes, causing large price reversals after settlement. Manipulators capture a large amount of profit, mostly from retail. Manipulation is largely absent in the fifteen-minute contracts: lengthening the contract horizon removes it, providing the market-design remedy our model and evidence support.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-06-30T13:52:08Z</published>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>David Dai</name>
+    </author>
+    <author>
+      <name>Ruizhe Jia</name>
+    </author>
+    <author>
+      <name>Shihao Yu</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.09599v1</id>
+    <title>Adaptive Liquidity in Prediction Markets via Online Learning</title>
+    <updated>2026-05-10T15:19:32Z</updated>
+    <link href="https://arxiv.org/abs/2605.09599v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.09599v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Prediction markets rely on liquidity to convert trades into informative prices, yet existing mechanisms fix liquidity ex ante. This restriction enforces a static trade-off between price responsiveness and worst-case loss despite inherently nonstationary trading conditions. We propose a fundamentally different approach that treats liquidity selection itself as an online learning problem. Our mechanism mixes a family of cost-function markets via learnable weights, yielding a single adaptive market that preserves no-arbitrage, bounded worst-case loss, expressiveness, and positive upside. We introduce a hybrid structural risk signal, a per-round objective that quantifies the trade-off between price impact and inventory risk, and show that standard online learning algorithms achieve switching-regret guarantees relative to the best sequence of liquidity regimes in hindsight. Simulations demonstrate that the mechanism adaptively shifts liquidity across regimes in response to both order flow and inventory dynamics. Our results establish a principled framework for adaptive liquidity, connecting prediction market design with online learning.</summary>
+    <category term="cs.GT" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-10T15:19:32Z</published>
+    <arxiv:primary_category term="cs.GT"/>
+    <author>
+      <name>Enrique Nueve</name>
+    </author>
+    <author>
+      <name>Bao Nguyen</name>
+    </author>
+    <author>
+      <name>Rafael Frongillo</name>
+    </author>
+    <author>
+      <name>Bo Waggoner</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2605.02287v2</id>
+    <title>Per-Market Information Leakage and Order-Flow Skill: Two Methodological Lenses on Informed Trading in Decentralized Prediction Markets</title>
+    <updated>2026-05-14T04:11:16Z</updated>
+    <link href="https://arxiv.org/abs/2605.02287v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2605.02287v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>April 2026 saw notable methodological convergence in the academic study of informed trading on decentralized prediction markets. Three approaches surfaced almost simultaneously: Mitts and Ofir (2026) apply a composite screen to over 210,000 wallet-market pairs; Gomez-Cram et al. (2026) apply an event-level sign-randomization test to Polymarket's complete transaction history, classifying 3.14% of accounts as "skilled winners" and separately flagging 1,950 accounts as "insiders" via a lifecycle heuristic; Nechepurenko (2026) develops the Information Leakage Score (ILS) framework, which quantifies per-market information front-loading at an article-derived public-event timestamp. This paper provides a methodological comparison. The central claim is that these are three distinct layers of detection, not competing methods on a single layer. Sign-randomization is best understood as an account-level test of persistent directional skill conditional on opportunity selection -- not a direct test of insider trading, and not a per-market measure. The heuristic insider flag is separate from the skill classifier, applies to a population the classifier excludes by design, and has unknown precision. The Polymarket sample pools politics, sports, crypto, and other categories with different information technologies, so a platform-wide "skilled winner" classification is mechanism-ambiguous. The January 2026 U.S.-Venezuela operation cluster, where the DOJ indictment of Master Sergeant Gannon Van Dyke provides a rare external enforcement benchmark, illustrates how the layers stack: lifecycle heuristics identify suspicious accounts; legal investigation addresses non-public-information possession; per-market scoring would quantify how much information was leaked into each contract. A combined pipeline gains in precision because each layer filters a different dimension.</summary>
+    <category term="q-fin.TR" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cs.CY" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="q-fin.GN" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-05-04T07:22:20Z</published>
+    <arxiv:comment>v2 (May 2026): added Revision Note section. No methodological-comparison changes. 21 pages, 4 tables</arxiv:comment>
+    <arxiv:primary_category term="q-fin.TR"/>
+    <author>
+      <name>Maksym Nechepurenko</name>
+    </author>
+  </entry>
+</feed>

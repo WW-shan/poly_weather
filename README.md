@@ -3,6 +3,353 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-11-06 20:2x CST 当前边界（研究暂停 + 资源归档清理）：**
+> 研究执行已暂停，**不得自动重启** recorder / sweeper / watchdog /
+> paper probe。Stage AL 链上成交后 paper-copy 重试为 **`DATA_INCOMPLETE`**：
+> 2026-11-06T01:35:28Z 启动、02:11:03Z 停止，只有 **104 signals / 20 fills /
+> 100 shares / $45.645 notional / $0.79957 fees**，没有 `SUMMARY.json` 或最终
+> manifest；它不能作为完整前向证据或 PnL 结论。旧的 01:34Z 启动为零信号，
+> 继续隔离。生产仍 **NO-GO / 不上真钱 / 不加杠杆**；实盘提交 **0**、
+> live-account signature **0**。研究状态以
+> `data/research/target_behavior_replication_2026-11-04/RESEARCH_STATUS_2026-11-06.md`
+> 为准，资源边界以 `data/research/cleanup_2026-11-06/README.md` 为准。
+>
+> **本轮资源清理：** 已将 **1,837** 个 raw HTTP 缓存归档为 **35.4 MB**
+> zstd（逐文件 SHA 校验），4 个非依赖根日志 gzip 归档，删除 **605** 个
+> Python/pytest 缓存、22 个空锁文件、4 个已确认死亡的 PID 标记和 2 个
+> LaunchAgent 副本；恢复了一个被测试直接依赖的 `logs_post_settle.txt`。
+> 最终净减 **369,226,967 bytes（352.12 MiB）logical /
+> 373,574,436 bytes（356.27 MiB）allocated**。`data/tape/**` 6.2 GiB 原样保留，
+> 没有重启任何采集器、watchdog 或策略进程。完整记录见
+> `data/research/cleanup_2026-11-06/README.md`。
+
+> **2026-11-06 当前边界（Stage AI 正式跑 + Stage AJ 权威分母）：**
+> Stage AI 四小时正式跑已完成且运行链路稳定：**0 实盘提交、0 live-account
+> signature、0 stale-RTT plan/fill**；但目标订单覆盖率仅 **398/819 =
+> 48.60%**，因此该 artifact 对策略和 PnL **失效**。Stage AJ 已补齐 **374**
+> 个缺失目标交易、解码 **612** 个区块时间，将 **819 fill rows / 788 unique
+
+> **2026-11-23 当前数据采集边界（取代上方所有旧“当前运行态”表述）：**
+> 采集器已收窄为冻结回测真正需要的一个市场族：只收集
+> `highest-temperature`，入场门槛为 24h 成交额 **>= $500**；最新实时
+> universe 为 **391 个条件 / 782 个 token**，最低 vol24 约 **$501.48**，
+> 0 个低于 $500，0 个非目标市场族。低温、降水、雪和非天气市场均不采集。
+> 已过 `endDate` 但 Gamma 仍返回 `acceptingOrders=true` 的市场不会仅因日期
+> 被删除；它们必须由明确的 closed/inactive 状态才能退出。
+> 当前唯一长驻任务是
+> `com.polyweather.research-collector`（父进程 + recorder + sweeper + L2），
+> 没有旧 watchdog、实盘、钱包同步或天气概率任务。
+>
+> 当前 L2 使用 session-qualified 文件
+> `data/tape/l2/events_YYYYMMDD_<session_id>.jsonl`；旧 daily 文件只保留为
+> 历史可读材料，不能作为单会话洁净边界。
+>
+> 当前 L2 会话为 `427fdcb064c3466fb9e73d36606d76c8`，最近检查为
+> **766/766 ready、0 missing、0 errors、0 buffer drops、0
+> repair-required**。前一会话 `8babb8b60b6d4846a538432fe68a80a8` 已自然
+> 完成 30 分钟并写出 `session_complete=true`；其 stop 后 universe 已滚动到
+> 391/782，因此它只是洁净 bounded sample，不是 current-universe 完整样本。
+> 回测必须把 server-time overlap 作为不完整证据处理，不能当作洁净深度。
+> 553d 干净会话的最新 server-time 重建仍为 **21,380/39,663 可用、1,660 顶层
+> 不一致**，95% server-book provenance 门 **未通过**。因此整体数据仍为
+> **DATA_INCOMPLETE**，生产仍为 **NO-GO**，私人 own-order
+> queue/fill/fee 证据仍是外部阻塞。
+>
+> 资源清理包在 `data/research/cleanroom_20261122T224442Z/`（checksums 已验证）；
+> 当前磁盘约 **108 GiB used / 325 GiB free**，当前采集家族 RSS 约
+> **285 MiB**。全量回归为 **3,637 passed, 52 skipped, 0 failed**，
+> max RSS **330,776,576 bytes**，0 swaps。
+
+> orders / 241 conditions** 全部对账，**0 amount mismatch、0 decode error、
+> 11 个未上链目标尝试单独排除**。独立审计 **28/28** 通过。
+>
+> 关键结果：pending 覆盖是交易级选择而非随机抽样，**356** 个目标交易全可见、
+> **374** 个全缺失、**0** 个混合；**57** 个真实双侧条件中只有 **32** 个在
+> 可见子集里保持双侧（16 个被看成单边、9 个完全不可见），pair-completion
+> coverage 仅 **56.14%**。目标本 window 全为 BUY，**724 maker / 95 taker**；
+> realized gross pair lock 为 **+$26.17 before fees/settlement**，不是策略
+> PnL。pair 完成以 maker→maker 为主（42/57），中位间隔 **62.4 分钟**，说明
+> 目标主要是被动配对库存构建，不是成交后即时 taker copy。全量回归
+> **3,066 passed, 5 skipped**，`compileall` 与 `git diff --check` 通过。
+> Stage T 的冻结 forward 也在 2026-11-06 再次刷新：**32/39 = 82.05%**
+> 已结算，剩余 7 个 Nov-6/Nov-5 条件；82 fills / 1,043.70 shares 不变。
+> 已结算 62 fills 为 **-$0.61 / -0.09c**（2 wins / 30 losses，CI
+> **[-$1.29, +$1.80]**），去掉 top-5 正贡献为 **-$28.70**；未决成本
+> **$23.83**，worst/best **-$24.43 / +$369.41**。这不是稳定 edge，仍
+> `DATA_BLOCKED`，不调参、不过滤，继续等最后 7 个结算。
+> 已预注册的 pooled forward（11-04..11-05）同步刷新到 **33/41 = 80.49%**：
+> 280 requests / 92 fills / 1,155.37 shares，worst/best **-$30.13 / +$428.61**；
+> 已结算 68 fills 为 **-$2.11 / -0.303c**，只有 2 个 winning conditions /
+> 31 个 losing conditions，leave-top5 **-$30.20**。pooled 结果确认而非推翻
+> 单日结论：当前没有稳定正向 edge。
+> 生产仍 **NO-GO / 不上真钱 / 不加杠杆**。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_AI_RESULT.md`、
+> `STAGE_AJ_RESULT.md` 和 `stage_aj_authoritative_denominator_2026-11-06/`。
+
+> **2026-11-05s 当前边界（Stage AG 完成 + 资源清理，取代上方旧“当前”资源表述）：**
+> Stage AG 已完成 61 分钟只读全市场盘口缓存实验：冻结 **6,814** 个天气 token，
+> 预热门 **18.13s**；独立挖矿分母 **157** 个目标订单，盘口就绪、回执对账并出现
+> 目标成交的观测为 **132/157 = 84.08%**（maker **109/124**、taker **23/33**）。
+> 132 个信号全部缓存就绪；按原有 **5 股 + 1 tick、最大不利 1c** 规则有 **21 个
+> 可复制（15.91%）**，其中 10 maker / 11 taker、14 YES / 7 NO，全部 BUY。
+> 这 21 个事件的一向预算/full-RTT 预算均为正：p50 **0.929s / 0.762s**；
+> 本地构建签名序列化 p50/p90 **6.81ms / 7.96ms**，只读 `/time` RTT
+> p50/p90 **0.333s / 0.380s**；严格块时间预算也 21/21 为正。
+> 但还不是成交或 alpha：缓存/REST 稳定对照 **1,463/1,464 = 99.93%**，有
+> **1 个未解释不一致**、**5 次断线重连**，pending 通道仍漏掉 **25/157** 个目标
+> 订单；独立审计 **41/41 checks、24/24 artifact hashes、10/10 source hashes**，
+> `orders_submitted=0`、`live_account_orders_signed=0`。运行后 universe 对照为
+> **6,968** tokens（+198/-44），新增/移除集合中没有目标成交或已观测信号 token。
+> 因此结论仅为 **`CACHE_PATH_FEASIBLE_DESCRIPTIVE`**：缓存去掉了 REST book
+> 瓶颈，但 server acceptance、queue、fill、PnL 全部未证明；生产仍
+> **NO-GO / 不上真钱 / 不加杠杆**。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_AG_RESULT.md`。
+>
+> **资源清理 2026-11-05s：** 删除 **751 个 / 19.81 MB logical（21.64 MB
+> allocated）** 的失效 Stage-AF/AG 临时副本、Python/pytest/compile 缓存和
+> 1 个已确认死亡的 PID 标记；代理日志压缩净减 **5.23 MB**。合计净减
+> **25.04 MB（23.88 MiB）**。Stage AG 探针正常退出，释放约 **330 MiB RSS**；
+> swap 保持 **45.62 MiB**，系统空闲约 **70%**。工作区约 **7.2 GiB**，其中
+> active tape **5.8 GiB**、raw feeds **176 MiB**、activity windows **103 MiB**，
+> 当前没有值得冒险删除的大块旧数据。recorder/sweeper/watchdog **3/3** 存活且
+> PID 未变，没有 purge、强制杀进程或采集中断。全量回归 **2,950 passed,
+> 5 skipped**；Stage AG 聚焦 **39 passed**；`compileall`、`git diff --check`
+> 通过，preflight **READY**。当前 tape、raw feeds、目标活动、完整目标行为证据
+> 和 Playwright 环境全部保留。详见
+> `data/research/cleanup_2026-11-05s/README.md`。
+
+> **2026-11-05 目标行为复刻更正 + 资源清理：** `OrderFilled.maker=target`
+> 不能证明目标是 maker；target-signed `takerOrder` 同样发出 `maker=target`。
+> 更正后 Stage O 为 **1,512 maker / 658 taker / 336 missing**；Stage Q 为
+> **34,946 maker + 9,614 taker** 个 target-owned orders，target-order fills
+> 为 **36,451 maker + 9,614 taker**；all-buy 1,000 样本为 **772 maker /
+> 228 taker / 0 both**。Stage S maker-only target-price quote 为
+> **REJECTED**，select-only 与 inventory 场景结果完全一致，MERGE/CONVERSION
+> 不是亏损来源。Stage T 先修正 **event-date 过滤错误**，再修复 exact
+> settlement union：当前样本为 9,613 个 taker signals / 2,108 个 primary
+> signals / 398 fills，fee=0 为 **+$305.35 / +5.79c（5,277.30 shares）**，
+> settlement coverage **95.0%（190/200）**，CI **[$0.021, +$1.695]**，
+> verdict **EXPLORATORY_POSITIVE_CI_ABOVE_ZERO**，但不可 promotion；copy 只有
+> 19/382 个正事件，剔除 top-5 正贡献事件后为 **-$28.34**。0.5c fee
+> 下为 **+$278.96 / +5.29c**，CI **[-$0.044, +$1.622]**，即
+> **EXPLORATORY_POSITIVE_NOT_PROMOTABLE**。Side/price 分解显示正结果只来自
+> cheap YES：YES fresh <0.30 为 +$305.35 / +5.79c，而 NO fresh 为
+> **-$462.60 / -6.88c**；这不是双边 target 复刻。旧的 +$319.98 event-date 结果和
+> 92.5% coverage 的 `DATA_BLOCKED` signal-date-only 结果均已标记历史。
+> 11-04 forward-only verified-only refresh 仍为 **DATA_BLOCKED**：244 signals /
+> 82 fills / **-$39.43 net worst / -3.78c** / coverage **25.64%（10/39）**，
+> 未决尾部主导，fills 未达 100，不能当最终失败或 promotion 证据。Stage U
+> forward 库存归因中 `PRIOR_YES_ONLY` 为 **-$40.50（62 fills）**、
+> `BOTH_SIDES` 为 **-$7.22（13 fills）**；`PRIOR_NO_ONLY` 虽为 **+$11.38**
+> 但只有 4 fills 且 top-event 集中度 100%，不可 promotion。生产仍 **NO-GO**。
+> 已结算/未决拆分进一步显示：历史 Stage U 已结算 PnL 为 **+$318.83**，
+> 但 leave-top5 为 **-$14.85**；forward 已结算仅 **+$3.31**，其中单个
+> Jeddah 事件贡献 **+$13.60**，其余已结算事件合计 **-$10.29**。forward
+> 未决成本 **$42.75 = 77.1%** buy cost，resolved-only CI
+> **[-$2.51, +$5.16]**，所以仍是 **DATA_BLOCKED**，不新增门禁。
+> 执行差距：forward copy 相对 target signal 平均只贵 **0.60c**，fill ratio
+> **82.0%**，总额外成本 **$5.88**；记录 tape 的平均 book wait 为 75.4s，
+> 这是回测数据粒度，不等同于 live feed 延迟。负结果主要不是滑点，而是
+> forward signal/outcome 选择失效。新增 selection-shift 诊断：历史 target **+$715.63** / copy **+$305.35**，forward target **-$166.90** / copy **-$39.43**；最新 settlement refresh 为 **13/39（33.33%）**，新增 3 个已结算条件全输，resolved PnL target **-$15.20** / copy **-$0.66**，未决成本 **$38.77**。target 与 copy 在历史上各只有 **5/8** 天为正，forward 已结算 target 订单和 copy fills 全部来自 **days_to_event=0**，所有价格桶的 net-worst 都为负；目标全量订单 action economics 进一步显示 maker/no **-$3,872.18**、maker/yes **-$963.92**、taker/no **-$1,601.87**、taker/yes **-$131.36**，整体 net-worst **-$6,569.33**，只有窄的 Stage T cheap-YES 子集为正；没有新增门禁，forward 仍 **DATA_BLOCKED**。
+> 当时 **11/11** 守护进程存活；2026-11-05d 清理旧 rejected 原始缓存和
+> 临时 scratch 约 **1.21 GiB**，2026-11-05e 再退役终止研究的 raw payload、
+> 死 scratch 和缓存约 **2.08 GiB**（逻辑字节）。2026-11-05f 又退役
+> **1,104 个**旧活动窗口/历史快照/终止研究派生载荷，源载荷约 **697 MB**，
+> 压缩归档约 **123 MB**；保留全部当前 tape、目标行为证据、live/frozen
+> 数据和紧凑结果。2026-11-05g 再归档 **20 个**已取代/终止研究的派生载荷，
+> 源载荷 **202.0 MB**，归档 **28.6 MB**，净减少约 **173.4 MB**；当前 Stage T、
+> corrected Stage Q/O、概率研究 markdown/summary 与全部 live/frozen 数据均保留。
+> 2026-11-05h 将旧的 `_frozen/` 冷归档，净减少约 **3.20 GiB**。
+> 2026-11-05i 再归档旧 `strategy_search_2026-11-01` 实验主体：
+> **13,161 个文件 / 368.2 MB** 源载荷压成 **245.3 MB** 归档，测试后保留
+> **15 个**小审计/预注册文件，最终净减少 **122.8 MB（约 117.1 MiB）**；
+> 活动的 `deadline_ladder_live/`、当前 target 证据、live tape/weather/shadow
+> 和全部当前审计均未改动。全量回归 **2,790 passed, 5 skipped**，11/11 daemon
+> 存活，内存 free **67%**、swap **45.62 MiB**，没有 purge/重启/杀进程。
+> 内存审计发现 `adjudicate.py` 的每小时 equity 重算峰值来自
+> `equity_curve.load_book_index()` 的全局 rows 字典和二次复制；改为单遍
+> 流式 compact arrays 后，同一约 3.14M 行 workload 的最大 RSS 从
+> **2.21 GB 降到 383 MB（-82.7%）**，耗时基本不变；独立完整
+> `adjudicate --equity-live` 一轮峰值 **672 MB（641 MiB）**、269s，旧运行中
+> 峰值约 1.63 GiB。daemon 未重启，下一次计划内 exec 自动加载；空闲 RSS 约
+> 22 MiB。生产仍 **NO-GO**。详见
+> `data/research/memory_audit_2026-11-05/README.md`。
+> 2026-11-05j 再做保守运行态清理：12 个活跃日志先归档再原地截断，
+> **56.2 MB -> 4.3 MB**（`logs_post_settle.txt` 因 readiness/finalize 解析依赖
+> 完整保留）；`git gc` 将 `.git` 从 **183M 压到 83M（约 100 MiB）**；最终
+> 再清 **512 个 / 20.0 MB** 可再生成测试缓存。没有删除任何研究证据、live
+> tape/weather/raw、target 捕获或冷恢复归档，没有 purge/重启/杀进程；
+> 11/11 daemon 存活，内存 free **67%**，swap **45.62 MiB**，全量回归
+> **2,790 passed, 5 skipped**。详见
+> `data/research/cleanup_2026-11-05j/README.md`。
+> 生产仍 **NO-GO / 不上真钱 / 不加杠杆**。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_T_RESULT.md`、
+> `data/research/cleanup_2026-11-05h/README.md`、
+> `data/research/cleanup_2026-11-05i/README.md`、
+> `data/research/cleanup_2026-11-05j/README.md` 和
+> `data/research/cleanup_2026-11-05m/README.md`。
+
+> **2026-11-05m 当前运行边界（取代上方所有“当前 11/11 daemon”表述）：**
+> watchdog 默认集合已缩到 **2 个数据采集器**：`recorder` 与 `sweeper`
+> （watchdog 自身另计，运行中 **3/3**）。`weather`、`shadow`、`shadow_vg`、
+> `post_settle`、`adjudicate`、`prereg`、`gate_watch` 和
+> `deadline_ladder_live_audit` 共 8 个旧策略进程已全部优雅退出，不再自动拉起；
+> 历史 argv 仅保留在显式 `--all-arms` 复跑路径。21 个终止研究恢复包
+> （**482.71 MiB**）已按 SHA-256 最终退役，另清 **73.08 MiB** 临时/测试缓存
+> 与 **23,573 个**可再生成天气缓存（78.50 MiB logical / 109.11 MiB allocated）；
+> append-only `pyes_ledger` 和静态天气配置保留。孤儿 Playwright 进程树（约 **1.29 GiB RSS**）已关闭，当前目标
+> 行为探针未被中断（Stage Y 完整跑完、0 orders，但 411 次 activity poll 均为
+> HTTP 400，因此 0 signals 不能解释为 0 延迟；cursor-only v2 查询和排序参数
+> 已修复，只读 smoke 返回 5 行 activity/3 条目标 trade，Stage Y 仍需重跑）。
+> 工作区 **8.0 GiB -> 7.5 GiB**。全量回归
+> **2,822 passed, 5 skipped**，`compileall`、`git diff --check` 通过；当前
+> preflight 仅剩 `prereg[2026-11-04]` 的 **27/30** 行数门槛，生产仍 **NO-GO**。
+
+> **2026-11-05o 第二轮资源清理（历史，已被 11-05p 取代）：**
+> 在 11-05n 之后又冷归档 **57 个文件 / 606.7 MB logical / 595.3 MiB
+> allocated**，压缩为 **26.14 MiB**；逐文件 SHA-256 校验 **57/57 通过**。
+> 退役内容是已停止写入且当前目标复刻不读取的旧天气概率账本、旧 weather
+> shadow 心跳、终止的 deadline-ladder 大探针、明确 `SUPERSEDED` 的旧
+> Stage-Q 载荷和失效 Playwright 临时产物。代理日志从 **12.66 MB** 归档为
+> **765 KB gzip** 后原地截断；两轮全量测试后共清 **1,673 个 / 51.25 MB**
+> Python/pytest 缓存。合计净减少约 **629.3 MiB**，工作区约 **7.1 GiB**，
+> APFS **104 GiB used / 330 GiB free**。`data/tape`、`data/raw`、
+> `activity_windows`、目标持仓/活动源、当前 Stage AA/AB/X/Y/Z 证据、
+> prereg 和静态天气基线全部保留。recorder/sweeper/watchdog 仍 **3/3** 存活，
+> recorder/sweeper PID 未变，仅 watchdog 重启一次以加载“无 shadow 时不轮询/不重建
+> 旧心跳目录”的修复；未 purge、无采集中断；swap **45.62 MiB**，系统内存空闲
+> 约 **68%**。全量回归 **2,842 passed, 5 skipped**，`compileall`、`git diff --check`
+> 通过，`verdict_preflight.py` 为 **READY**；生产仍 **NO-GO**。旧天气脚本
+> 与 `target_fair_edge.py` 若需复跑，先从冷归档恢复 probability ledger。
+> 详见 `data/research/cleanup_2026-11-05o/README.md`。
+
+> **2026-11-05 Stage AC 目标-vs-copy 归因（post-hoc，无 promotion 权）：**
+> 对 Stage AA/AB 同一批 unfiltered taker cheap-YES 信号，早期目标全样本
+> **+$257.87 / +0.41c**，但最终产生 copy fills 的 810 个目标请求自身为
+> **-$277.03 / -2.04c**，copy 为 **-$280.89 / -2.69c**；晚期分别为目标
+> **+$470.86 / +0.95c**、copy-filled 请求 **+$316.86 / +2.42c**、copy
+> **+$239.18 / +2.52c**。精确三分分解显示早期选择/可复制性 gap
+> **-$534.90**，同成交执行 gap 只有 **-$25.70**；晚期选择 gap **-$154.00**，
+> 执行 gap **-$29.29**。执行损失稳定约 -0.25c 至 -0.31c，且两窗总 CI 全负，
+> 但不是早期符号翻转的主因。目标全样本总 CI 两窗均跨零且 leave-top5 为负，
+> 不能据此宣称稳定 alpha。Stage AC 是 **POST_HOC_DIAGNOSTIC_ONLY**，
+> 独立审计 **277 checks / 0 failed**，生产仍 **NO-GO**。下一步应研究决策时可见的
+> **目标订单可复制性/成交选择**，而不是继续调价格、尺寸或延迟门禁。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_AC_RESULT.md`。
+
+> **2026-11-05p 资源清理（历史，已被 11-05q 取代）：**
+> 冷归档 **48 个文件 / 160.42 MB logical / 153.08 MiB allocated**，压缩为
+> **29.21 MB**，逐文件 SHA-256 与解压大小 **48/48 通过**。退役内容是
+> 2026-11-04 的时点 target 原始快照、10/26 遗留下被 `activity_windows` 和
+> 当前研究包取代的 22 个分页/探针 JSON，以及已被 T0910Z 取代的 Stage-U
+> `T0906Z` 批次。另有 **3,458 个 / 122.49 MB** Python/pytest 临时缓存删除；
+> 合计净减少约 **242.04 MiB**。当前工作区约 **7.1 GiB**，`data/` 约
+> **7.0 GiB**，APFS **104 GiB used / 330 GiB free**；swap **45.62 MiB**，
+> 内存空闲约 **68%**。recorder/sweeper/watchdog 保持 **3/3**，无重启、
+> 无采集中断、无 OOM。全量回归 **2,865 passed, 5 skipped**；Stage AD 独立
+> 审计 **195 aggregate + 206,426 row checks / 0 failed**；preflight **READY**。
+> 活跃 tape、`data/raw`、`activity_windows`、目标 live activity、Stage
+> AB/Q/R 生命周期源数据和 Stage AA/AB/AC/AD 当前证据全部保留。详见
+> `data/research/cleanup_2026-11-05p/README.md`。
+
+> **2026-11-05r 当前资源边界（取代 11-05q）：**
+> 本轮清理 **5,121 个文件、232.33 MB logical（221.57 MiB）**：删除 5 个经
+> SHA-256 和容器格式验证的冷备份载荷（83.40 MB logical / 84.17 MB
+> allocated），清掉两轮 Python/pytest/临时测试缓存（137.94 MB logical /
+> 149.18 MB allocated），并把仍在写入的代理日志从 11.63 MB 压缩为
+> **647 KB** 后原 inode 截断（净减少 10.99 MB）。旧清理包的恢复载荷已按
+> 用户要求删除，但成员清单、SHA-256、审计记录和更新后的包校验文件全部保留。
+> 工作区约 **7.1 GiB**，`data/tape` 约 **5.7 GiB**，APFS **104 GiB used /
+> 330 GiB free**；全量测试期间内存空闲约 **73%**，swap **45.62 MiB** 不变。
+> recorder/sweeper/watchdog 为 **3/3** 存活且 PID 未变，没有停止、重启、
+> purge、OOM 或强制杀进程。全量回归 **2,911 passed, 5 skipped**；Stage AF
+> 聚焦测试 **16 passed**，独立比较审计 **38 checks / 0 failed**；
+> `compileall`、`git diff --check` 通过，preflight **READY**。当前活跃
+> tape、`data/raw`、`activity_windows`、target live activity、完整目标行为
+> 研究（含 Stage AE/AF）和 Playwright 浏览器环境（约 608 MiB）全部保留；
+> 仅 root-owned `~/.npm/_cacache`（约 **25.16 MiB**）因权限未删除。全局研究
+> manifest 为 **1,625 rows**。生产仍 **NO-GO / 不上真钱 / 不加杠杆**。详见
+> `data/research/cleanup_2026-11-05r/README.md`。
+
+> **2026-11-05q 历史资源边界（现由 11-05r 取代）：**
+> 清理 **40 个可再生成缓存/临时根目录、6,039 个文件、183.43 MB
+> logical / 188.12 MiB allocated**：包括 Python/pytest 缓存、Homebrew/pip/npm
+> 日志、过期 Selenium driver、Stage-AE smoke 和旧 Stage-W/清理 shell 临时输出。
+> 工作区约 **7.2 GiB -> 7.1 GiB**，APFS **104 GiB used / 330 GiB free**，
+> 系统内存空闲 **69%**，swap **45.62 MiB** 不变。recorder/sweeper/watchdog
+> 仍 **3/3** 存活且 PID 未变，tape 在清理后继续写入；没有重启过时的
+> weather/shadow/deadline/target-v4 程序。当前 tape、`data/raw`、
+> `activity_windows`、目标 live activity、Stage AB/Q/R 生命周期源数据、
+> Stage AA/AB/AC/AD/AE 证据和 Playwright 浏览器运行环境全部保留；仅一个
+> root-owned `~/.npm/_cacache`（约 **25.16 MiB**）因权限未删除。清理前全量回归
+> 暴露并修复了 Stage-AE 测试 fixture 泄漏 decoder mock 的隔离 bug；修复后
+> **2,895 passed, 5 skipped**，Stage AE 审计 **3,555 checks / 0 failed**，
+> `compileall`、`git diff --check` 通过，preflight **READY**。生产仍 **NO-GO**。
+> 详见 `data/research/cleanup_2026-11-05q/README.md`。
+
+> **2026-11-05 Stage AD 盘口前可复制性诊断（descriptive only）：**
+> 对 Stage AA/AB 的同一批 unfiltered taker cheap-YES 请求，使用目标
+> `signal_ts` 之前最新、最多 300 秒的盘口做可复制性关联分析。早期
+> **4,649** 个信号中盘口可用 **3,553 (76.4%)**、copy-filled **810**；
+> 晚期 **3,548** 个中盘口可用 **2,335 (65.8%)**、copy-filled **692**。
+> 两窗方向一致的特征是：较大 `target_size`（SMD **+0.346/+0.534**，
+> AUC **0.599/0.646**）、较低 YES ask/mid/bid、较窄 spread；ask depth 只有
+> 弱正相关，size/depth 与 notional/depth 比例方向不稳定。首轮曾发现并修复
+> tombstone 年龄污染（无可用盘口时错误带入最长 93,046 秒的 age）；重跑后
+> `pre_book_age` 每窗仅保留 3,553/2,335 个可用观测、0 个缺失性违规，旧
+> age 强特征结论作废。盘口可用本身也不能当门禁：早期最终 copy-filled
+> 请求上的目标自身仍是 **-$277.03 / -2.04c**。Stage AD 为
+> **DESCRIPTIVE_DIAGNOSTIC_ONLY**，独立审计 **195 aggregate + 206,426 row
+> checks / 0 failed**，生产仍 **NO-GO**。不要加价格、spread、size、depth、
+> age 或 availability 门禁；下一步应研究目标订单的 **pre-inclusion
+> transaction/order 观察**。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_AD_RESULT.md`。
+
+> **2026-11-05 Stage AF WebSocket pending 目标订单可观测性（read-only）：**
+> 同一 60 分钟窗口内，用完整交易对象 WebSocket 与 Stage AE HTTP pending
+> 轮询对照。共同链上分母 **310** 笔目标订单中，WebSocket 覆盖
+> **277（89.35%）**，HTTP 覆盖 **105（33.87%）**，提升 **+55.48pp**；
+> 共同订单上 WebSocket 早 p50/p90 **0.676s / 1.643s**，首次观察到本地
+> receipt 的 p50/p90 为 **1.102s / 2.271s**（HTTP 为
+> **2.035s / 6.399s**）。WebSocket 有 **43** 笔 pre-copyable，但只有
+> **3** 笔 pre-only，且 **29** 笔属于 HTTP 完全没看到的订单。关键限制：
+> 并发 receipt watcher 显示 REST pre-book 获取 p50 **0.908s**，获取完成后
+> 距本地 receipt 仅剩 p50 **0.193s**（pre-copyable 为 **0.189s**），因此
+> Stage AE 的“约 1.1s 可操作窗口”是顺序测量的乐观估计。协议结论
+> **WEBSOCKET_COVERAGE_IMPROVED**，运行含义：
+> **COVERAGE_IMPROVED_BUT_REST_BOOK_LATENCY_BLOCKS_IMMEDIATE_COPY**。
+> WebSocket 目前只用于高覆盖目标行为观察，不是可直接交易的复制路径；下一步
+> 才应测试预订阅 CLOB 盘口缓存和真实本地签名/提交延迟。生产仍 **NO-GO**。
+> 详见 `data/research/target_behavior_replication_2026-11-04/STAGE_AF_RESULT.md`。
+
+> **2026-11-05 Stage AE pending 目标订单可观测性（read-only probe）：**
+> 对 Polygon pending block 做了 **60.4 分钟**只读采样：**2,080** 次轮询、
+> **47,431** 笔 pending tx、解出 **3,204** 笔 CTFExchange `matchOrders`。
+> 捕获目标订单 **74** 笔 / **64** 个 tx，并全部通过成功 receipt 和
+> 目标 `OrderFilled` 对账。独立 completeness scan 在同一窗口找到
+> **254** 笔已上链目标订单，因此 pending 覆盖率仅 **29.1%**（maker
+> 26.5%、taker 41.9%），漏掉 **180** 笔。首次看到目标订单到本地 receipt
+> 的 p50/p90 为 **2.03s / 6.71s**，CLOB pre-book 获取 p50/p90 为
+> **0.90s / 0.93s**；按固定 5 股、1c adverse 规则，pre 可执行
+> **27/74（36.5%）**、post **23/74（31.1%）**，只有 **23 both + 4
+> pre-only + 0 post-only + 47 neither**。补全 YES/NO 后观察到的
+> taker cheap-YES 仅 **5 笔**、pre/post 均仅 **1 笔**可执行。结论是
+> **OBSERVABLE_BUT_INCOMPLETE_COVERAGE_AND_MARGINAL_PAIRED_GAIN**：pending
+> 链可见且可审计，但覆盖率不足、pre-only 增益只有 4 笔，不能据此加门禁或
+> 上策略。下一步才值得测试更低延迟/更完整的 pending transaction feed，并
+> 用同一批已上链目标订单做覆盖率分母。生产仍 **NO-GO**。详见
+> `data/research/target_behavior_replication_2026-11-04/STAGE_AE_RESULT.md`。
+
+> **2026-11-03 最新运行态（取代下文所有“120h pending / current finalist”表述）：**
+> 两个 120h paper finalist 均已出现不可变 terminal FAIL marker，并已从
+> watchdog 退役、停止进程，不再自动拉起。lowonly 为 **128 fills /
+> -13.46c / realized -$747.44 / `FAIL:fillsrealequnit`**；cap1000 为
+> **380 fills / -3.42c / realized -$125.03 / `FAIL:realequnit`**，两者
+> settlement coverage 均为 **100%**。当时 active set 为 **11** 个（10 个核心服务 + `deadline_ladder_live_audit`）；
+> **没有当前 paper finalist**，旧 27 臂、target-v4、
+> failed b250 和这两个 terminal-failed finalist 都不得重启。已验证策略数
+> 仍为 **0**，生产结论仍为 **NO-GO / 不上真钱 / 不加杠杆 / 不 push**。
+
 > **2026-10-31 23:06 CST §13 执行状态：** 目标机制仍拆成两个可验证
 > sleeve：NO 0.50–0.70 的 cheap-pair completion 与 NO 0.80–0.90 的
 > 低价 NO carry。65 个 24h 活动窗去重后历史归因为
@@ -452,6 +799,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 > `_quarantine_2026-10-27/stale_live_state_2026-10-27/`。研究臂的 3,210 个
 > 历史重复组仍保留为只读非决策证据，不进入 B 结论；不删除历史实验。
 > **仍 NO-GO、不上真钱、不上杠杆、不改参数。**
+> **2026-11-05m 最终资源边界：** 旧的 `data/research/_frozen/` 冷备及其余
+> 20 个终止研究恢复包已永久退役，合计 **482.71 MiB**；来源、大小和 SHA-256
+> 保留在 `data/research/cleanup_2026-11-05m/`。当前 Stage-T、回测和数据采集
+> 均不依赖这些包。生产仍 **NO-GO**。
 
 > **2026-10-27 05:4x CST 最终结算证据清理（历史，已被上方收尾补充）：** 37 窗最终重跑累计修复了
 > 残仓在 `endDate+3600s` 宽限内被提前结算（仅 `strict__b__16`，realized/total
@@ -563,7 +914,7 @@ python3 scripts/city_pnl.py           # 两盘按城市聚合 realized(城市×�
 python3 scripts/rewards_yield.py      # 做市奖励金化: 官方公式 S/Q_min + 池子 $/天(§90)
 python3 scripts/reward_share.py       # 触价竞争折算份额估计(§93)
 python3 scripts/capital_need.py       # 库存成本时间序列 -> 资金需求/被卡时间占比(§95)
-python3 scripts/capture_audit.py      # 非天气成交抓取率审计(?market= 地面真值; §94)
+python3 scripts/capture_audit.py      # 非天气成交抓取率审计(v2 condition 地面真值; §94)
 python3 scripts/adverse_selection.py  # 成交后中值漂移(逆向选择)按城市聚合(§96)
 python3 scripts/fill_audit.py         # 应成交 vs 实成交审计(0 成交 bug 的回归网; §94)
 python3 scripts/arms_readout.py       # 8 盘实验完整性(cap/band/edge/city/size)+统一读数(§95)
@@ -605,6 +956,10 @@ python3 scripts/live.py               # 实盘 dry-run(打印将要下的单)
 python3 scripts/live.py --loop        # 实盘循环(dry-run; --live --confirm-live 才真下单)
 python3 scripts/live.py --merge --redeem            # dry-run 排练结算动作; 设 POLY_FUNDER 后按真钱包的
                                                     # MERGEABLE/REDEEMABLE 视图打印计划(只读, 不发交易)
+> 以下 `cap1000_atcap3c` 命令仅保留为历史 profile 的只读审计/演练接口。
+> 该 arm 已于 **2026-11-02T19:01:07Z** terminal FAIL，禁止据此启动 paper
+> 或 live 进程；任何 live 命令仍应被 120h PASS / conclusion / unlock gate 拒绝。
+
 python3 scripts/live_combined.py --show-config --profile cap1000_atcap3c
                                                     # 1K 配置/报价计划(只读)
 python3 scripts/combined_live_preview.py --state-dir data/shadow_combined_cap1000_q25_low20_atcap3c_8095 --profile cap1000_atcap3c
@@ -769,6 +1124,8 @@ Open-Meteo 与 NOAA 的接口可直连。
 | `scripts/calibrate_weather.py` | 天气模型对已结算市场校准(bias/sigma) |
 | `scripts/gate_scorecard.py` | 天气门控对已结算市场的裁决记分卡 |
 | `scripts/forecast_error.py` | 真实预报误差测量(Previous-Runs API)+ 诚实门控记分卡 |
+| `scripts/deadline_ladder_oot_catalog.py` | V8 独立 tag 目录抓取: 预注册 tag、去重、V7 overlap 剔除、all-tags fail-closed |
+| `scripts/deadline_ladder_oot_scan.py` | V8 deadline-ladder 复现 runner: 冻结信号/费用/集中度 gate, 输出 RESULT_V8 |
 | `scripts/reconcile_settle.py` | 影子盘持仓 vs 真实结算对账 |
 | `scripts/adjudicate.py` | 最终裁决: 对称盘 vs 价值门控盘(realized+settled) |
 | `scripts/watchdog.py` | 守护 recorder/sweeper/shadow/shadow_vg/adjudicate 五个常驻进程; 每轮对齐 `.pids`、收敛重复实例、严格身份校验后才杀进程 |
@@ -921,3 +1278,188 @@ ACCEPTED（6/6）。`CONCLUSION_READY=false` 的原因现在是
 （分别 166 / 156 组 oversize），不是干净 B gate，且 CONCLUSION-READY
 仍拒绝。新 B 的 120h gate 为 **2026-11-01 03:17:25 CST**。**仍 NO-GO、不上真钱、不上杠杆。**
 完整审计见 `FINDINGS.md` §520。
+
+## 2026-11-02 Kalshi parlay execution-aware screen
+
+The external Kalshi parlay markup result was tested on the executable NO side,
+not by treating the paper's calibration diagnostic as an arbitrage. The frozen
+screen used 30 fixed UTC dates, 2-minute entry windows, a 300-second causal
+leg-print lookback, 6-11 legs, distinct games, 30-240 minutes to expiry,
+one-tick adverse slippage, and 0.5c/1c fee scenarios.
+
+It scanned 3,489,589 public trades and produced 11,922 first NO-buy candidates,
+267 eligible fully settled observations, and only 14 positive gross edges. The
+maximum gross edge was **+0.551c/share**, the median was **-0.160c/share**, and
+no observation reached the 2c threshold. The all-eligible base-cost population
+lost **-$3.331**, with a day-bootstrap CI of **[-$9.522, +$0.984]**.
+
+**REJECTED.** No live or paper arm was launched, no gate was relaxed, and
+production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/kalshi_parlay_no_2026-11-02/`.
+
+### Live deadline-ladder audit update
+
+The read-only audit later observed one positive executable cumulative ladder
+for 15 consecutive cycles: 2027-06-30 NO at 0.43 plus 2027-12-31 YES at 0.55,
+pair cost 0.98, displayed depth 9-10 shares, and +1.0c/share after 0.5c/leg
+fees. This was one ladder repeated, not 15 independent events; total
+top-of-book net capacity was only **$0.09-$0.10**, and the edge disappeared
+before the next post-outage cycle.
+
+The observation validates the monitor but fails distinct-ladder, capacity, and
+120-hour forward requirements. No order path was enabled; production remains
+**NO-GO**.
+
+## 2026-11-03 Kalshi cross-city weather holdout
+
+NYC was used only as training. Eight other Kalshi maximum-temperature cities
+were frozen as a 60-day holdout before reading holdout candles or outcomes:
+2,880 markets, 100% candle coverage, and 355 independent events.
+
+The external favorite-NO direction lost **-$16.140** even with zero fee and
+zero slippage; at 0.5c fee plus 1c slippage it lost **-$21.465**, with an event
+CI of **[-$33.405, -$9.225]**. A symmetric favorite-YES control was +$2.780 at
+zero cost but its CI crossed zero, then lost **-$2.545** at 0.5c plus slippage.
+
+**REJECTED for both arms.** No new live/paper arm was launched. Production
+remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/kalshi_weather_cross_city_2026-11-02/`.
+
+## 2026-11-04 Polymarket weather complete-ladder L2 combinatorial arbitrage
+
+A new two-day sample of **105** complete 11-outcome temperature ladders was
+frozen before reading book prices. It used same-snapshot best YES/NO asks and
+displayed sizes, integer quantities with a 5-share minimum leg, a $100 event
+budget, exact 5% weather fees, one-tick slippage, a 2x-fee stress, and two
+consecutive 300-second confirmations.
+
+**103/105** events had a complete universe snapshot (**98.10%** coverage), and
+all **105/105** resolved to exactly one winner. Across **16,679** sampled
+complete event snapshots, the continuous depth-constrained LP upper bound was
+never positive; maximum upper-bound net was **$0.00**. Because the continuous
+relaxation was already non-profitable, no integer MILP candidate was needed.
+There were zero confirmed entries, zero accepted events, and zero P&L.
+
+**Verdict: REJECTED.** This was a valid negative result, not `DATA_BLOCKED`;
+coverage and settlement gates passed. Do not tune the edge threshold, sample
+dates, fee model, or concentration gate on this catalog. No paper or real-money
+arm was launched. Production remains **NO-GO**.
+
+PREREG SHA-256:
+`991806d81b08daacb0a25ca7c4b7f951ba23ebb4f78c9c7e917e694d6689e0a0`.
+See `data/research/strategy_search_2026-11-01/weather_l2_combinatorial_arb_2026-11-04/`.
+
+## 2026-11-04 Kalshi politics complement-basket correction
+
+A post-result audit found two material bugs in the initial Kalshi politics
+complement-basket screen. Historical candles use `yes_bid.close`,
+`yes_ask.close`, and `volume`, not only the live `close_dollars` /
+`volume_fp` schema. More importantly, a two-outcome `one_yes_no_others` basket
+is not a $1 complement: it pays $2 or $0. The correct floor is `n - 2`, valid
+only for `n >= 3`.
+
+Thirteen of the prior experiment's sixteen trades were the invalid binary
+family. The original **+$9.612** headline is therefore invalid. Only three were
+all-YES complements, worth **+$0.72** at exact fee; after requiring five
+contracts of volume on every leg, one trade remains at **+$0.14** exact /
+**+$0.09** at 2x fee.
+
+A disjoint June-August sample of **609 events / 3,505 markets / 80 dates / 219
+series** was frozen before candle prices were read. The corrected V3 scan found
+only **1** valid all-YES complement: **+$0.14** exact / **+$0.04** at 2x fee,
+with complete-quote coverage of 42.69% and only one entry day/series/month. The
+official verdict is **REJECTED**.
+
+No paper or live arm was launched, no gate was reduced, and no order path was
+enabled. Production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/kalshi_politics_complement_basket_jun_aug_2026-11-04/`
+and
+`data/research/strategy_search_2026-11-01/kalshi_politics_complement_basket_2026-11-04/CORRECTION_2026-11-04.md`.
+
+## 2026-11-04 Kalshi sports all-YES complement
+
+A disjoint sports complement sample covered **942 events / 2,065 markets /
+20 dates / 16 series** from 2026-10-01..20, restricted to the only valid
+all-YES family. Complete common-minute quotes existed for 942/942 events and
+938/942 had an active quote minute. At the frozen 5-contract leg-activity
+floor, one tick, exact fees, and 5c edge, there were **zero fills**. The
+closest post-hoc all-in cost was $1.02, or -2.0c/share; no basket was below
+$1.
+
+The official verdict is **DATA_BLOCKED** under the frozen breadth rule, with
+no executable economic candidate. No paper/live arm was launched and
+production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/kalshi_sports_complement_oct1_20_2026-11-04/`.
+
+## 2026-11-04 Sports in-play momentum training
+
+Four predeclared five/fifteen-minute momentum/reversal rules were tested on
+384 two-outcome sports events from Oct 1-10. M5 and M15 lost at exact fee; R5
+was +$1.31 exact but -$1.26 at 2x fee, with a cross-zero CI and 77.11%
+top-series concentration; R15 was -$0.55. Only three series produced fills, below the
+predeclared eight-series training gate; seven series had two-outcome events.
+
+**TRAINING_REJECTED — holdout not opened.** No paper/live arm was launched;
+production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/kalshi_sports_inplay_momentum_2026-11-04/`.
+
+## 2026-11-04 NBA ESPN opening-moneyline dislocation
+
+ESPN BET opening moneylines were tested as a pregame probability prior against
+Polymarket NBA moneyline BUY VWAP at `T-1h`. All 1,197 mapped 2024-25 events
+had opening odds and complete trade histories; development had 639 events / 92
+dates and the 558-event holdout stayed sealed.
+
+Only **30** entries survived the frozen bilateral five-share and 5c edge
+gates. Exact net was **-0.17666/share** and stress net **-0.19166/share**;
+exact five-share PnL was **-$26.50** and stress PnL **-$28.75**. Exact CI95
+**[-0.31370, -0.02629]** and stress CI95 **[-0.32870, -0.04129]** were both
+entirely negative, and both development halves lost. The sample also missed
+the 100-entry gate.
+
+**Verdict: `TRAINING_REJECTED`.** Do not tune the offset, activity floor,
+edge, bands, costs, split, provider, or opening/closing snapshot. The ESPN
+opening timestamp is not exposed, so this is a screening result rather than
+verified point-in-time evidence. Independent source recomputation passed with
+zero mismatches. Production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/polymarket_nba_espn_opening_odds_2024_25_2026-11-04/`.
+
+## 2026-11-04 ESPN WP plus opening-line agreement
+
+The frozen ESPN WP development entries were filtered to cases where ESPN BET's
+opening no-vig probability also supported the selected side at `>= 0.50`.
+Before any filtered PnL was read, the subset covered 99 entries / 62 dates / 74
+and 25 per half, so the minimum sample gate was frozen at 80 entries, 30 dates,
+and 20 per half.
+
+The result was negative: exact net **-0.01945/share**, stress net
+**-0.03445/share**, five-share PnL **-$9.63 / -$17.05**, exact CI95
+**[-0.11852, +0.07790]**, and stress CI95 **[-0.13352, +0.06290]**. Both halves
+lost despite a 55.56% win rate.
+
+**Verdict: `TRAINING_REJECTED`; holdout not opened.** Opening-line agreement
+does not rescue the base ESPN WP result. Do not tune the 0.50 veto, base
+thresholds, gates, costs, or split. Independent source recomputation passed with
+zero mismatches. Production remains **NO-GO**. Evidence:
+`data/research/strategy_search_2026-11-01/polymarket_nba_espn_wp_opening_agreement_2026-11-04/`.
+
+## 2026-11-04 ESPN WP shock / Polymarket underreaction
+
+A new information-underreaction test used ESPN WP changes rather than WP
+levels. It required a 10c shock over 60-120 seconds, a Polymarket same-side
+move below 64% of the shock, a 60-second delay, bilateral five-share BUY
+activity, and actual BUY VWAP. The coverage-only scan found 434 candidates / 91
+dates / 296 and 138 per half before any settlement PnL was computed.
+
+Development result: exact **+0.03603/share**, stress **+0.02103/share**;
+five-share PnL **+$78.19 / +$45.64**. Both halves were positive (+0.03597 and
++0.03617), with top-five concentration 4.01% and maximum date share 7.82%.
+However, exact CI95 **[-0.00856, +0.08117]** and stress CI95
+**[-0.02356, +0.06617]** still cross zero.
+
+**Verdict: `TRAINING_REJECTED` — strongest directional near-miss, holdout not
+opened.** Do not tune the shock threshold, 64% reflection cap, 3c catch-up, 3c
+edge, delay, bands, activity floor, costs, or split. Independent source
+recomputation passed with zero mismatches. Production remains **NO-GO**.
+Evidence:
+`data/research/strategy_search_2026-11-01/polymarket_nba_espn_wp_shock_2026-11-04/`.

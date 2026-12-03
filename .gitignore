@@ -156,3 +156,18 @@ data/lake/launchd-collector.out.log
 data/tape/l2/
 data/tape/.*.lock
 data/lake/l2_status.json
+
+# local-only public tape and large regenerable research payloads
+data/tape/*.jsonl
+data/tape/gt_universe_snapshots/
+data/tape/asset_index.sqlite*
+data/research/**/l2/events_*.jsonl
+data/research/**/DEPTH.jsonl
+data/research/**/INVALID_MIN_RECEIVED_DEPTH.jsonl
+data/research/**/books_scoped.jsonl
+data/research/**/empty_scoped.jsonl
+data/research/**/*.tmp
+data/research/**/ACTIVE_TEMPERATURE_CATALOG.json
+data/research/**/TARGET_ACTIVITY_24H.jsonl
+data/research/**/LIVE_MTIME_MONITOR_*.jsonl
+data/research/**/LIVE_MONITOR_*.jsonl

@@ -1,0 +1,51 @@
+{
+  "buffer_drops": [
+    0
+  ],
+  "confirmed": [
+    true
+  ],
+  "end_utc": "2026-11-22T20:17:29Z",
+  "error_rows": 0,
+  "family_pids": [
+    "12321",
+    "12324",
+    "12325",
+    "12326"
+  ],
+  "family_sizes": [
+    4
+  ],
+  "manifests": [
+    3518,
+    3519
+  ],
+  "missing_max": 0,
+  "ready_min": 2938,
+  "registered": [
+    2938
+  ],
+  "repair_attempts": [
+    0
+  ],
+  "repair_required": [
+    0
+  ],
+  "samples": 61,
+  "sessions": [
+    "553d55e2fe824bfebd9e86bf8f0ae8ed",
+    "e2e3e8be29034e46a03eeaa9638a99aa"
+  ],
+  "start_utc": "2026-11-22T19:47:27Z",
+  "status_bytes": [
+    1646,
+    1681
+  ],
+  "statuses": [
+    "running"
+  ],
+  "tape_sizes": [
+    17150085949,
+    18962270006
+  ]
+}

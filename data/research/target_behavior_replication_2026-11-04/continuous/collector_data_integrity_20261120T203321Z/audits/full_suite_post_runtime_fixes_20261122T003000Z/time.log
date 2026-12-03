@@ -1,0 +1,19 @@
+      176.60 real       132.24 user         5.65 sys
+           704299008  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              324804  page reclaims
+                3306  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                  25  messages sent
+                  24  messages received
+                   0  signals received
+                6514  voluntary context switches
+               21836  involuntary context switches
+       3167647626462  instructions retired
+        531803670560  cycles elapsed
+           641975448  peak memory footprint
+PYTEST_EXIT=0

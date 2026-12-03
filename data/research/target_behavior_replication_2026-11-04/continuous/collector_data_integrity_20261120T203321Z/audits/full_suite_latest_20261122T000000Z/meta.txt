@@ -1,0 +1,3 @@
+timestamp=2026-11-21T20:02:15Z
+cwd=/Users/ww/Project/poly_weather
+system_memsize=17179869184

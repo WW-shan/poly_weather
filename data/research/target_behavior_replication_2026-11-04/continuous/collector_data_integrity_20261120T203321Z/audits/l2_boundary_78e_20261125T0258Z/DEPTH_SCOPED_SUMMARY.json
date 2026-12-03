@@ -1,0 +1,25 @@
+{
+  "all_in_scope_nonempty_have_full_depth": true,
+  "counts": {
+    "available": 5397,
+    "coverage": 1.0,
+    "in_scope_empty": 4107,
+    "in_scope_nonempty": 5397,
+    "in_scope_rows": 5397,
+    "missing": 0,
+    "out_scope_empty": 100,
+    "out_scope_nonempty": 480
+  },
+  "depth_bytes": 34132781,
+  "depth_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_boundary_78e_20261125T0258Z/DEPTH.jsonl",
+  "depth_sha256": "ce58cfa9ef6f79782538cec2a5923595aa7e8efc52143c19ea0494503c7fa08e",
+  "failures": [],
+  "manifest_sha256": "ac19da296e0f4b47821751e6fe63a77dc77bdff1243cd5585e18a79d51606935",
+  "missing_conditions": [],
+  "out_of_scope_nonempty_conditions": 24,
+  "result": "PASS",
+  "schema": "poly_weather.l2_scoped_depth_audit_v1",
+  "session_id": "78e64766f2754a2e9428eb5d65cbc97a",
+  "universe_conditions": 432,
+  "universe_snapshot_path": "data/tape/l2/session_manifests/universe_snapshots/1530e37a0bad9dcdacbf533729ade874e2604f1cbf6cb85d9929c08cafbc6516.json"
+}

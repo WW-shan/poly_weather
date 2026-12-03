@@ -1,0 +1,29 @@
+{
+  "launchd_single_family": false,
+  "new_parent_alive": true,
+  "new_parent_pid": 63629,
+  "old_children_remaining": [],
+  "old_parent_pid": 59193,
+  "parent_exit_seconds": 4.236,
+  "post": {
+    "children": [],
+    "launchd_pid": 63629,
+    "parent_alive": true,
+    "parent_row": {
+      "command": "/opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+      "etime": "00:00",
+      "pgid": 63629,
+      "pid": 63629,
+      "ppid": 1,
+      "rss_kb": 5696,
+      "state": "R"
+    },
+    "utc": "2026-11-21T02:39:14Z"
+  },
+  "schema": "collector_sigterm_probe_v1",
+  "send_error": null,
+  "sent": true,
+  "started_at_utc": "2026-11-21T02:39:10Z",
+  "timeline_rows": 37,
+  "verdict": "PASS"
+}

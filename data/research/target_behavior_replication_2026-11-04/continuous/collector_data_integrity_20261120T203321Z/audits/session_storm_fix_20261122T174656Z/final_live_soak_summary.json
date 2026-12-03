@@ -1,0 +1,43 @@
+{
+  "duration_s": 120,
+  "error_samples": [
+    "RuntimeError: L2 stream failed to connect",
+    "RuntimeError: L2 stream failed to connect",
+    "RuntimeError: L2 stream failed to connect"
+  ],
+  "family_sizes": [
+    4
+  ],
+  "manifest_counts": [
+    3515
+  ],
+  "manifest_paths": [
+    "None"
+  ],
+  "pids": [
+    82218,
+    82220,
+    82221,
+    82222
+  ],
+  "rss_kb": [
+    31328,
+    86192
+  ],
+  "samples": 9,
+  "session_confirmed": [
+    false
+  ],
+  "session_ids": 5,
+  "status_bytes": [
+    3370,
+    4200
+  ],
+  "statuses": [
+    "error",
+    "starting"
+  ],
+  "tape_sizes": [
+    14855394863
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "buffer_drops_values": [
+    0
+  ],
+  "core_process_count_values": [
+    3
+  ],
+  "duration_seconds": 182.756,
+  "family_rss_kb": {
+    "first": 222448,
+    "last": 229232,
+    "max": 250320,
+    "median": 211376,
+    "min": 186224
+  },
+  "free_pct": {
+    "last": 79,
+    "max": 80,
+    "min": 79
+  },
+  "legacy_missing_tokens_seen": false,
+  "max_missing_token_samples": 20,
+  "parent_changes": [
+    84288
+  ],
+  "parent_pid": 84288,
+  "pending_total_values": [
+    0
+  ],
+  "samples": 37,
+  "status_bytes": {
+    "last": 3511,
+    "max": 3790,
+    "min": 2837
+  },
+  "status_expected_pid": 84295,
+  "swap_used_mib": {
+    "first": 1024.19,
+    "last": 1024.19
+  },
+  "universe_fresh_values": [
+    false
+  ]
+}

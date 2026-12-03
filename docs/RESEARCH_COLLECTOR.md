@@ -12,6 +12,8 @@ It owns supervision and lifecycle for:
 
 - `scripts/recorder.py` — CLOB books, real-time trades, weather universe;
 - `scripts/sweeper.py` — authoritative per-condition public print history;
+- `scripts/clob_l2_recorder.py` — public CLOB market-channel book and
+  price-change events, with reconnect generation and receive timestamps;
 - point-in-time weather annotations (`scripts/weather.py`);
 - official Gamma resolution timestamps;
 - incremental public activity for the two research wallets.
@@ -41,6 +43,8 @@ data/lake/HEARTBEAT
 data/lake/MANIFEST.json
 data/lake/logs/recorder.log
 data/lake/logs/sweeper.log
+data/lake/l2_status.json
+data/tape/l2/events_YYYYMMDD_<session_id>.jsonl
 data/lake/wallets/<name>/activity.jsonl
 data/lake/wallets/<name>/activity.receipt.json
 ```
@@ -97,11 +101,43 @@ uses the existing coarse causal fallback and the report says so explicitly.
 
 ## Current data-quality fixes
 
+- L2 event files are session-qualified
+  (`events_YYYYMMDD_<session_id>.jsonl`).  A session rotates at UTC midnight
+  without ever sharing a file with another collector session.  Legacy daily
+  files remain readable, but they can mix unrelated sessions and are not a
+  clean per-session replay boundary.
+
 - `sweeper.py --reuse-universe` consumes the recorder-owned universe without
   rescanning or rewriting it, preventing two collectors from shrinking the
   shared weather universe.
+- L2 events are public market-channel book/price-change messages.  They are
+  sufficient to reconstruct visible depth and detect gaps; they do not prove
+  a private maker order's queue position or fill.  That requires an
+  authenticated user channel and is deliberately not collected here.
 - `pmlib._curl` requests gzip. Gamma now requires gzip for large `/events`
   pages; without it, the weather universe silently returned zero events.
 - Settlement windows are extended beyond the quote window (three historical
   days in the default runner) so the replay can book resolutions without using
   a future cutoff.
+## Execution-data boundary (2026-11-20 audit)
+
+See `docs/EXECUTION_DATA_REQUIREMENTS.md` for the exact 30-second quote,
+freshness, depth, queue, private-fill and settlement requirements.  In short:
+
+- REST rows now carry exchange book timestamps/hashes and millisecond local
+  observation times; legacy rows do not.
+- Public L2 is sufficient to reconstruct visible depth and detect gaps, not to
+  prove an own order's queue position or fill role.
+- The current touch-only historical replay is not accepted for full-depth
+  taker or private maker-fill claims.
+- Exact own order/fill evidence requires a credentialed user channel and is
+  `DATA_BLOCKED` when credentials are absent.
+
+## L2 memory bounds
+
+The live L2 cache keeps at most 5,000 buffered deltas per token and 100,000
+across all tokens. At the global cap it evicts the oldest buffered delta, so
+newer pre-book updates survive an extended missing-snapshot period. The status
+file publishes `cache_stats`, including pending counts and both per-token and
+global-cap drops. Any drop makes collector health incomplete because the
+affected L2 interval cannot be treated as exact replay evidence.

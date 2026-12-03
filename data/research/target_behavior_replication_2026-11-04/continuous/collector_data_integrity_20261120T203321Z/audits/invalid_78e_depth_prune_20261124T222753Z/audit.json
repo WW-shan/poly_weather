@@ -1,0 +1,8 @@
+{
+  "bytes": 34132781,
+  "deleted_path": "data/research/target_behavior_replication_2026-11-04/continuous/collector_data_integrity_20261120T203321Z/audits/l2_boundary_78e_20261125T0258Z/DEPTH.jsonl",
+  "reason": "source manifest ac19da... is unavailable, so full session/manifest verification cannot be reproduced; retained bounded summaries and replay metadata only",
+  "schema": "poly_weather.invalid_session_derived_prune_v1",
+  "session_id": "78e64766f2754a2e9428eb5d65cbc97a",
+  "sha256": "ce58cfa9ef6f79782538cec2a5923595aa7e8efc52143c19ea0494503c7fa08e"
+}

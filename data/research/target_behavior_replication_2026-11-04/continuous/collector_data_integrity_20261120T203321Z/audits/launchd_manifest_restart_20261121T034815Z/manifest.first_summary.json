@@ -1,0 +1,18 @@
+{
+  "manifest_abspath": "/Users/ww/Project/poly_weather/data/tape/l2/session_manifests/816dea9086f14495b5411d92dac8419d.json",
+  "manifest_actual_sha256": "74d95db00546336dd34f5bb24fb8fb1e76cd766fb0f9f08d7b8bef01597cbbd4",
+  "manifest_digest_matches_boundary": true,
+  "manifest_size": 353571,
+  "start_boundary": {
+    "boundary": "start",
+    "manifest_path": "session_manifests/816dea9086f14495b5411d92dac8419d.json",
+    "manifest_sha256": "74d95db00546336dd34f5bb24fb8fb1e76cd766fb0f9f08d7b8bef01597cbbd4",
+    "received_ts": 1795232899.246942,
+    "registered_tokens": 2204,
+    "schema": "poly_weather.clob_l2_session_boundary_v1",
+    "session_id": "816dea9086f14495b5411d92dac8419d",
+    "shard_count": 2,
+    "written_ts": 1795232899.2469492
+  },
+  "tokens": 2204
+}

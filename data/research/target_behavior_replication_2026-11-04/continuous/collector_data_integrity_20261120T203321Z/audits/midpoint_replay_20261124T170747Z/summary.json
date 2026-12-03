@@ -1,0 +1,25 @@
+{
+  "bad_json": 0,
+  "coverage_complete_at_midpoint": false,
+  "deltas_without_book": 0,
+  "invalid_events": 0,
+  "large_server_time_regressions": 0,
+  "limitations": [
+    "Session is still open; completeness/cleanliness cannot be certified until its natural stop boundary exists."
+  ],
+  "manifest_verified": true,
+  "open_midpoint": true,
+  "pending_deltas_dropped": 0,
+  "ready_tokens": 868,
+  "registered_tokens": 868,
+  "replay_anomaly_count": 0,
+  "replay_gap_count": 0,
+  "schema": "midpoint_replay_audit_v1",
+  "seen_tokens": 868,
+  "server_time_regressions": 2,
+  "session_clean_at_midpoint": false,
+  "session_complete_at_midpoint": false,
+  "session_id": "075676fa3e4140bfa48aefd777dc728b",
+  "universe_fresh": true,
+  "verdict": "REPLAYABLE_BUT_NON_CLEAN_AT_MIDPOINT"
+}

@@ -1,0 +1,30 @@
+{
+  "captured_at_utc": "2026-11-23T00:55:00Z",
+  "current_conditions_missing_from_session": 21,
+  "extra_in_session": 36,
+  "interpretation": "The rolling universe changed during the 30-minute session. Initial session 750 tokens remain healthy, but current universe 756 tokens is not yet proven equal to the session token set; do not label this session as a complete current-universe sample.",
+  "l2_errors": [],
+  "l2_missing": 0,
+  "l2_ready": 750,
+  "missing_from_session": 42,
+  "production": "NO-GO",
+  "result": "DATA_INCOMPLETE",
+  "schema": "current_session_boundary_v1",
+  "session_conditions_not_current": 18,
+  "session_id": "1e67a1e9710f40fb911b0e7898c4cdba",
+  "session_registered_tokens": 750,
+  "session_universe_snapshot": {
+    "conditions": 375,
+    "sha256": "bdc58210fbffdd176ceb3aba56bd5f7b6f8f2c4627794fce7c317b4e00f92277",
+    "tokens": 750
+  },
+  "universe_current": {
+    "conditions": 378,
+    "conditions_with_both_tokens": 378,
+    "family": "highest-temperature",
+    "max_vol24": 19260.898644,
+    "min_vol24": 500.344035,
+    "policy": "highest-temperature>=500",
+    "tokens": 756
+  }
+}

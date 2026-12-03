@@ -1,0 +1,55 @@
+{
+ "bootstrapped_tokens": 0,
+ "cache_stats": {
+  "buffer_drops": 0,
+  "buffer_order_entries": 0,
+  "buffer_pending_total": 0,
+  "buffer_token_cap_drops": 0,
+  "buffer_total_cap_drops": 0,
+  "invalidations": 0,
+  "max_buffered_events_per_token": 5000,
+  "max_buffered_events_total": 100000,
+  "ready_tokens": 2656,
+  "registered_tokens": 2656,
+  "server_time_regressions": 23,
+  "shard_generations": {
+   "0": 1,
+   "1": 1
+  },
+  "shards": 2,
+  "stale_changes": 0
+ },
+ "empty_tokens": 0,
+ "errors": [],
+ "event_types": {
+  "book": 3332,
+  "last_trade_price": 338,
+  "price_change": 896525,
+  "tick_size_change": 4
+ },
+ "events_written": 11788346,
+ "fee_schedule_status": "complete",
+ "fee_schedule_tokens": 2656,
+ "files": [
+  "events_20261121.jsonl",
+  "events_20261122.jsonl"
+ ],
+ "manifest_path": "session_manifests/b2992f92ed99455fb4157fda24a6f3ea.json",
+ "manifest_sha256": "3d6bf1290b672609dcc4ec730354e812162316ee789cd2871bb7a0b3052148c4",
+ "missing_fee_schedule_tokens": 0,
+ "missing_token_count": 0,
+ "missing_tokens_sample": [],
+ "pid": 90366,
+ "ready_tokens": 2656,
+ "registered_tokens": 2656,
+ "repair_generations": {},
+ "schema": "clob_l2_collector_status_v1",
+ "session_id": "b2992f92ed99455fb4157fda24a6f3ea",
+ "shards": 2,
+ "status": "running",
+ "universe_age_seconds": 1783.046,
+ "universe_fresh": true,
+ "universe_max_age_seconds": 3600.0,
+ "updated_at_epoch": 1795311341.039414,
+ "updated_at_utc": "2026-11-22T01:35:41Z"
+}

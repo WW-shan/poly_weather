@@ -1,0 +1,2587 @@
+{
+  "schema": "collector_soak_v1",
+  "started_epoch": 1795307409.909773,
+  "ended_epoch": 1795307707.1899462,
+  "samples": [
+    {
+      "sample": 1,
+      "epoch": 1795307409.909773,
+      "utc": "2026-11-22T00:30:09Z",
+      "procs": [
+        "90362 01:05:25  46720 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:25 112224 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:25  50544 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:25  81168 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 54519 \nPages purgeable: 1233 \nPages purged: 943428 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 368140 \nPages inactive: 371841 \nPages speculative: 2239 \nPages throttled: 0 \nPages wired down: 124155 \n\nCompressor Stats:\nPages used by compressor: 88113 \nPages decompressed: 18202661 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83961027 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 2,
+      "epoch": 1795307414.936661,
+      "utc": "2026-11-22T00:30:14Z",
+      "procs": [
+        "90362 01:05:30  46720 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:30 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:30  50816 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:30  81296 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 54219 \nPages purgeable: 1233 \nPages purged: 943428 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 368226 \nPages inactive: 372154 \nPages speculative: 2241 \nPages throttled: 0 \nPages wired down: 124152 \n\nCompressor Stats:\nPages used by compressor: 88015 \nPages decompressed: 18202801 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83961107 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 3,
+      "epoch": 1795307419.976929,
+      "utc": "2026-11-22T00:30:19Z",
+      "procs": [
+        "90362 01:05:35  46720 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:35 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:35  50896 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:35  81392 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1414,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 48134 \nPages purgeable: 1264 \nPages purged: 943428 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369080 \nPages inactive: 371558 \nPages speculative: 8166 \nPages throttled: 0 \nPages wired down: 124145 \n\nCompressor Stats:\nPages used by compressor: 87924 \nPages decompressed: 18203132 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967146 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 4,
+      "epoch": 1795307425.016035,
+      "utc": "2026-11-22T00:30:25Z",
+      "procs": [
+        "90362 01:05:41  46768 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:41 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:41  50944 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:41  81408 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1414,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 43497 \nPages purgeable: 1264 \nPages purged: 943428 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369151 \nPages inactive: 376708 \nPages speculative: 8166 \nPages throttled: 0 \nPages wired down: 124142 \n\nCompressor Stats:\nPages used by compressor: 87343 \nPages decompressed: 18203259 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967216 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 5,
+      "epoch": 1795307430.05316,
+      "utc": "2026-11-22T00:30:30Z",
+      "procs": [
+        "90362 01:05:46  46784 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:46 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:46  50960 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:46  81504 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 47099 \nPages purgeable: 3445 \nPages purged: 943435 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 371755 \nPages inactive: 377060 \nPages speculative: 1654 \nPages throttled: 0 \nPages wired down: 124103 \n\nCompressor Stats:\nPages used by compressor: 87336 \nPages decompressed: 18203397 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967367 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 6,
+      "epoch": 1795307435.091307,
+      "utc": "2026-11-22T00:30:35Z",
+      "procs": [
+        "90362 01:05:51  47104 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:51 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:51  51088 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:51  81600 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 48168 \nPages purgeable: 2037 \nPages purged: 943435 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370437 \nPages inactive: 377338 \nPages speculative: 1654 \nPages throttled: 0 \nPages wired down: 124105 \n\nCompressor Stats:\nPages used by compressor: 87305 \nPages decompressed: 18203529 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967435 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 7,
+      "epoch": 1795307440.130856,
+      "utc": "2026-11-22T00:30:40Z",
+      "procs": [
+        "90362 01:05:56  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:05:56 112256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:05:56  51280 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:05:56  81680 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 45036 \nPages purgeable: 1268 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372764 \nPages inactive: 378038 \nPages speculative: 1668 \nPages throttled: 0 \nPages wired down: 124244 \n\nCompressor Stats:\nPages used by compressor: 87257 \nPages decompressed: 18203719 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967602 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 8,
+      "epoch": 1795307445.167752,
+      "utc": "2026-11-22T00:30:45Z",
+      "procs": [
+        "90362 01:06:01  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:01 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:01  51584 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:01  81712 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1414,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 42830 \nPages purgeable: 733 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370459 \nPages inactive: 382813 \nPages speculative: 1651 \nPages throttled: 0 \nPages wired down: 124114 \n\nCompressor Stats:\nPages used by compressor: 87140 \nPages decompressed: 18204061 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967704 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 9,
+      "epoch": 1795307450.209562,
+      "utc": "2026-11-22T00:30:50Z",
+      "procs": [
+        "90362 01:06:06  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:06 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:06  51648 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:06  81872 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 48637 \nPages purgeable: 733 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369760 \nPages inactive: 377757 \nPages speculative: 1651 \nPages throttled: 0 \nPages wired down: 124075 \n\nCompressor Stats:\nPages used by compressor: 87127 \nPages decompressed: 18204197 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967853 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 10,
+      "epoch": 1795307455.2488792,
+      "utc": "2026-11-22T00:30:55Z",
+      "procs": [
+        "90362 01:06:11  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:11 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:11  51664 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:11  81904 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 48018 \nPages purgeable: 743 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 368812 \nPages inactive: 378035 \nPages speculative: 1660 \nPages throttled: 0 \nPages wired down: 125380 \n\nCompressor Stats:\nPages used by compressor: 87102 \nPages decompressed: 18204398 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967913 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 11,
+      "epoch": 1795307460.292541,
+      "utc": "2026-11-22T00:31:00Z",
+      "procs": [
+        "90362 01:06:16  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:16 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:16  51744 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:16  82208 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 47740 \nPages purgeable: 745 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370086 \nPages inactive: 378373 \nPages speculative: 1660 \nPages throttled: 0 \nPages wired down: 124086 \n\nCompressor Stats:\nPages used by compressor: 87062 \nPages decompressed: 18204600 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83967983 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 12,
+      "epoch": 1795307465.331285,
+      "utc": "2026-11-22T00:31:05Z",
+      "procs": [
+        "90362 01:06:21  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:21 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:21  51936 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:21  82304 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 46889 \nPages purgeable: 743 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370435 \nPages inactive: 378872 \nPages speculative: 1660 \nPages throttled: 0 \nPages wired down: 124103 \n\nCompressor Stats:\nPages used by compressor: 87048 \nPages decompressed: 18204710 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968057 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 13,
+      "epoch": 1795307470.3702898,
+      "utc": "2026-11-22T00:31:10Z",
+      "procs": [
+        "90362 01:06:26  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:26 112368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:26  51984 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:26  82368 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 46198 \nPages purgeable: 742 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370589 \nPages inactive: 379179 \nPages speculative: 1911 \nPages throttled: 0 \nPages wired down: 124099 \n\nCompressor Stats:\nPages used by compressor: 87031 \nPages decompressed: 18204855 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968295 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 14,
+      "epoch": 1795307475.4083788,
+      "utc": "2026-11-22T00:31:15Z",
+      "procs": [
+        "90362 01:06:31  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:31 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:31  51984 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:31  82416 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 45581 \nPages purgeable: 750 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369493 \nPages inactive: 379553 \nPages speculative: 1971 \nPages throttled: 0 \nPages wired down: 125400 \n\nCompressor Stats:\nPages used by compressor: 87009 \nPages decompressed: 18205002 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968415 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 15,
+      "epoch": 1795307480.44772,
+      "utc": "2026-11-22T00:31:20Z",
+      "procs": [
+        "90362 01:06:36  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:36 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:36  52144 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:36  82464 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 45480 \nPages purgeable: 750 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369451 \nPages inactive: 379821 \nPages speculative: 1971 \nPages throttled: 0 \nPages wired down: 125396 \n\nCompressor Stats:\nPages used by compressor: 86888 \nPages decompressed: 18205198 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968487 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 16,
+      "epoch": 1795307485.4850938,
+      "utc": "2026-11-22T00:31:25Z",
+      "procs": [
+        "90362 01:06:41  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:41 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:41  52240 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:41  82512 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1414,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 45290 \nPages purgeable: 749 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370477 \nPages inactive: 380295 \nPages speculative: 1973 \nPages throttled: 0 \nPages wired down: 124090 \n\nCompressor Stats:\nPages used by compressor: 86882 \nPages decompressed: 18205303 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968559 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 17,
+      "epoch": 1795307490.5235012,
+      "utc": "2026-11-22T00:31:30Z",
+      "procs": [
+        "90362 01:06:46  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:46 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:46  52256 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:46  82560 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1414,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 44922 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369317 \nPages inactive: 380530 \nPages speculative: 1973 \nPages throttled: 0 \nPages wired down: 125387 \n\nCompressor Stats:\nPages used by compressor: 86878 \nPages decompressed: 18205406 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968633 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 18,
+      "epoch": 1795307495.560719,
+      "utc": "2026-11-22T00:31:35Z",
+      "procs": [
+        "90362 01:06:51  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:51 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:51  52272 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:51  82592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 44687 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370622 \nPages inactive: 380735 \nPages speculative: 1996 \nPages throttled: 0 \nPages wired down: 124093 \n\nCompressor Stats:\nPages used by compressor: 86874 \nPages decompressed: 18205511 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83968726 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 19,
+      "epoch": 1795307500.598739,
+      "utc": "2026-11-22T00:31:40Z",
+      "procs": [
+        "90362 01:06:56  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:06:56 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:06:56  52352 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:06:56  82688 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 43885 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370767 \nPages inactive: 381013 \nPages speculative: 2398 \nPages throttled: 0 \nPages wired down: 124081 \n\nCompressor Stats:\nPages used by compressor: 86863 \nPages decompressed: 18205635 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969095 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 20,
+      "epoch": 1795307505.634805,
+      "utc": "2026-11-22T00:31:45Z",
+      "procs": [
+        "90362 01:07:01  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:01 112384 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:01  52352 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:01  82752 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 42108 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 371235 \nPages inactive: 380980 \nPages speculative: 2398 \nPages throttled: 0 \nPages wired down: 125469 \n\nCompressor Stats:\nPages used by compressor: 86817 \nPages decompressed: 18205756 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969181 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 21,
+      "epoch": 1795307510.672572,
+      "utc": "2026-11-22T00:31:50Z",
+      "procs": [
+        "90362 01:07:06  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:06 112752 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:06  52400 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:06  82768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 43542 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 369623 \nPages inactive: 381258 \nPages speculative: 2398 \nPages throttled: 0 \nPages wired down: 125374 \n\nCompressor Stats:\nPages used by compressor: 86812 \nPages decompressed: 18205890 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969287 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 22,
+      "epoch": 1795307515.71051,
+      "utc": "2026-11-22T00:31:55Z",
+      "procs": [
+        "90362 01:07:11  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:11 112752 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:11  52400 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:11  82816 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 43470 \nPages purgeable: 751 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370738 \nPages inactive: 381546 \nPages speculative: 2398 \nPages throttled: 0 \nPages wired down: 124060 \n\nCompressor Stats:\nPages used by compressor: 86795 \nPages decompressed: 18205989 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969357 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 23,
+      "epoch": 1795307520.750587,
+      "utc": "2026-11-22T00:32:00Z",
+      "procs": [
+        "90362 01:07:16  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:16 112752 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:16  52400 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:16  82928 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 41760 \nPages purgeable: 830 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370766 \nPages inactive: 381915 \nPages speculative: 2407 \nPages throttled: 0 \nPages wired down: 125391 \n\nCompressor Stats:\nPages used by compressor: 86768 \nPages decompressed: 18206209 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969452 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 24,
+      "epoch": 1795307525.7908149,
+      "utc": "2026-11-22T00:32:05Z",
+      "procs": [
+        "90362 01:07:21  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:21 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:21  52464 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:21  82976 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 41106 \nPages purgeable: 830 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 371114 \nPages inactive: 382217 \nPages speculative: 2407 \nPages throttled: 0 \nPages wired down: 125401 \n\nCompressor Stats:\nPages used by compressor: 86762 \nPages decompressed: 18206314 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969524 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 25,
+      "epoch": 1795307530.829324,
+      "utc": "2026-11-22T00:32:10Z",
+      "procs": [
+        "90362 01:07:26  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:26 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:26  52480 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:26  82992 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 40311 \nPages purgeable: 825 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372705 \nPages inactive: 382713 \nPages speculative: 2408 \nPages throttled: 0 \nPages wired down: 124112 \n\nCompressor Stats:\nPages used by compressor: 86758 \nPages decompressed: 18206399 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969592 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 26,
+      "epoch": 1795307535.865072,
+      "utc": "2026-11-22T00:32:15Z",
+      "procs": [
+        "90362 01:07:31  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:31 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:31  52512 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:31  83024 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 40243 \nPages purgeable: 825 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372472 \nPages inactive: 383036 \nPages speculative: 2408 \nPages throttled: 0 \nPages wired down: 124094 \n\nCompressor Stats:\nPages used by compressor: 86754 \nPages decompressed: 18206490 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969656 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 27,
+      "epoch": 1795307540.902154,
+      "utc": "2026-11-22T00:32:20Z",
+      "procs": [
+        "90362 01:07:36  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:36 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:36  52512 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:36  83152 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 40795 \nPages purgeable: 825 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370300 \nPages inactive: 383418 \nPages speculative: 2413 \nPages throttled: 0 \nPages wired down: 125332 \n\nCompressor Stats:\nPages used by compressor: 86749 \nPages decompressed: 18206519 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969674 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 28,
+      "epoch": 1795307545.9385679,
+      "utc": "2026-11-22T00:32:25Z",
+      "procs": [
+        "90362 01:07:41  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:41 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:41  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:41  83360 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 34226 \nPages purgeable: 219 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 370192 \nPages inactive: 383728 \nPages speculative: 2413 \nPages throttled: 0 \nPages wired down: 131709 \n\nCompressor Stats:\nPages used by compressor: 86739 \nPages decompressed: 18206593 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969738 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 77%"
+      }
+    },
+    {
+      "sample": 29,
+      "epoch": 1795307550.979577,
+      "utc": "2026-11-22T00:32:30Z",
+      "procs": [
+        "90362 01:07:46  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:46 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:46  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:46  83408 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 36029 \nPages purgeable: 2668 \nPages purged: 943627 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375509 \nPages inactive: 384106 \nPages speculative: 2457 \nPages throttled: 0 \nPages wired down: 124198 \n\nCompressor Stats:\nPages used by compressor: 86708 \nPages decompressed: 18206816 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969836 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 30,
+      "epoch": 1795307556.016979,
+      "utc": "2026-11-22T00:32:36Z",
+      "procs": [
+        "90362 01:07:52  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:52 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:52  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:52  83440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 37286 \nPages purgeable: 1653 \nPages purged: 943819 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 374087 \nPages inactive: 384386 \nPages speculative: 2457 \nPages throttled: 0 \nPages wired down: 124119 \n\nCompressor Stats:\nPages used by compressor: 86672 \nPages decompressed: 18207035 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83969925 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 31,
+      "epoch": 1795307561.0571609,
+      "utc": "2026-11-22T00:32:41Z",
+      "procs": [
+        "90362 01:07:57  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:07:57 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:07:57  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:07:57  83504 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 37395 \nPages purgeable: 1079 \nPages purged: 943819 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372368 \nPages inactive: 384724 \nPages speculative: 2464 \nPages throttled: 0 \nPages wired down: 125418 \n\nCompressor Stats:\nPages used by compressor: 86638 \nPages decompressed: 18207200 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970011 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 32,
+      "epoch": 1795307566.099477,
+      "utc": "2026-11-22T00:32:46Z",
+      "procs": [
+        "90362 01:08:02  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:02 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:02  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:02  83568 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 36562 \nPages purgeable: 1081 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372762 \nPages inactive: 385199 \nPages speculative: 2470 \nPages throttled: 0 \nPages wired down: 125384 \n\nCompressor Stats:\nPages used by compressor: 86630 \nPages decompressed: 18207349 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970096 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 33,
+      "epoch": 1795307571.1386828,
+      "utc": "2026-11-22T00:32:51Z",
+      "procs": [
+        "90362 01:08:07  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:07 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:07  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:07  83568 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 36205 \nPages purgeable: 1083 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 372896 \nPages inactive: 385418 \nPages speculative: 2470 \nPages throttled: 0 \nPages wired down: 125394 \n\nCompressor Stats:\nPages used by compressor: 86624 \nPages decompressed: 18207459 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970166 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 34,
+      "epoch": 1795307576.1773381,
+      "utc": "2026-11-22T00:32:56Z",
+      "procs": [
+        "90362 01:08:12  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:12 112768 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:12  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:12  83856 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 33667 \nPages purgeable: 1091 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376465 \nPages inactive: 385798 \nPages speculative: 2492 \nPages throttled: 0 \nPages wired down: 124224 \n\nCompressor Stats:\nPages used by compressor: 86361 \nPages decompressed: 18208080 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970305 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 35,
+      "epoch": 1795307581.214456,
+      "utc": "2026-11-22T00:33:01Z",
+      "procs": [
+        "90362 01:08:17  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:17 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:17  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:17  83888 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 35188 \nPages purgeable: 1109 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 373369 \nPages inactive: 386237 \nPages speculative: 2492 \nPages throttled: 0 \nPages wired down: 125404 \n\nCompressor Stats:\nPages used by compressor: 86317 \nPages decompressed: 18208275 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970392 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 36,
+      "epoch": 1795307586.251145,
+      "utc": "2026-11-22T00:33:06Z",
+      "procs": [
+        "90362 01:08:22  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:22 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:22  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:22  83952 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1416,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 34469 \nPages purgeable: 1109 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375076 \nPages inactive: 386515 \nPages speculative: 2496 \nPages throttled: 0 \nPages wired down: 124137 \n\nCompressor Stats:\nPages used by compressor: 86314 \nPages decompressed: 18208349 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970468 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 37,
+      "epoch": 1795307591.2932968,
+      "utc": "2026-11-22T00:33:11Z",
+      "procs": [
+        "90362 01:08:27  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:27 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:27  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:27  83984 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 33950 \nPages purgeable: 1107 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 373740 \nPages inactive: 387080 \nPages speculative: 2496 \nPages throttled: 0 \nPages wired down: 125427 \n\nCompressor Stats:\nPages used by compressor: 86314 \nPages decompressed: 18208425 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83970556 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 38,
+      "epoch": 1795307596.329694,
+      "utc": "2026-11-22T00:33:16Z",
+      "procs": [
+        "90362 01:08:32  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:32 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:32  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:32  84032 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 30437 \nPages purgeable: 1124 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376211 \nPages inactive: 387737 \nPages speculative: 2656 \nPages throttled: 0 \nPages wired down: 125705 \n\nCompressor Stats:\nPages used by compressor: 86261 \nPages decompressed: 18208778 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971102 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 39,
+      "epoch": 1795307601.3692732,
+      "utc": "2026-11-22T00:33:21Z",
+      "procs": [
+        "90362 01:08:37  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:37 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:37  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:37  84080 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1415,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 29489 \nPages purgeable: 1123 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377864 \nPages inactive: 388308 \nPages speculative: 2656 \nPages throttled: 0 \nPages wired down: 124437 \n\nCompressor Stats:\nPages used by compressor: 86253 \nPages decompressed: 18208856 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971180 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 40,
+      "epoch": 1795307606.4086678,
+      "utc": "2026-11-22T00:33:26Z",
+      "procs": [
+        "90362 01:08:42  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:42 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:42  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:42  84112 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 28449 \nPages purgeable: 1124 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 378463 \nPages inactive: 388677 \nPages speculative: 2729 \nPages throttled: 0 \nPages wired down: 124456 \n\nCompressor Stats:\nPages used by compressor: 86233 \nPages decompressed: 18208963 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971372 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 41,
+      "epoch": 1795307611.447445,
+      "utc": "2026-11-22T00:33:31Z",
+      "procs": [
+        "90362 01:08:47  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:47 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:47  52592 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:47  84112 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 28417 \nPages purgeable: 1125 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 378125 \nPages inactive: 389098 \nPages speculative: 2728 \nPages throttled: 0 \nPages wired down: 124406 \n\nCompressor Stats:\nPages used by compressor: 86233 \nPages decompressed: 18209042 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971610 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 42,
+      "epoch": 1795307616.486162,
+      "utc": "2026-11-22T00:33:36Z",
+      "procs": [
+        "90362 01:08:52  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:52 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:52  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:52  84176 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1439,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 28432 \nPages purgeable: 1127 \nPages purged: 943882 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376587 \nPages inactive: 389341 \nPages speculative: 2726 \nPages throttled: 0 \nPages wired down: 125689 \n\nCompressor Stats:\nPages used by compressor: 86232 \nPages decompressed: 18209105 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971676 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 43,
+      "epoch": 1795307621.523433,
+      "utc": "2026-11-22T00:33:41Z",
+      "procs": [
+        "90362 01:08:57  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:08:57 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:08:57  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:08:57  84224 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 28929 \nPages purgeable: 1125 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375649 \nPages inactive: 389839 \nPages speculative: 2854 \nPages throttled: 0 \nPages wired down: 125518 \n\nCompressor Stats:\nPages used by compressor: 86218 \nPages decompressed: 18209224 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971828 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 44,
+      "epoch": 1795307626.561364,
+      "utc": "2026-11-22T00:33:46Z",
+      "procs": [
+        "90362 01:09:02  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:02 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:02  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:02  84240 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 29800 \nPages purgeable: 1125 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375732 \nPages inactive: 390230 \nPages speculative: 2851 \nPages throttled: 0 \nPages wired down: 124176 \n\nCompressor Stats:\nPages used by compressor: 86218 \nPages decompressed: 18209291 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83971902 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 45,
+      "epoch": 1795307631.6000361,
+      "utc": "2026-11-22T00:33:51Z",
+      "procs": [
+        "90362 01:09:07  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:07 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:07  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:07  84240 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 26676 \nPages purgeable: 1250 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376391 \nPages inactive: 390543 \nPages speculative: 4108 \nPages throttled: 0 \nPages wired down: 125504 \n\nCompressor Stats:\nPages used by compressor: 85785 \nPages decompressed: 18210413 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973107 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 46,
+      "epoch": 1795307636.636748,
+      "utc": "2026-11-22T00:33:56Z",
+      "procs": [
+        "90362 01:09:12  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:12 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:12  52608 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:12  84240 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 26905 \nPages purgeable: 1250 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375813 \nPages inactive: 390922 \nPages speculative: 4106 \nPages throttled: 0 \nPages wired down: 125480 \n\nCompressor Stats:\nPages used by compressor: 85781 \nPages decompressed: 18210485 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973179 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 47,
+      "epoch": 1795307641.678457,
+      "utc": "2026-11-22T00:34:01Z",
+      "procs": [
+        "90362 01:09:17  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:17 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:17  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:17  84288 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 24555 \nPages purgeable: 1253 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377716 \nPages inactive: 391271 \nPages speculative: 4106 \nPages throttled: 0 \nPages wired down: 125584 \n\nCompressor Stats:\nPages used by compressor: 85775 \nPages decompressed: 18210581 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973260 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 48,
+      "epoch": 1795307646.715551,
+      "utc": "2026-11-22T00:34:06Z",
+      "procs": [
+        "90362 01:09:22  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:22 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:22  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:22  84320 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 23736 \nPages purgeable: 1666 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376933 \nPages inactive: 391683 \nPages speculative: 5517 \nPages throttled: 0 \nPages wired down: 125497 \n\nCompressor Stats:\nPages used by compressor: 85641 \nPages decompressed: 18211064 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973500 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 49,
+      "epoch": 1795307651.752173,
+      "utc": "2026-11-22T00:34:11Z",
+      "procs": [
+        "90362 01:09:27  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:27 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:27  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:27  84368 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 23112 \nPages purgeable: 1662 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377175 \nPages inactive: 392064 \nPages speculative: 5517 \nPages throttled: 0 \nPages wired down: 125505 \n\nCompressor Stats:\nPages used by compressor: 85634 \nPages decompressed: 18211141 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973580 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 50,
+      "epoch": 1795307656.79405,
+      "utc": "2026-11-22T00:34:16Z",
+      "procs": [
+        "90362 01:09:32  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:32 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:32  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:32  84384 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 24289 \nPages purgeable: 1669 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375724 \nPages inactive: 392687 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 125599 \n\nCompressor Stats:\nPages used by compressor: 85181 \nPages decompressed: 18211905 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973796 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 51,
+      "epoch": 1795307661.83408,
+      "utc": "2026-11-22T00:34:21Z",
+      "procs": [
+        "90362 01:09:37  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:37 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:37  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:37  84400 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 23925 \nPages purgeable: 1671 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376939 \nPages inactive: 393145 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 124293 \n\nCompressor Stats:\nPages used by compressor: 85178 \nPages decompressed: 18211969 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973872 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 52,
+      "epoch": 1795307666.8727522,
+      "utc": "2026-11-22T00:34:26Z",
+      "procs": [
+        "90362 01:09:42  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:42 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:42  52608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:42  84416 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 18951 \nPages purgeable: 5511 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 381586 \nPages inactive: 393480 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 124288 \n\nCompressor Stats:\nPages used by compressor: 85175 \nPages decompressed: 18212035 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83973944 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 53,
+      "epoch": 1795307671.913843,
+      "utc": "2026-11-22T00:34:31Z",
+      "procs": [
+        "90362 01:09:47  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:47 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:47  52624 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:47  84464 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 21666 \nPages purgeable: 2823 \nPages purged: 943889 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377081 \nPages inactive: 393963 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 125607 \n\nCompressor Stats:\nPages used by compressor: 85163 \nPages decompressed: 18212129 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974016 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 54,
+      "epoch": 1795307676.9537349,
+      "utc": "2026-11-22T00:34:36Z",
+      "procs": [
+        "90362 01:09:52  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:52 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:52  52672 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:52  84528 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 22388 \nPages purgeable: 1671 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377050 \nPages inactive: 394561 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 124319 \n\nCompressor Stats:\nPages used by compressor: 85162 \nPages decompressed: 18212197 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974082 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 55,
+      "epoch": 1795307681.992768,
+      "utc": "2026-11-22T00:34:41Z",
+      "procs": [
+        "90362 01:09:57  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:09:58 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:09:58  52688 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:09:58  84608 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 21935 \nPages purgeable: 1670 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375780 \nPages inactive: 395007 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 125604 \n\nCompressor Stats:\nPages used by compressor: 85154 \nPages decompressed: 18212267 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974152 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 56,
+      "epoch": 1795307687.028905,
+      "utc": "2026-11-22T00:34:47Z",
+      "procs": [
+        "90362 01:10:03  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:10:03 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:10:03  52688 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:10:03  84640 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 21489 \nPages purgeable: 1670 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375792 \nPages inactive: 395447 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 125604 \n\nCompressor Stats:\nPages used by compressor: 85148 \nPages decompressed: 18212338 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974224 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 57,
+      "epoch": 1795307692.0652149,
+      "utc": "2026-11-22T00:34:52Z",
+      "procs": [
+        "90362 01:10:08  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:10:08 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:10:08  52688 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:10:08  84656 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 20852 \nPages purgeable: 1670 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 376034 \nPages inactive: 395828 \nPages speculative: 5527 \nPages throttled: 0 \nPages wired down: 125619 \n\nCompressor Stats:\nPages used by compressor: 85147 \nPages decompressed: 18212405 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974298 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 58,
+      "epoch": 1795307697.108375,
+      "utc": "2026-11-22T00:34:57Z",
+      "procs": [
+        "90362 01:10:13  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:10:13 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:10:13  52704 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:10:13  84656 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 20283 \nPages purgeable: 1670 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 377264 \nPages inactive: 396485 \nPages speculative: 5528 \nPages throttled: 0 \nPages wired down: 124315 \n\nCompressor Stats:\nPages used by compressor: 85132 \nPages decompressed: 18212490 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974367 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 59,
+      "epoch": 1795307702.15001,
+      "utc": "2026-11-22T00:35:02Z",
+      "procs": [
+        "90362 01:10:18  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:10:18 113440 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:10:18  52704 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:10:18  84704 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1440,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 19950 \nPages purgeable: 1673 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375740 \nPages inactive: 397061 \nPages speculative: 5528 \nPages throttled: 0 \nPages wired down: 125596 \n\nCompressor Stats:\nPages used by compressor: 85132 \nPages decompressed: 18212552 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974435 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    },
+    {
+      "sample": 60,
+      "epoch": 1795307707.1899462,
+      "utc": "2026-11-22T00:35:07Z",
+      "procs": [
+        "90362 01:10:23  47760 S    /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/research_collector.py run",
+        "90364 01:10:23 113440 Rs   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/recorder.py --minutes 10000000 --book-every 60 --trade-every 4 --refresh-every 1800",
+        "90365 01:10:23  52704 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/sweeper.py --minutes 10000000 --workers 4 --hours 6 --refresh-every 1800 --reuse-universe",
+        "90366 01:10:23  84736 Ss   /opt/homebrew/Cellar/python@3.11/3.11.18/Frameworks/Python.framework/Versions/3.11/Resources/Python.app/Contents/MacOS/Python /Users/ww/Project/poly_weather/scripts/clob_l2_recorder.py --output-dir /Users/ww/Project/poly_weather/data/tape/l2 --status-path /Users/ww/Project/poly_weather/data/lake/l2_status.json --period-seconds 1800 --ready-timeout 45 --max-assets-per-shard 2000"
+      ],
+      "status_size": 1441,
+      "session_id": "d02b4b70a3714e48ba66565f42f637fd",
+      "status": "running",
+      "registered_tokens": 2736,
+      "ready_tokens": 2736,
+      "missing_token_count": 0,
+      "errors": [],
+      "cache_stats": {
+        "buffer_drops": 0,
+        "buffer_order_entries": 0,
+        "buffer_pending_total": 0,
+        "buffer_token_cap_drops": 0,
+        "buffer_total_cap_drops": 0,
+        "invalidations": 0,
+        "max_buffered_events_per_token": 5000,
+        "max_buffered_events_total": 100000,
+        "ready_tokens": 2736,
+        "registered_tokens": 2736,
+        "server_time_regressions": 27,
+        "shard_generations": {
+          "0": 1,
+          "1": 1
+        },
+        "shards": 2,
+        "stale_changes": 0
+      },
+      "repair_attempts": null,
+      "repair_generations": {},
+      "mem": {
+        "swap": "total = 2048.00M  used = 678.50M  free = 1369.50M  (encrypted)",
+        "pressure": "The system has 17179869184 (1048576 pages with a page size of 16384).\n\nStats: \nPages free: 19361 \nPages purgeable: 1673 \nPages purged: 944081 \n\nSwap I/O:\nSwapins: 1398007 \nSwapouts: 1813386 \n\nPage Q counts:\nPages active: 375868 \nPages inactive: 397494 \nPages speculative: 5526 \nPages throttled: 0 \nPages wired down: 125627 \n\nCompressor Stats:\nPages used by compressor: 85131 \nPages decompressed: 18212628 \nPages compressed: 20861166 \n\nFile I/O:\nPageins: 83974512 \nPageouts: 7899 \n\nSystem-wide memory free percentage: 78%"
+      }
+    }
+  ]
+}

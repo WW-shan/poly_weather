@@ -1,0 +1,68 @@
+{
+  "buffer_drops_max": 0,
+  "duration_seconds": 298.46403670310974,
+  "invalidations_max": 0,
+  "large_regressions_first": 14264,
+  "large_regressions_last": 21201,
+  "missing_max": 0,
+  "pid_sets": [
+    [
+      93681,
+      93683,
+      93684,
+      93685
+    ],
+    [
+      93681,
+      93683,
+      93684,
+      93685,
+      93804
+    ],
+    [
+      93681,
+      93683,
+      93684,
+      93685,
+      96486
+    ],
+    [
+      93681,
+      93683,
+      93684,
+      93685,
+      96556
+    ]
+  ],
+  "ready": {
+    "first": 2662,
+    "last": 2662,
+    "min": 2662
+  },
+  "registered": {
+    "first": 2662,
+    "last": 2662
+  },
+  "repair_attempts": {
+    "first": null,
+    "last": null
+  },
+  "repair_required_max": 0,
+  "rss_kb": {
+    "first": 399520,
+    "last": 328400,
+    "max": 457360,
+    "min": 328320
+  },
+  "samples": 60,
+  "schema": "live_soak_summary_v1",
+  "session_ids": [
+    "78aa36c1efcd42c291f88452eb37e1c0"
+  ],
+  "stale_changes_first": 14110,
+  "stale_changes_last": 21826,
+  "statuses": [
+    "running"
+  ],
+  "updated_at_utc": "2026-11-22T08:51:52Z"
+}

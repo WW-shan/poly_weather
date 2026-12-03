@@ -1,0 +1,175 @@
+{
+  "captured_at_utc": "2026-11-21T17:30:47Z",
+  "state": {
+    "collector_pid": 94477,
+    "status": "failed",
+    "updated_at_utc": "2026-11-21T17:30:44Z",
+    "sources": {
+      "books": {
+        "status": "stale",
+        "error": null,
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "l2_events": {
+        "status": "incomplete",
+        "error": "latest L2 record is not a market event (schema='poly_weather.clob_l2_session_boundary_v1', event_type=None)",
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "l2_status": {
+        "status": "incomplete",
+        "error": "L2 fee schedule missing for 30 token(s)",
+        "ready_tokens": 0,
+        "registered_tokens": 3082,
+        "fee_schedule_status": "incomplete"
+      },
+      "print_history": {
+        "status": "stale",
+        "error": null,
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "realtime_trades": {
+        "status": "stale",
+        "error": null,
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "resolution_times": {
+        "status": "incomplete",
+        "error": "46 settled conditions lack an exact resolution timestamp",
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "universe": {
+        "status": "fresh",
+        "error": null,
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "wallet:hightemptation": {
+        "status": "failed",
+        "error": "exit 1",
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "wallet:target": {
+        "status": "failed",
+        "error": "exit 1",
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      },
+      "weather": {
+        "status": "fresh",
+        "error": null,
+        "ready_tokens": null,
+        "registered_tokens": null,
+        "fee_schedule_status": null
+      }
+    },
+    "tasks": {
+      "resolution_times": {
+        "status": "queued",
+        "ok": null,
+        "error": null
+      },
+      "wallet:hightemptation": {
+        "status": "failed",
+        "ok": false,
+        "error": "exit 1"
+      },
+      "wallet:target": {
+        "status": "failed",
+        "ok": false,
+        "error": "exit 1"
+      },
+      "weather": {
+        "status": "running",
+        "ok": null,
+        "error": null
+      }
+    }
+  },
+  "l2": {
+    "pid": 94481,
+    "session_id": "e945bffe3fb145668d5f0a61421cb821",
+    "status": "starting",
+    "ready_tokens": 0,
+    "registered_tokens": 3082,
+    "events_written": 5,
+    "universe_fresh": true,
+    "universe_age_seconds": 51.475,
+    "missing_token_count": 3082,
+    "fee_schedule_tokens": 3052,
+    "missing_fee_schedule_tokens": 30,
+    "fee_schedule_status": "incomplete",
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795282240.302698
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795282240.729368
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795282241.7232509
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795282242.144465
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795282244.188343
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795282244.509467
+      }
+    ],
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "invalidations": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 3082,
+      "server_time_regressions": 0,
+      "shard_generations": {
+        "0": 1,
+        "1": 1
+      },
+      "shards": 2,
+      "stale_changes": 0
+    },
+    "manifest_path": "session_manifests/e945bffe3fb145668d5f0a61421cb821.json",
+    "manifest_sha256": "714ee4d3e5c4650cf3000de29e80d0546b8042be2e2c59612ce2aa05aeb0fa88"
+  }
+}

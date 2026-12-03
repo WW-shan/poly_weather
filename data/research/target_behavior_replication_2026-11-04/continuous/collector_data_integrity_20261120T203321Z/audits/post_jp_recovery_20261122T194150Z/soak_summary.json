@@ -1,0 +1,59 @@
+{
+  "cache_drops": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "confirmed": [
+    true
+  ],
+  "errors": 0,
+  "family_sizes": [
+    4
+  ],
+  "manifests": [
+    3517
+  ],
+  "missing": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "repair_required": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "rss_kb": [
+    41696,
+    163456
+  ],
+  "samples": 7,
+  "seconds": 120,
+  "sessions": [
+    "02e83f0b174449949bab20784c07f9bd"
+  ],
+  "status_bytes": [
+    1643,
+    1647
+  ],
+  "statuses": [
+    "running"
+  ],
+  "tape_sizes": [
+    16810391136,
+    16930449240
+  ]
+}

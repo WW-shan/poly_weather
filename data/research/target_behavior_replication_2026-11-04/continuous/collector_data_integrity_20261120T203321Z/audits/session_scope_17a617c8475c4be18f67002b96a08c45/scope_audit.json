@@ -1,0 +1,53 @@
+{
+  "anomalies": [],
+  "anomaly_count": 0,
+  "conditions": 434,
+  "content_addressed_objects": {
+    "shard_membership": {
+      "actual_sha256": "b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6",
+      "expected_sha256": "b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6",
+      "match": true,
+      "path": "data/tape/l2/session_manifests/shard_memberships/b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6.json",
+      "size_actual": 69558,
+      "size_expected": 69558
+    },
+    "token_universe": {
+      "actual_sha256": "1efa846b4f68d422b683d8f7ebe5ecc6f623ca726d0334ae13e2f85960cdbd04",
+      "expected_sha256": "1efa846b4f68d422b683d8f7ebe5ecc6f623ca726d0334ae13e2f85960cdbd04",
+      "match": true,
+      "path": "data/tape/l2/session_manifests/token_sets/1efa846b4f68d422b683d8f7ebe5ecc6f623ca726d0334ae13e2f85960cdbd04.json",
+      "size_actual": 69538,
+      "size_expected": 69538
+    },
+    "universe_snapshot": {
+      "actual_sha256": "80f08a56c32e22f66c22e4f9a0e54ab6a45d119fd382bd93f75779610ed9b4bc",
+      "expected_sha256": "80f08a56c32e22f66c22e4f9a0e54ab6a45d119fd382bd93f75779610ed9b4bc",
+      "match": true,
+      "path": "data/tape/l2/session_manifests/universe_snapshots/80f08a56c32e22f66c22e4f9a0e54ab6a45d119fd382bd93f75779610ed9b4bc.json",
+      "size_actual": 337748,
+      "size_expected": 337748
+    }
+  },
+  "fee_schedule_status": "complete",
+  "manifest_shards": 9,
+  "manifest_token_count": 868,
+  "manifest_token_set_exact_match": true,
+  "min_vol24": 503.583202,
+  "missing_legs": 0,
+  "non_family": 0,
+  "schema": "session_scope_audit_v1",
+  "session_id": "17a617c8475c4be18f67002b96a08c45",
+  "shard_object": {
+    "actual_sha256": "b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6",
+    "expected_sha256": "b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6",
+    "match": true,
+    "path": "data/tape/l2/session_manifests/shard_memberships/b2fa969644ab636b9f1d0807ed86a3926b95731b8476a5dfb49413a44ca13ff6.json",
+    "size_actual": 69558,
+    "size_expected": 69558
+  },
+  "shard_token_set_exact_match": true,
+  "tokens": 868,
+  "under_500": 0,
+  "universe_rows": 434,
+  "verdict": "PASS"
+}

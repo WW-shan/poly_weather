@@ -1,0 +1,434 @@
+{
+  "bytes": 16686543,
+  "count": 85,
+  "files": [
+    {
+      "bytes": 230095,
+      "mtime_epoch": 1795540184.927783,
+      "path": "/tmp/pm_books_1058_0.json"
+    },
+    {
+      "bytes": 207688,
+      "mtime_epoch": 1795540185.9929373,
+      "path": "/tmp/pm_books_1058_1.json"
+    },
+    {
+      "bytes": 210372,
+      "mtime_epoch": 1795540185.2045617,
+      "path": "/tmp/pm_books_1058_2.json"
+    },
+    {
+      "bytes": 219502,
+      "mtime_epoch": 1795540185.7675223,
+      "path": "/tmp/pm_books_1058_3.json"
+    },
+    {
+      "bytes": 210564,
+      "mtime_epoch": 1795540185.104754,
+      "path": "/tmp/pm_books_1058_4.json"
+    },
+    {
+      "bytes": 219215,
+      "mtime_epoch": 1795540185.3194413,
+      "path": "/tmp/pm_books_1058_5.json"
+    },
+    {
+      "bytes": 198638,
+      "mtime_epoch": 1795540184.9433494,
+      "path": "/tmp/pm_books_1058_6.json"
+    },
+    {
+      "bytes": 207762,
+      "mtime_epoch": 1795540185.41357,
+      "path": "/tmp/pm_books_1058_7.json"
+    },
+    {
+      "bytes": 149083,
+      "mtime_epoch": 1795540185.669817,
+      "path": "/tmp/pm_books_1058_8.json"
+    },
+    {
+      "bytes": 208588,
+      "mtime_epoch": 1795539081.1550753,
+      "path": "/tmp/pm_books_1058_9.json"
+    },
+    {
+      "bytes": 228339,
+      "mtime_epoch": 1795541246.8302372,
+      "path": "/tmp/pm_books_11989_0.json"
+    },
+    {
+      "bytes": 204405,
+      "mtime_epoch": 1795541246.7893379,
+      "path": "/tmp/pm_books_11989_1.json"
+    },
+    {
+      "bytes": 203609,
+      "mtime_epoch": 1795541247.0979834,
+      "path": "/tmp/pm_books_11989_2.json"
+    },
+    {
+      "bytes": 218347,
+      "mtime_epoch": 1795541246.7893367,
+      "path": "/tmp/pm_books_11989_3.json"
+    },
+    {
+      "bytes": 209878,
+      "mtime_epoch": 1795541246.9359806,
+      "path": "/tmp/pm_books_11989_4.json"
+    },
+    {
+      "bytes": 218961,
+      "mtime_epoch": 1795541246.8225322,
+      "path": "/tmp/pm_books_11989_5.json"
+    },
+    {
+      "bytes": 199070,
+      "mtime_epoch": 1795541246.8721828,
+      "path": "/tmp/pm_books_11989_6.json"
+    },
+    {
+      "bytes": 206844,
+      "mtime_epoch": 1795541246.7894447,
+      "path": "/tmp/pm_books_11989_7.json"
+    },
+    {
+      "bytes": 147425,
+      "mtime_epoch": 1795541247.3763397,
+      "path": "/tmp/pm_books_11989_8.json"
+    },
+    {
+      "bytes": 228657,
+      "mtime_epoch": 1795542891.8882833,
+      "path": "/tmp/pm_books_12765_0.json"
+    },
+    {
+      "bytes": 200716,
+      "mtime_epoch": 1795542891.4919565,
+      "path": "/tmp/pm_books_12765_1.json"
+    },
+    {
+      "bytes": 202429,
+      "mtime_epoch": 1795542891.4919016,
+      "path": "/tmp/pm_books_12765_2.json"
+    },
+    {
+      "bytes": 219788,
+      "mtime_epoch": 1795542891.9251294,
+      "path": "/tmp/pm_books_12765_3.json"
+    },
+    {
+      "bytes": 207988,
+      "mtime_epoch": 1795542891.9307024,
+      "path": "/tmp/pm_books_12765_4.json"
+    },
+    {
+      "bytes": 220237,
+      "mtime_epoch": 1795542891.6845992,
+      "path": "/tmp/pm_books_12765_5.json"
+    },
+    {
+      "bytes": 200994,
+      "mtime_epoch": 1795542891.6711192,
+      "path": "/tmp/pm_books_12765_6.json"
+    },
+    {
+      "bytes": 207526,
+      "mtime_epoch": 1795542891.4498465,
+      "path": "/tmp/pm_books_12765_7.json"
+    },
+    {
+      "bytes": 146359,
+      "mtime_epoch": 1795542892.0335536,
+      "path": "/tmp/pm_books_12765_8.json"
+    },
+    {
+      "bytes": 230617,
+      "mtime_epoch": 1795543196.5149171,
+      "path": "/tmp/pm_books_20035_0.json"
+    },
+    {
+      "bytes": 202344,
+      "mtime_epoch": 1795543196.6366942,
+      "path": "/tmp/pm_books_20035_1.json"
+    },
+    {
+      "bytes": 205328,
+      "mtime_epoch": 1795543196.6867373,
+      "path": "/tmp/pm_books_20035_2.json"
+    },
+    {
+      "bytes": 218514,
+      "mtime_epoch": 1795543196.6057513,
+      "path": "/tmp/pm_books_20035_3.json"
+    },
+    {
+      "bytes": 210918,
+      "mtime_epoch": 1795543196.6539319,
+      "path": "/tmp/pm_books_20035_4.json"
+    },
+    {
+      "bytes": 217291,
+      "mtime_epoch": 1795543196.5978408,
+      "path": "/tmp/pm_books_20035_5.json"
+    },
+    {
+      "bytes": 197332,
+      "mtime_epoch": 1795543196.674548,
+      "path": "/tmp/pm_books_20035_6.json"
+    },
+    {
+      "bytes": 207400,
+      "mtime_epoch": 1795543196.7297492,
+      "path": "/tmp/pm_books_20035_7.json"
+    },
+    {
+      "bytes": 146373,
+      "mtime_epoch": 1795543197.2735133,
+      "path": "/tmp/pm_books_20035_8.json"
+    },
+    {
+      "bytes": 223193,
+      "mtime_epoch": 1795550553.6936066,
+      "path": "/tmp/pm_books_21234_0.json"
+    },
+    {
+      "bytes": 211572,
+      "mtime_epoch": 1795550553.7876933,
+      "path": "/tmp/pm_books_21234_1.json"
+    },
+    {
+      "bytes": 205833,
+      "mtime_epoch": 1795550553.6781325,
+      "path": "/tmp/pm_books_21234_2.json"
+    },
+    {
+      "bytes": 206358,
+      "mtime_epoch": 1795550553.723058,
+      "path": "/tmp/pm_books_21234_3.json"
+    },
+    {
+      "bytes": 211053,
+      "mtime_epoch": 1795550553.6842048,
+      "path": "/tmp/pm_books_21234_4.json"
+    },
+    {
+      "bytes": 227067,
+      "mtime_epoch": 1795550554.1200225,
+      "path": "/tmp/pm_books_21234_5.json"
+    },
+    {
+      "bytes": 217418,
+      "mtime_epoch": 1795550553.8847706,
+      "path": "/tmp/pm_books_21234_6.json"
+    },
+    {
+      "bytes": 198530,
+      "mtime_epoch": 1795550553.921972,
+      "path": "/tmp/pm_books_21234_7.json"
+    },
+    {
+      "bytes": 218563,
+      "mtime_epoch": 1795550554.6453793,
+      "path": "/tmp/pm_books_21234_8.json"
+    },
+    {
+      "bytes": 133828,
+      "mtime_epoch": 1795550554.466042,
+      "path": "/tmp/pm_books_21234_9.json"
+    },
+    {
+      "bytes": 223105,
+      "mtime_epoch": 1795551406.6920962,
+      "path": "/tmp/pm_books_58184_0.json"
+    },
+    {
+      "bytes": 211808,
+      "mtime_epoch": 1795551406.653841,
+      "path": "/tmp/pm_books_58184_1.json"
+    },
+    {
+      "bytes": 207041,
+      "mtime_epoch": 1795551407.0192733,
+      "path": "/tmp/pm_books_58184_2.json"
+    },
+    {
+      "bytes": 209830,
+      "mtime_epoch": 1795551406.6716433,
+      "path": "/tmp/pm_books_58184_3.json"
+    },
+    {
+      "bytes": 210857,
+      "mtime_epoch": 1795551406.9439888,
+      "path": "/tmp/pm_books_58184_4.json"
+    },
+    {
+      "bytes": 229641,
+      "mtime_epoch": 1795551406.9836135,
+      "path": "/tmp/pm_books_58184_5.json"
+    },
+    {
+      "bytes": 219480,
+      "mtime_epoch": 1795551406.786582,
+      "path": "/tmp/pm_books_58184_6.json"
+    },
+    {
+      "bytes": 204094,
+      "mtime_epoch": 1795551407.0180833,
+      "path": "/tmp/pm_books_58184_7.json"
+    },
+    {
+      "bytes": 220647,
+      "mtime_epoch": 1795551407.3429456,
+      "path": "/tmp/pm_books_58184_8.json"
+    },
+    {
+      "bytes": 127938,
+      "mtime_epoch": 1795551407.530799,
+      "path": "/tmp/pm_books_58184_9.json"
+    },
+    {
+      "bytes": 222173,
+      "mtime_epoch": 1795551674.9836779,
+      "path": "/tmp/pm_books_61169_0.json"
+    },
+    {
+      "bytes": 212778,
+      "mtime_epoch": 1795551674.5838332,
+      "path": "/tmp/pm_books_61169_1.json"
+    },
+    {
+      "bytes": 208487,
+      "mtime_epoch": 1795551674.396656,
+      "path": "/tmp/pm_books_61169_2.json"
+    },
+    {
+      "bytes": 209136,
+      "mtime_epoch": 1795551674.585012,
+      "path": "/tmp/pm_books_61169_3.json"
+    },
+    {
+      "bytes": 214509,
+      "mtime_epoch": 1795551674.922246,
+      "path": "/tmp/pm_books_61169_4.json"
+    },
+    {
+      "bytes": 228331,
+      "mtime_epoch": 1795551674.5313535,
+      "path": "/tmp/pm_books_61169_5.json"
+    },
+    {
+      "bytes": 218983,
+      "mtime_epoch": 1795551674.9223683,
+      "path": "/tmp/pm_books_61169_6.json"
+    },
+    {
+      "bytes": 204708,
+      "mtime_epoch": 1795551674.6765866,
+      "path": "/tmp/pm_books_61169_7.json"
+    },
+    {
+      "bytes": 219931,
+      "mtime_epoch": 1795551675.4474132,
+      "path": "/tmp/pm_books_61169_8.json"
+    },
+    {
+      "bytes": 127080,
+      "mtime_epoch": 1795551675.2809424,
+      "path": "/tmp/pm_books_61169_9.json"
+    },
+    {
+      "bytes": 227751,
+      "mtime_epoch": 1795541062.3955743,
+      "path": "/tmp/pm_books_9385_0.json"
+    },
+    {
+      "bytes": 205272,
+      "mtime_epoch": 1795541062.4278696,
+      "path": "/tmp/pm_books_9385_1.json"
+    },
+    {
+      "bytes": 204754,
+      "mtime_epoch": 1795541062.4869876,
+      "path": "/tmp/pm_books_9385_2.json"
+    },
+    {
+      "bytes": 218178,
+      "mtime_epoch": 1795541062.901772,
+      "path": "/tmp/pm_books_9385_3.json"
+    },
+    {
+      "bytes": 208368,
+      "mtime_epoch": 1795541062.7649632,
+      "path": "/tmp/pm_books_9385_4.json"
+    },
+    {
+      "bytes": 221261,
+      "mtime_epoch": 1795541062.8898416,
+      "path": "/tmp/pm_books_9385_5.json"
+    },
+    {
+      "bytes": 197950,
+      "mtime_epoch": 1795541062.8480976,
+      "path": "/tmp/pm_books_9385_6.json"
+    },
+    {
+      "bytes": 206356,
+      "mtime_epoch": 1795541062.4595606,
+      "path": "/tmp/pm_books_9385_7.json"
+    },
+    {
+      "bytes": 147107,
+      "mtime_epoch": 1795541063.0879858,
+      "path": "/tmp/pm_books_9385_8.json"
+    },
+    {
+      "bytes": 258387,
+      "mtime_epoch": 1795542992.7583601,
+      "path": "/tmp/pm_sweep_12766_0_1795542991889339000_4464956096.json.12766.89db3c62.fetch.tmp"
+    },
+    {
+      "bytes": 62321,
+      "mtime_epoch": 1795542992.7209315,
+      "path": "/tmp/pm_sweep_12766_0_1795542992248951000_4465437248.json.12766.fb3c70ff.fetch.tmp"
+    },
+    {
+      "bytes": 48706,
+      "mtime_epoch": 1795543215.5416212,
+      "path": "/tmp/pm_sweep_20435_0_1795543214875039000_4395760768.json.20435.f8c396e5.fetch.tmp"
+    },
+    {
+      "bytes": 326682,
+      "mtime_epoch": 1795543216.2797897,
+      "path": "/tmp/pm_sweep_20435_0_1795543215520594000_4395135424.json.20435.53975c65.fetch.tmp"
+    },
+    {
+      "bytes": 84805,
+      "mtime_epoch": 1795543594.8405766,
+      "path": "/tmp/pm_sweep_21248_0_1795543594061987000_4392412672.json.21248.16ccae59.fetch.tmp"
+    },
+    {
+      "bytes": 47425,
+      "mtime_epoch": 1795543595.1394138,
+      "path": "/tmp/pm_sweep_21248_0_1795543594095851000_4392415872.json.21248.70b75a64.fetch.tmp"
+    },
+    {
+      "bytes": 83718,
+      "mtime_epoch": 1795543902.152497,
+      "path": "/tmp/pm_sweep_22613_0_1795543900740667000_4392581952.json.22613.7dcfe39b.fetch.tmp"
+    },
+    {
+      "bytes": 146073,
+      "mtime_epoch": 1795543901.9302416,
+      "path": "/tmp/pm_sweep_22613_1_1795543901035340000_4392571648.json.22613.9ce2f992.fetch.tmp"
+    },
+    {
+      "bytes": 38261,
+      "mtime_epoch": 1795551413.2529495,
+      "path": "/tmp/pm_sweep_58185_0_1795551412745102000_4407956800.json.58185.2552bb5e.fetch.tmp"
+    }
+  ],
+  "kind": "dead_pid_pm_workfiles",
+  "retained_live_pid_workfiles": true,
+  "schema": "tmp_stale_cleanup_v1"
+}

@@ -1,0 +1,158 @@
+{
+  "focused_collector_suite": {
+    "failed": 0,
+    "passed": 264,
+    "seconds": 39.6
+  },
+  "full_suite": {
+    "command": "/usr/bin/time -l python3 -m pytest -q",
+    "failed": 0,
+    "max_rss_bytes": 732381184,
+    "passed": 3659,
+    "peak_footprint_bytes": 618349744,
+    "seconds": 135.18,
+    "skipped": 5,
+    "swaps": 0
+  },
+  "live_status_snapshot": {
+    "bootstrapped_tokens": 0,
+    "cache_stats": {
+      "buffer_drops": 0,
+      "buffer_order_entries": 0,
+      "buffer_pending_total": 0,
+      "buffer_token_cap_drops": 0,
+      "buffer_total_cap_drops": 0,
+      "integrity_epoch": 0,
+      "invalidations": 0,
+      "large_server_time_regressions": 0,
+      "max_buffered_events_per_token": 5000,
+      "max_buffered_events_total": 100000,
+      "ready_tokens": 0,
+      "registered_tokens": 2956,
+      "rejected_large_server_updates": 0,
+      "repair_required_tokens": 0,
+      "server_time_regressions": 0,
+      "shard_generations": {
+        "0": 1,
+        "1": 1
+      },
+      "shards": 2,
+      "stale_changes": 0
+    },
+    "empty_tokens": 0,
+    "errors": [
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795354457.612735
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795354458.433001
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795354459.434186
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 1,
+        "ts": 1795354460.386658
+      },
+      {
+        "error": "ConnectionResetError (no message)",
+        "kind": "connection",
+        "shard": 0,
+        "ts": 1795354461.915029
+      }
+    ],
+    "event_types": {},
+    "events_written": 107,
+    "fee_schedule_status": "complete",
+    "fee_schedule_tokens": 2956,
+    "files": [
+      "events_20261122.jsonl"
+    ],
+    "manifest_path": "session_manifests/5de2849c0bc54f1b9729e092c645bbc9.json",
+    "manifest_sha256": "79be5c64ba14000f8770304acc93fdc1bbf905444417feb5bd9469b2fac53155",
+    "missing_fee_schedule_tokens": 0,
+    "missing_token_count": 2956,
+    "missing_tokens_sample": [
+      "100052428297582514160468513136013264963268840095043547918216825652721197782625",
+      "100052563039343550408364586507506112589764539895167581458415104032912797916355",
+      "100164429743717183636104631440528069848065321637355228370474072681794189342480",
+      "100213175044492826925172035070210311622583835965106074236181339695388404302189",
+      "100265010344700938824624217026747886605801714246723709683374879128561039359028",
+      "10027685595906040131488081800191467832741608519780544693764835745557481640972",
+      "100367015999996322290692327404311250657582466372423107232854856782664674502712",
+      "100381003166406704808141434395907369711087098043455561119735955146808736573916",
+      "100432292940059793155241403128679786279577986507211007439152136404177794187845",
+      "100437283201551875385698460020862442018688255775161568893642984661068284321934",
+      "100555623557397783560362811159004484339138506864524701814970328576509676727204",
+      "100679335707707339915719839541591127475995607571475128320786813391093682862859",
+      "100746372366907773777328852471748206514817181934753333434577872072160696776061",
+      "100761018035678102894124408543802659801440930266402974242965828566339205177636",
+      "100762454831560071657011225843498384393070032468718701076591119603624059662170",
+      "100787359720555951303040219685249337647163619842709643529965012580830842825167",
+      "100830894412052252126474210679586760999398120653687309086983729387070830149789",
+      "100857354293116065237186757263743657630542330403305610657917669477442617732414",
+      "10089370327843998273056168842673017768548396723353238976500834144587413215933",
+      "100971104902094892361311544221686512602212472572948512251237292886490306128658"
+    ],
+    "pid": 41454,
+    "ready_tokens": 0,
+    "registered_tokens": 2956,
+    "repair_attempts": 0,
+    "schema": "clob_l2_collector_status_v1",
+    "session_id": "5de2849c0bc54f1b9729e092c645bbc9",
+    "shards": 2,
+    "status": "starting",
+    "universe_age_seconds": 1359.092,
+    "universe_fresh": true,
+    "universe_max_age_seconds": 3600.0,
+    "updated_at_epoch": 1795354462.01156,
+    "updated_at_utc": "2026-11-22T13:34:22Z"
+  },
+  "network_probe": {
+    "direct_https_clob": "timeout after 8s",
+    "proxy": "socks5h://127.0.0.1:10808",
+    "proxy_https_clob": "HTTP 451"
+  },
+  "source_sha256": {
+    "scripts/clob_book_cache.py": "92577997f29949da988f9868fe9f1bd96aea6672e4f53e19acfa64d941cd2e8d",
+    "scripts/clob_l2_recorder.py": "1d83be4c2a3d2b2f162558910a1eb51d393ddbf993d7b5cf31a33237f5034fad",
+    "scripts/clob_l2_replay.py": "4e60830fb1864fc38923c811b0a6d3315b46e228efc08db34696fd2e9e334644",
+    "scripts/research_collector.py": "280f17674493aefe8ac3d0a0dd6dcdb2e9874f3b3e4ceceb02992ca891e42aca",
+    "scripts/target_selection_shift_diagnostics.py": "5e4c83822233f2757e222681257b26fdca0b2ed777c4b80ab8d74f0761a25afd",
+    "scripts/test_adjudicate.py": "831c172e06d08ee614b38c5fd7e7569ca7605a6e4fca48393ff69755958af74b",
+    "scripts/test_target_selection_shift_diagnostics.py": "5a52687e17853d0a24cf5d133bd96561a27a77a0d9a03eebd2c5a09c9f60fc70"
+  },
+  "target_selection_shift_diagnostics": {
+    "failed": 0,
+    "passed": 18,
+    "real_cli_seconds": 4.83,
+    "root_cause": "_bootstrap_ci rebuilt a Python index list per replicate; now uses random.Random.choices with the same event-level bootstrap definition",
+    "seconds": 9.46
+  },
+  "test_adjudicate": {
+    "failed": 0,
+    "passed": 10,
+    "root_cause": "equity_curve.summary defaulted to scanning live 3.8GB books.jsonl; accounting test now supplies empty book_index",
+    "seconds": 2.14
+  },
+  "ts_utc": "2026-11-22T13:34:22Z",
+  "verdict": {
+    "clean_session": "not achieved",
+    "depth_research_gate": "not rerun on new clean session",
+    "overall_data": "DATA_INCOMPLETE",
+    "production": "NO-GO",
+    "public_collector_code": "fixed and tests pass",
+    "public_collector_runtime": "running but data path blocked by upstream HTTP 451 / WebSocket resets"
+  }
+}

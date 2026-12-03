@@ -1,0 +1,207 @@
+{
+  "generated_at_utc": "2026-11-21T12:03:44Z",
+  "inputs": [
+    {
+      "bad_json": 0,
+      "bad_json_samples": [],
+      "book": {
+        "ask_levels": 1604174,
+        "bid_levels": 1603094,
+        "levels": {
+          "count": 58844,
+          "max": 175,
+          "min": 0,
+          "zero": 38
+        },
+        "rows": 58844,
+        "with_hash": 58844,
+        "with_tick_size": 45856,
+        "with_timestamp": 58844
+      },
+      "boundaries": {
+        "manifest_refs": 0,
+        "session_complete_false": 0,
+        "session_complete_true": 0,
+        "starts": 0,
+        "stops": 0,
+        "universe_fresh_false": 0,
+        "universe_fresh_true": 0
+      },
+      "elapsed_seconds": 72.413,
+      "empty_lines": 0,
+      "envelope_keys": {
+        "event,generation,received_ts,schema,shard,written_ts": 15869363,
+        "received_ts,schema,status_event,written_ts": 39
+      },
+      "event_keys": {
+        "asks,asset_id,bids,event_type,hash,last_trade_price,market,tick_size,timestamp": 45856,
+        "asks,asset_id,bids,event_type,hash,market,timestamp": 12988,
+        "asks,asset_id,bids,event_type,proof,synthetic,tick_size,timestamp": 1206,
+        "asset_id,event_type,fee_rate_bps,market,price,side,size,timestamp,transaction_hash": 6490,
+        "asset_id,event_type,market,new_tick_size,old_tick_size,timestamp": 144,
+        "event_type,market,price_changes,timestamp": 15802679
+      },
+      "event_types": {
+        "event:book": 58844,
+        "event:book_empty": 1206,
+        "event:last_trade_price": 6490,
+        "event:price_change": 15802679,
+        "event:tick_size_change": 144,
+        "status:connected": 36,
+        "status:disconnected": 3
+      },
+      "lines": 15869402,
+      "max_line_bytes": 6134,
+      "max_lines": null,
+      "maxrss_kib": 18481152,
+      "path": "data/tape/l2/events_20261119.jsonl",
+      "price_change": {
+        "changes": 31605358,
+        "currencies": {},
+        "rows": 15802679,
+        "sides": {
+          "BUY": 15802679,
+          "SELL": 15802679
+        },
+        "with_best_ask": 31605358,
+        "with_best_bid": 31605358,
+        "with_hash": 31605358
+      },
+      "received_ts": {
+        "count": 15869402,
+        "max": 1795132799.998595,
+        "min": 1795117630.009909,
+        "nonpositive": 0
+      },
+      "sample_complete": true,
+      "sampled_bytes": 11821417142,
+      "server_timestamp": {
+        "count": 15869363,
+        "invalid": 0,
+        "max": 1795132799823.0,
+        "min": 1795111137688.0,
+        "nonpositive": 0
+      },
+      "size_bytes": 11821417142,
+      "status": {
+        "events": {
+          "connected": 36,
+          "disconnected": 3
+        },
+        "rows": 39
+      },
+      "unique_tokens_seen": 2572,
+      "unknown_samples": [],
+      "written_ts": {
+        "count": 15869402,
+        "max": 1795132799.998612,
+        "min": 1795117630.0099149,
+        "nonpositive": 0
+      }
+    },
+    {
+      "bad_json": 0,
+      "bad_json_samples": [],
+      "book": {
+        "ask_levels": 9395179,
+        "bid_levels": 9393271,
+        "levels": {
+          "count": 350118,
+          "max": 178,
+          "min": 0,
+          "zero": 8
+        },
+        "rows": 350118,
+        "with_hash": 350118,
+        "with_tick_size": 291995,
+        "with_timestamp": 350118
+      },
+      "boundaries": {
+        "manifest_refs": 0,
+        "session_complete_false": 0,
+        "session_complete_true": 0,
+        "starts": 442,
+        "stops": 441,
+        "universe_fresh_false": 0,
+        "universe_fresh_true": 0
+      },
+      "elapsed_seconds": 321.838,
+      "empty_lines": 0,
+      "envelope_keys": {
+        "boundary,health,received_ts,schema,session_id,written_ts": 441,
+        "boundary,received_ts,schema,session_id,written_ts": 442,
+        "event,generation,received_ts,schema,session_id,shard,written_ts": 117329,
+        "event,generation,received_ts,schema,shard,written_ts": 69878749,
+        "received_ts,schema,status_event,written_ts": 306
+      },
+      "event_keys": {
+        "asks,asset_id,bids,event_type,hash,last_trade_price,market,tick_size,timestamp": 291995,
+        "asks,asset_id,bids,event_type,hash,market,timestamp": 58123,
+        "asks,asset_id,bids,event_type,proof,synthetic,tick_size,timestamp": 3937,
+        "asset_id,event_type,fee_rate_bps,market,price,side,size,timestamp,transaction_hash": 29055,
+        "asset_id,event_type,market,new_tick_size,old_tick_size,timestamp": 576,
+        "event_type,market,price_changes,timestamp": 69612392
+      },
+      "event_types": {
+        "boundary:start": 442,
+        "boundary:stop": 441,
+        "event:book": 350118,
+        "event:book_empty": 3937,
+        "event:last_trade_price": 29055,
+        "event:price_change": 69612392,
+        "event:tick_size_change": 576,
+        "status:connected": 271,
+        "status:disconnected": 35
+      },
+      "lines": 69997267,
+      "max_line_bytes": 6280,
+      "max_lines": null,
+      "maxrss_kib": 18513920,
+      "path": "data/tape/l2/events_20261120.jsonl",
+      "price_change": {
+        "changes": 139224784,
+        "currencies": {},
+        "rows": 69612392,
+        "sides": {
+          "BUY": 69612392,
+          "SELL": 69612392
+        },
+        "with_best_ask": 139224784,
+        "with_best_bid": 139224784,
+        "with_hash": 139224784
+      },
+      "received_ts": {
+        "count": 69997267,
+        "max": 1795219179.62407,
+        "min": 1795132800.002555,
+        "nonpositive": 0
+      },
+      "sample_complete": true,
+      "sampled_bytes": 52259785261,
+      "server_timestamp": {
+        "count": 69996078,
+        "invalid": 0,
+        "max": 1795217227498.0,
+        "min": 1795117382261.0,
+        "nonpositive": 0
+      },
+      "size_bytes": 52259785261,
+      "status": {
+        "events": {
+          "connected": 271,
+          "disconnected": 35
+        },
+        "rows": 306
+      },
+      "unique_tokens_seen": 3825,
+      "unknown_samples": [],
+      "written_ts": {
+        "count": 69997267,
+        "max": 1795219179.624083,
+        "min": 1795132800.002578,
+        "nonpositive": 0
+      }
+    }
+  ],
+  "schema": "clob_l2_stream_audit_v1"
+}
