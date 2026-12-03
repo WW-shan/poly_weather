@@ -39,6 +39,7 @@ pub struct StorageMetrics {
     pub events: u64,
     pub bytes_per_event: Decimal,
     pub growth_bytes_per_day: u64,
+    pub projected_7d_bytes: u64,
     pub projected_14d_bytes: u64,
 }
 

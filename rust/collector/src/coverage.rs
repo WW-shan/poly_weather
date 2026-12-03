@@ -653,6 +653,7 @@ pub fn measure_storage(
         events,
         bytes_per_event,
         growth_bytes_per_day,
+        projected_7d_bytes: growth_bytes_per_day.saturating_mul(7),
         projected_14d_bytes: growth_bytes_per_day.saturating_mul(14),
     })
 }

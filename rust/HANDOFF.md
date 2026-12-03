@@ -17,7 +17,7 @@ Next checkpoints:
 3. After the pilot, run `coverage` and `replay` with the streaming commands;
    measure growth, trade-sweep completion, lifecycle closes, settled legs, and
    retention headroom.
-4. Only then consider `DATA_COMPLETE`; a 14-day window, 20+ event clusters,
+4. Only then consider `DATA_COMPLETE`; a 7-day window, 20+ event clusters,
    500+ public trades, and 100+ settled legs are still required for
    `MM_BACKTEST_READY`.
 5. Never claim MM backtest readiness from old d40/b272 manifests alone. Those
@@ -29,8 +29,8 @@ The post-fix five-minute full-universe canary recorded 1,081,794 records,
 5,772 metadata-complete legs, zero catalog-absence lifecycle events, 1,422
 touch-mismatch repair signals (0.133%), 58 successful periodic REST repairs,
 and an arbitrary-leg replay in 4.38 seconds / 136 MB peak RSS. It projected
-about 30 GB/day; the 14-day window needs an external volume or retention
-policy. See `data/research/rust_collector/2026-12-03_post_fix_canary.json`.
+about 30 GB/day; the 7-day policy window is about 210 GB and fits the
+current host budget. See `data/research/rust_collector/2026-12-03_post_fix_canary.json`.
 The next required step is completing the 24-hour pilot, not another
 architecture rewrite.
 

@@ -228,3 +228,25 @@ Consequences: the append-only membership and trade-sweep set remain stable
 across transient catalog omissions. A genuinely closed market is removed from
 future sweep work only through exact public closure/settlement evidence, not
 through absence inference.
+
+## ADR-013: Seven-day full-MM window selected from measured storage
+
+Status: accepted (2026-12-03, user decision)
+
+Context: the live post-fix run measures roughly 30-31 GB/day of final gzip
+level-9 journal on the current full weather universe. A 14-day window would
+need about 420-440 GB, exceeding the host's roughly 320 GB free space. The
+pilot can produce enough event clusters, public trades, lifecycle closes, and
+settled legs much earlier than 14 days, so 14 days was an arbitrary extra
+retention burden rather than an MM-backtest requirement.
+
+Decision: the full-MM policy window is 7 calendar days
+(`full_min_days = 7`). Keep the 24-hour pilot gate unchanged. Keep the 14-day
+storage projection in reports only as a diagnostic metric. Do not claim
+`MM_BACKTEST_READY` until a real 7-day window satisfies all replay, coverage,
+lifecycle, settlement, fee/tick/min-size, and storage gates.
+
+Consequences: the projected full window is about 210 GB, leaving headroom on
+the current 318 GB free volume. The collector does not silently prune raw
+journals; retention remains an explicit operator decision, and any future
+longer window still requires external storage or a reviewed retention policy.

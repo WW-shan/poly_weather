@@ -659,7 +659,7 @@ fn replay_never_uses_future_membership() {
 fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     let policy = ReadinessPolicy {
         pilot_min_hours: 24,
-        full_min_days: 14,
+        full_min_days: 7,
         full_min_active_events: 20,
         full_min_public_trades: 500,
         full_min_settled_legs: 100,
@@ -674,6 +674,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         events: 10_000,
         bytes_per_event: d("100"),
         growth_bytes_per_day: 1_000_000,
+        projected_7d_bytes: 7_000_000,
         projected_14d_bytes: 14_000_000,
     };
     let pilot = CoverageFacts {
@@ -704,7 +705,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     assert_eq!(report.production, "NO-GO");
 
     let full = CoverageFacts {
-        session_ended_at_ms: 14 * 24 * 60 * 60 * 1_000,
+        session_ended_at_ms: 7 * 24 * 60 * 60 * 1_000,
         active_event_clusters: 20,
         public_trades: 500,
         settled_legs: 100,

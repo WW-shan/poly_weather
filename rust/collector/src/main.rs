@@ -382,6 +382,7 @@ async fn main() -> Result<()> {
                         "events": s.events,
                         "bytes_per_event": s.bytes_per_event.to_string(),
                         "growth_bytes_per_day": s.growth_bytes_per_day,
+                        "projected_7d_bytes": s.projected_7d_bytes,
                         "projected_14d_bytes": s.projected_14d_bytes,
                     })),
                 },

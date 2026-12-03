@@ -234,6 +234,7 @@ fn storage_measurement_reports_gzip_ratio_and_growth() {
     assert!(storage.compressed_bytes > 0);
     assert!(storage.compressed_bytes < storage.logical_bytes);
     assert!(storage.growth_bytes_per_day >= storage.compressed_bytes);
+    assert_eq!(storage.projected_7d_bytes, storage.growth_bytes_per_day * 7);
     assert_eq!(
         storage.projected_14d_bytes,
         storage.growth_bytes_per_day * 14

@@ -7,13 +7,13 @@ committed.
 The first smoke files are transport/readiness evidence only. The full-universe
 canary adds bounded-connection, compressed-WAL, trade-sweep, exact-resolution,
 and arbitrary-leg replay evidence, but is still far below the required 24-hour
-pilot and 14-day full-MM window. It cannot support a PnL claim.
+pilot and 7-day full-MM window. It cannot support a PnL claim.
 
 `2026-12-03_post_fix_canary.json` is the current implementation evidence. It
 records the 5-minute full-universe post-fix run, including full BBO fields,
 periodic REST reconciliation, touch-mismatch accounting, arbitrary-leg replay,
 and the measured storage growth. It remains `DATA_INCOMPLETE`; the 24-hour
-pilot and the 14-day MM window are not yet complete.
+pilot and the 7-day MM window are not yet complete.
 
 `2026-12-03_pilot2_hour1.json` is an in-progress checkpoint for the live
 session. It is intentionally labelled `IN_PROGRESS_NOT_COMPLETE` and must not

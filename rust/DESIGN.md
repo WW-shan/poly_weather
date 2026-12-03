@@ -146,7 +146,7 @@ Pilot (`pilot`):
 
 Full MM backtest data (`mm_ready`):
 - pilot requirements;
-- at least 14 calendar days spanning at least 20 active event clusters;
+- at least 7 calendar days spanning at least 20 active event clusters;
 - at least 500 public trades and 100 settled legs/conditions in the profile;
 - all replay and trade-coverage gates pass;
 - exact settlement timestamps for the settlement coverage being claimed;
@@ -168,7 +168,8 @@ PnL or production statement.
   sequence validation still fail closed on any damaged member.
 - Runtime output is separate from research reports and is never committed.
 - The pilot report measures uncompressed bytes, on-disk compressed bytes,
-  events, bytes/event, daily on-disk growth, and projected 14-day storage.
+  events, bytes/event, daily on-disk growth, and projected 7-day storage
+  (the 14-day figure remains a diagnostic only).
 - Retention is decided from measured compressed pilot growth; no raw tape is
   committed.
 

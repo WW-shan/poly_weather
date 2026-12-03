@@ -19,7 +19,8 @@
       "events": 1081794,
       "growth_bytes_per_day": 29956288800,
       "logical_bytes": 743589405,
-      "projected_14d_bytes": 419388043200
+      "projected_14d_bytes": 419388043200,
+      "projected_7d_bytes": 209694021600
     },
     "touch_mismatch_events": 1412,
     "touch_mismatch_fraction": "0.001321",
@@ -57,7 +58,7 @@
       "no fully successful condition-scoped public trade sweep",
       "public trade coverage denominator is missing",
       "lifecycle close denominator is missing",
-      "full duration 0d is below 14d",
+      "full duration 0d is below 7d",
       "public trades 361 are below 500",
       "settled legs 0 are below 100"
     ],

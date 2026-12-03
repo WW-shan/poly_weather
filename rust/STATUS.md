@@ -66,11 +66,11 @@ soft touch-mismatch repair gate and 240-second full-depth REST resync.
 - Replay processed the whole journal in 4.38 seconds with 136 MB peak RSS and
   reached a ready full-depth snapshot for the sampled arbitrary leg.
 - Measured storage: 743,589,405 logical bytes / 115,744,651 gzip bytes over
-  303.8 seconds; projected 29.96 GB/day and 419 GB for 14 days. The host has
-  about 320 GB free, so the 14-day window needs a retention/external-volume
-  decision before it can be claimed MM-ready.
+  303.8 seconds; projected 29.96 GB/day. The selected 7-day full-MM policy
+  window is therefore about 210 GB, within the host's roughly 320 GB free
+  space; the 419 GB 14-day figure remains a diagnostic only.
 - Readiness: `DATA_INCOMPLETE`; duration, complete trade-sweep, lifecycle,
-  settlement, and 14-day gates remain open. PnL remains `PNL_PENDING` and
+  settlement, and 7-day gates remain open. PnL remains `PNL_PENDING` and
   production remains `NO-GO`.
 
 ## Historical canary evidence
@@ -95,8 +95,8 @@ Final compression/streaming canary (2.5 min):
 - 450,826 records; 4,518/4,518 metadata-complete legs; 4,518 ready tokens at
   stop.
 - 34,040,916 gzip bytes from 272,591,130 uncompressed bytes; ratio 0.1246.
-- 19.8 GB/day on-disk projection; 14-day projection 277 GB, within the
-  current host's 321 GB free-space budget but requiring retention monitoring.
+- 19.8 GB/day on-disk projection; 14-day diagnostic projection 277 GB,
+  retained only as a historical storage measurement.
 - Streaming coverage scan peak RSS: 137 MB (vs 2.46 GB for the old
   collect-all path).
 - Journal SHA-256
@@ -149,9 +149,9 @@ a 239-second longest gap, 0.955 ready fraction during warm-up, and about
 - The 24-hour pilot is running and has not completed. It must collect all
   active legs continuously, complete repeated trade sweeps, observe real
   lifecycle closes, and produce measured storage growth.
-- A 14-day full-MM window has not been run. The post-fix 5-minute canary
-  projects about 419 GB at final gzip level 9; the host has about 320 GB free,
-  so retention/pruning or an external volume is required before the window.
+- A 7-day full-MM window has not been run. The post-fix 5-minute canary
+  projects about 210 GB at final gzip level 9, within the host's roughly
+  320 GB free space; the 419 GB 14-day figure is diagnostic only.
 - No settled legs exist in the canary. The 100-settled-leg gate is unmet.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
