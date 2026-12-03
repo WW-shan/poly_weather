@@ -60,7 +60,7 @@ Status date: 2026-12-03.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 53 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 54 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary

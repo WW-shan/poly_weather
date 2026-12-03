@@ -1153,6 +1153,44 @@ fn multi_leg_inventory_is_carried_then_cleared_by_exact_settlement() {
 }
 
 #[test]
+fn cancel_time_removes_a_simulated_order_before_later_prints() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-cancel", "cancel-token"));
+    sim.apply_snapshot(&snapshot("cancel-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "cancel-order".to_string(),
+        condition_id: "c-cancel".to_string(),
+        token_id: "cancel-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: Some(1_020),
+    })
+    .expect("order");
+    assert!(!sim.cancel_order("cancel-order", 1_019));
+    assert!(sim.cancel_order("cancel-order", 1_020));
+    let fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "cancel-token".to_string(),
+                exchange_ts_ms: 1_021,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("after-cancel".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_021,
+        )
+        .expect("trade");
+    assert!(fills.is_empty());
+    assert_eq!(sim.inventory("cancel-token"), Decimal::ZERO);
+}
+
+#[test]
 fn execution_stops_filling_after_a_gap_invalidates_the_book() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c-gap", "gap-token"));
