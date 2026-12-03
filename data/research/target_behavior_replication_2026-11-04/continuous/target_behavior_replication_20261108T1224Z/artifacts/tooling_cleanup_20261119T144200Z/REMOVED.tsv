@@ -1,6 +1,0 @@
-path	bytes	sha256
-.pytest_cache/.gitignore	37	3ed731b65d06150c138e2dadb0be0697550888a6b47eb8c45ecc9adba8b8e9bd
-.pytest_cache/CACHEDIR.TAG	191	37dc88ef9a0abeddbe81053a6dd8fdfb13afb613045ea1eb4a5c815a74a3bde4
-.pytest_cache/README.md	302	73fd6fccdd802c419a6b2d983d6c3173b7da97558ac4b589edec2dfe443db9ad
-.pytest_cache/v/cache/lastfailed	2	44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
-.pytest_cache/v/cache/nodeids	11128	afc2af66b7c8b892c5f3d8b8c63cbaaa861c2c389ae891d0a4feecc0f0496966

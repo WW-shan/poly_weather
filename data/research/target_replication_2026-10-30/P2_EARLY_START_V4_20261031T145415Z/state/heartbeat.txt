@@ -1,1 +1,0 @@
-[22:56:46] cycle 6: prints 23 fills 0 merged 0.0sets quotes 29 quote_notional 98 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0

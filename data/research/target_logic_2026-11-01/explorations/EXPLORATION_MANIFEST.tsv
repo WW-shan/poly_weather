@@ -1,7 +1,0 @@
-path	bytes	sha256	source	status
-data/research/target_logic_2026-11-01/explorations/README.md	3107	e8e4176f7df0a099f60ada58f75a0a2f47b16356aeb6c453be275501c319684a	authored:2026-11-01	authored; exploratory; not_preregistered; not_proof
-data/research/target_logic_2026-11-01/explorations/scripts/complement_basket.py	2879	1b1dbbf2256d6618c8923206bf963ee38dd6f4ff758fb0d456aee003a0e24e7f	/tmp/complement_basket.py	verbatim_copy; exploratory; not_preregistered; not_proof
-data/research/target_logic_2026-11-01/explorations/scripts/conditional_complete_set.py	3150	14d24587a5154ee55e9640b87d8345529169860a5510989d60205ee6b52ac133	/tmp/conditional_complete_set.py	verbatim_copy; exploratory; not_preregistered; not_proof
-data/research/target_logic_2026-11-01/explorations/scripts/edge_middle_pilot.py	1572	b37262da72815a1542853538ef1f0f36d33fb51007726fd20c8b721d252e49b0	/tmp/edge_middle_pilot.py	verbatim_copy; exploratory; not_preregistered; not_proof
-data/research/target_logic_2026-11-01/explorations/scripts/top_edge_no_carry.py	2183	fb6f216d26becc49272359bce44ff25776611686fcd3bd829ad6e42d56acc843	/tmp/top_edge_no_carry.py	verbatim_copy; exploratory; not_preregistered; not_proof
-data/research/target_logic_2026-11-01/analysis/EXPLORATION_LOG.md	10323	da8eca062b4469cfb238fd1ab48aacb7b754612db9a8c367c046d0f28999d1fe	authored:2026-11-01	authored; post_hoc; not_preregistered; not_proof

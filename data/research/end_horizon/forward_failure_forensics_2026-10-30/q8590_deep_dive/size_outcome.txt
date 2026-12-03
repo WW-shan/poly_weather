@@ -1,6 +1,0 @@
-HIST
-{"avg_px": 0.8203217273750222, "avg_pyes": 0.1793233283514582, "avg_sh_per_loss_cond": 44.545197200000004, "avg_sh_per_win_cond": 169.0075769354838, "cond": 72, "group": "low", "loss_conds": 10, "loss_to_win_size": 0.26356923167417806, "shares": 10923.921742000004, "win_conds": 62, "win_share_frac": 0.9592223395113368}
-{"avg_px": 0.8739883823166841, "avg_pyes": 0.1731827238685814, "avg_sh_per_loss_cond": 81.86991916666666, "avg_sh_per_win_cond": 79.24615026126125, "cond": 117, "group": "q", "loss_conds": 6, "loss_to_win_size": 1.0331091024201844, "shares": 9287.542193999994, "win_conds": 111, "win_share_frac": 0.9471098483603833}
-FWD
-{"avg_px": 0.8250948663592106, "avg_pyes": 0.15665097701163833, "avg_sh_per_loss_cond": 124.41816666666666, "avg_sh_per_win_cond": 107.48043636363636, "cond": 28, "group": "low", "loss_conds": 6, "loss_to_win_size": 1.1575889610805563, "shares": 3111.0786000000003, "win_conds": 22, "win_share_frac": 0.760048171074816}
-{"avg_px": 0.8825418971456296, "avg_pyes": 0.1761895733772416, "avg_sh_per_loss_cond": 134.1933, "avg_sh_per_win_cond": 84.3767976744186, "cond": 51, "group": "q", "loss_conds": 8, "loss_to_win_size": 1.5904052263017419, "shares": 4701.748700000001, "win_conds": 43, "win_share_frac": 0.7716708253675912}

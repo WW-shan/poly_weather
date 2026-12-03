@@ -1,2 +1,0 @@
-audit_active_data: wrote data/research/end_horizon/data_quality_2026-10-28_1040CST.json
-{"book_rows": 6463179, "gt_rows": 830547, "pyes_rows": 2313377, "raw_api_errors": 0, "raw_bad": 0, "state_real": 0, "trades_rows": 147923, "universe_snapshots": 1214}

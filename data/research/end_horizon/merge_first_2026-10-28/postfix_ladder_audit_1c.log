@@ -1,9 +1,0 @@
-late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
-independent book evidence: conditions=819 marks=819 quotes=3,973 series=819
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b15_e1c_2x.json
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b16_e1c_2x.json
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b18_e1c_2x.json
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b19_e1c_2x.json
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b20_e1c_2x.json
-[OK] data/research/end_horizon/merge_first_2026-10-28/postfix_ladder/b21_e1c_2x.json
-audited=6 failed=0

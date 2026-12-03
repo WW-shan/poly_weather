@@ -1,3 +1,0 @@
-checked_utc=2026-11-19T12:37:50Z
-launchd_matches=0
-observer_processes=0

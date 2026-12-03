@@ -1,7 +1,0 @@
-late-print audit: 32,082 keys from data/research/_frozen/tape_20261025T1850Z/gt.jsonl
-independent book evidence: conditions=82 marks=82 quotes=130 series=82
-[OK] data/research/end_horizon/yes24_oos_2026-10-28/b22_yes24_2x.json
-[OK] data/research/end_horizon/yes24_oos_2026-10-28/b22_yes24_4x.json
-[OK] data/research/end_horizon/yes24_oos_2026-10-28/b23_yes24_2x.json
-[OK] data/research/end_horizon/yes24_oos_2026-10-28/b23_yes24_4x.json
-audited=4 failed=0

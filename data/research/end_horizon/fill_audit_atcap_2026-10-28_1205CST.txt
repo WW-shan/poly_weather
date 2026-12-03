@@ -1,5 +1,0 @@
-
-checked 68 fills: 0 violations, 39 unverifiable (interval record pruned, print_ok=True), 0 stale-condition (token map dropped)
-merged sets: 1  pair-cap violations: 0
-fill-size violations: 0
-total fills in log: 68  merged sets: 8.0  realized $+0.19

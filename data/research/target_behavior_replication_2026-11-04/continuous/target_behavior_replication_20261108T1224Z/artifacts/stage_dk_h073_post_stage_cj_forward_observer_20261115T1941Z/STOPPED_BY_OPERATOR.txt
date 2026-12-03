@@ -1,2 +1,0 @@
-stopped_utc=2026-11-15T19:45:43Z
-reason=invalid overlap: boot window cap exceeded and forward loop started before analysis start; preserved partial files

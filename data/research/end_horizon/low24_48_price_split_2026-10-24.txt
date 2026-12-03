@@ -1,6 +1,0 @@
-conservative low-band queue lower bound by price band
-0.80-0.85 n= 422 shares=  5467.1 shares/day=  781.0 edge= +9.03c pnl= 493.45
-0.85-0.90 n= 519 shares=  6921.6 shares/day=  988.8 edge= +2.47c pnl= 170.87
-all       n= 941 shares= 12388.6 shares/day= 1769.8 edge= +5.36c pnl= 664.31
-0.80-0.85 positive windows 6 /8 [-9.5, 72.8, 110.6, 105.0, 101.6, 89.8, -10.1, 33.4]
-0.85-0.90 positive windows 5 /8 [-52.4, 21.3, 127.3, 28.0, 120.8, 7.8, -52.9, -28.9]

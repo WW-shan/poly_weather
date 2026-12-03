@@ -1,5 +1,0 @@
-0.80<=NO<0.85 conservative queue lower bound
-fills 422 shares 5467.1 shares/day 781.0 buy_cost 4486.83 pnl 493.45 edge 9.03
-events 164 top1 5.7 top5 24.6 neg 19
-window pnl [-9.5, 72.76, 110.56, 105.01, 101.57, 89.84, -10.15, 33.36] positive 6 /8
-max_open_cost 1552.69 max_event_live_cost 129.07

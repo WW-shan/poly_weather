@@ -1,9 +1,0 @@
-events WAL reconcile: migrated (0 bytes)
-combined shadow starting: prewarm=1031 quote_conds q=52 low=50 max_quotes=200 max_exposure = $500 max_event = $20 max_city = $100 max_residual = $100
-sleeves: q_size=5 q_fav=5@0.8 q_premium=67@0.9 q_tail=None@None q_leg=0.8-0.9 q_improve=0 low_size=5 low_leg=0.5-0.7 low_improve=0 low_min_edge=0.005 low_pair_at_cap=True low_pair_min_edge=0.0 yes_pair_at_cap=False yes_pair_min_edge=None low_hedge_max_no=None priority=low-q
-[22:54:16] cycle 1: prints 0 fills 0 merged 0.0sets quotes 0 quote_notional 0 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0
-[22:54:45] cycle 2: prints 32 fills 0 merged 0.0sets quotes 0 quote_notional 0 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0
-[22:55:15] cycle 3: prints 42 fills 0 merged 0.0sets quotes 0 quote_notional 0 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0
-[22:55:45] cycle 4: prints 0 fills 0 merged 0.0sets quotes 0 quote_notional 0 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0
-[22:56:15] cycle 5: prints 8 fills 0 merged 0.0sets quotes 29 quote_notional 98 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0
-[22:56:46] cycle 6: prints 23 fills 0 merged 0.0sets quotes 29 quote_notional 98 cash 0.00 realized 0.00 inv 0.00 inv_sz 0.0 eq_mkt 0.00 eq_wx 0.00 eq_last_mid 0.00 eq_cost 0.00 book_cov 1.0000 shares 0.0 settled 0

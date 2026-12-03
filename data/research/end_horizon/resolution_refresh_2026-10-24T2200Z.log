@@ -1,9 +1,0 @@
-family=highest due=6,202 cached=5,351 todo=851
-  200/851 resolved=0 unresolved=200 failed=0 26s
-  400/851 resolved=0 unresolved=400 failed=0 57s
-  600/851 resolved=0 unresolved=600 failed=0 88s
-  800/851 resolved=0 unresolved=800 failed=0 119s
-added=0 unresolved=851 failed=0 cache=7,072 in 127s
-real 127.86
-user 15.07
-sys 8.98

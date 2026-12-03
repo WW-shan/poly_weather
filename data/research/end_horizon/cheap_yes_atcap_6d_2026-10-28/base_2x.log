@@ -1,9 +1,0 @@
-window 2026-10-18T12:00:00Z .. 2026-10-24T12:00:00Z: 2,426,342 books, 314,152 prints, 7,091 highest conds
-
-h8s5_ym0.05_i0: fills=214 buy=$142 sh=875 NO$=68.3% merged=106 merge/buy=12.1% pc=0.9745
-  REALIZED merge=$3 settle=$-9 total=$-6 roi=-3.94% closed=$141 closed_cov=99.4% unresolved=$1
-  mark=$0 mark_total=$-6 mark_per_buy=+0.00% resid=204sh/$13 maxinv=$28 maxevent=$5 events=134 cash=$7,494 mincash=$7,465 pos=163
-  event_net=$-6 top1%=9 max=$5 min=$-1 neg=118/131
-  residual YES=204sh/$13 NO=0sh/$0; coverage=97.9% mark YES=$0 NO=$0; settle YES=$-9 NO=$0
-  wrote /tmp/cheap6_base_2x.json
-  pc bins: .95-.98:n=12,sh=49,lock=$2 .98-1:n=10,sh=47,lock=$1 <.95:n=2,sh=10,lock=$1

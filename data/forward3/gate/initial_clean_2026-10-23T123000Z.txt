@@ -1,6 +1,0 @@
-CARRY GATE min_age=0h min_unit=0.00c min_fills=0 min_buy=$0 settle_cov>=95% eq>0 realized>0 maxDD<25% since=2026-10-23T12:30:00Z
-arm                      age_h  fills     buy$  edge%   c/sh realized   eq_mkt  maxinv   maxDD   open$    cov  verdict
-shadow_h8l3j20_8095        0.0      0        0   0.00   0.00     0.00     0.00       0    0.00       0 100.0%  FAIL:realeq  LT_WAIT (0.0/30d)
-  longterm  days=0/0 pos=0 (0%) worst=$+0 best=$+0  cohorts=0/0 pos=0 (0%) worst=$+0 best=$+0  events=0/0 pos=0 (0%) worst=$+0 best=$+0 top_event_profit=0%
-shadow_h8l3j100_8095       0.0      0        0   0.00   0.00     0.00     0.00       0    0.00       0 100.0%  FAIL:realeq  LT_WAIT (0.0/30d)
-  longterm  days=0/0 pos=0 (0%) worst=$+0 best=$+0  cohorts=0/0 pos=0 (0%) worst=$+0 best=$+0  events=0/0 pos=0 (0%) worst=$+0 best=$+0 top_event_profit=0%

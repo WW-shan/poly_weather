@@ -1,3 +1,0 @@
-git_head=74b2f3fdf4452aa4193795df44ebf0c3e7d1ee7e
-worktree_diff=true
-python3 scripts/build_target_active_l2_universe.py --now 1796027768 --lookback-hours 24 --output-dir data/tape --evidence-dir data/research/target_behavior_replication_2026-11-04/continuous/target_active_l2_universe_20261129T231603Z/artifacts/snapshot_20261130T083700Z_pertoken

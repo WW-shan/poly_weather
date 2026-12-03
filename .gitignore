@@ -151,3 +151,8 @@ data/research/strategy_lab/runs/*/raw/
 data/research/strategy_lab/runs/*/logs/
 data/lake/launchd-collector.err.log
 data/lake/launchd-collector.out.log
+
+# continuous public L2 event tape and writer locks
+data/tape/l2/
+data/tape/.*.lock
+data/lake/l2_status.json

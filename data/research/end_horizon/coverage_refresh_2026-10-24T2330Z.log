@@ -1,6 +1,0 @@
-cohort coverage  family=highest  cache=7,106
-cohort                      due  resolved  coverage  missing
-2026-10-22T12:00:00Z        519       519    100.0%        0
-2026-10-23T12:00:00Z        510       499     97.8%       11
-2026-10-24T12:00:00Z        511       218     42.7%      293
-wrote data/research/end_horizon/cohort_coverage_2026-10-24T2330Z.json

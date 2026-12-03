@@ -1,6 +1,0 @@
-all crossing prints 7527 shares 302841.5 missing book300 1887
-book         n= 5640 shares= 224197.6 shares/day= 32028.2 cap20/day=     0.0 edge= +3.76c
-spread_depth n= 3855 shares= 142221.1 shares/day= 20317.3 cap20/day=     0.0 edge= +4.82c
-stable3      n= 2852 shares= 112717.6 shares/day= 16102.5 cap20/day=     0.0 edge= +4.01c
-full         n= 2014 shares=  72425.0 shares/day= 10346.4 cap20/day=     0.0 edge= +4.33c
-full cap20/day 3944.2 median size 15.0

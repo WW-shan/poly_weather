@@ -1,9 +1,0 @@
-Traceback (most recent call last):
-  File "/Users/ww/Project/poly_weather/scripts/target_snapshot.py", line 326, in <module>
-    main()
-  File "/Users/ww/Project/poly_weather/scripts/target_snapshot.py", line 318, in main
-    final = capture_snapshot(
-            ^^^^^^^^^^^^^^^^^
-  File "/Users/ww/Project/poly_weather/scripts/target_snapshot.py", line 287, in capture_snapshot
-    raise RuntimeError('; '.join(errors))
-RuntimeError: closed.jsonl: TypeError: _run_command() got an unexpected keyword argument 'cwd'; open.jsonl: TypeError: _run_command() got an unexpected keyword argument 'cwd'; activity.jsonl: TypeError: _run_command() got an unexpected keyword argument 'cwd'

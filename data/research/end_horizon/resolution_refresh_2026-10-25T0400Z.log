@@ -1,7 +1,0 @@
-family=highest due=5,687 cached=5,512 todo=175
-added=0 unresolved=175 failed=0 cache=7,244 in 41s
-cohort coverage  family=highest  cache=7,244
-cohort                      due  resolved  coverage  missing
-2026-10-23T12:00:00Z        510       499     97.8%       11
-2026-10-24T12:00:00Z        511       353     69.1%      158
-wrote data/research/end_horizon/cohort_coverage_2026-10-25T0400Z.json

@@ -1,2 +1,0 @@
-baseline {"actual_c": 8.326, "actual_pnl": 1575.18, "buy": 15470.45, "fills": 456, "model_c": -1.821, "model_pnl": -344.48, "no_win_rate": 0.9302, "shares": 18919.12, "unresolved_share_frac": 0.0}
-arrival_proof {"actual_c": 0.972, "actual_pnl": 44.73, "buy": 3900.46, "fills": 82, "model_c": -3.935, "model_pnl": -181.05, "no_win_rate": 0.8622, "shares": 4601.0, "unresolved_share_frac": 0.0}

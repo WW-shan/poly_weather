@@ -1,5 +1,0 @@
-shadow_target_like_q8090_low5070_v4: WAIT (0.0/30d)
-  age=0.0d fills=2 events=0 realized=$+0.00 unit=+0.000c coverage=0.0%
-  pair=0.0% merge/share=0.0% pos_days=0/0 top_event=0.0%
-  window=0.0d cutoff=2026-10-31T15:48:41Z continuity=True max_gap=293.706s
-  residual=$6.70 peak=$6.70 max_city=$4.20 max_event=$4.20 markout10=n/a markout1h=n/a cov10=0.0% cov1h=0.0%
