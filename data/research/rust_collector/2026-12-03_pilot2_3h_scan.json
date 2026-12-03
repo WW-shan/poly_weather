@@ -1,0 +1,91 @@
+{
+  "captured_at_local": "2026-12-03T18:50:00+08:00",
+  "note": "Latest release binary scanned the old-schema live journal successfully after the settlement-dedup and hash-compatibility fixes. This is an in-progress 3h checkpoint, not a completed 24h pilot or 7-day window.",
+  "performance": {
+    "peak_rss_bytes": 158400512,
+    "wall_seconds": 152.64
+  },
+  "scan": {
+    "event_types": {
+      "book_delta": 34477007,
+      "book_snapshot": 269022,
+      "heartbeat": 3731,
+      "lifecycle": 36,
+      "market_metadata": 293,
+      "membership": 3,
+      "public_trade": 19427,
+      "rest_repair": 2548,
+      "settlement": 5687,
+      "tick_size_change": 1172,
+      "trade_sweep": 22
+    },
+    "facts": {
+      "active_event_clusters": 315,
+      "admitted_legs": 5926,
+      "book_delta_events": 34477007,
+      "expected_public_trades": 10961,
+      "leg_active_ms": 59999078932,
+      "leg_ready_ms": 57683005124,
+      "lifecycle_closes_expected": 36,
+      "lifecycle_closes_observed": 36,
+      "membership_monotonic": true,
+      "metadata_complete_legs": 5926,
+      "public_trades": 10961,
+      "replay_pass": true,
+      "session_ended_at_ms": 1796294670985,
+      "session_started_at_ms": 1796284037821,
+      "settled_legs": 72,
+      "storage": {
+        "bytes_per_event": "685.27695624951047973043923008",
+        "compressed_bytes": 3751969149,
+        "events": 34778948,
+        "growth_bytes_per_day": 30486705036,
+        "logical_bytes": 23833211627,
+        "projected_14d_bytes": 426813870504,
+        "projected_7d_bytes": 213406935252
+      },
+      "touch_mismatch_events": 49992,
+      "trade_sweeps_complete": 22,
+      "trade_sweeps_total": 22,
+      "unresolved_gap_seconds": 239
+    },
+    "max_gap": {
+      "reason": "server_time_regression",
+      "seconds": 239,
+      "token_id": "1261996814951338497278595476298688252235594781451227750297629680778044506624"
+    },
+    "membership_epochs": 3,
+    "pnl_status": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "readiness": {
+      "mm_pass": false,
+      "pilot_pass": false,
+      "reasons": [
+        "pilot duration 10633164ms is below 24h",
+        "ready leg fraction 0.9613981772849392580738759265 is below 0.995",
+        "full duration 10633164ms is below 7d",
+        "settled legs 72 are below 100"
+      ],
+      "status": "DATA_INCOMPLETE"
+    },
+    "replay": {
+      "gaps": 264362,
+      "out_of_scope_events": 0,
+      "ready_tokens": 5922,
+      "reconnects": 0,
+      "records": 34778948,
+      "touch_mismatches": 49992
+    },
+    "schema": "polyweather.coverage_report.v1"
+  },
+  "schema": "polyweather.pilot_scan_checkpoint.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "source": {
+    "bytes": 3751969149,
+    "kind": "point_in_time_apfs_clone_of_live_pilot_journal",
+    "note": "Live journal continued growing after this clone.",
+    "sha256": "8daf7055b00c107c2d7a069ec9589c83a58014b0fd38a19413167a0118ebdffd"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

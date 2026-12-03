@@ -25,3 +25,12 @@ portfolio simulator. It demonstrates two-leg public fills, partial fill
 aggregation, inventory, and the `own_fill_exact=false` / `PNL_PENDING`
 boundary. It is an in-progress checkpoint and must not be read as a completed
 pilot or 7-day MM window.
+
+`2026-12-03_pilot2_3h_scan.json` is a hash-bound in-progress scan of the live
+24-hour pilot using the latest streaming binary. It records 34.8M records,
+5,926 admitted/metadata-complete legs, three append-only membership epochs,
+315 event clusters, 22 complete trade sweeps, 10,961 Data API trades, 36
+lifecycle closes, 72 settled legs, a 239-second longest gap, and a 213.4 GB
+7-day storage projection. It is `IN_PROGRESS_NOT_COMPLETE`; the duplicate
+settlement records in this old-binary journal are retained as historical
+evidence of the defect fixed by ADR-015.
