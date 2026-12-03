@@ -48,12 +48,14 @@ Status date: 2026-12-03.
 - O(1) session finalization using the writer's successful-append count and
   incremental logical-byte counter; startup and periodic disk-reserve guard
   (`--min-free-gib`). Trade sweeps mark page-cap truncation and cannot report
-  a truncated pass as complete.
+  a truncated pass as complete. The streaming coverage scan carries raw
+  logical-byte counts, so the final report does not decompress the journal a
+  second time.
 - Streaming single-leg and portfolio execution replay; the portfolio CLI
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 51 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 52 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
@@ -140,6 +142,20 @@ Exact public resolution probe:
   one-zero settlement, and winning token id recorded in the compact evidence.
 - This proves the public resolution parser/fetch path; it does **not** prove
   private lifecycle or queue facts.
+
+## Local data inventory
+
+- `data/tape/` is about 3.5 GB of historical target/universe research data
+  (`gt*.jsonl`, `trades.jsonl`, `universe_hist.jsonl`, `asset_index.sqlite`).
+  It is retained read-only because it supports the existing target research; it
+  is not a complete public L2 MM tape, is not used to claim current readiness,
+  and is not committed.
+- `data/rust/` holds raw runtime journals and checkpoints. These are ignored
+  and are never committed. Compact reviewed evidence lives under
+  `data/research/rust_collector/`.
+- No raw tape is committed. Retention of the raw 24-hour and 7-day journals is
+  an explicit operator decision after the compact coverage/replay evidence is
+  produced.
 
 ## Verification commands
 

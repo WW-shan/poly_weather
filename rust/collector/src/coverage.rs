@@ -22,6 +22,7 @@ pub struct CoverageScan {
     pub event_types: BTreeMap<String, u64>,
     pub max_gap_token: Option<String>,
     pub max_gap_reason: Option<String>,
+    pub logical_bytes: u64,
 }
 
 #[derive(Debug, Error)]
@@ -154,14 +155,16 @@ pub fn scan_journal_path(
     storage: Option<StorageMetrics>,
     max_buffer: usize,
 ) -> Result<CoverageScan, CoverageError> {
-    let reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
+    let mut reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
         .map_err(|error| CoverageError::Message(error.to_string()))?;
-    scan_journal_iter(
-        reader,
+    let mut scan = scan_journal_iter(
+        &mut reader,
         expected_public_trades,
         lifecycle_closes_expected,
         storage,
-    )
+    )?;
+    scan.logical_bytes = reader.logical_bytes();
+    Ok(scan)
 }
 
 pub fn scan_journal_iter<I>(
@@ -511,6 +514,7 @@ where
         event_types,
         max_gap_token,
         max_gap_reason,
+        logical_bytes: 0,
     })
 }
 
@@ -547,6 +551,7 @@ fn empty_coverage(
         event_types: BTreeMap::new(),
         max_gap_token: None,
         max_gap_reason: None,
+        logical_bytes: 0,
     }
 }
 

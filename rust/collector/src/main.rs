@@ -397,8 +397,17 @@ async fn main() -> Result<()> {
                     .session_ended_at_ms
                     .saturating_sub(scan.facts.session_started_at_ms)
                     .max(0) as u64;
-                scan.facts.storage =
-                    measure_storage(&events, scan.replay.records, duration_ms).ok();
+                scan.facts.storage = if scan.logical_bytes > 0 {
+                    polyweather_collector::coverage::measure_storage_fast(
+                        &events,
+                        scan.replay.records,
+                        duration_ms,
+                        scan.logical_bytes,
+                    )
+                    .ok()
+                } else {
+                    measure_storage(&events, scan.replay.records, duration_ms).ok()
+                };
             }
             let policy = ReadinessPolicy::from_profile(&profile);
             let readiness = evaluate_readiness(&policy, &scan.facts);

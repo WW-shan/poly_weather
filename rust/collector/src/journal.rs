@@ -195,6 +195,7 @@ pub struct JournalReader {
     expected_sequence: u64,
     previous_hash: Option<String>,
     line_number: usize,
+    logical_bytes: u64,
 }
 
 impl JournalReader {
@@ -214,7 +215,14 @@ impl JournalReader {
             expected_sequence: 1,
             previous_hash: None,
             line_number: 0,
+            logical_bytes: 0,
         })
+    }
+}
+
+impl JournalReader {
+    pub fn logical_bytes(&self) -> u64 {
+        self.logical_bytes
     }
 }
 
@@ -232,6 +240,7 @@ impl Iterator for JournalReader {
                 return None;
             }
             self.line_number += 1;
+            self.logical_bytes = self.logical_bytes.saturating_add(read as u64);
             if line.trim().is_empty() {
                 continue;
             }
@@ -325,6 +334,10 @@ pub struct OrderedJournalReader {
 }
 
 impl OrderedJournalReader {
+    pub fn logical_bytes(&self) -> u64 {
+        self.reader.logical_bytes()
+    }
+
     pub fn open(path: &Path, order: JournalOrder, max_buffer: usize) -> Result<Self, JournalError> {
         Ok(Self {
             reader: JournalReader::open(path)?,

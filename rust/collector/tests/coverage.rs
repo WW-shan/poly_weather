@@ -393,6 +393,34 @@ fn storage_measurement_calculates_ratio_for_compressed_journal() {
 }
 
 #[test]
+fn streaming_coverage_scan_reports_logical_bytes_without_a_second_pass() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("scan-bytes.jsonl.gz");
+    let mut writer = JournalWriter::create_compressed(&path, "scan-bytes-session").expect("writer");
+    for n in 0..300 {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("condition-{n}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: 100 + n,
+                    source: "scan-bytes".to_string(),
+                }),
+                100 + n,
+                100 + n,
+                None,
+                1,
+            )
+            .expect("append");
+    }
+    writer.sync().expect("sync");
+    let scan = scan_journal_path(&path, 0, 0, None, 100_000).expect("scan");
+    let measured =
+        measure_storage(std::slice::from_ref(&path), writer.sequence(), 1_000).expect("measure");
+    assert_eq!(scan.logical_bytes, measured.logical_bytes);
+}
+
+#[test]
 fn fast_storage_measurement_matches_full_scan_on_a_gzip_journal() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("fast-storage.jsonl.gz");
