@@ -107,9 +107,9 @@ book deltas (0.134%), only `delta_before_snapshot` and
 tokens at the snapshot boundary. At 24 hours the startup gaps amortize; the
 remaining `repair_required` evidence is kept as a separate execution and
 touch-ratio gate. This is still `DATA_INCOMPLETE`, not a pilot pass. The
-scanner now counts settled legs only from exact Settlement events (ADR-018);
-the early diagnostic's `settled_legs` value used the historical closed-leg
-proxy and is not used as final readiness evidence.
+exact-settlement leg rule is now explicit and covered by a regression test
+(ADR-018); the early diagnostic's `settled_legs` value is historical and is not
+used as final readiness evidence.
 
 ## Portfolio replay checkpoint
 
