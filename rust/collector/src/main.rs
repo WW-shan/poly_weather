@@ -444,6 +444,8 @@ async fn main() -> Result<()> {
                     "touch_mismatch_events": scan.facts.touch_mismatch_events,
                     "public_trades": scan.facts.public_trades,
                     "expected_public_trades": scan.facts.expected_public_trades,
+                    "trade_coverage": scan.facts.trade_coverage().to_string(),
+                    "trade_coverage_basis": scan.trade_denominator_basis.as_str(),
                     "trade_sweeps_total": scan.facts.trade_sweeps_total,
                     "trade_sweeps_complete": scan.facts.trade_sweeps_complete,
                     "settled_legs": scan.facts.settled_legs,

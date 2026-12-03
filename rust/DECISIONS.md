@@ -355,6 +355,37 @@ clears the flag. Stale/idempotent deltas are ignored for readiness; actual
 
 Consequences: the same journal yields a data-readiness statement and an
 execution-eligibility statement instead of conflating them. A 5-hour
-hash-bound diagnostic after the change reported 99.37% data-ready leg-time and
-only startup/server-time gap reasons, with 0.134% touch mismatches. This does
-not claim exact exchange state or private queue/fill facts.
+hash-bound diagnostic after the change (actually about 4h21m into the
+session, despite its original 5-hour filename) reported 99.37% data-ready
+leg-time and only startup/server-time gap reasons, with 0.134% touch
+mismatches. This does not claim exact exchange state or private queue/fill
+facts.
+
+## ADR-018: Count only exact settlements as settled legs; name the trade-coverage denominator
+
+Status: accepted (2026-12-03)
+
+Context: the coverage scanner's `settled_legs` count came from a token set
+populated on Settlement events, but that exact-settlement invariant was
+implicit and untested; a `Closed` lifecycle can be observed before a UMA
+resolution is final (or without an exact winner), so reviewers could mistake
+closed conditions for settled legs. Separately, when no independent trade
+count is supplied, the scanner derives `expected_public_trades` from its own
+deduplicated Data API writes; the report showed only the number, not whether it
+was an independent count or a self-audit denominator.
+
+Decision: `settled_legs` is defined explicitly as all admitted outcome legs of
+conditions that carry an exact public Settlement event (exact Gamma
+`closedTime` plus UMA resolved 0/1). A Closed-only condition contributes to
+lifecycle-close coverage but not to settled legs, and a regression test now
+pins that behavior. Coverage reports also carry `trade_coverage` and a
+`trade_coverage_basis` value: `independent_operator_supplied`,
+`derived_observed_public_trades`, or `missing`. A derived denominator is
+explicitly a self-audit consistency check, not external truth; an
+operator-supplied `--expected-trades` count takes precedence.
+
+Consequences: the 24-hour pilot and 7-day window are evaluated against explicit
+exact-settlement evidence. Any report using the derived denominator says so.
+The FULL_WINDOW contract was amended before activation to call the gate
+`exact-settled outcome legs`; the already-produced early diagnostics keep their
+historical values and remain non-readiness evidence.

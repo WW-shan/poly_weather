@@ -66,7 +66,7 @@ Status date: 2026-12-03.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 57 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 58 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
@@ -93,19 +93,23 @@ soft touch-mismatch repair gate and 240-second full-depth REST resync.
   settlement, and 7-day gates remain open. PnL remains `PNL_PENDING` and
   production remains `NO-GO`.
 
-## 5-hour readiness diagnostic
+## 4h21 readiness diagnostic
 
 The 4-hour checkpoint initially reported a 96.3% ready-leg fraction because
 the coverage evaluator conflated two different things: `repair_required` touch
 mismatches and stale/idempotent deltas were being treated as missing-data
-gaps. A hash-bound 5-hour diagnostic after separating those semantics
-(`2026-12-03_pilot2_5h_readiness_diag.json`) reports 89.47B ms active leg-time,
+gaps. A hash-bound diagnostic captured about 4h21m into the session after
+separating those semantics (`2026-12-03_pilot2_4h21_readiness_diag.json`)
+reports 89.47B ms active leg-time,
 88.90B ms data-ready (0.99366), 65,111 touch-mismatch episodes out of 48.7M
 book deltas (0.134%), only `delta_before_snapshot` and
 `server_time_regression` gap reasons, 239-second longest gap, and 70 unready
 tokens at the snapshot boundary. At 24 hours the startup gaps amortize; the
 remaining `repair_required` evidence is kept as a separate execution and
-touch-ratio gate. This is still `DATA_INCOMPLETE`, not a pilot pass.
+touch-ratio gate. This is still `DATA_INCOMPLETE`, not a pilot pass. The
+scanner now counts settled legs only from exact Settlement events (ADR-018);
+the early diagnostic's `settled_legs` value used the historical closed-leg
+proxy and is not used as final readiness evidence.
 
 ## Portfolio replay checkpoint
 
@@ -204,14 +208,16 @@ expected end `2026-12-04T15:47:17+08:00`. Initial catalog registered 5,618
 legs; all 5,618 were ready at the first healthy sample. This is in progress,
 not completed pilot evidence. The saved one-hour checkpoint
 (`data/research/rust_collector/2026-12-03_pilot2_hour1.json`) observed
-12.68M records, 7 complete trade sweeps, 20 lifecycle closes, 40 settled legs,
+12.68M records, 7 complete trade sweeps, 20 lifecycle closes, 40 legs by the
+historical closed-condition proxy,
 a 239-second longest gap, 0.955 ready fraction during warm-up, and about
 31.3 GB/day projected growth; it is `DATA_INCOMPLETE`.
 
 Latest stable-snapshot scan at `2026-12-03T17:20+08:00` (latest release binary,
 1h33m into the session): 19,136,919 records; 2.06 GB compressed / 13.10 GB
 logical; 5,618 admitted and metadata-complete legs; 36 lifecycle closes and 72
-settled legs; 11/11 complete trade sweeps; 7,810 Data API trades; 0.161%
+legs by the historical closed-condition proxy; 11/11 complete trade sweeps;
+7,810 Data API trades; 0.161%
 touch-mismatch ratio; 239-second longest gap; 159 MB peak scan RSS in 97 s.
 Projected 7-day storage is 223.6 GB, leaving usable headroom on the current
 317 GB free volume.

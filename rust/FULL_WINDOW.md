@@ -2,7 +2,9 @@
 
 Status: draft contract, to be activated only after the 24-hour pilot is scanned
 with the latest release binary. This is a data-readiness contract, not a PnL or
-production claim.
+production claim. Amended before activation (2026-12-03): settled legs require
+exact settlement evidence, and trade-coverage reports must state whether their
+denominator is independent or a self-audit estimate.
 
 ## Window
 
@@ -46,7 +48,8 @@ All of the following must hold on the completed journal:
   coverage 1.0 against the observed-close denominator; no title/price/end-date
   inference.
 - At least 20 distinct event clusters, 500 public Data API trades, and 100
-  settled outcome legs.
+  exact-settled outcome legs (exact Gamma `closedTime` plus UMA resolved 0/1;
+  a Closed lifecycle alone does not count).
 - Replay pass is true for the whole journal.
 - Storage is measured from the actual compressed journal, with 7-day
   projection and free-space headroom recorded.

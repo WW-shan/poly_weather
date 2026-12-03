@@ -157,7 +157,7 @@ Pilot (`pilot`):
 Full MM backtest data (`mm_ready`):
 - pilot requirements;
 - at least 7 calendar days spanning at least 20 active event clusters;
-- at least 500 public trades and 100 settled legs/conditions in the profile;
+- at least 500 public trades and 100 exact-settled outcome legs in the profile;
 - all replay and trade-coverage gates pass;
 - exact settlement timestamps for the settlement coverage being claimed;
 - no unresolved gap in any leg used by the simulation;

@@ -21,7 +21,7 @@ after about 16 minutes and is historical evidence only.
 At `2026-12-03T18:20:29+08:00`: 30,139,081 events, 5,926 registered/ready
 tokens (new listings were appended after the initial 5,618), 3.1 GB compressed,
 PID RSS about 177 MB, `last_error: null`. A stable-clone scan at 17:20 observed
-19.1M records, 36 lifecycle closes, 72 settled legs, 11/11 complete trade
+19.1M records, 36 lifecycle closes, 72 legs by the historical closed-condition proxy, 11/11 complete trade
 sweeps, 7,810 Data API trades, 0.161% touch-mismatch ratio, a 239-second
 longest gap, 159 MB peak scan RSS in 97 s, and a 7-day projection of 223.6 GB.
 
@@ -47,7 +47,7 @@ before its deadline.
   off-by-one.
 - `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
   before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 57 Rust tests,
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 58 Rust tests,
   and the Python `BookCache` oracle pass.
 
 ## Next checkpoints

@@ -1,4 +1,6 @@
-use polyweather_collector::coverage::{measure_storage, scan_journal, scan_journal_path};
+use polyweather_collector::coverage::{
+    measure_storage, scan_journal, scan_journal_path, TradeDenominatorBasis,
+};
 use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
@@ -219,8 +221,86 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
     assert_eq!(scan.facts.unresolved_gap_seconds, 10);
     assert!(scan.facts.replay_pass);
     assert!(scan.facts.membership_monotonic);
+    assert_eq!(
+        scan.trade_denominator_basis,
+        TradeDenominatorBasis::IndependentSupplied
+    );
     let streamed = scan_journal_path(&path, 1, 0, None, 100).expect("streaming scan");
     assert_eq!(streamed.facts, scan.facts);
+}
+
+#[test]
+fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("exact-settlement.jsonl");
+    let mut writer = JournalWriter::create(&path, "exact-settlement-session").expect("writer");
+    let mut second = market();
+    second.condition_id = "condition-2".to_string();
+    second.event_slug = "weather-event-2".to_string();
+    second.slug = "weather-market-2".to_string();
+    second.outcomes[0].token_id = "token-3".to_string();
+    second.outcomes[1].token_id = "token-4".to_string();
+    let epoch = MembershipJournal::new("exact-settlement-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market(), second],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    // A public close is lifecycle evidence, but it is not an exact winner.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-2".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 150,
+                source: "test".to_string(),
+            }),
+            150,
+            150,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 160,
+                source: "test".to_string(),
+            }),
+            160,
+            160,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Settlement(polyweather_collector::model::SettlementEvent {
+                condition_id: "condition-1".to_string(),
+                winning_token_id: "token-1".to_string(),
+                resolved_at_ms: 160,
+                source: "test".to_string(),
+            }),
+            161,
+            160,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.lifecycle_closes_observed, 2);
+    assert_eq!(scan.facts.settled_legs, 2);
 }
 
 #[test]
@@ -299,6 +379,10 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
     assert_eq!(scan.facts.expected_public_trades, 2);
     assert_eq!(scan.facts.trade_sweeps_total, 1);
     assert_eq!(scan.facts.trade_sweeps_complete, 1);
+    assert_eq!(
+        scan.trade_denominator_basis,
+        TradeDenominatorBasis::DerivedObserved
+    );
 }
 
 #[test]

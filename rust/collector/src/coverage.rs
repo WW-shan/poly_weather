@@ -14,6 +14,28 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use thiserror::Error;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TradeDenominatorBasis {
+    Missing,
+    /// The operator supplied a count that is independent of this journal's
+    /// own deduplicated Data API writes.
+    IndependentSupplied,
+    /// No independent count was supplied. The denominator is the number of
+    /// unique Data API trades written by complete condition-scoped sweeps;
+    /// this is a self-audit consistency denominator, not external truth.
+    DerivedObserved,
+}
+
+impl TradeDenominatorBasis {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Missing => "missing",
+            Self::IndependentSupplied => "independent_operator_supplied",
+            Self::DerivedObserved => "derived_observed_public_trades",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverageScan {
     pub facts: CoverageFacts,
@@ -25,6 +47,7 @@ pub struct CoverageScan {
     pub logical_bytes: u64,
     pub gap_reason_counts: BTreeMap<String, u64>,
     pub unready_tokens: Vec<String>,
+    pub trade_denominator_basis: TradeDenominatorBasis,
 }
 
 #[derive(Debug, Error)]
@@ -213,7 +236,9 @@ where
     let mut gap_reason_counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut reconnects = 0u64;
     let mut out_of_scope = 0u64;
-    let mut settled_tokens = BTreeSet::new();
+    // Only an exact public settlement event establishes a settled leg.
+    // A closed lifecycle alone can be observed before UMA resolution.
+    let mut settled_conditions = BTreeSet::new();
     let mut closed_conditions = BTreeSet::new();
     let mut inactive_conditions = BTreeSet::new();
     let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
@@ -411,11 +436,11 @@ where
             EventPayload::Settlement(event) => {
                 inactive_conditions.remove(&event.condition_id);
                 closed_conditions.insert(event.condition_id.clone());
-                for (token_id, market) in &mut markets_by_token {
+                settled_conditions.insert(event.condition_id.clone());
+                for market in markets_by_token.values_mut() {
                     if market.condition_id == event.condition_id {
                         market.active = false;
                         market.closed = true;
-                        settled_tokens.insert(token_id.clone());
                     }
                 }
             }
@@ -483,11 +508,22 @@ where
     } else {
         lifecycle_closes_expected
     };
+    let trade_denominator_basis = if expected_public_trades > 0 {
+        TradeDenominatorBasis::IndependentSupplied
+    } else if trade_sweeps_complete > 0 {
+        TradeDenominatorBasis::DerivedObserved
+    } else {
+        TradeDenominatorBasis::Missing
+    };
     let expected_public_trades = if expected_public_trades == 0 && trade_sweeps_complete > 0 {
         sweep_trades_written.max(trade_count)
     } else {
         expected_public_trades
     };
+    let settled_legs = markets_by_token
+        .values()
+        .filter(|market| settled_conditions.contains(&market.condition_id))
+        .count() as u64;
     let unready_tokens = token_coverage
         .iter()
         .filter(|(_, coverage)| coverage.active_end_ms.is_none() && !coverage.ready)
@@ -521,7 +557,7 @@ where
             expected_public_trades,
             trade_sweeps_total,
             trade_sweeps_complete,
-            settled_legs: settled_tokens.len() as u64,
+            settled_legs,
             active_event_clusters,
             lifecycle_closes_expected,
             lifecycle_closes_observed: closed_conditions.len() as u64,
@@ -537,6 +573,7 @@ where
         logical_bytes: 0,
         gap_reason_counts,
         unready_tokens,
+        trade_denominator_basis,
     })
 }
 
@@ -576,6 +613,11 @@ fn empty_coverage(
         logical_bytes: 0,
         gap_reason_counts: BTreeMap::new(),
         unready_tokens: Vec::new(),
+        trade_denominator_basis: if expected_public_trades > 0 {
+            TradeDenominatorBasis::IndependentSupplied
+        } else {
+            TradeDenominatorBasis::Missing
+        },
     }
 }
 

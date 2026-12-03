@@ -67,6 +67,16 @@ pub struct CoverageFacts {
     pub storage: Option<StorageMetrics>,
 }
 
+impl CoverageFacts {
+    pub fn trade_coverage(&self) -> Decimal {
+        if self.expected_public_trades == 0 {
+            Decimal::ZERO
+        } else {
+            Decimal::from(self.public_trades) / Decimal::from(self.expected_public_trades)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadinessStatus {
     DataBlocked,
@@ -112,11 +122,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     } else {
         Decimal::from(facts.leg_ready_ms) / Decimal::from(facts.leg_active_ms)
     };
-    let trade_coverage = if facts.expected_public_trades == 0 {
-        Decimal::ZERO
-    } else {
-        Decimal::from(facts.public_trades) / Decimal::from(facts.expected_public_trades)
-    };
+    let trade_coverage = facts.trade_coverage();
     let lifecycle_coverage = if facts.lifecycle_closes_expected == 0 {
         Decimal::ONE
     } else {
