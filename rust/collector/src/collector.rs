@@ -236,6 +236,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             .collect::<BTreeMap<String, MarketMetadata>>(),
     ));
     let pending_resolutions = Arc::new(Mutex::new(BTreeMap::<String, MarketMetadata>::new()));
+    let settled_conditions = Arc::new(Mutex::new(BTreeSet::<String>::new()));
     let initial_epoch = membership
         .append(
             started_at_ms,
@@ -330,6 +331,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         let client = client.clone();
         let writer = Arc::clone(&writer);
         let pending_resolutions = Arc::clone(&pending_resolutions);
+        let settled_conditions = Arc::clone(&settled_conditions);
         let stop = Arc::clone(&stop);
         let event_count = Arc::clone(&event_count);
         let last_error = Arc::clone(&last_error);
@@ -339,6 +341,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 client,
                 writer,
                 pending_resolutions,
+                settled_conditions,
                 stop,
                 event_count,
                 last_error,
@@ -445,9 +448,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             reconcile_catalog(&mut latest, &page.markets)
                         };
                         {
+                            let settled = settled_conditions.lock().await;
                             let mut pending = pending_resolutions.lock().await;
-                            for (condition, market) in &reconciliation.absent_markets {
-                                pending.insert(condition.clone(), market.clone());
+                            for (_, market) in &reconciliation.absent_markets {
+                                queue_resolution_candidate(&mut pending, &settled, market);
                             }
                             for market in &page.markets {
                                 pending.remove(&market.condition_id);
@@ -1042,10 +1046,26 @@ async fn repair_tokens(
     }
 }
 
+fn mark_settled(settled: &mut BTreeSet<String>, condition_id: &str) -> bool {
+    settled.insert(condition_id.to_string())
+}
+
+fn queue_resolution_candidate(
+    pending: &mut BTreeMap<String, MarketMetadata>,
+    settled: &BTreeSet<String>,
+    market: &MarketMetadata,
+) {
+    if !settled.contains(&market.condition_id) {
+        pending.insert(market.condition_id.clone(), market.clone());
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 async fn resolution_loop(
     client: PublicClient,
     writer: Arc<Mutex<JournalWriter>>,
     pending_resolutions: Arc<Mutex<BTreeMap<String, MarketMetadata>>>,
+    settled_conditions: Arc<Mutex<BTreeSet<String>>>,
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<String>>>,
@@ -1054,9 +1074,15 @@ async fn resolution_loop(
     let mut lifecycle_emitted = BTreeSet::new();
     while !stop.load(Ordering::SeqCst) {
         let batch = {
+            // Keep lock order settled -> pending everywhere. Already-settled
+            // conditions must not refill the front of the resolution queue:
+            // catalog reconciliation reports the same absent markets on every
+            // poll, and a repeated settlement record is not new evidence.
+            let settled = settled_conditions.lock().await;
             let pending = pending_resolutions.lock().await;
             pending
                 .iter()
+                .filter(|(condition_id, _)| !settled.contains(*condition_id))
                 .take(20)
                 .map(|(condition_id, market)| (condition_id.clone(), market.clone()))
                 .collect::<Vec<_>>()
@@ -1120,6 +1146,9 @@ async fn resolution_loop(
                             }
                         }
                         if resolution.exact_settlement {
+                            if settled_conditions.lock().await.contains(condition_id) {
+                                continue;
+                            }
                             let Some(winning_token_id) = resolution.winning_token_id.clone() else {
                                 continue;
                             };
@@ -1139,6 +1168,10 @@ async fn resolution_loop(
                             match result {
                                 Ok(_) => {
                                     event_count.fetch_add(1, Ordering::SeqCst);
+                                    mark_settled(
+                                        &mut *settled_conditions.lock().await,
+                                        condition_id,
+                                    );
                                     pending_resolutions.lock().await.remove(condition_id);
                                 }
                                 Err(error) => {
@@ -1620,7 +1653,10 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 
 #[cfg(test)]
 mod tests {
-    use super::{reconcile_catalog, resolution_matches_market, ConnectGate};
+    use super::{
+        mark_settled, queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
+        ConnectGate,
+    };
     use crate::model::{MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
@@ -1691,6 +1727,20 @@ mod tests {
         // live trade sweep for that condition.
         assert!(latest[&market.condition_id].active);
         assert!(!latest[&market.condition_id].closed);
+    }
+
+    #[test]
+    fn settled_condition_is_emitted_once_and_not_requeued() {
+        let market = test_market("0xsettled");
+        let mut settled = std::collections::BTreeSet::new();
+        let mut pending = BTreeMap::new();
+        queue_resolution_candidate(&mut pending, &settled, &market);
+        assert!(pending.contains_key("0xsettled"));
+        assert!(mark_settled(&mut settled, "0xsettled"));
+        assert!(!mark_settled(&mut settled, "0xsettled"));
+        pending.remove("0xsettled");
+        queue_resolution_candidate(&mut pending, &settled, &market);
+        assert!(!pending.contains_key("0xsettled"));
     }
 
     #[test]

@@ -289,3 +289,25 @@ and a full session report remains valid even when the journal is far larger
 than RAM. The already-running 24-hour pilot was launched before this fix and
 may fail only during finalization; its synced journal remains valid and must
 be evaluated with the fixed streaming binary.
+
+## ADR-015: Settlement deduplication and pending-resolution queue hygiene
+
+Status: accepted (2026-12-03)
+
+Context: the live 24-hour pilot journal showed 5,687 Settlement records for only
+36 distinct settled conditions (up to 291 copies each). Catalog reconciliation
+reports the same absent conditions on every poll, and the old resolver
+re-inserted them into the pending map after settlement. This wasted public
+requests, inflated the journal, and could starve newer resolution candidates.
+
+Decision: keep a shared settled-condition set. A successful exact settlement
+marks the condition settled, removes it from the pending map, and suppresses
+future re-queueing from absent-catalog observations. Batch selection filters
+settled conditions before the 20-condition limit. Lock order is settled set
+before pending map everywhere to avoid deadlock. A settlement append failure
+does not mark the condition settled, so the next poll retries it.
+
+Consequences: each settled condition gets exactly one Settlement record after
+the fix. The already-running 24-hour pilot (old binary) retains historical
+duplicate records; coverage deduplicates by condition/token, and the 7-day run
+will use the fixed binary. No private lifecycle claim is made.

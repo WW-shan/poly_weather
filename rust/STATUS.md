@@ -51,11 +51,16 @@ Status date: 2026-12-03.
   a truncated pass as complete. The streaming coverage scan carries raw
   logical-byte counts, so the final report does not decompress the journal a
   second time.
+- Settlement de-duplication: once Gamma exact settlement has been recorded,
+  the condition is removed from the pending queue and catalog re-observation
+  cannot re-queue or re-emit it. The live pilot journal shows the old duplicate
+  pattern (36 settled conditions / 5,687 settlement records) and is retained as
+  evidence of the defect; the fixed binary will not repeat it.
 - Streaming single-leg and portfolio execution replay; the portfolio CLI
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 52 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 53 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
