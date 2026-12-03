@@ -14,3 +14,7 @@ records the 5-minute full-universe post-fix run, including full BBO fields,
 periodic REST reconciliation, touch-mismatch accounting, arbitrary-leg replay,
 and the measured storage growth. It remains `DATA_INCOMPLETE`; the 24-hour
 pilot and the 14-day MM window are not yet complete.
+
+`2026-12-03_pilot2_hour1.json` is an in-progress checkpoint for the live
+session. It is intentionally labelled `IN_PROGRESS_NOT_COMPLETE` and must not
+be used as a completed pilot or MM-readiness claim.

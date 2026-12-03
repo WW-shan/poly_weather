@@ -1,0 +1,65 @@
+{
+  "checkpoint_local": "2026-12-03T16:50:05+08:00",
+  "coverage_facts": {
+    "active_event_clusters": 301,
+    "admitted_legs": 5618,
+    "book_delta_events": 12568074,
+    "expected_public_trades": 5879,
+    "leg_active_ms": 21075846026,
+    "leg_ready_ms": 20122715337,
+    "lifecycle_closes_expected": 20,
+    "lifecycle_closes_observed": 20,
+    "membership_monotonic": true,
+    "metadata_complete_legs": 5618,
+    "public_trades": 5879,
+    "replay_pass": true,
+    "session_ended_at_ms": 1796287805098,
+    "session_started_at_ms": 1796284037821,
+    "settled_legs": 40,
+    "storage": {
+      "bytes_per_event": "685.85359033283551137342933859",
+      "compressed_bytes": 1365373769,
+      "events": 12677223,
+      "growth_bytes_per_day": 31313942043,
+      "logical_bytes": 8694718910,
+      "projected_14d_bytes": 438395188602
+    },
+    "touch_mismatch_events": 18353,
+    "trade_sweeps_complete": 7,
+    "trade_sweeps_total": 7,
+    "unresolved_gap_seconds": 239
+  },
+  "expected_end_local": "2026-12-04T15:47:17+08:00",
+  "max_gap": {
+    "reason": "server_time_regression",
+    "seconds": 239,
+    "token_id": "1261996814951338497278595476298688252235594781451227750297629680778044506624"
+  },
+  "note": "One-hour live checkpoint only. Not a completed 24-hour pilot and not MM-ready.",
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "pilot duration 1h is below 24h",
+      "ready leg fraction 0.954776159978385676217314001 is below 0.995",
+      "full duration 0d is below 14d",
+      "settled legs 40 are below 100"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "replay": {
+    "gaps": 160700,
+    "out_of_scope_events": 0,
+    "ready_tokens": 5612,
+    "reconnects": 0,
+    "records": 12677223,
+    "touch_mismatches": 18353
+  },
+  "schema": "polyweather.rust_collector_pilot_checkpoint.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "started_at_local": "2026-12-03T15:47:17+08:00",
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

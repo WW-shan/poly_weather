@@ -138,7 +138,11 @@ as historical operational evidence. It is not a completed pilot. A fresh
 `df16ff5b45364a08b6af073ca71beab4`, started `2026-12-03T15:47:17+08:00`,
 expected end `2026-12-04T15:47:17+08:00`. Initial catalog registered 5,618
 legs; all 5,618 were ready at the first healthy sample. This is in progress,
-not completed pilot evidence.
+not completed pilot evidence. The saved one-hour checkpoint
+(`data/research/rust_collector/2026-12-03_pilot2_hour1.json`) observed
+12.68M records, 7 complete trade sweeps, 20 lifecycle closes, 40 settled legs,
+a 239-second longest gap, 0.955 ready fraction during warm-up, and about
+31.3 GB/day projected growth; it is `DATA_INCOMPLETE`.
 
 ## Deliberately still open
 
