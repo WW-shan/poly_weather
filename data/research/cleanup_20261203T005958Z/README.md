@@ -32,3 +32,15 @@
 - Git commits:
   - `1fa1d49` cleanup: purge obsolete collector data and failed experiments
   - `17bab31` research: preserve target execution and collector evidence
+
+## Final purge
+
+- Removed external Rust WIP and old worktree patch; no cleanup artifacts remain outside the repository.
+- Removed approximately 2.0 GiB of superseded raw payloads, orphan session-manifest assets, caches, and runtime state.
+- Removed empty generated directories and the last zero-byte temporary file.
+- Remaining local-only inputs are retained because current research or the unchanged target-taker protocol still reads them:
+  - `data/tape/gt*.jsonl`
+  - `data/tape/trades.jsonl`
+  - `data/tape/universe_hist.jsonl`
+  - `data/tape/asset_index.sqlite*`
+  - compact target research results and preregistrations
