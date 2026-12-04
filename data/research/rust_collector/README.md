@@ -54,3 +54,12 @@ gap, zero boundary-unready tokens, a 3.79% repair-required leg-time fraction,
 deltas, and 0.1227% touch mismatches. It is `IN_PROGRESS_NOT_COMPLETE` and
 supersedes the earlier 479-second diagnostic; the 24-hour pilot has not
 finished.
+
+`2026-12-04_pilot2_pre24h_old_resolver.json` is an 18.1-hour point-in-time
+scan of the old-binary pilot. It records 95.7% ready leg-time, a 29,385-second
+maximum gap, 564 boundary-unready tokens, 96/96 observed lifecycle closes, and
+72 exact-settled legs. Sampled unready tokens are closed December 3 weather
+markets with exact public `closedTime`, starved by the old non-rotating
+resolution worker. It is `IN_PROGRESS_NOT_COMPLETE`; the launch decision
+records the documented old-resolver exception and the 7-day gates are
+unchanged.
