@@ -478,3 +478,31 @@ unresolved or malformed close cannot block later exact resolutions. The
 coverage because it was collected by the old binary; that is a historical
 limitation, not a reason to weaken the 7-day gate. The 7-day run uses the
 rotating worker.
+
+## ADR-022: Allow the 7-day window after a documented old-pilot resolver exception
+
+Status: accepted (2026-12-04)
+
+Context: the 24-hour pilot was launched before the rotating resolution worker
+was implemented. A point-in-time scan at 18.1 hours found 95.7% ready
+leg-time, a 29,385-second maximum gap, and 564 boundary-unready tokens. The
+sampled unready tokens were closed December 3 weather markets whose exact
+`closedTime` was available from public Gamma, but the old worker's fixed
+first-20 pending selection never reached them. The defect is fixed by ADR-021
+and the 7-day launch binary is rebuilt from that source. The pilot's measured
+storage is still valid: the 18.1-hour journal was about 17 GB, and the 6h44
+scan projected about 187 GB for 7 days against 299 GB free with a 40 GiB
+reserve.
+
+Decision: the transition from the 24-hour pilot to the 7-day window may use
+`START_7D_WITH_PILOT_EXCEPTION` only when all of the following hold:
+the pilot is `DATA_INCOMPLETE` solely for ready-fraction/gap or full-window-only
+reasons; the exception is explicitly requested by the operator; the launch
+decision records `old_non_rotating_resolution_worker`; and the release is
+rebuilt after the pilot scan. The pilot itself remains `DATA_INCOMPLETE` and
+is never relabeled `DATA_COMPLETE`. The 7-day readiness gates are unchanged.
+
+Consequences: the final window starts without pretending the old pilot passed.
+If the rotating resolver does not eliminate the stale-close gaps during the
+7-day run, the 7-day coverage report still fails. The launch decision and
+evidence must carry the exception text.

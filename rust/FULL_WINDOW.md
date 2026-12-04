@@ -4,7 +4,11 @@ Status: draft contract, to be activated only after the 24-hour pilot is scanned
 with the latest release binary. This is a data-readiness contract, not a PnL or
 production claim. Amended before activation (2026-12-03): settled legs require
 exact settlement evidence, and trade-coverage reports must state whether their
-denominator is independent or a self-audit estimate.
+denominator is independent or a self-audit estimate. A 24-hour pilot may be
+scanned as `DATA_INCOMPLETE` because it was collected by the old non-rotating
+resolution worker; the launch decision may record a documented exception and
+still start this 7-day window with the fixed binary. The pilot is never
+relabeled complete and the gates below are unchanged.
 
 ## Window
 

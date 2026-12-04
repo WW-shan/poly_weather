@@ -79,6 +79,17 @@ worker rotates with a lexicographic cursor and the weather profile polls every
 the 7-day run must use the fixed binary. This is recorded in ADR-021 and is
 not a reason to relax the 7-day lifecycle gate.
 
+## Pre-24h pilot scan and launch exception
+
+At 18.1 hours, a point-in-time scan (`pre24h.json`, 810.5 s, 151 MB peak RSS)
+found 95.7% ready leg-time, a 29,385-second maximum gap, 564 boundary-unready
+tokens, 96/96 observed lifecycle closes, and 72 exact-settled legs. The sampled
+unready tokens were closed December 3 weather markets with public Gamma
+`closedTime`, starved by the old non-rotating resolver. The rotating resolver
+is fixed and tested; the transition watcher is configured with the explicit
+`old_non_rotating_resolution_worker` exception. The pilot remains
+`DATA_INCOMPLETE`; the 7-day gates are unchanged.
+
 ## Operational commands for the handoff
 
 The 24-hour pilot is still PID `7008` and must not be restarted. The

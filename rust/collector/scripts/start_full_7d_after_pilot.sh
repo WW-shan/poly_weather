@@ -1,9 +1,12 @@
 #!/bin/zsh
 # Wait for a completed 24h pilot and its coverage scan, then start the 7-day
-# public collector only when the evaluator reports pilot_pass=true.
+# public collector only when the evaluator reports pilot_pass=true, or when the
+# explicitly allowed old-binary resolver-starvation exception applies.
 #
 # Usage:
-#   start_full_7d_after_pilot.sh <pilot-pid> <pilot-start-epoch> <pilot-out-dir> <full-out-root>
+#   start_full_7d_after_pilot.sh <pilot-pid> <pilot-start-epoch> <pilot-out-dir> <full-out-root> [allow-old-resolver-exception]
+#
+# Set DRY_RUN=1 to evaluate the pilot decision without launching the collector.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -11,6 +14,8 @@ PILOT_PID=${1:?pilot pid}
 PILOT_START_EPOCH=${2:?pilot start epoch seconds}
 PILOT_OUT=${3:?pilot snapshot directory}
 FULL_OUT=${4:?full output root}
+ALLOW_OLD_RESOLVER_EXCEPTION=${5:-0}
+DRY_RUN=${DRY_RUN:-0}
 PROFILE="$ROOT/rust/profiles/weather.toml"
 BIN="$ROOT/rust/collector/target/release/polyweather-collector"
 PROXY=${PM_PROXY:-socks5://127.0.0.1:10808}
@@ -38,29 +43,72 @@ if [[ ! -f "$COVERAGE" ]]; then
   exit 3
 fi
 
-python3 - "$COVERAGE" "$FULL_OUT/launch-decision.json" <<'PY'
+python3 - "$COVERAGE" "$FULL_OUT/launch-decision.json" "$ALLOW_OLD_RESOLVER_EXCEPTION" <<'PY'
 import json
 import sys
 from pathlib import Path
-coverage_path, output_path = sys.argv[1:3]
+
+coverage_path, output_path, allow_exception = sys.argv[1:4]
 coverage = json.loads(Path(coverage_path).read_text())
 readiness = coverage.get("readiness", {})
+reasons = readiness.get("reasons", [])
+pilot_pass = bool(readiness.get("pilot_pass", False))
+pilot_exception_prefixes = ("ready leg fraction", "unresolved gap", "pilot duration")
+full_window_only_prefixes = (
+    "full duration",
+    "active event clusters",
+    "public trades",
+    "settled legs",
+)
+exception = (
+    allow_exception == "1"
+    and not pilot_pass
+    and bool(reasons)
+    and any(reason.startswith(prefix) for prefix in pilot_exception_prefixes for reason in reasons)
+    and all(
+        any(reason.startswith(prefix) for prefix in pilot_exception_prefixes + full_window_only_prefixes)
+        for reason in reasons
+    )
+)
+if pilot_pass:
+    decision = "START_7D"
+elif exception:
+    decision = "START_7D_WITH_PILOT_EXCEPTION"
+else:
+    decision = "BLOCKED_PILOT_GATE"
 doc = {
     "schema": "polyweather.full_launch_decision.v1",
     "pilot_coverage": str(coverage_path),
-    "pilot_pass": bool(readiness.get("pilot_pass", False)),
+    "pilot_pass": pilot_pass,
     "pilot_status": readiness.get("status"),
-    "pilot_reasons": readiness.get("reasons", []),
-    "decision": "START_7D" if readiness.get("pilot_pass") else "BLOCKED_PILOT_GATE",
+    "pilot_reasons": reasons,
+    "allow_old_resolver_exception": allow_exception == "1",
+    "pilot_exception": (
+        "old_non_rotating_resolution_worker"
+        if decision == "START_7D_WITH_PILOT_EXCEPTION"
+        else None
+    ),
+    "decision": decision,
     "pnl_status": "PNL_PENDING",
     "production": "NO-GO",
 }
 Path(output_path).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 PY
 
-if ! python3 -c 'import json,sys; raise SystemExit(0 if json.load(open(sys.argv[1]))["pilot_pass"] else 1)' "$FULL_OUT/launch-decision.json"; then
+if ! python3 - "$FULL_OUT/launch-decision.json" <<'PY'
+import json
+import sys
+decision = json.load(open(sys.argv[1]))["decision"]
+raise SystemExit(0 if decision in ("START_7D", "START_7D_WITH_PILOT_EXCEPTION") else 1)
+PY
+then
   echo "pilot gate did not pass; 7-day launch blocked $(date -Iseconds)" >> "$FULL_OUT/transition.log"
   exit 2
+fi
+
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "dry run: launch decision accepted $(date -Iseconds)" >> "$FULL_OUT/transition.log"
+  exit 0
 fi
 
 if [[ -f "$FULL_OUT/collector.pid" ]] && kill -0 "$(cat "$FULL_OUT/collector.pid")" 2>/dev/null; then
@@ -76,9 +124,6 @@ mkdir -p "$FULL_OUT"
 LOG="$FULL_OUT/collector.log"
 PIDFILE="$FULL_OUT/collector.pid"
 
-# Launch in its own tmux session. The pane's background process is caffeinate;
-# its command line contains the collector invocation, so the monitor/finalizer
-# can use the recorded pid as the collection handle.
 tmux new-session -d -s polyweather-full-7d \
   "cd '$ROOT' && caffeinate -i '$BIN' collect --profile '$PROFILE' --out '$FULL_OUT' --duration 7d --min-free-gib 40 --proxy '$PROXY' > '$LOG' 2>&1 & echo \$! > '$PIDFILE'; wait"
 
@@ -117,7 +162,7 @@ tmux new-session -d -s polyweather-monitor-7d \
 python3 - "$FULL_OUT/launch-summary.json" "$SESSION" "$FULL_PID" "$START_EPOCH" "$JOURNAL" <<'PY'
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+
 out, session, pid, start, journal = sys.argv[1:6]
 start = int(start)
 doc = {
