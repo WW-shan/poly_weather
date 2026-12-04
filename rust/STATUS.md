@@ -265,3 +265,52 @@ not have this failure mode.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
   `NO-GO`.
+
+## Cross-verification audit (2026-12-04)
+
+Three independent reviews of the collector, plus a direct data audit, found
+defects that made several readiness claims unsupportable. The conservative
+badges (`DATA_INCOMPLETE` / `DATA_BLOCKED` / `PNL_PENDING` / `NO-GO`) were
+always accurate; the "passing" and "complete" claims were not. Fixed in this
+session:
+
+- A failed lifecycle journal append was marked as emitted before the append
+  succeeded, so a transient failure permanently suppressed the retry and the
+  condition's legs accumulated uncovered active time forever.
+- One conflicting duplicate condition failed the entire catalog page. Because
+  the poll runs every ten seconds, the collector then stopped admitting every
+  other newly listed market. The conflicting condition is now quarantined
+  alone and reported.
+- The seven-day launch decision lived in untested embedded shell Python and
+  listed `pilot duration` as an exception reason, so a pilot that died after
+  five hours could authorize a seven-day window. It now lives in tested Rust
+  and refuses a short pilot. Verified against the live 22h snapshot:
+  `BLOCKED_PILOT_GATE`, where the old logic returned
+  `START_7D_WITH_PILOT_EXCEPTION`.
+- Journal appends in gzip mode were acknowledged before they were durable, and
+  a truncated journal read as a clean EOF. A journal now ends with a
+  `SessionEnd` marker and reading one without it is an error.
+  `--allow-unverified-journal` keeps pre-marker journals analyzable and labels
+  every such report `journal_verified: false`.
+- `replay_pass` only meant "no membership or book-apply error and at least one
+  record", yet was documented as proof the whole journal replays. Committed
+  evidence shows it `true` alongside 15,194 gaps. `replay_fidelity_pass` now
+  requires every admitted leg to end the window with a usable book, and
+  readiness gates on it.
+- Trade and lifecycle coverage used denominators derived from the same
+  journal, so both ratios were 1.0 by construction. Readiness now requires an
+  independently attested denominator, and a bare `--expected-trades` count is
+  refused.
+
+Still open and material to any MM backtest claim:
+
+- The old-binary 24h pilot journal has no `SessionEnd` marker and cannot be
+  scanned without the explicit unverified flag, so its numbers are not
+  completeness evidence.
+- The 24h pilot reported 94.85% ready leg-time and a 41,655-second maximum gap
+  at 22h, both far outside the gates. All 282 conditions behind its 564
+  boundary-unready tokens are publicly closed; 41 have exact settlement. The
+  coverage hole is real and was caused by the old non-rotating resolver.
+- Public L2 cannot supply private order IDs, exact own-queue position, or exact
+  own fills. Any execution result remains a public-L2 proxy with
+  `own_fill_exact=false`.
