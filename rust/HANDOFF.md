@@ -47,7 +47,7 @@ before its deadline.
   off-by-one.
 - `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
   before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 62 Rust tests,
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 63 Rust tests,
   and the Python `BookCache` oracle pass.
 
 ## Late cross-shard and repair-signal fixes
@@ -68,6 +68,16 @@ fraction, 46/46 complete trade sweeps, 17,981 Data API trades, 56/56 lifecycle
 closes, 72 exact-settled legs, and 0.1227% touch mismatches. It remains `IN_PROGRESS_NOT_COMPLETE`; the 24h and 7-day gates are
 still open. Compact evidence:
 `data/research/rust_collector/2026-12-03_pilot2_6h44_shard_repair_diag.json`.
+
+## Resolution starvation fix
+
+The 24-hour pilot used a non-rotating resolution worker that always took the
+first 20 catalog-absent condition IDs. Closed conditions that Gamma kept
+unresolved could starve later lifecycle/settlement candidates. The fixed
+worker rotates with a lexicographic cursor and the weather profile polls every
+10 seconds. The old pilot's final scan may therefore be lifecycle-incomplete;
+the 7-day run must use the fixed binary. This is recorded in ADR-021 and is
+not a reason to relax the 7-day lifecycle gate.
 
 ## Next checkpoints
 

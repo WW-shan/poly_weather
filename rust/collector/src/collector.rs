@@ -1110,6 +1110,32 @@ fn queue_resolution_candidate(
     }
 }
 
+fn select_resolution_batch(
+    pending: &BTreeMap<String, MarketMetadata>,
+    settled: &BTreeSet<String>,
+    after: Option<&str>,
+    limit: usize,
+) -> Vec<(String, MarketMetadata)> {
+    let mut keys = pending
+        .keys()
+        .filter(|condition_id| !settled.contains(*condition_id))
+        .collect::<Vec<_>>();
+    if keys.is_empty() {
+        return Vec::new();
+    }
+    let start = after
+        .and_then(|cursor| {
+            keys.iter()
+                .position(|condition_id| condition_id.as_str() > cursor)
+        })
+        .unwrap_or(0);
+    keys.rotate_left(start);
+    keys.truncate(limit.max(1));
+    keys.into_iter()
+        .map(|condition_id| (condition_id.clone(), pending[condition_id].clone()))
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn resolution_loop(
     client: PublicClient,
@@ -1122,6 +1148,11 @@ async fn resolution_loop(
     interval: Duration,
 ) {
     let mut lifecycle_emitted = BTreeSet::new();
+    // Rotate through the pending set. Gamma can keep a closed condition
+    // unresolved (or return an ambiguous 0.5/0.5 row) for a long time; always
+    // taking the first 20 condition IDs would starve every lexicographically
+    // later resolution candidate.
+    let mut resolution_cursor: Option<String> = None;
     while !stop.load(Ordering::SeqCst) {
         let batch = {
             // Keep lock order settled -> pending everywhere. Already-settled
@@ -1130,16 +1161,14 @@ async fn resolution_loop(
             // poll, and a repeated settlement record is not new evidence.
             let settled = settled_conditions.lock().await;
             let pending = pending_resolutions.lock().await;
-            pending
-                .iter()
-                .filter(|(condition_id, _)| !settled.contains(*condition_id))
-                .take(20)
-                .map(|(condition_id, market)| (condition_id.clone(), market.clone()))
-                .collect::<Vec<_>>()
+            select_resolution_batch(&pending, &settled, resolution_cursor.as_deref(), 20)
         };
         if batch.is_empty() {
             tokio::time::sleep(interval.min(Duration::from_secs(5))).await;
             continue;
+        }
+        if let Some((condition_id, _)) = batch.last() {
+            resolution_cursor = Some(condition_id.clone());
         }
         let condition_ids = batch
             .iter()
@@ -1727,13 +1756,14 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 mod tests {
     use super::{
         event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
-        queue_resolution_candidate, reconcile_catalog, resolution_matches_market, ConnectGate,
+        queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
+        select_resolution_batch, ConnectGate,
     };
     use crate::journal::EventPayload;
     use crate::model::{BookDelta, Heartbeat, MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
-    use std::collections::{BTreeMap, HashSet};
+    use std::collections::{BTreeMap, BTreeSet, HashSet};
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::Arc;
     use std::time::Duration;
@@ -1920,5 +1950,37 @@ mod tests {
             ready_tokens: 1,
         });
         assert!(event_is_for_shard(&heartbeat, &tokens));
+    }
+    #[test]
+    fn resolution_batches_rotate_past_unresolved_conditions() {
+        let pending = ["a", "b", "c", "d", "e"]
+            .into_iter()
+            .map(|condition_id| {
+                (
+                    condition_id.to_string(),
+                    test_market(&format!("0x{condition_id}")),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let settled = BTreeSet::new();
+        let ids = |batch: Vec<(String, MarketMetadata)>| {
+            batch.into_iter().map(|(id, _)| id).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            ids(select_resolution_batch(&pending, &settled, None, 2)),
+            vec!["a", "b"]
+        );
+        assert_eq!(
+            ids(select_resolution_batch(&pending, &settled, Some("b"), 2)),
+            vec!["c", "d"]
+        );
+        assert_eq!(
+            ids(select_resolution_batch(&pending, &settled, Some("d"), 2)),
+            vec!["e", "a"]
+        );
+        assert_eq!(
+            ids(select_resolution_batch(&pending, &settled, Some("e"), 2)),
+            vec!["a", "b"]
+        );
     }
 }

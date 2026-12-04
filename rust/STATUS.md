@@ -77,10 +77,16 @@ Status date: 2026-12-03.
   `server_time_regression` events are repair signals, not data-readiness
   gaps; execution refuses those books until a fresh snapshot clears
   `repair_required`.
+- Resolution polling now rotates through the pending set with a lexicographic
+  cursor instead of re-reading the first 20 unresolved condition IDs forever.
+  The weather profile polls every 10 seconds. This prevents a closed-but-
+  unresolved UMA market from starving later lifecycle/settlement candidates.
+  The already-running 24-hour pilot uses the old non-rotating worker and must
+  be scanned with that historical limitation stated explicitly.
 - Failed periodic `/books` repairs retry up to three times with bounded
   delays before a failure is recorded, preventing a single transient HTTP
   error from consuming a full 240-second resync cycle.
-- 62 Rust tests across core, transport, public API, coverage, and oracle (plus
+- 63 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary

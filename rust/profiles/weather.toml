@@ -23,7 +23,7 @@ shard_size = 100
 # is released. Reconnects pass through the same gate.
 connect_concurrency = 4
 connect_stagger_ms = 100
-resolution_poll_seconds = 30
+resolution_poll_seconds = 10
 # Full-depth REST reconciliation bounds silent deep-book drift. The public
 # market channel has no per-delta exchange sequence; BBO reconciliation catches
 # touch errors on every delta, while this periodic full snapshot repairs any

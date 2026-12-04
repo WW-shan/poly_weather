@@ -452,3 +452,29 @@ transient `/books` failure no longer leaves a genuinely gapped book unresolved
 for a full resync cycle. The report exposes `server_time_regressions`,
 `cross_shard_deltas`, and `cross_shard_snapshots` separately so the repair
 workload and duplicate feeds stay auditable.
+
+## ADR-021: Rotate resolution polling so unresolved closes cannot starve later conditions
+
+Status: accepted (2026-12-04)
+
+Context: the resolution worker took the first 20 keys of a `BTreeMap` of
+catalog-absent conditions on every poll. A closed condition that Gamma kept
+unresolved (or returned as an ambiguous 0.5/0.5 row) remained in that map and
+was selected again on the next poll. Lexicographically later closed conditions
+could therefore starve indefinitely. During the old 24-hour pilot, lifecycle
+closes grew much more slowly than catalog absences, and a large set of active
+tokens had no recent book. The already-running pilot uses the old binary and
+retains this historical behavior; it must not be presented as complete
+lifecycle coverage.
+
+Decision: the resolution worker keeps a lexicographic cursor and rotates
+through the pending set, wrapping at the end. The weather profile polls every
+10 seconds instead of 30. A batch still contains at most the Gamma API's
+20-condition limit. Settled conditions remain excluded from every batch.
+
+Consequences: every pending condition is visited in bounded rotation, so one
+unresolved or malformed close cannot block later exact resolutions. The
+24-hour pilot's final scan may still report less than complete lifecycle
+coverage because it was collected by the old binary; that is a historical
+limitation, not a reason to weaken the 7-day gate. The 7-day run uses the
+rotating worker.
