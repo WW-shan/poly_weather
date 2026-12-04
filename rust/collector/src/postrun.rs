@@ -215,7 +215,14 @@ pub fn read_membership_snapshot(
         let record: JournalRecord = serde_json::from_str(&line).map_err(|error| {
             PostrunError::Json(format!("membership line {}: {error}", line_number + 1))
         })?;
-        if session_id.is_none() {
+        if let Some(expected) = &session_id {
+            if expected != &record.session_id {
+                return Err(PostrunError::Invalid(format!(
+                    "journal mixes session ids {expected:?} and {:?}",
+                    record.session_id
+                )));
+            }
+        } else {
             session_id = Some(record.session_id.clone());
         }
         if let EventPayload::Membership(epoch) = record.payload {

@@ -181,3 +181,56 @@ fn postrun_evidence_load_rejects_a_non_postrun_document() {
 
     assert!(PostrunResolutionEvidence::load(&path).is_err());
 }
+
+#[test]
+fn membership_snapshot_rejects_mixed_session_ids() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let first_path = dir.path().join("first.jsonl");
+    let second_path = dir.path().join("second.jsonl");
+    let mixed_path = dir.path().join("mixed.jsonl");
+    let mut first = JournalWriter::create(&first_path, "session-a").expect("first writer");
+    let first_epoch = MembershipJournal::new("session-a", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    first
+        .append(EventPayload::Membership(first_epoch), 1_000, 1_000, None, 1)
+        .expect("first append");
+    first.sync().expect("first sync");
+    let mut second = JournalWriter::create(&second_path, "session-b").expect("second writer");
+    let mut second_market = market();
+    second_market.condition_id = "condition-2".to_string();
+    second_market.outcomes[0].token_id = "token-3".to_string();
+    second_market.outcomes[1].token_id = "token-4".to_string();
+    let second_epoch = MembershipJournal::new("session-b", 2_000)
+        .append(
+            2_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![second_market],
+        )
+        .expect("membership")
+        .expect("new");
+    second
+        .append(
+            EventPayload::Membership(second_epoch),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("second append");
+    second.sync().expect("second sync");
+    std::fs::write(
+        &mixed_path,
+        format!(
+            "{}{}",
+            std::fs::read_to_string(&first_path).expect("first read"),
+            std::fs::read_to_string(&second_path).expect("second read")
+        ),
+    )
+    .expect("mixed write");
+
+    assert!(read_membership_snapshot(&mixed_path).is_err());
+}
