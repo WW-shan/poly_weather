@@ -525,9 +525,10 @@ public Gamma in batches of at most 20 conditions, and writes a separate
 and its exact public `closedTime` lies inside the journal window. Exact
 settlement still requires both that timestamp and a UMA-resolved 0/1 outcome
 set. Rows with a mismatched condition or token set are `invalid`; absent rows
-are `missing`. The coverage report records how many post-run closes and
-settlements were applied, but the raw journal and replay clock remain
-unchanged.
+are `missing`. The loader rejects a document without `postrun=true`, and
+coverage refuses evidence whose session id does not match the journal. The
+coverage report records how many post-run closes and settlements were applied,
+but the raw journal and replay clock remain unchanged.
 
 Consequences: post-run evidence can explain a boundary close without being
 replayed as if it were known before the close. It cannot turn an incomplete

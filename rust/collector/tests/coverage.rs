@@ -941,6 +941,33 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
 }
 
 #[test]
+fn coverage_rejects_postrun_evidence_from_a_different_session() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-wrong-session.jsonl");
+    let mut writer = JournalWriter::create(&path, "right-session").expect("writer");
+    let epoch = MembershipJournal::new("right-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "wrong-session".to_string(),
+        postrun: true,
+        conditions: vec![],
+        note: "postrun".to_string(),
+    };
+
+    assert!(scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).is_err());
+}
+
+#[test]
 fn stale_deltas_do_not_invalidate_an_existing_book() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("stale-delta.jsonl");

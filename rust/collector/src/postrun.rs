@@ -69,6 +69,8 @@ pub enum PostrunError {
     Json(String),
     #[error("post-run evidence schema mismatch: {0}")]
     Schema(String),
+    #[error("post-run evidence is invalid: {0}")]
+    Invalid(String),
 }
 
 impl PostrunResolutionEvidence {
@@ -78,6 +80,11 @@ impl PostrunResolutionEvidence {
             .map_err(|error| PostrunError::Json(error.to_string()))?;
         if evidence.schema != POSTRUN_SCHEMA {
             return Err(PostrunError::Schema(evidence.schema));
+        }
+        if !evidence.postrun {
+            return Err(PostrunError::Invalid(
+                "postrun must be true; event-time journals are not post-run evidence".to_string(),
+            ));
         }
         Ok(evidence)
     }

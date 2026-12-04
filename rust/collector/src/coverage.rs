@@ -305,6 +305,19 @@ where
         .map_err(|error| CoverageError::Message(error.to_string()))?;
     let started_at_ms = first.received_at_ms;
     let session_id = first.session_id.clone();
+    if let Some(postrun) = postrun {
+        if !postrun.postrun {
+            return Err(CoverageError::Message(
+                "post-run evidence must carry postrun=true".to_string(),
+            ));
+        }
+        if postrun.session_id != session_id {
+            return Err(CoverageError::Message(format!(
+                "post-run evidence session {} does not match journal session {session_id}",
+                postrun.session_id
+            )));
+        }
+    }
     let mut ended_at_ms = started_at_ms;
     let mut record_count = 0u64;
 

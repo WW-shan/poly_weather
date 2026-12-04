@@ -2,7 +2,8 @@ use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg, TimestampMs};
 use polyweather_collector::postrun::{
-    read_membership_snapshot, resolution_from_gamma, PostrunResolutionStatus,
+    read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence,
+    PostrunResolutionStatus, POSTRUN_SCHEMA,
 };
 use polyweather_collector::public_api::{GammaMarketResolution, GammaResolutionOutcome};
 use rust_decimal::Decimal;
@@ -142,4 +143,26 @@ fn membership_snapshot_reads_a_compressed_append_only_journal() {
     assert_eq!(session_id, "membership-session");
     assert_eq!(markets.len(), 1);
     assert_eq!(markets["condition-1"].outcomes.len(), 2);
+}
+
+#[test]
+fn postrun_evidence_load_rejects_a_non_postrun_document() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("not-postrun.json");
+    std::fs::write(
+        &path,
+        serde_json::to_vec(&serde_json::json!({
+            "schema": POSTRUN_SCHEMA,
+            "generated_at_ms": 1_000,
+            "source_journal": "journal",
+            "session_id": "session",
+            "postrun": false,
+            "conditions": [],
+            "note": "not postrun",
+        }))
+        .expect("json"),
+    )
+    .expect("write");
+
+    assert!(PostrunResolutionEvidence::load(&path).is_err());
 }
