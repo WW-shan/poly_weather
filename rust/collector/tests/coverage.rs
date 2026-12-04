@@ -1394,3 +1394,108 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
         "a journal where every admitted leg is ready must pass replay fidelity"
     );
 }
+
+#[test]
+fn a_late_event_after_close_cannot_add_ready_time() {
+    // mark_ready/mark_gap did not check active_end_ms, so a snapshot or delta
+    // arriving after a condition closed kept accruing ready_ms while
+    // active_ms had already stopped. That inflates the ready fraction.
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("late.jsonl");
+    let mut writer = JournalWriter::create(&path, "session-late").expect("writer");
+    writer
+        .append(
+            EventPayload::Membership(
+                MembershipJournal::new("session-late", 100)
+                    .append(100, None, None, MembershipReason::Startup, vec![market()])
+                    .expect("epoch")
+                    .expect("new"),
+            ),
+            100,
+            100,
+            None,
+            1,
+        )
+        .expect("membership");
+    // Both legs become ready at 150.
+    for (token, index) in [("token-1", 0u32), ("token-2", 1u32)] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(BookSnapshot {
+                    token_id: token.to_string(),
+                    exchange_ts_ms: 150,
+                    sequence: None,
+                    hash: None,
+                    bids: vec![Level {
+                        price: d("0.40"),
+                        size: d("10"),
+                    }],
+                    asks: vec![Level {
+                        price: d("0.60"),
+                        size: d("10"),
+                    }],
+                    tick_size: None,
+                    min_order_size: None,
+                }),
+                150,
+                150,
+                Some(index),
+                1,
+            )
+            .expect("snapshot");
+    }
+    // The condition closes at 200.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 200,
+                source: "test".to_string(),
+            }),
+            200,
+            200,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    // A late snapshot arrives at 500, well after the close.
+    writer
+        .append(
+            EventPayload::BookSnapshot(BookSnapshot {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 500,
+                sequence: None,
+                hash: None,
+                bids: vec![Level {
+                    price: d("0.41"),
+                    size: d("10"),
+                }],
+                asks: vec![Level {
+                    price: d("0.61"),
+                    size: d("10"),
+                }],
+                tick_size: None,
+                min_order_size: None,
+            }),
+            500,
+            500,
+            Some(0),
+            1,
+        )
+        .expect("late snapshot");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert!(
+        scan.facts.leg_ready_ms <= scan.facts.leg_active_ms,
+        "ready time must never exceed active time: ready={} active={}",
+        scan.facts.leg_ready_ms,
+        scan.facts.leg_active_ms
+    );
+    // 2 legs x 50ms of ready time (150 -> 200) = 100ms.
+    assert_eq!(
+        scan.facts.leg_ready_ms, 100,
+        "the late snapshot must not add ready time after the close"
+    );
+}

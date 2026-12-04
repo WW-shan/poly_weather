@@ -142,6 +142,15 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         Decimal::from(facts.lifecycle_closes_observed)
             / Decimal::from(facts.lifecycle_closes_expected)
     };
+    // Ready time is a subset of active time. A ratio above 1 means the
+    // accounting is wrong, so it must be reported rather than silently
+    // producing a ready fraction above 100%.
+    if facts.leg_ready_ms > facts.leg_active_ms {
+        reasons.push(format!(
+            "ready leg time {} exceeds active leg time {}",
+            facts.leg_ready_ms, facts.leg_active_ms
+        ));
+    }
     let touch_mismatch_fraction = if facts.book_delta_events == 0 {
         Decimal::ZERO
     } else {
@@ -233,6 +242,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.membership_monotonic
         && facts.replay_pass
         && facts.replay_fidelity_pass
+        && facts.leg_ready_ms <= facts.leg_active_ms
         && ready_fraction >= policy.min_leg_ready_fraction
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
