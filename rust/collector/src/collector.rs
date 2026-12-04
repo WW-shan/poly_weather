@@ -1110,6 +1110,27 @@ fn queue_resolution_candidate(
     }
 }
 
+/// Append one public lifecycle record and only then mark the condition as
+/// emitted. Marking first would permanently suppress the retry after a
+/// transient journal append failure, leaving the condition's legs uncovered
+/// for the rest of the window.
+///
+/// Returns `true` when this call appended a record.
+fn try_emit_lifecycle<E>(
+    emitted: &mut BTreeSet<String>,
+    condition_id: &str,
+    append: impl FnOnce() -> Result<(), E>,
+) -> bool {
+    if emitted.contains(condition_id) {
+        return false;
+    }
+    if append().is_err() {
+        return false;
+    }
+    emitted.insert(condition_id.to_string());
+    true
+}
+
 fn select_resolution_batch(
     pending: &BTreeMap<String, MarketMetadata>,
     settled: &BTreeSet<String>,
@@ -1199,29 +1220,32 @@ async fn resolution_loop(
                     }
                     let observed = now_ms();
                     if resolution.closed && resolution.closed_time_ms.is_some() {
-                        if lifecycle_emitted.insert(condition_id.clone()) {
+                        if !lifecycle_emitted.contains(condition_id) {
                             let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
-                            let result = writer.lock().await.append(
-                                EventPayload::Lifecycle(LifecycleEvent {
-                                    condition_id: condition_id.clone(),
-                                    state: LifecycleState::Closed,
-                                    exchange_ts_ms,
-                                    source: "gamma_closedTime".to_string(),
-                                }),
+                            let lifecycle_payload = EventPayload::Lifecycle(LifecycleEvent {
+                                condition_id: condition_id.clone(),
+                                state: LifecycleState::Closed,
+                                exchange_ts_ms,
+                                source: "gamma_closedTime".to_string(),
+                            });
+                            let append_result = writer.lock().await.append(
+                                lifecycle_payload,
                                 observed,
                                 exchange_ts_ms,
                                 None,
                                 1,
                             );
-                            match result {
-                                Ok(_) => {
-                                    event_count.fetch_add(1, Ordering::SeqCst);
-                                }
-                                Err(error) => {
-                                    *last_error.lock().await =
-                                        Some(format!("resolution lifecycle append: {error}"));
-                                    continue;
-                                }
+                            let appended =
+                                try_emit_lifecycle(&mut lifecycle_emitted, condition_id, || {
+                                    append_result.map(|_| ())
+                                });
+                            if appended {
+                                event_count.fetch_add(1, Ordering::SeqCst);
+                            } else {
+                                *last_error.lock().await = Some(
+                                    "resolution lifecycle append failed; will retry".to_string(),
+                                );
+                                continue;
                             }
                         }
                         if resolution.exact_settlement {
@@ -1760,7 +1784,7 @@ mod tests {
     use super::{
         event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
         queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
-        select_resolution_batch, ConnectGate,
+        select_resolution_batch, try_emit_lifecycle, ConnectGate,
     };
     use crate::journal::EventPayload;
     use crate::model::{BookDelta, Heartbeat, MarketMetadata, OutcomeLeg};
@@ -1954,6 +1978,32 @@ mod tests {
         });
         assert!(event_is_for_shard(&heartbeat, &tokens));
     }
+    #[test]
+    fn failed_lifecycle_append_is_retried_on_the_next_poll() {
+        // Regression: marking a condition as lifecycle-emitted BEFORE the
+        // journal append succeeds permanently suppresses the retry. The legs
+        // then never get close_condition_coverage, so their active time
+        // accumulates uncovered for the rest of the window.
+        let mut emitted = BTreeSet::new();
+        assert!(
+            !try_emit_lifecycle(&mut emitted, "0xcondition", || Err("disk full".to_string())),
+            "a failed append appends nothing"
+        );
+        assert!(
+            !emitted.contains("0xcondition"),
+            "a failed append must not mark the condition as emitted"
+        );
+        assert!(
+            try_emit_lifecycle(&mut emitted, "0xcondition", || Ok::<(), String>(())),
+            "the retry must be allowed to append"
+        );
+        assert!(emitted.contains("0xcondition"));
+        assert!(
+            !try_emit_lifecycle(&mut emitted, "0xcondition", || Ok::<(), String>(())),
+            "a successful append must suppress later duplicates"
+        );
+    }
+
     #[test]
     fn resolution_batches_rotate_past_unresolved_conditions() {
         let pending = ["a", "b", "c", "d", "e"]
