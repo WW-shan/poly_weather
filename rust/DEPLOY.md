@@ -150,3 +150,17 @@ tmux new-session -d -s polyweather-transition-7d \
      7008 <pilot-start-epoch> data/rust/pilot-snapshots data/rust/full \
      >> data/rust/full/transition.log 2>&1"
 ```
+
+## Choosing maker orders for the final portfolio replay
+
+`select_maker_orders.sh` reads only the first membership epoch and the first
+snapshots of a journal and prints two non-marketable maker sell orders for a
+two-leg market with non-empty books. It prefers markets whose end time is at
+least the supplied minimum (use the 7-day window end). The simulator refuses
+marketable taker orders, so do not replace these prices with crossing prices.
+
+```bash
+rust/collector/scripts/select_maker_orders.sh \
+  data/rust/full/weather/<session>/events.jsonl.gz \
+  <seven-day-end-epoch-ms> > /tmp/orders.txt
+```
