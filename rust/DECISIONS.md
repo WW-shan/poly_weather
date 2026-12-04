@@ -765,3 +765,64 @@ decision, so a market that was still tradeable at the decision time stays
 tradeable. Duplicate public trade deliveries no longer inflate
 `public_trades`. Both counters are visible in the replay summary, so a report
 that silently dropped events or double-counted trades is detectable.
+
+## ADR-033: Cancel/replace is a first-class simulated operation
+
+Status: accepted (2026-12-04)
+
+Context: cancel/replace is core market-making behaviour: a strategy re-quotes a
+resting order when the book moves. The simulator had `cancel_order` but no way
+to reprice a resting order, so any strategy that re-quotes could not be
+simulated at all. Separately, order latency was enforced in `on_public_trade`
+but every one of the 15 existing tests used `latency_ms: 0`, so nothing proved
+the arrival delay was load-bearing.
+
+Decision: `replace_order(order_id, new_price, new_size, at_ms)` reprices a
+resting maker order in place. It reuses `submit_order` for validation, so a
+replace cannot bypass the market-tradeable, book-ready, tick-alignment,
+minimum-size, or non-crossing gates. The queue ahead is recomputed at the new
+price, because a repriced order re-enters the queue and does not inherit the
+priority it held at the old price. Filled quantity is retained: `size` is the
+new total and the remainder is `size - filled`, so a replace cannot resurrect
+already-filled size. Replacing an unknown order is an error, not a silent
+no-op. A fully filled order has nothing left resting and is removed. The
+replace instruction is issued at `at_ms` and reaches the venue after the
+configured latency, exactly like a submit.
+
+Consequences: a re-quoting strategy is now simulatable. `own_fill_exact` stays
+`false` for every fill including replaced orders, because public L2 cannot
+supply private order IDs or exact own queue position. Two new tests were made
+load-bearing by mutation: the latency test places an order at a price with no
+visible queue ahead so latency is the only gate, and the queue-recompute test
+uses a size-7 probe that would fill if the replace had inherited the old queue
+of 5 instead of recomputing 12. An earlier version of the latency test passed
+against a latency-ignoring mutation because the visible queue absorbed the
+early print; that was a test defect, not an implementation defect, and it was
+fixed rather than accepted.
+
+## ADR-034: Weather is a profile, verified against a live non-weather category
+
+Status: accepted (2026-12-04)
+
+Context: the goal requires weather to be the first profile rather than a
+hardcoded core, with later extension to compute, resources, and other
+category/tag markets. Nothing in the collector may select a category itself.
+
+Decision: the profile's `tag_slug` is passed straight to the public Gamma
+`/events/keyset` query and is the only category selector; no source file
+branches on a category name. `rust/profiles/compute.toml` is committed as a
+second profile with an identical field set to `weather.toml`, differing only in
+the `name`/`category`/`tag_slug` triple.
+
+Verified live on 2026-12-04 through the release binary:
+`catalog --profile rust/profiles/compute.toml` returned 672 active markets and
+1344 outcome legs. Every market carried both legs, and `fee_schedule`,
+`tick_size`, and `min_order_size` were present on all 672. Zero weather slugs
+appeared. A direct query with `tag_slug=natural-resources` returned 0 events,
+which shows the profile selects rather than filters client-side.
+
+Consequences: the collector is generic over category/tag by construction, and
+the claim is backed by a real non-weather catalog rather than by inspection.
+`compute.toml` reuses the weather gates unchanged; tuning its thresholds is a
+separate profile decision and is not implied by this ADR. The collector remains
+read-only and public; no credentials, signing, or private API is involved.

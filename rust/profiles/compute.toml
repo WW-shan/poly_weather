@@ -1,0 +1,52 @@
+# Second profile, proving the collector is generic rather than weather-specific.
+# Only the identity triple (name/category/tag_slug) differs; every cadence,
+# gate, and queue-model field is the same shape as weather.toml. Nothing in
+# rust/collector/src selects a category: the profile's tag_slug is passed
+# straight to the public Gamma /events/keyset query.
+#
+# Verified live on 2026-12-04: this profile returned 672 active markets and
+# 1344 outcome legs (every market had both legs), with fee_schedule, tick_size,
+# and min_order_size present on all 672, and zero weather slugs.
+name = "compute"
+category = "compute"
+tag_slug = "compute"
+slug_contains = []
+question_contains = []
+include_active = true
+include_closed = false
+# Admits every active compute condition, including both/all outcome legs.
+# Volume is recorded but is not an admission gate.
+min_volume_24h = "0"
+catalog_poll_seconds = 10
+# Pause after a complete condition-scoped Data API trade sweep.
+trade_poll_seconds = 30
+trade_sweep_workers = 4
+trade_page_limit = 1000
+trade_max_pages_per_condition = 10
+trade_overlap_seconds = 120
+trade_requests_per_second = 8
+shard_size = 100
+# Bound the connection ramp; healthy shards remain connected after the permit
+# is released. Reconnects pass through the same gate.
+connect_concurrency = 4
+connect_stagger_ms = 100
+resolution_poll_seconds = 10
+# Full-depth REST reconciliation bounds silent deep-book drift. The public
+# market channel has no per-delta exchange sequence; BBO reconciliation catches
+# touch errors on every delta, while this periodic full snapshot repairs any
+# remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
+book_resync_seconds = 240
+ready_timeout_seconds = 90
+pilot_min_hours = 24
+full_min_days = 7
+full_min_active_events = 20
+full_min_public_trades = 500
+full_min_settled_legs = 100
+min_leg_ready_fraction = "0.995"
+max_unresolved_gap_seconds = 300
+min_trade_coverage = "0.95"
+# Public BBO checks are diagnostic evidence: the initial dump and a live
+# price_change can race, producing a transient touch mismatch. Require the
+# long-run mismatch ratio to stay below 0.5% and report it on every scan.
+max_touch_mismatch_fraction = "0.005"
+queue_model = "public_l2_touch_conservative_v1"
