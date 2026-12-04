@@ -63,3 +63,9 @@ markets with exact public `closedTime`, starved by the old non-rotating
 resolution worker. It is `IN_PROGRESS_NOT_COMPLETE`; the launch decision
 records the documented old-resolver exception and the 7-day gates are
 unchanged.
+
+`2026-12-04_postrun_resolution_smoke.json` records a public Gamma post-run
+resolution smoke test through the configured proxy. It validates a compressed
+membership journal, exact `closedTime` + UMA 0/1 settlement, `postrun=true`
+evidence, and a separate 20-condition batch probe. It is a single-condition
+smoke test, not a full-window coverage scan or MM-readiness claim.
