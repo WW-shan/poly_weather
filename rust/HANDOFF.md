@@ -79,6 +79,46 @@ worker rotates with a lexicographic cursor and the weather profile polls every
 the 7-day run must use the fixed binary. This is recorded in ADR-021 and is
 not a reason to relax the 7-day lifecycle gate.
 
+## Operational commands for the handoff
+
+The 24-hour pilot is still PID `7008` and must not be restarted. The watcher
+`data/rust/pilot-snapshots/finalize-pilot-24h.sh` waits for it and rebuilds the
+latest release before running coverage, arbitrary-leg replay, and portfolio
+simulation. The live `ready_tokens` field includes ever-admitted, now-closed
+tokens; it is not the coverage denominator.
+
+Do not start the 7-day run before the 24-hour process has ended and the
+finalizer has rebuilt the release. The checked-in scripts provide the
+reproducible path:
+
+```bash
+# launch (new random session directory under data/rust/full/weather)
+mkdir -p data/rust/full
+tmux new-session -d -s polyweather-full-7d \
+  "cd /Users/ww/Project/poly_weather && \
+   caffeinate -i ./rust/collector/target/release/polyweather-collector collect \
+     --profile rust/profiles/weather.toml --out data/rust/full \
+     --duration 7d --min-free-gib 40 --proxy socks5://127.0.0.1:10808 \
+     > data/rust/full/collector.log 2>&1 & \
+   echo \$! > data/rust/full/collector.pid; wait"
+
+# daily snapshots (after filling in the actual session, PID, and start epoch)
+tmux new-session -d -s polyweather-monitor-7d \
+  "rust/collector/scripts/monitor_full_7d.sh \
+     data/rust/full/weather/<session>/events.jsonl.gz \
+     <session> data/rust/full-snapshots <pid> <start-epoch>"
+
+# after the 7-day process ends at/after the deadline
+rust/collector/scripts/finalize_full_window.sh \
+  data/rust/full/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-snapshots \
+  '<token-a>:buy:<maker-price>:<size>' \
+  '<token-b>:sell:<maker-price>:<size>'
+```
+
+The final script writes `FINAL_SCAN_AWAITING_REVIEW`; only the Rust evaluator's
+`MM_BACKTEST_READY` and a reviewed evidence file may support that claim.
+
 ## Next checkpoints
 
 1. Keep fmt/clippy/test green.
