@@ -583,6 +583,9 @@ where
     let mut postrun_settlements_applied = 0usize;
     if let Some(postrun) = postrun {
         for condition in &postrun.conditions {
+            if !condition.closed {
+                continue;
+            }
             let Some(closed_time_ms) = condition.closed_time_ms else {
                 continue;
             };

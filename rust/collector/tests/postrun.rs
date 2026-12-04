@@ -140,6 +140,18 @@ fn postrun_resolution_does_not_settle_without_a_closed_time() {
 }
 
 #[test]
+fn postrun_resolution_ignores_a_closed_time_without_a_closed_flag() {
+    let mut row = gamma("condition-1", ["token-1", "token-2"]);
+    row.closed = false;
+
+    let resolution = resolution_from_gamma(&market(), Some(&row), 9_000);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Unresolved);
+    assert!(!resolution.closed);
+    assert_eq!(resolution.closed_time_ms, None);
+}
+
+#[test]
 fn membership_snapshot_reads_a_compressed_append_only_journal() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("membership.jsonl.gz");

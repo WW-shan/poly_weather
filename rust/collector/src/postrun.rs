@@ -162,13 +162,12 @@ pub fn resolution_from_gamma(
         };
     }
 
-    let exact_settlement = row.exact_settlement
-        && row.closed
-        && row.closed_time_ms.is_some()
-        && row.winning_token_id.is_some();
+    let closed_time_ms = if row.closed { row.closed_time_ms } else { None };
+    let exact_settlement =
+        row.exact_settlement && closed_time_ms.is_some() && row.winning_token_id.is_some();
     let status = if exact_settlement {
         PostrunResolutionStatus::Settled
-    } else if row.closed && row.closed_time_ms.is_some() {
+    } else if row.closed && closed_time_ms.is_some() {
         PostrunResolutionStatus::Closed
     } else {
         PostrunResolutionStatus::Unresolved
@@ -179,7 +178,7 @@ pub fn resolution_from_gamma(
         token_ids,
         status,
         closed: row.closed,
-        closed_time_ms: row.closed_time_ms,
+        closed_time_ms,
         uma_resolution_status: row.uma_resolution_status.clone(),
         exact_settlement,
         winning_token_id: row.winning_token_id.clone(),

@@ -968,6 +968,62 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
 }
 
 #[test]
+fn coverage_ignores_postrun_close_without_a_closed_flag() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-not-closed.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-not-closed-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-not-closed-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-not-closed-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Unresolved,
+            closed: false,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+
+    assert_eq!(scan.facts.lifecycle_closes_observed, 0);
+    assert_eq!(scan.postrun_closes_applied, 0);
+}
+
+#[test]
 fn stale_deltas_do_not_invalidate_an_existing_book() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("stale-delta.jsonl");
