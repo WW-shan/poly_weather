@@ -295,6 +295,65 @@ impl ExecutionSimulator {
         false
     }
 
+    /// Cancel/replace a resting maker order in place.
+    ///
+    /// A replace is a new venue instruction, so it must satisfy every check a
+    /// fresh submit does: the market must still be tradeable, the book must be
+    /// ready, the new price must align to the public tick size, the new size
+    /// must meet the public minimum, and the new price must not cross the
+    /// visible book. The visible queue ahead is recomputed at the new price,
+    /// because a repriced order re-enters the queue and does not inherit the
+    /// priority it held at the old price. Quantity already filled is retained,
+    /// so `size` is the new total order size and the remainder is
+    /// `size - filled`. A replace never claims exact own queue position.
+    pub fn replace_order(
+        &mut self,
+        order_id: &str,
+        new_price: Decimal,
+        new_size: Decimal,
+        at_ms: TimestampMs,
+    ) -> Result<(), ExecutionError> {
+        let existing = self
+            .orders
+            .get(order_id)
+            .ok_or_else(|| ExecutionError::Message(format!("unknown order {order_id}")))?;
+        let filled = existing.intent.size - existing.remaining;
+        let mut intent = existing.intent.clone();
+        intent.price = new_price;
+        intent.size = new_size;
+        // The replace instruction is issued at `at_ms`; the venue sees it after
+        // the configured latency, exactly like a submit.
+        intent.created_at_ms = at_ms;
+        intent.cancel_at_ms = None;
+
+        if new_size <= Decimal::ZERO {
+            return Err(ExecutionError::Message(
+                "order size must be positive".to_string(),
+            ));
+        }
+        if new_size < filled {
+            return Err(ExecutionError::Message(format!(
+                "replacement size {new_size} is below the already filled {filled}"
+            )));
+        }
+        // Reuse submit validation so a replace cannot bypass any submit gate.
+        self.submit_order(intent.clone())?;
+        let remaining = new_size - filled;
+        if remaining <= Decimal::ZERO {
+            // Fully filled: nothing is left resting at the venue.
+            self.orders.remove(order_id);
+            return Ok(());
+        }
+        // `submit_order` already revalidated the replace and inserted the order
+        // with the queue ahead recomputed at the new price. Only the filled
+        // quantity has to be restored, because a fresh submit resets
+        // `remaining` to the full size and would otherwise resurrect fills.
+        if let Some(order) = self.orders.get_mut(order_id) {
+            order.remaining = remaining;
+        }
+        Ok(())
+    }
+
     pub fn cancel_condition_orders(&mut self, condition_id: &str) -> usize {
         let before = self.orders.len();
         self.orders

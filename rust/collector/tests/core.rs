@@ -2478,3 +2478,279 @@ fn replay_report_exposes_dedup_and_future_observation_counters() {
         "the replay summary must expose the future-observation counter: {summary}"
     );
 }
+
+#[test]
+fn latency_delays_the_first_fill_until_the_order_has_arrived() {
+    // A maker order is only live at the venue after created_at_ms + latency_ms.
+    // To make latency the ONLY gate, the order must sit at a price with no
+    // visible queue ahead, so an early print would otherwise fill immediately.
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    // Bids 0.40/0.39, asks 0.45/0.46. A buy at 0.38 has nothing at or above it
+    // except 0.39 and 0.40, so use a book with a single bid below the order.
+    let flat = BookSnapshot {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_000,
+        sequence: Some(1),
+        hash: Some("hash-1000".to_string()),
+        bids: vec![Level {
+            price: d("0.30"),
+            size: d("5"),
+        }],
+        asks: vec![Level {
+            price: d("0.90"),
+            size: d("5"),
+        }],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    };
+    sim.apply_snapshot(&flat, 0, 1, 1_000).expect("book");
+    // Buy at 0.38: no bid is at or above 0.38, so queue_ahead == 0.
+    sim.submit_order(OrderIntent {
+        order_id: "o-latency".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.38"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 500,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    // Arrival is 1_010 + 500 = 1_510. This print at 1_100 predates it and would
+    // fill immediately if latency were ignored.
+    let early = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_100,
+        price: d("0.38"),
+        size: d("5"),
+        side: Side::Sell,
+        trade_id: Some("early".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    assert!(
+        sim.on_public_trade(&early, 1_100)
+            .expect("early trade")
+            .is_empty(),
+        "a print before the order arrives must not fill"
+    );
+    assert_eq!(sim.inventory("yes-token"), Decimal::ZERO);
+
+    // The same print after arrival must fill, proving latency was the only gate.
+    let late = PublicTrade {
+        exchange_ts_ms: 1_600,
+        trade_id: Some("late".to_string()),
+        ..early
+    };
+    let fills = sim.on_public_trade(&late, 1_600).expect("late trade");
+    assert_eq!(fills.len(), 1, "a print after arrival must fill");
+    assert!(!fills[0].own_fill_exact);
+    assert!(sim.inventory("yes-token") > Decimal::ZERO);
+}
+
+#[test]
+fn replace_moves_a_resting_order_and_recomputes_queue_position() {
+    // cancel/replace is core MM behaviour: the strategy reprices a resting
+    // order. A replace that kept the old queue position at a new price would
+    // invent queue priority the venue never grants, so the visible queue ahead
+    // must be recomputed at the new price.
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "o-replace".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    // Reprice down to 0.39. Queue ahead for a buy is every visible bid at or
+    // above the order price: 0.40 (5) + 0.39 (7) = 12. At the original 0.40 it
+    // was 5. So the replace must raise the queue ahead from 5 to 12; inheriting
+    // the old 5 would invent queue priority the venue never grants.
+    sim.replace_order("o-replace", d("0.39"), d("10"), 1_020)
+        .expect("replace accepted");
+
+    // A size-7 print must NOT fill: it is fully absorbed by the recomputed
+    // queue of 12. If the replace had inherited the old queue of 5, this print
+    // would leave 2 available and produce a fill, so this assertion is what
+    // distinguishes recomputed from inherited queue position.
+    let inherited_probe = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_025,
+        price: d("0.39"),
+        size: d("7"),
+        side: Side::Sell,
+        trade_id: Some("inherited-probe".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    assert!(
+        sim.on_public_trade(&inherited_probe, 1_025)
+            .expect("inherited probe")
+            .is_empty(),
+        "an inherited queue of 5 would have filled here; the queue must be 12"
+    );
+
+    // The inherited probe consumed 7 of the 12, leaving 5 ahead. A size-5 print
+    // drains exactly that remainder and still must not fill.
+    let probe = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_030,
+        price: d("0.39"),
+        size: d("5"),
+        side: Side::Sell,
+        trade_id: Some("probe".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    assert!(
+        sim.on_public_trade(&probe, 1_030)
+            .expect("probe")
+            .is_empty(),
+        "replaced order must re-enter behind all visible size at or above the new price"
+    );
+
+    // A further print now fills, at the replaced price.
+    let next = PublicTrade {
+        exchange_ts_ms: 1_040,
+        size: d("4"),
+        trade_id: Some("next".to_string()),
+        ..probe
+    };
+    let fills = sim.on_public_trade(&next, 1_040).expect("next");
+    assert_eq!(
+        fills.len(),
+        1,
+        "after the queue drains the replaced order fills"
+    );
+    assert_eq!(
+        fills[0].price,
+        d("0.39"),
+        "fill must use the replaced price"
+    );
+    assert!(!fills[0].own_fill_exact);
+}
+
+#[test]
+fn replace_rejects_a_marketable_new_price_instead_of_filling_as_a_taker() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "o-cross".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    // Best ask is 0.45; repricing a buy to 0.45 would cross it.
+    let error = sim
+        .replace_order("o-cross", d("0.45"), d("10"), 1_020)
+        .expect_err("a marketable replace must be rejected");
+    let message = error.to_string();
+    assert!(
+        message.contains("cross") || message.contains("marketable"),
+        "unexpected error: {message}"
+    );
+}
+
+#[test]
+fn replace_of_an_unknown_order_is_an_error_not_a_silent_no_op() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+
+    let error = sim
+        .replace_order("does-not-exist", d("0.39"), d("10"), 1_020)
+        .expect_err("replacing an unknown order must fail");
+    assert!(
+        error.to_string().contains("unknown order"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn replace_preserves_filled_quantity_and_cannot_resurrect_a_filled_order() {
+    // A replace must not silently discard already-filled size, and a fully
+    // filled order has nothing left to replace.
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    let flat = BookSnapshot {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_000,
+        sequence: Some(1),
+        hash: Some("hash-1000".to_string()),
+        bids: vec![Level {
+            price: d("0.30"),
+            size: d("5"),
+        }],
+        asks: vec![Level {
+            price: d("0.90"),
+            size: d("5"),
+        }],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    };
+    sim.apply_snapshot(&flat, 0, 1, 1_000).expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "o-partial".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.38"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    // Fill 4 of 10.
+    let trade = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_020,
+        price: d("0.38"),
+        size: d("4"),
+        side: Side::Sell,
+        trade_id: Some("t1".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    let fills = sim.on_public_trade(&trade, 1_020).expect("trade");
+    assert_eq!(fills.len(), 1);
+    assert_eq!(sim.inventory("yes-token"), d("4"));
+
+    // Replace to a new total size of 10; the already-filled 4 must be retained,
+    // so at most 6 remains.
+    sim.replace_order("o-partial", d("0.38"), d("10"), 1_030)
+        .expect("replace accepted");
+    let after = PublicTrade {
+        exchange_ts_ms: 1_040,
+        size: d("10"),
+        trade_id: Some("t2".to_string()),
+        ..trade
+    };
+    let more = sim.on_public_trade(&after, 1_040).expect("trade 2");
+    assert_eq!(more.len(), 1);
+    assert_eq!(
+        more[0].size,
+        d("6"),
+        "replace must not resurrect already-filled size"
+    );
+    assert_eq!(sim.inventory("yes-token"), d("10"));
+}
