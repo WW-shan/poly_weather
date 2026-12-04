@@ -156,6 +156,8 @@ data/lake/launchd-collector.out.log
 data/tape/l2/
 data/tape/.*.lock
 data/lake/l2_status.json
+# live research-collector runtime state, regenerated every poll
+data/lake/trade_feed_status.json
 
 # local-only public tape and large regenerable research payloads
 data/tape/*.jsonl
