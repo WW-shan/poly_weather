@@ -4,7 +4,7 @@ use crate::journal::{
 };
 use crate::membership::MembershipJournal;
 use crate::model::{LifecycleState, MarketMetadata, TimestampMs};
-use crate::postrun::PostrunResolutionEvidence;
+use crate::postrun::{PostrunResolutionEvidence, PostrunResolutionStatus};
 use crate::readiness::{CoverageFacts, StorageMetrics};
 use crate::replay::ReplaySummary;
 use flate2::write::GzEncoder;
@@ -583,7 +583,18 @@ where
     let mut postrun_settlements_applied = 0usize;
     if let Some(postrun) = postrun {
         for condition in &postrun.conditions {
-            if !condition.closed {
+            let valid_status = match condition.status {
+                PostrunResolutionStatus::Closed => condition.closed && !condition.exact_settlement,
+                PostrunResolutionStatus::Settled => {
+                    condition.closed
+                        && condition.exact_settlement
+                        && condition.winning_token_id.is_some()
+                }
+                PostrunResolutionStatus::Unresolved
+                | PostrunResolutionStatus::Missing
+                | PostrunResolutionStatus::Invalid => false,
+            };
+            if !valid_status {
                 continue;
             }
             let Some(closed_time_ms) = condition.closed_time_ms else {

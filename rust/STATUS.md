@@ -90,7 +90,7 @@ Status date: 2026-12-04.
 - Failed periodic `/books` repairs retry up to three times with bounded
   delays before a failure is recorded, preventing a single transient HTTP
   error from consuming a full 240-second resync cycle.
-- 83 Rust tests across core, transport, public API, post-run resolution,
+- 84 Rust tests across core, transport, public API, post-run resolution,
   coverage, and replay (plus the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary
