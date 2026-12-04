@@ -6,7 +6,7 @@ coverage evaluator against a completed window.
 
 | Requirement | Implementation | Verification / evidence | Current status |
 |---|---|---|---|
-| Generic category/tag profiles; weather is not core | `profile::ProfileSpec`, `profiles/weather.toml`, catalog pagination | profile and generic-outcome tests; no weather branch in book/WAL/replay/coverage/execution | implemented |
+| Generic category/tag profiles; weather is not core | `profile::ProfileSpec`, `profiles/weather.toml`, catalog pagination | profile and generic-outcome tests including a synthetic compute profile; no weather branch in book/WAL/replay/coverage/execution | implemented |
 | Every active condition and every outcome leg | profile `include_active=true`, catalog admission, per-leg membership | canary: 4,518 legs; live pilot: 5,618 initial legs plus catalog-new epochs | implemented; pilot in progress |
 | Append-only point-in-time membership | `MembershipJournal`, membership epoch journal records | membership monotonicity and future-membership tests | implemented |
 | Full aggregated L2 depth | `BookCache` snapshot/delta levels, depth retained | full-depth, snapshot, delta, touch, sequence/generation tests | implemented |

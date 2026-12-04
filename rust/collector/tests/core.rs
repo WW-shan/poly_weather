@@ -186,6 +186,54 @@ fn profile_parses_generic_outcome_legs_and_never_infers_missing_fees() {
 }
 
 #[test]
+fn a_non_weather_profile_parses_and_admits_all_outcome_legs() {
+    let profile = ProfileSpec::from_toml_str(
+        r#"
+name = "compute"
+category = "compute"
+tag_slug = "compute"
+include_active = true
+include_closed = false
+min_volume_24h = "0"
+catalog_poll_seconds = 10
+trade_poll_seconds = 30
+shard_size = 50
+ready_timeout_seconds = 90
+pilot_min_hours = 24
+full_min_days = 7
+full_min_active_events = 1
+full_min_public_trades = 1
+full_min_settled_legs = 1
+min_leg_ready_fraction = "0.99"
+max_unresolved_gap_seconds = 60
+min_trade_coverage = "0.90"
+queue_model = "public_l2_touch_conservative_v1"
+"#,
+    )
+    .expect("generic compute profile parses");
+    let page = json!([{
+        "slug": "compute-event",
+        "markets": [{
+            "conditionId": "0xcompute",
+            "slug": "compute-market",
+            "question": "Which compute outcome?",
+            "active": true,
+            "closed": false,
+            "acceptingOrders": true,
+            "outcomes": ["A", "B", "C"],
+            "clobTokenIds": ["a-token", "b-token", "c-token"]
+        }]
+    }]);
+
+    let parsed =
+        parse_catalog_page(&profile, &page, 2_000, "compute-hash").expect("compute catalog parses");
+
+    assert_eq!(profile.tag_slug, "compute");
+    assert_eq!(parsed.markets.len(), 1);
+    assert_eq!(parsed.markets[0].outcomes.len(), 3);
+}
+
+#[test]
 fn membership_is_append_only_and_point_in_time() {
     let mut journal = MembershipJournal::new("session-1", 100);
     let first = market("c1", "t1");
