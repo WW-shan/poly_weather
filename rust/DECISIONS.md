@@ -351,7 +351,9 @@ touch mismatches remain a separate ratio gate. Execution and queue simulation
 continue to refuse `repair_required` books until a fresh full-depth snapshot
 clears the flag. Stale/idempotent deltas are ignored for readiness; actual
 `delta_before_snapshot`, sequence gap, generation change, and
-`server_time_regression` events remain readiness gaps.
+`server_time_regression` was treated as a readiness gap at that point; ADR-020
+later reclassified it as a repair signal after live evidence showed the public
+feed has no reliable per-delta exchange order.
 
 Consequences: the same journal yields a data-readiness statement and an
 execution-eligibility statement instead of conflating them. A 5-hour
@@ -389,3 +391,64 @@ exact-settlement evidence. Any report using the derived denominator says so.
 The FULL_WINDOW contract was amended before activation to call the gate
 `exact-settled outcome legs`; the already-produced early diagnostics keep their
 historical values and remain non-readiness evidence.
+
+## ADR-019: Ignore duplicate public-feed deliveries from non-owning shards
+
+Status: accepted (2026-12-03)
+
+Context: the six-hour pilot scan reported a 479-second unresolved gap for token
+`6699051984...4932` with reason `server_time_regression`. Event-level
+inspection showed the same token's `book_delta` stream arriving on both shard
+44 (its subscribed chunk and the source of every full-depth snapshot) and
+shard 8 (a non-owning connection). A sample of the first ten million book
+deltas found 564 of 5,438 tokens receiving deltas from more than one shard.
+The public market channel can therefore deliver extra assets beyond the
+connection's requested `assets_ids`. Replaying those copies interleaved by
+receive time produced false server-time regressions, readiness gaps, and
+unnecessary REST repair demand.
+
+Decision: the collector filters every parsed market event against the shard's
+assigned token set before journaling it. The replay book cache also treats the
+shard that established a ready snapshot as the book owner; a delta or snapshot
+from any other shard is counted as `cross_shard_delta` /
+`cross_shard_snapshot` and is not applied and does not create a gap. Pending
+deltas retain their origin shard and generation so a later snapshot does not
+launder a duplicate into the owning stream. When a book is not ready, the
+first valid snapshot from any shard may establish ownership; this preserves
+failover instead of hard-coding a permanent owner.
+
+Consequences: new journals no longer store duplicate cross-shard feed
+records, reducing volume and avoiding false `server_time_regression` gaps. The
+already-running 24-hour pilot journal retains the duplicate records as raw
+history, but the fixed replay ignores them, so its final coverage is evaluated
+on one authoritative stream per token. Exact public settlement, private queue,
+and PnL boundaries are unchanged.
+
+## ADR-020: Treat server-time regression as a repair signal and retry failed REST repairs
+
+Status: accepted (2026-12-03)
+
+Context: after cross-shard duplicates were suppressed, a live scan still found
+a 479-second gap for token `1260744277...8353`. Its only shard produced bursts
+of `price_change` deltas whose exchange timestamps regressed by more than the
+one-second causal window. The public market channel has no per-delta exchange
+sequence, so treating every timestamp regression as a hard missing-data gap
+invalided an otherwise present full-depth book and then waited for the next
+240-second REST snapshot. That snapshot cycle itself failed once at 21:07:39,
+extending the unready interval to 480 seconds.
+
+Decision: a delta whose exchange timestamp regresses beyond the causal window
+is a `server_time_regression` repair signal. The delta is not applied, the
+existing full-depth book remains data-ready, and execution is refused until a
+fresh full-depth snapshot clears `repair_required`. True continuity failures
+(`sequence_gap`, `generation_change`, `delta_before_snapshot`, disconnect)
+remain hard readiness gaps. The collector also retries a failed public
+`/books` repair up to three times with short bounded delays before recording a
+failed repair.
+
+Consequences: coverage no longer counts timestamp disorder as missing data,
+but the execution simulator still refuses `repair_required` books. A single
+transient `/books` failure no longer leaves a genuinely gapped book unresolved
+for a full resync cycle. The report exposes `server_time_regressions`,
+`cross_shard_deltas`, and `cross_shard_snapshots` separately so the repair
+workload and duplicate feeds stay auditable.

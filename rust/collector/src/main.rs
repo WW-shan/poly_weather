@@ -423,6 +423,9 @@ async fn main() -> Result<()> {
                 "diagnostics": {
                     "gap_reason_counts": scan.gap_reason_counts,
                     "unready_tokens": scan.unready_tokens,
+                    "server_time_regressions": scan.server_time_regressions,
+                    "cross_shard_deltas": scan.cross_shard_deltas,
+                    "cross_shard_snapshots": scan.cross_shard_snapshots,
                 },
                 "replay": {
                     "records": scan.replay.records,
@@ -442,6 +445,7 @@ async fn main() -> Result<()> {
                     "unresolved_gap_seconds": scan.facts.unresolved_gap_seconds,
                     "book_delta_events": scan.facts.book_delta_events,
                     "touch_mismatch_events": scan.facts.touch_mismatch_events,
+                    "leg_repair_required_ms": scan.leg_repair_required_ms,
                     "public_trades": scan.facts.public_trades,
                     "expected_public_trades": scan.facts.expected_public_trades,
                     "trade_coverage": scan.facts.trade_coverage().to_string(),

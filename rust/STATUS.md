@@ -66,7 +66,21 @@ Status date: 2026-12-03.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- 58 Rust tests across core, transport, public API, coverage, and oracle (plus
+- Duplicate cross-shard public-feed deliveries are suppressed at ingestion
+  (the shard filters parsed events against its assigned token set) and ignored
+  by replay when a non-owning connection repeats them. A live 6h44m rescan
+  (69.97M records, 7.51GB) reduced the ready-fraction gap from 98.64% to
+  99.879%, removed the 479-second false gap (max gap 14 seconds), and left
+  zero unready tokens at the snapshot boundary. The repair-required
+  fraction is 3.79% of leg-time, so execution eligibility is explicit. The
+  remaining 846,697
+  `server_time_regression` events are repair signals, not data-readiness
+  gaps; execution refuses those books until a fresh snapshot clears
+  `repair_required`.
+- Failed periodic `/books` repairs retry up to three times with bounded
+  delays before a failure is recorded, preventing a single transient HTTP
+  error from consuming a full 240-second resync cycle.
+- 62 Rust tests across core, transport, public API, coverage, and oracle (plus
   the Python `BookCache` oracle).
 
 ## Five-minute post-fix canary

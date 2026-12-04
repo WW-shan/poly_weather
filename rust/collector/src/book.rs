@@ -45,6 +45,15 @@ pub struct BookStats {
     pub pending_deltas: usize,
     pub stale_updates: u64,
     pub invalid_updates: u64,
+    /// Deltas received from a shard that does not own the token's book.
+    /// These are duplicate public-feed deliveries, not readiness gaps.
+    pub cross_shard_deltas: u64,
+    /// Snapshots received from a non-owning shard while the book is ready.
+    pub cross_shard_snapshots: u64,
+    /// Deltas whose exchange timestamp regressed beyond the causal window.
+    /// These require a fresh snapshot before execution, but the existing
+    /// full-depth book is still present for data-readiness accounting.
+    pub server_time_regressions: u64,
 }
 
 #[derive(Debug, Error)]
@@ -104,10 +113,17 @@ impl BookState {
 }
 
 #[derive(Debug, Clone)]
+struct PendingDelta {
+    delta: BookDelta,
+    shard: u32,
+    generation: u64,
+}
+
+#[derive(Debug, Clone)]
 pub struct BookCache {
     pending_limit: usize,
     states: BTreeMap<String, BookState>,
-    pending: BTreeMap<String, VecDeque<BookDelta>>,
+    pending: BTreeMap<String, VecDeque<PendingDelta>>,
     stats: BookStats,
 }
 
@@ -167,6 +183,17 @@ impl BookCache {
             .get_mut(&snapshot.token_id)
             .ok_or_else(|| BookError::Unregistered(snapshot.token_id.clone()))?;
 
+        // The public market feed can deliver the same asset on more than one
+        // connection. Once a shard has established a ready book, a snapshot
+        // from another shard is a duplicate delivery, not a new authority.
+        if state.ready && state.shard != shard {
+            self.stats.cross_shard_snapshots += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("cross_shard_snapshot".to_string()),
+            });
+        }
         if generation < state.generation {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {
@@ -203,7 +230,8 @@ impl BookCache {
         state.version += 1;
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
-        for delta in pending {
+        for pending_delta in pending {
+            let delta = pending_delta.delta;
             let newer_ts = delta.exchange_ts_ms > snapshot.exchange_ts_ms;
             let newer_seq = match (delta.sequence, snapshot.sequence) {
                 (Some(delta_seq), Some(snapshot_seq)) => delta_seq > snapshot_seq,
@@ -212,7 +240,12 @@ impl BookCache {
             if !newer_ts && !newer_seq {
                 continue;
             }
-            let result = self.apply_delta(&delta, received_ts_ms, shard, generation)?;
+            let result = self.apply_delta(
+                &delta,
+                received_ts_ms,
+                pending_delta.shard,
+                pending_delta.generation,
+            )?;
             if result.gap.is_some() {
                 return Ok(result);
             }
@@ -237,6 +270,15 @@ impl BookCache {
             .get_mut(&delta.token_id)
             .ok_or_else(|| BookError::Unregistered(delta.token_id.clone()))?;
 
+        if state.ready && state.shard != shard {
+            self.stats.cross_shard_deltas += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("cross_shard_delta".to_string()),
+            });
+        }
+
         if generation != state.generation {
             let gap = invalidate_state(
                 &mut self.stats,
@@ -259,7 +301,11 @@ impl BookCache {
                 queue.pop_front();
                 self.stats.invalid_updates += 1;
             }
-            queue.push_back(delta.clone());
+            queue.push_back(PendingDelta {
+                delta: delta.clone(),
+                shard,
+                generation,
+            });
             let gap = Gap {
                 token_id: delta.token_id.clone(),
                 shard,
@@ -319,17 +365,16 @@ impl BookCache {
                 }
                 self.stats.stale_updates += 1;
                 if last_ts - delta.exchange_ts_ms > MAX_CAUSAL_SERVER_REGRESSION_MS {
-                    let gap = invalidate_state(
-                        &mut self.stats,
-                        state,
-                        shard,
-                        generation,
-                        delta.exchange_ts_ms,
-                        "server_time_regression",
-                    );
+                    // The public market channel does not provide a per-delta
+                    // exchange sequence, and its timestamps can arrive out of
+                    // order by more than the causal window. The book remains
+                    // present, but it must not be used for execution until a
+                    // fresh full-depth snapshot clears this repair signal.
+                    self.stats.server_time_regressions += 1;
+                    state.repair_required = true;
                     return Ok(ApplyResult {
                         applied: false,
-                        gap: Some(gap),
+                        gap: None,
                         reason: Some("server_time_regression".to_string()),
                     });
                 }

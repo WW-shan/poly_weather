@@ -39,6 +39,9 @@ All of the following must hold on the completed journal:
   active leg-time.
 - No unresolved gap segment exceeds 300 seconds.
 - Public touch mismatch ratio is at most 0.5% of book-delta events.
+- `server_time_regression` and touch mismatch are repair signals, not
+  missing-data gaps; data readiness keeps the full-depth book, while execution
+  refuses `repair_required` books until a fresh snapshot clears them.
 - At least one fully successful condition-scoped public trade sweep exists;
   truncated sweeps never count as complete.
 - Public trade coverage meets the profile threshold against the reported

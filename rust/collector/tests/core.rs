@@ -273,6 +273,38 @@ fn book_requires_a_snapshot_and_full_depth_is_retained() {
 }
 
 #[test]
+fn duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap() {
+    let mut cache = BookCache::new(8);
+    cache.register("dup-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("dup-token", 1_000, Some(10)), 1_000, 44, 1)
+        .expect("owner snapshot");
+    assert_eq!(cache.snapshot("dup-token").expect("view").shard, 44);
+
+    // The public market feed can deliver the same asset on more than one
+    // connection. A delayed copy from a non-owning shard must not invalidate
+    // the owning book or create a readiness gap.
+    let stale_copy = delta("dup-token", 900, None);
+    let result = cache
+        .apply_delta(&stale_copy, 1_010, 8, 1)
+        .expect("cross-shard delta");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
+    assert!(cache.snapshot("dup-token").expect("view").ready);
+    assert_eq!(cache.stats().cross_shard_deltas, 1);
+
+    let duplicate_snapshot = snapshot("dup-token", 2_000, Some(20));
+    let result = cache
+        .apply_snapshot(&duplicate_snapshot, 2_100, 8, 1)
+        .expect("cross-shard snapshot");
+    assert!(!result.applied);
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_snapshot"));
+    assert_eq!(cache.snapshot("dup-token").expect("view").shard, 44);
+    assert_eq!(cache.stats().cross_shard_snapshots, 1);
+}
+
+#[test]
 fn delta_bbo_must_match_the_reconstructed_touch() {
     let mut cache = BookCache::new(8);
     cache.register("bbo-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
@@ -306,6 +338,28 @@ fn delta_bbo_must_match_the_reconstructed_touch() {
     assert!(view.ready);
     assert!(view.repair_required);
     assert_eq!(cache.stats().touch_mismatches, 1);
+}
+
+#[test]
+fn server_time_regression_is_a_repair_signal_not_a_readiness_gap() {
+    let mut cache = BookCache::new(8);
+    cache.register("regress-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("regress-token", 10_000, Some(10)), 10_000, 44, 1)
+        .expect("snapshot");
+
+    let late_copy = delta("regress-token", 5_000, None);
+    let result = cache
+        .apply_delta(&late_copy, 10_100, 44, 1)
+        .expect("regressed delta");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("server_time_regression"));
+    let view = cache.snapshot("regress-token").expect("view");
+    assert!(view.ready);
+    assert!(view.repair_required);
+    assert_eq!(cache.stats().server_time_regressions, 1);
+    assert_eq!(cache.stats().gaps, 0);
 }
 
 #[test]

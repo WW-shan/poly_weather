@@ -48,6 +48,10 @@ pub struct CoverageScan {
     pub gap_reason_counts: BTreeMap<String, u64>,
     pub unready_tokens: Vec<String>,
     pub trade_denominator_basis: TradeDenominatorBasis,
+    pub server_time_regressions: u64,
+    pub cross_shard_deltas: u64,
+    pub cross_shard_snapshots: u64,
+    pub leg_repair_required_ms: u64,
 }
 
 #[derive(Debug, Error)]
@@ -71,6 +75,8 @@ struct TokenCoverage {
     gap_reason: Option<String>,
     max_gap_reason: Option<String>,
     metadata_complete: bool,
+    repair_start_ms: Option<TimestampMs>,
+    repair_ms: u64,
 }
 
 impl TokenCoverage {
@@ -87,6 +93,8 @@ impl TokenCoverage {
             gap_reason: None,
             max_gap_reason: None,
             metadata_complete,
+            repair_start_ms: None,
+            repair_ms: 0,
         }
     }
 
@@ -131,6 +139,19 @@ impl TokenCoverage {
         self.active_end_ms = Some(now_ms);
     }
 
+    fn update_repair(&mut self, repair_required: bool, now_ms: TimestampMs) {
+        match (self.repair_start_ms, repair_required) {
+            (None, true) => self.repair_start_ms = Some(now_ms),
+            (Some(start), false) => {
+                self.repair_ms = self
+                    .repair_ms
+                    .saturating_add((now_ms - start).max(0) as u64);
+                self.repair_start_ms = None;
+            }
+            _ => {}
+        }
+    }
+
     fn finish(&mut self, end_ms: TimestampMs) {
         let stop = self.active_end_ms.unwrap_or(end_ms);
         if stop > self.last_accounted_ms {
@@ -147,6 +168,14 @@ impl TokenCoverage {
                 } else {
                     self.gap_reason = None;
                 }
+            }
+        }
+        if let Some(repair_start) = self.repair_start_ms.take() {
+            let repair_end = self.active_end_ms.unwrap_or(end_ms);
+            if repair_end > repair_start {
+                self.repair_ms = self
+                    .repair_ms
+                    .saturating_add((repair_end - repair_start) as u64);
             }
         }
     }
@@ -334,6 +363,11 @@ where
                         coverage.mark_gap(record.received_at_ms, "snapshot_error");
                     }
                 }
+                let repair_required = books
+                    .snapshot(&snapshot.token_id)
+                    .map(|view| view.repair_required)
+                    .unwrap_or(false);
+                coverage.update_repair(repair_required, record.received_at_ms);
             }
             EventPayload::BookDelta(delta) => {
                 book_delta_events += 1;
@@ -378,6 +412,11 @@ where
                         coverage.mark_gap(record.received_at_ms, "delta_error");
                     }
                 }
+                let repair_required = books
+                    .snapshot(&delta.token_id)
+                    .map(|view| view.repair_required)
+                    .unwrap_or(false);
+                coverage.update_repair(repair_required, record.received_at_ms);
             }
             EventPayload::PublicTrade(trade) => {
                 if trade.source == crate::model::PublicTradeSource::DataApi {
@@ -485,6 +524,10 @@ where
         .values()
         .map(|coverage| coverage.ready_ms)
         .sum();
+    let leg_repair_required_ms = token_coverage
+        .values()
+        .map(|coverage| coverage.repair_ms)
+        .sum();
     // Readiness is about the longest unresolved hole in any one leg, not the
     // sum of many short startup gaps across thousands of legs.
     let unresolved_gap_seconds = token_coverage
@@ -574,6 +617,10 @@ where
         gap_reason_counts,
         unready_tokens,
         trade_denominator_basis,
+        server_time_regressions: books.stats().server_time_regressions,
+        cross_shard_deltas: books.stats().cross_shard_deltas,
+        cross_shard_snapshots: books.stats().cross_shard_snapshots,
+        leg_repair_required_ms,
     })
 }
 
@@ -618,6 +665,10 @@ fn empty_coverage(
         } else {
             TradeDenominatorBasis::Missing
         },
+        server_time_regressions: 0,
+        cross_shard_deltas: 0,
+        cross_shard_snapshots: 0,
+        leg_repair_required_ms: 0,
     }
 }
 

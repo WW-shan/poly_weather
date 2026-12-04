@@ -1,0 +1,108 @@
+{
+  "captured_at_local": "2026-12-03T22:31:17+08:00",
+  "note": "Diagnostic after suppressing duplicate cross-shard feed deltas and treating server-time regression as a repair signal. The 3.79% leg-time repair-required fraction is an execution-eligibility diagnostic, not a missing-data gap. It is not a completed 24h pilot or 7-day MM window.",
+  "performance": {
+    "peak_rss_bytes": 149569536,
+    "wall_seconds": 328.43
+  },
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "scan": {
+    "diagnostics": {
+      "cross_shard_deltas": 3184232,
+      "cross_shard_snapshots": 0,
+      "gap_reason_counts": {
+        "delta_before_snapshot": 441,
+        "disconnected": 100
+      },
+      "server_time_regressions": 846697,
+      "unready_tokens": []
+    },
+    "event_types": {
+      "book_delta": 69314876,
+      "book_snapshot": 602394,
+      "gap": 100,
+      "heartbeat": 3927,
+      "lifecycle": 56,
+      "market_metadata": 376,
+      "membership": 4,
+      "public_trade": 33585,
+      "reconnect": 1,
+      "rest_repair": 6001,
+      "settlement": 7354,
+      "tick_size_change": 1508,
+      "trade_sweep": 46
+    },
+    "facts": {
+      "active_event_clusters": 316,
+      "admitted_legs": 5948,
+      "book_delta_events": 69314876,
+      "expected_public_trades": 17981,
+      "leg_active_ms": 139394908416,
+      "leg_ready_ms": 139226582606,
+      "leg_repair_required_ms": 5284821529,
+      "lifecycle_closes_expected": 56,
+      "lifecycle_closes_observed": 56,
+      "membership_monotonic": true,
+      "metadata_complete_legs": 5948,
+      "public_trades": 17981,
+      "replay_pass": true,
+      "session_ended_at_ms": 1796308277686,
+      "session_started_at_ms": 1796284037821,
+      "settled_legs": 72,
+      "storage": {
+        "bytes_per_event": "686.80869740770317341255483689",
+        "compressed_bytes": 7514482815,
+        "events": 69970228,
+        "growth_bytes_per_day": 26784444352,
+        "logical_bytes": 48056161150,
+        "projected_14d_bytes": 374982220928,
+        "projected_7d_bytes": 187491110464
+      },
+      "touch_mismatch_events": 85064,
+      "trade_coverage": "1",
+      "trade_coverage_basis": "derived_observed_public_trades",
+      "trade_sweeps_complete": 46,
+      "trade_sweeps_total": 46,
+      "unresolved_gap_seconds": 14
+    },
+    "max_gap": {
+      "reason": "delta_before_snapshot",
+      "seconds": 14,
+      "token_id": "112822188734560499639378597492693236514276419372349816013561830720130890571409"
+    },
+    "membership_epochs": 4,
+    "pnl_status": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "readiness": {
+      "mm_pass": false,
+      "pilot_pass": false,
+      "reasons": [
+        "pilot duration 24239865ms is below 24h",
+        "full duration 24239865ms is below 7d",
+        "settled legs 72 are below 100"
+      ],
+      "status": "DATA_INCOMPLETE"
+    },
+    "replay": {
+      "gaps": 541,
+      "out_of_scope_events": 0,
+      "ready_tokens": 5948,
+      "reconnects": 1,
+      "records": 69970228,
+      "touch_mismatches": 85064
+    },
+    "schema": "polyweather.coverage_report.v1"
+  },
+  "schema": "polyweather.pilot_shard_repair_diag.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "source": {
+    "bytes": 7514482815,
+    "kind": "point_in_time_apfs_clone_of_live_pilot_journal",
+    "note": "Live journal continued growing after this clone. The byte hash binds only this clone.",
+    "sha256": "7b233c8974641f6e5645dcda9c7e5c2cc4f98b271b20a2eb7355a7e382cda53c"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

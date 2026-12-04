@@ -660,6 +660,20 @@ async fn spawn_shard_tasks(
     }
 }
 
+fn event_token_id(event: &EventPayload) -> Option<&str> {
+    match event {
+        EventPayload::BookSnapshot(snapshot) => Some(snapshot.token_id.as_str()),
+        EventPayload::BookDelta(delta) => Some(delta.token_id.as_str()),
+        EventPayload::PublicTrade(trade) => Some(trade.token_id.as_str()),
+        EventPayload::TickSizeChange(change) => Some(change.token_id.as_str()),
+        _ => None,
+    }
+}
+
+fn event_is_for_shard(event: &EventPayload, tokens: &HashSet<&str>) -> bool {
+    event_token_id(event).is_none_or(|token| tokens.contains(token))
+}
+
 async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
     let ShardRuntime {
         ws_url,
@@ -674,6 +688,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         ready_tokens,
         last_error,
     } = runtime;
+    let token_set: HashSet<&str> = tokens.iter().map(String::as_str).collect();
     let mut generation = 0u64;
     let mut backoff = Duration::from_secs(1);
     let mut had_connection = false;
@@ -776,6 +791,9 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                             match parse_market_frame(text.as_str(), received) {
                                 Ok(events) => {
                                     for event in events {
+                                        if !event_is_for_shard(&event.payload, &token_set) {
+                                            continue;
+                                        }
                                         let exchange = event.exchange_ts_ms;
                                         if let EventPayload::BookSnapshot(snapshot) = &event.payload {
                                             ready_tokens.write().await.insert(snapshot.token_id.clone());
@@ -802,6 +820,9 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                             match parse_market_frame(&text, received) {
                                 Ok(events) => {
                                     for event in events {
+                                        if !event_is_for_shard(&event.payload, &token_set) {
+                                            continue;
+                                        }
                                         let exchange = event.exchange_ts_ms;
                                         if let EventPayload::BookSnapshot(snapshot) = &event.payload {
                                             ready_tokens.write().await.insert(snapshot.token_id.clone());
@@ -1001,54 +1022,77 @@ async fn repair_tokens(
     tokens: &[String],
     trigger: &str,
 ) {
-    let now = now_ms();
-    match client.fetch_books(tokens).await {
-        Ok(books) => {
-            let mut writer = writer.lock().await;
-            let _ = writer.append(
-                EventPayload::RestRepair(RestRepair {
-                    shard: shard_id,
-                    token_ids: tokens.to_vec(),
-                    received_at_ms: now,
-                    trigger: Some(trigger.to_string()),
-                    ok: true,
-                    error: None,
-                }),
-                now,
-                now,
-                Some(shard_id),
-                generation,
-            );
-            for book in books {
-                let _ = writer.append(
-                    EventPayload::BookSnapshot(book.clone()),
-                    now,
-                    book.exchange_ts_ms,
-                    Some(shard_id),
-                    generation,
-                );
-                ready_tokens.write().await.insert(book.token_id);
+    let token_set: HashSet<&str> = tokens.iter().map(String::as_str).collect();
+    // A single transient /books failure should not leave an already-gapped
+    // book unresolved for a full 240-second resync cycle. Retry a few times
+    // within the same repair pass before recording a failed repair.
+    let attempts = 3usize;
+    let mut last_failure = None;
+    let mut books = None;
+    for attempt in 0..attempts {
+        match client.fetch_books(tokens).await {
+            Ok(value) => {
+                books = Some(value);
+                break;
             }
-            event_count.fetch_add(1, Ordering::SeqCst);
+            Err(error) => {
+                last_failure = Some(error.to_string());
+                if attempt + 1 < attempts {
+                    let delay = Duration::from_secs(2 + (attempt as u64 * 3));
+                    tokio::time::sleep(delay).await;
+                }
+            }
         }
-        Err(error) => {
-            *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {error}"));
-            let mut writer = writer.lock().await;
+    }
+    let now = now_ms();
+    if let Some(books) = books {
+        let mut writer = writer.lock().await;
+        let _ = writer.append(
+            EventPayload::RestRepair(RestRepair {
+                shard: shard_id,
+                token_ids: tokens.to_vec(),
+                received_at_ms: now,
+                trigger: Some(trigger.to_string()),
+                ok: true,
+                error: None,
+            }),
+            now,
+            now,
+            Some(shard_id),
+            generation,
+        );
+        for book in books {
+            if !token_set.contains(book.token_id.as_str()) {
+                continue;
+            }
             let _ = writer.append(
-                EventPayload::RestRepair(RestRepair {
-                    shard: shard_id,
-                    token_ids: tokens.to_vec(),
-                    received_at_ms: now,
-                    trigger: Some(trigger.to_string()),
-                    ok: false,
-                    error: Some(error.to_string()),
-                }),
+                EventPayload::BookSnapshot(book.clone()),
                 now,
-                now,
+                book.exchange_ts_ms,
                 Some(shard_id),
                 generation,
             );
+            ready_tokens.write().await.insert(book.token_id);
         }
+        event_count.fetch_add(1, Ordering::SeqCst);
+    } else {
+        let error = last_failure.unwrap_or_else(|| "REST repair failed".to_string());
+        *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {error}"));
+        let mut writer = writer.lock().await;
+        let _ = writer.append(
+            EventPayload::RestRepair(RestRepair {
+                shard: shard_id,
+                token_ids: tokens.to_vec(),
+                received_at_ms: now,
+                trigger: Some(trigger.to_string()),
+                ok: false,
+                error: Some(error),
+            }),
+            now,
+            now,
+            Some(shard_id),
+            generation,
+        );
     }
 }
 
@@ -1682,13 +1726,14 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 #[cfg(test)]
 mod tests {
     use super::{
-        fill_missing_metadata_from_known, mark_settled, queue_resolution_candidate,
-        reconcile_catalog, resolution_matches_market, ConnectGate,
+        event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
+        queue_resolution_candidate, reconcile_catalog, resolution_matches_market, ConnectGate,
     };
-    use crate::model::{MarketMetadata, OutcomeLeg};
+    use crate::journal::EventPayload;
+    use crate::model::{BookDelta, Heartbeat, MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, HashSet};
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::Arc;
     use std::time::Duration;
@@ -1845,5 +1890,35 @@ mod tests {
             ..matching
         };
         assert!(!resolution_matches_market(&mismatched, &market));
+    }
+    #[test]
+    fn shard_event_filter_drops_assets_outside_its_subscription() {
+        let tokens: HashSet<&str> = ["token-a", "token-b"].into_iter().collect();
+        let outside = EventPayload::BookDelta(BookDelta {
+            token_id: "token-c".to_string(),
+            exchange_ts_ms: 1,
+            sequence: None,
+            hash: None,
+            best_bid: None,
+            best_ask: None,
+            changes: Vec::new(),
+        });
+        assert!(!event_is_for_shard(&outside, &tokens));
+        let inside = EventPayload::BookDelta(BookDelta {
+            token_id: "token-a".to_string(),
+            exchange_ts_ms: 1,
+            sequence: None,
+            hash: None,
+            best_bid: None,
+            best_ask: None,
+            changes: Vec::new(),
+        });
+        assert!(event_is_for_shard(&inside, &tokens));
+        let heartbeat = EventPayload::Heartbeat(Heartbeat {
+            received_at_ms: 1,
+            registered_tokens: 1,
+            ready_tokens: 1,
+        });
+        assert!(event_is_for_shard(&heartbeat, &tokens));
     }
 }

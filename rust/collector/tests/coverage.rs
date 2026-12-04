@@ -539,6 +539,74 @@ fn fast_storage_measurement_matches_full_scan_on_a_gzip_journal() {
 }
 
 #[test]
+fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("cross-shard.jsonl");
+    let mut writer = JournalWriter::create(&path, "cross-shard-session").expect("writer");
+    let epoch = MembershipJournal::new("cross-shard-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 2_000)),
+                2_000,
+                2_000,
+                Some(44),
+                1,
+            )
+            .expect("snapshot");
+    }
+    // A duplicate feed from shard 8 carries an older exchange timestamp for
+    // the same token. It must not turn the ready book into a gap.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 500,
+                sequence: None,
+                hash: None,
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.44"),
+                    size: d("1"),
+                    side: Side::Sell,
+                }],
+            }),
+            3_000,
+            1_000,
+            Some(8),
+            1,
+        )
+        .expect("cross-shard delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 1,
+            }),
+            10_000,
+            10_000,
+            Some(8),
+            1,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.unresolved_gap_seconds, 0);
+    assert_eq!(scan.facts.leg_active_ms, 18_000);
+    assert_eq!(scan.facts.leg_ready_ms, 16_000);
+    assert_eq!(scan.facts.touch_mismatch_events, 0);
+}
+
+#[test]
 fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("gap-segments.jsonl");
@@ -741,6 +809,15 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
         .expect("delta");
     writer
         .append(
+            EventPayload::BookSnapshot(book("token-1", 125_000)),
+            125_000,
+            125_000,
+            Some(0),
+            1,
+        )
+        .expect("repair snapshot");
+    writer
+        .append(
             EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
                 received_at_ms: 130_000,
                 registered_tokens: 2,
@@ -757,6 +834,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 1);
     assert_eq!(scan.facts.leg_ready_ms, 40_000);
+    assert_eq!(scan.leg_repair_required_ms, 5_000);
     assert!(scan.unready_tokens.is_empty());
 }
 

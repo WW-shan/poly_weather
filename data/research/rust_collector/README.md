@@ -42,3 +42,15 @@ false coverage gaps, while real sequence/time gaps remain. It reports 99.37%
 data-ready leg-time at about 4h21m into the session and still marks the pilot
 `IN_PROGRESS_NOT_COMPLETE`. (The file was originally misnamed as a 5-hour
 snapshot.)
+
+`2026-12-03_pilot2_6h44_shard_repair_diag.json` is a hash-bound rescan after
+suppressing duplicate cross-shard public-feed deliveries and treating
+server-time regression as a repair signal. On a 7.51 GB point-in-time clone
+it reports 69.97M records, 99.879% data-ready leg-time, a 14-second longest
+gap, zero boundary-unready tokens, a 3.79% repair-required leg-time fraction,
+46/46 complete trade sweeps, 17,981 Data API trades, 56/56 lifecycle closes,
+72 exact-settled legs, 846,697
+`server_time_regression` repair signals, 3,184,232 ignored cross-shard
+deltas, and 0.1227% touch mismatches. It is `IN_PROGRESS_NOT_COMPLETE` and
+supersedes the earlier 479-second diagnostic; the 24-hour pilot has not
+finished.

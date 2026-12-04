@@ -47,8 +47,27 @@ before its deadline.
   off-by-one.
 - `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
   before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 58 Rust tests,
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 62 Rust tests,
   and the Python `BookCache` oracle pass.
+
+## Late cross-shard and repair-signal fixes
+
+The 6h checkpoint (21:47) initially showed 98.75% ready and a 479-second gap.
+Event-level inspection found the public market channel delivering the same
+token on two shards: 564 of 5,438 sampled tokens had multi-shard deltas. The
+collector now filters parsed events to each shard's assigned token set, and
+replay ignores non-owning-shard deltas/snapshots. A second issue was
+single-shard out-of-order exchange timestamps: they now set
+`repair_required` rather than erasing data readiness, while execution still
+refuses them. `/books` repair retries three times with short delays.
+
+A point-in-time 6h44m rescan (69.97M records, 7.51GB, SHA-256
+`7b233c89...da53c`) now reports 99.879% ready leg-time, a 14-second maximum
+gap, zero boundary-unready tokens, a 3.79% repair-required leg-time
+fraction, 46/46 complete trade sweeps, 17,981 Data API trades, 56/56 lifecycle
+closes, 72 exact-settled legs, and 0.1227% touch mismatches. It remains `IN_PROGRESS_NOT_COMPLETE`; the 24h and 7-day gates are
+still open. Compact evidence:
+`data/research/rust_collector/2026-12-03_pilot2_6h44_shard_repair_diag.json`.
 
 ## Next checkpoints
 
