@@ -1,5 +1,5 @@
 use crate::client::PublicClient;
-use crate::clob::parse_market_frame;
+use crate::clob::{parse_market_frame, ParsedMarketEvent};
 use crate::journal::{EventPayload, JournalError, JournalWriter};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
@@ -98,6 +98,7 @@ struct ShardRuntime {
     writer: Arc<Mutex<JournalWriter>>,
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
+    append_errors: Arc<AtomicU64>,
     ready_tokens: Arc<RwLock<BTreeSet<String>>>,
     last_error: Arc<Mutex<Option<String>>>,
 }
@@ -112,6 +113,7 @@ pub struct CollectorReport {
     pub started_at_ms: TimestampMs,
     pub ended_at_ms: TimestampMs,
     pub records: u64,
+    pub append_errors: u64,
     pub membership_epochs: usize,
     pub registered_tokens: usize,
     pub ready_tokens: usize,
@@ -120,6 +122,14 @@ pub struct CollectorReport {
     pub last_error: Option<String>,
     pub pnl_status: String,
     pub production: String,
+}
+
+fn collector_status(ready_tokens: usize, append_errors: u64) -> &'static str {
+    if ready_tokens == 0 || append_errors > 0 {
+        "degraded"
+    } else {
+        "stopped"
+    }
 }
 
 #[derive(Debug, Error)]
@@ -265,6 +275,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let writer = Arc::new(Mutex::new(writer));
     let stop = Arc::new(AtomicBool::new(false));
     let event_count = Arc::new(AtomicU64::new(1));
+    let append_errors = Arc::new(AtomicU64::new(0));
     let ready_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
     let active_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
     let last_error = Arc::new(Mutex::new(None::<String>));
@@ -289,6 +300,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         writer: Arc::clone(&writer),
         stop: Arc::clone(&stop),
         event_count: Arc::clone(&event_count),
+        append_errors: Arc::clone(&append_errors),
         ready_tokens: Arc::clone(&ready_tokens),
         last_error: Arc::clone(&last_error),
     };
@@ -307,6 +319,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         let latest_markets = Arc::clone(&latest_markets);
         let stop = Arc::clone(&stop);
         let event_count = Arc::clone(&event_count);
+        let append_errors = Arc::clone(&append_errors);
         let last_error = Arc::clone(&last_error);
         let options = TradeSweepOptions {
             pause: Duration::from_secs(profile.trade_poll_seconds.max(1)),
@@ -323,6 +336,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 latest_markets,
                 stop,
                 event_count,
+                append_errors,
                 last_error,
                 options,
                 started_at_ms,
@@ -338,6 +352,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         let settled_conditions = Arc::clone(&settled_conditions);
         let stop = Arc::clone(&stop);
         let event_count = Arc::clone(&event_count);
+        let append_errors = Arc::clone(&append_errors);
         let last_error = Arc::clone(&last_error);
         let interval = Duration::from_secs(profile.resolution_poll_seconds.max(1));
         tokio::spawn(async move {
@@ -348,6 +363,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 settled_conditions,
                 stop,
                 event_count,
+                append_errors,
                 last_error,
                 interval,
             )
@@ -415,6 +431,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         let observed = now_ms();
                         let mut new_tokens = Vec::new();
                         let mut new_epoch = None;
+                        let membership_before_catalog = membership.clone();
                         match membership.append(
                             observed,
                             page.source_sha256.as_deref().map(|_| observed),
@@ -428,26 +445,28 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             }
                         }
                         if let Some(epoch) = new_epoch {
-                            {
-                                let mut writer = writer.lock().await;
-                                match writer.append(
-                                    EventPayload::Membership(epoch.clone()),
-                                    observed,
-                                    observed,
-                                    None,
-                                    1,
-                                ) {
-                                    Ok(_) => event_count.fetch_add(1, Ordering::SeqCst),
-                                    Err(error) => {
-                                        *last_error.lock().await = Some(error.to_string());
-                                        0
+                            let membership_appended = append_checked(
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                "catalog membership append",
+                                EventPayload::Membership(epoch.clone()),
+                                observed,
+                                observed,
+                                None,
+                                1,
+                            )
+                            .await
+                            .is_ok();
+                            if membership_appended {
+                                event_count.fetch_add(1, Ordering::SeqCst);
+                                for market in &epoch.markets {
+                                    for leg in &market.outcomes {
+                                        new_tokens.push(leg.token_id.clone());
                                     }
-                                };
-                            }
-                            for market in &epoch.markets {
-                                for leg in &market.outcomes {
-                                    new_tokens.push(leg.token_id.clone());
                                 }
+                            } else {
+                                membership = membership_before_catalog;
                             }
                         }
                         // Catalog absence is a soft local observation, not a
@@ -457,8 +476,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         // create an Inactive/Active lifecycle pair or close a
                         // token's coverage window.
                         let reconciliation = {
-                            let mut latest = latest_markets.write().await;
-                            reconcile_catalog(&mut latest, &page.markets)
+                            let latest = latest_markets.read().await;
+                            reconcile_catalog(&latest, &page.markets)
                         };
                         {
                             let settled = settled_conditions.lock().await;
@@ -470,16 +489,17 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 pending.remove(&market.condition_id);
                             }
                         }
-                        for market in &reconciliation.metadata_changes {
-                            let mut writer = writer.lock().await;
-                            let _ = writer.append(
-                                EventPayload::MarketMetadata(market.clone()),
-                                observed,
-                                observed,
-                                None,
-                                1,
-                            );
-                        }
+                        commit_catalog_reconciliation(
+                            &writer,
+                            &append_errors,
+                            &last_error,
+                            &latest_markets,
+                            &page.markets,
+                            &reconciliation,
+                            observed,
+                            &event_count,
+                        )
+                        .await;
                         if !new_tokens.is_empty() {
                             active_tokens.write().await.extend(new_tokens.clone());
                             spawn_shard_tasks(
@@ -501,29 +521,41 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 let now = now_ms();
                 let registered = active_tokens.read().await.len();
                 let ready = ready_tokens.read().await.len();
-                {
-                    let mut writer = writer.lock().await;
-                    let _ = writer.append(
-                        EventPayload::Heartbeat(Heartbeat {
-                            received_at_ms: now,
-                            registered_tokens: registered,
-                            ready_tokens: ready,
-                        }),
-                        now,
-                        now,
-                        None,
-                        0,
-                    );
+                let heartbeat_appended = append_checked(
+                    &writer,
+                    &append_errors,
+                    &last_error,
+                    "status heartbeat append",
+                    EventPayload::Heartbeat(Heartbeat {
+                        received_at_ms: now,
+                        registered_tokens: registered,
+                        ready_tokens: ready,
+                    }),
+                    now,
+                    now,
+                    None,
+                    0,
+                )
+                .await
+                .is_ok();
+                if heartbeat_appended {
+                    event_count.fetch_add(1, Ordering::SeqCst);
                 }
-                event_count.fetch_add(1, Ordering::SeqCst);
+                let append_error_count = append_errors.load(Ordering::SeqCst);
+                let running_status = if append_error_count == 0 {
+                    "running"
+                } else {
+                    "degraded"
+                };
                 write_status(
                     &status_path,
                     &session_id,
                     event_count.load(Ordering::SeqCst),
                     registered,
                     ready,
-                    "running",
+                    running_status,
                     last_error.lock().await.clone(),
+                    append_error_count,
                 )?;
             }
         }
@@ -565,19 +597,28 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     // Session finalization must stay O(1) in journal size. The writer already
     // owns the exact successful-append count and hash-chain state; streaming
     // the whole journal here would turn a normal 24-hour stop into an OOM.
+    let final_heartbeat_appended = append_checked(
+        &writer,
+        &append_errors,
+        &last_error,
+        "final heartbeat append",
+        EventPayload::Heartbeat(Heartbeat {
+            received_at_ms: ended_at_ms,
+            registered_tokens: registered_count,
+            ready_tokens: ready_count_at_end,
+        }),
+        ended_at_ms,
+        ended_at_ms,
+        None,
+        0,
+    )
+    .await
+    .is_ok();
+    if final_heartbeat_appended {
+        event_count.fetch_add(1, Ordering::SeqCst);
+    }
     let records_count = {
         let mut writer = writer.lock().await;
-        let _ = writer.append(
-            EventPayload::Heartbeat(Heartbeat {
-                received_at_ms: ended_at_ms,
-                registered_tokens: registered_count,
-                ready_tokens: ready_count_at_end,
-            }),
-            ended_at_ms,
-            ended_at_ms,
-            None,
-            0,
-        );
         // Close the journal explicitly so a later reader can prove it is
         // complete. Without the terminal marker an interrupted or truncated
         // journal is indistinguishable from a shorter complete one.
@@ -593,11 +634,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         logical_bytes,
     )
     .ok();
-    let status = if ready_count == 0 {
-        "degraded"
-    } else {
-        "stopped"
-    };
+    let append_error_count = append_errors.load(Ordering::SeqCst);
+    let status = collector_status(ready_count, append_error_count);
     let report = CollectorReport {
         schema: "polyweather.collector_report.v1".to_string(),
         session_id: session_id.clone(),
@@ -607,6 +645,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         started_at_ms,
         ended_at_ms,
         records: records_count,
+        append_errors: append_error_count,
         membership_epochs: membership.epochs().len(),
         registered_tokens: active_tokens.read().await.len(),
         ready_tokens: ready_count,
@@ -616,7 +655,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         pnl_status: crate::PNL_STATUS.to_string(),
         production: crate::PRODUCTION_STATUS.to_string(),
     };
-    let manifest = serde_json::json!({
+    let mut manifest = serde_json::json!({
         "schema": "polyweather.collector_manifest.v1",
         "session_id": session_id,
         "profile": profile.name,
@@ -639,6 +678,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             "production": crate::PRODUCTION_STATUS
         }
     });
+    attach_append_errors(&mut manifest, report.append_errors);
     write_json_atomic(&manifest_path, &manifest)?;
     write_status(
         &status_path,
@@ -648,6 +688,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         report.ready_tokens,
         report.status.as_str(),
         report.last_error.clone(),
+        report.append_errors,
     )?;
     Ok(report)
 }
@@ -684,6 +725,163 @@ fn event_is_for_shard(event: &EventPayload, tokens: &HashSet<&str>) -> bool {
     event_token_id(event).is_none_or(|token| tokens.contains(token))
 }
 
+#[allow(clippy::too_many_arguments)]
+fn append_checked_locked(
+    writer: &mut JournalWriter,
+    append_errors: &AtomicU64,
+    payload: EventPayload,
+    received_at_ms: TimestampMs,
+    exchange_ts_ms: TimestampMs,
+    shard: Option<u32>,
+    generation: u64,
+) -> Result<(), JournalError> {
+    match writer.append(payload, received_at_ms, exchange_ts_ms, shard, generation) {
+        Ok(_) => Ok(()),
+        Err(error) => {
+            append_errors.fetch_add(1, Ordering::SeqCst);
+            Err(error)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn append_checked(
+    writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    context: &str,
+    payload: EventPayload,
+    received_at_ms: TimestampMs,
+    exchange_ts_ms: TimestampMs,
+    shard: Option<u32>,
+    generation: u64,
+) -> Result<(), JournalError> {
+    let append_result = {
+        let mut writer = writer.lock().await;
+        append_checked_locked(
+            &mut writer,
+            append_errors,
+            payload,
+            received_at_ms,
+            exchange_ts_ms,
+            shard,
+            generation,
+        )
+    };
+    match append_result {
+        Ok(_) => Ok(()),
+        Err(error) => {
+            *last_error.lock().await = Some(format!("{context}: {error}"));
+            Err(error)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_repair_snapshot_locked(
+    writer: &mut JournalWriter,
+    ready_tokens: &mut BTreeSet<String>,
+    append_errors: &AtomicU64,
+    shard_id: u32,
+    generation: u64,
+    received_at_ms: TimestampMs,
+    book: BookSnapshot,
+) -> Result<(), JournalError> {
+    let token_id = book.token_id.clone();
+    let exchange_ts_ms = book.exchange_ts_ms;
+    append_checked_locked(
+        writer,
+        append_errors,
+        EventPayload::BookSnapshot(book),
+        received_at_ms,
+        exchange_ts_ms,
+        Some(shard_id),
+        generation,
+    )?;
+    ready_tokens.insert(token_id);
+    Ok(())
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+async fn append_repair_snapshot(
+    writer: &Arc<Mutex<JournalWriter>>,
+    event_count: &Arc<AtomicU64>,
+    ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    shard_id: u32,
+    generation: u64,
+    received_at_ms: TimestampMs,
+    book: BookSnapshot,
+) -> bool {
+    let result = {
+        let mut writer = writer.lock().await;
+        let mut ready_tokens = ready_tokens.write().await;
+        append_repair_snapshot_locked(
+            &mut writer,
+            &mut ready_tokens,
+            append_errors,
+            shard_id,
+            generation,
+            received_at_ms,
+            book,
+        )
+    };
+    match result {
+        Ok(()) => {
+            event_count.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        Err(error) => {
+            *last_error.lock().await = Some(format!(
+                "shard {shard_id} REST repair snapshot append: {error}"
+            ));
+            false
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn append_market_event(
+    writer: &Arc<Mutex<JournalWriter>>,
+    ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+    event_count: &Arc<AtomicU64>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    shard_id: u32,
+    generation: u64,
+    received_at_ms: TimestampMs,
+    event: ParsedMarketEvent,
+) -> bool {
+    let snapshot_token = match &event.payload {
+        EventPayload::BookSnapshot(snapshot) => Some(snapshot.token_id.clone()),
+        _ => None,
+    };
+    let append_result = append_checked(
+        writer,
+        append_errors,
+        last_error,
+        &format!("shard {shard_id} append"),
+        event.payload,
+        received_at_ms,
+        event.exchange_ts_ms,
+        Some(shard_id),
+        generation,
+    )
+    .await;
+    match append_result {
+        Ok(_) => {
+            if let Some(token_id) = snapshot_token {
+                ready_tokens.write().await.insert(token_id);
+            }
+            event_count.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
     let ShardRuntime {
         ws_url,
@@ -695,6 +893,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         writer,
         stop,
         event_count,
+        append_errors,
         ready_tokens,
         last_error,
     } = runtime;
@@ -726,6 +925,8 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                 *last_error.lock().await = Some(format!("shard {shard_id} connect: {error}"));
                 append_reconnect(
                     &writer,
+                    &append_errors,
+                    &last_error,
                     shard_id,
                     generation,
                     "connect_failed",
@@ -739,7 +940,16 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         };
         backoff = Duration::from_secs(1);
         if had_connection {
-            append_reconnect(&writer, shard_id, generation, "reconnect", &event_count).await;
+            append_reconnect(
+                &writer,
+                &append_errors,
+                &last_error,
+                shard_id,
+                generation,
+                "reconnect",
+                &event_count,
+            )
+            .await;
         }
         had_connection = true;
         let subscription = serde_json::json!({
@@ -786,6 +996,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         &event_count,
                         &ready_tokens,
                         &last_error,
+                        &append_errors,
                         shard_id,
                         generation,
                         &tokens,
@@ -804,18 +1015,19 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                                         if !event_is_for_shard(&event.payload, &token_set) {
                                             continue;
                                         }
-                                        let exchange = event.exchange_ts_ms;
-                                        if let EventPayload::BookSnapshot(snapshot) = &event.payload {
-                                            ready_tokens.write().await.insert(snapshot.token_id.clone());
-                                        }
-                                        let mut writer = writer.lock().await;
-                                        match writer.append(event.payload, received, exchange, Some(shard_id), generation) {
-                                            Ok(_) => { event_count.fetch_add(1, Ordering::SeqCst); }
-                                            Err(error) => {
-                                                *last_error.lock().await = Some(format!("shard {shard_id} append: {error}"));
-                                                stop.store(true, Ordering::SeqCst);
-                                                break;
-                                            }
+                                        if !append_market_event(
+                                            &writer,
+                                            &ready_tokens,
+                                            &event_count,
+                                            &append_errors,
+                                            &last_error,
+                                            shard_id,
+                                            generation,
+                                            received,
+                                            event,
+                                        ).await {
+                                            stop.store(true, Ordering::SeqCst);
+                                            break;
                                         }
                                     }
                                 }
@@ -833,12 +1045,20 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                                         if !event_is_for_shard(&event.payload, &token_set) {
                                             continue;
                                         }
-                                        let exchange = event.exchange_ts_ms;
-                                        if let EventPayload::BookSnapshot(snapshot) = &event.payload {
-                                            ready_tokens.write().await.insert(snapshot.token_id.clone());
+                                        if !append_market_event(
+                                            &writer,
+                                            &ready_tokens,
+                                            &event_count,
+                                            &append_errors,
+                                            &last_error,
+                                            shard_id,
+                                            generation,
+                                            received,
+                                            event,
+                                        ).await {
+                                            stop.store(true, Ordering::SeqCst);
+                                            break;
                                         }
-                                        let mut writer = writer.lock().await;
-                                        let _ = writer.append(event.payload, received, exchange, Some(shard_id), generation);
                                     }
                                 }
                                 Err(error) => {
@@ -868,6 +1088,8 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             "disconnected",
             &event_count,
             &ready_tokens,
+            &append_errors,
+            &last_error,
         )
         .await;
         repair_tokens(
@@ -876,6 +1098,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             &event_count,
             &ready_tokens,
             &last_error,
+            &append_errors,
             shard_id,
             generation,
             &tokens,
@@ -964,14 +1187,19 @@ async fn connect_market_socket(url: &str, proxy: Option<&str>) -> Result<MarketS
 
 async fn append_reconnect(
     writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
     shard_id: u32,
     generation: u64,
     reason: &str,
     event_count: &Arc<AtomicU64>,
 ) {
     let now = now_ms();
-    let mut writer = writer.lock().await;
-    let _ = writer.append(
+    let append_result = append_checked(
+        writer,
+        append_errors,
+        last_error,
+        &format!("shard {shard_id} reconnect append"),
         EventPayload::Reconnect(Reconnect {
             shard: shard_id,
             generation,
@@ -982,10 +1210,14 @@ async fn append_reconnect(
         now,
         Some(shard_id),
         generation,
-    );
-    event_count.fetch_add(1, Ordering::SeqCst);
+    )
+    .await;
+    if append_result.is_ok() {
+        event_count.fetch_add(1, Ordering::SeqCst);
+    }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn append_gaps(
     writer: &Arc<Mutex<JournalWriter>>,
     shard_id: u32,
@@ -994,11 +1226,17 @@ async fn append_gaps(
     reason: &str,
     event_count: &Arc<AtomicU64>,
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
 ) {
     let now = now_ms();
-    let mut writer = writer.lock().await;
+    let mut appended_tokens = BTreeSet::new();
     for token in tokens {
-        let _ = writer.append(
+        let append_result = append_checked(
+            writer,
+            append_errors,
+            last_error,
+            &format!("shard {shard_id} gap append"),
             EventPayload::Gap(Gap {
                 token_id: token.clone(),
                 shard: shard_id,
@@ -1010,14 +1248,17 @@ async fn append_gaps(
             now,
             Some(shard_id),
             generation,
-        );
+        )
+        .await;
+        if append_result.is_ok() {
+            appended_tokens.insert(token.clone());
+            event_count.fetch_add(1, Ordering::SeqCst);
+        }
     }
-    drop(writer);
     ready_tokens
         .write()
         .await
-        .retain(|token| !tokens.contains(token));
-    event_count.fetch_add(tokens.len() as u64, Ordering::SeqCst);
+        .retain(|token| !appended_tokens.contains(token));
 }
 
 struct RepairApplication {
@@ -1026,15 +1267,17 @@ struct RepairApplication {
     errors: Vec<String>,
 }
 
-fn apply_repair_books<F>(
+#[allow(clippy::too_many_arguments)]
+fn apply_repair_books(
     requested: &[String],
     books: Vec<BookSnapshot>,
+    writer: &mut JournalWriter,
     ready_tokens: &mut BTreeSet<String>,
-    mut append: F,
-) -> RepairApplication
-where
-    F: FnMut(&BookSnapshot) -> Result<(), String>,
-{
+    append_errors: &AtomicU64,
+    shard_id: u32,
+    generation: u64,
+    received_at_ms: TimestampMs,
+) -> RepairApplication {
     let requested_set: HashSet<&str> = requested.iter().map(String::as_str).collect();
     for token in requested {
         ready_tokens.remove(token);
@@ -1048,19 +1291,22 @@ where
         if !returned.insert(book.token_id.clone()) {
             continue;
         }
-        returned_token_ids.push(book.token_id.clone());
-        if !requested_set.contains(book.token_id.as_str()) {
+        let token_id = book.token_id.clone();
+        returned_token_ids.push(token_id.clone());
+        if !requested_set.contains(token_id.as_str()) {
             continue;
         }
-        match append(&book) {
-            Ok(()) => {
-                ready_tokens.insert(book.token_id.clone());
-                applied_token_ids.push(book.token_id);
-            }
-            Err(error) => {
-                ready_tokens.remove(&book.token_id);
-                errors.push(format!("{} append: {error}", book.token_id));
-            }
+        match append_repair_snapshot_locked(
+            writer,
+            ready_tokens,
+            append_errors,
+            shard_id,
+            generation,
+            received_at_ms,
+            book,
+        ) {
+            Ok(()) => applied_token_ids.push(token_id),
+            Err(error) => errors.push(format!("{token_id} append: {error}")),
         }
     }
 
@@ -1087,6 +1333,7 @@ pub async fn repair_tokens(
     event_count: &Arc<AtomicU64>,
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
     last_error: &Arc<Mutex<Option<String>>>,
+    append_errors: &Arc<AtomicU64>,
     shard_id: u32,
     generation: u64,
     tokens: &[String],
@@ -1103,21 +1350,23 @@ pub async fn repair_tokens(
         match client.fetch_books(tokens).await {
             Ok(books) => {
                 let now = now_ms();
-                let mut writer = writer.lock().await;
-                let mut ready = ready_tokens.write().await;
-                let application = apply_repair_books(tokens, books, &mut ready, |book| {
-                    writer
-                        .append(
-                            EventPayload::BookSnapshot(book.clone()),
-                            now,
-                            book.exchange_ts_ms,
-                            Some(shard_id),
-                            generation,
-                        )
-                        .map(|_| ())
-                        .map_err(|error| error.to_string())
-                });
-                drop(ready);
+                let application = {
+                    let mut writer = writer.lock().await;
+                    let mut ready = ready_tokens.write().await;
+                    let application = apply_repair_books(
+                        tokens,
+                        books,
+                        &mut writer,
+                        &mut ready,
+                        append_errors,
+                        shard_id,
+                        generation,
+                        now,
+                    );
+                    drop(ready);
+                    drop(writer);
+                    application
+                };
 
                 let applied_books = application.applied_token_ids.len() as u64;
                 let errors = application.errors;
@@ -1132,14 +1381,18 @@ pub async fn repair_tokens(
                     error,
                     returned_token_ids: application.returned_token_ids,
                 };
-                let append_result = writer.append(
+                let append_result = append_checked(
+                    writer,
+                    append_errors,
+                    last_error,
+                    &format!("shard {shard_id} REST repair append"),
                     EventPayload::RestRepair(repair),
                     now,
                     now,
                     Some(shard_id),
                     generation,
-                );
-                drop(writer);
+                )
+                .await;
                 event_count.fetch_add(applied_books, Ordering::SeqCst);
                 match append_result {
                     Ok(_) => {
@@ -1177,12 +1430,15 @@ pub async fn repair_tokens(
     }
     let now = now_ms();
     let error = last_failure.unwrap_or_else(|| "REST repair failed".to_string());
-    let mut writer = writer.lock().await;
     ready_tokens
         .write()
         .await
         .retain(|token| !token_set.contains(token.as_str()));
-    let append_result = writer.append(
+    let append_result = append_checked(
+        writer,
+        append_errors,
+        last_error,
+        &format!("shard {shard_id} REST repair append"),
         EventPayload::RestRepair(RestRepair {
             shard: shard_id,
             token_ids: tokens.to_vec(),
@@ -1196,8 +1452,8 @@ pub async fn repair_tokens(
         now,
         Some(shard_id),
         generation,
-    );
-    drop(writer);
+    )
+    .await;
     let mut final_error = error;
     match append_result {
         Ok(_) => {
@@ -1279,6 +1535,7 @@ async fn resolution_loop(
     settled_conditions: Arc<Mutex<BTreeSet<String>>>,
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
+    append_errors: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<String>>>,
     interval: Duration,
 ) {
@@ -1342,13 +1599,18 @@ async fn resolution_loop(
                                 exchange_ts_ms,
                                 source: "gamma_closedTime".to_string(),
                             });
-                            let append_result = writer.lock().await.append(
+                            let append_result = append_checked(
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                "resolution lifecycle append",
                                 lifecycle_payload,
                                 observed,
                                 exchange_ts_ms,
                                 None,
                                 1,
-                            );
+                            )
+                            .await;
                             let appended =
                                 try_emit_lifecycle(&mut lifecycle_emitted, condition_id, || {
                                     append_result.map(|_| ())
@@ -1356,9 +1618,6 @@ async fn resolution_loop(
                             if appended {
                                 event_count.fetch_add(1, Ordering::SeqCst);
                             } else {
-                                *last_error.lock().await = Some(
-                                    "resolution lifecycle append failed; will retry".to_string(),
-                                );
                                 continue;
                             }
                         }
@@ -1370,7 +1629,11 @@ async fn resolution_loop(
                                 continue;
                             };
                             let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
-                            let result = writer.lock().await.append(
+                            let result = append_checked(
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                "settlement append",
                                 EventPayload::Settlement(SettlementEvent {
                                     condition_id: condition_id.clone(),
                                     winning_token_id,
@@ -1381,20 +1644,12 @@ async fn resolution_loop(
                                 exchange_ts_ms,
                                 None,
                                 1,
-                            );
-                            match result {
-                                Ok(_) => {
-                                    event_count.fetch_add(1, Ordering::SeqCst);
-                                    mark_settled(
-                                        &mut *settled_conditions.lock().await,
-                                        condition_id,
-                                    );
-                                    pending_resolutions.lock().await.remove(condition_id);
-                                }
-                                Err(error) => {
-                                    *last_error.lock().await =
-                                        Some(format!("settlement append: {error}"));
-                                }
+                            )
+                            .await;
+                            if result.is_ok() {
+                                event_count.fetch_add(1, Ordering::SeqCst);
+                                mark_settled(&mut *settled_conditions.lock().await, condition_id);
+                                pending_resolutions.lock().await.remove(condition_id);
                             }
                         }
                     }
@@ -1480,6 +1735,7 @@ async fn trade_loop(
     latest_markets: Arc<RwLock<BTreeMap<String, MarketMetadata>>>,
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
+    append_errors: Arc<AtomicU64>,
     last_error: Arc<Mutex<Option<String>>>,
     options: TradeSweepOptions,
     session_started_at_ms: TimestampMs,
@@ -1584,23 +1840,28 @@ async fn trade_loop(
                 }
                 for trade in result.trades {
                     let key = trade_identity_key(&trade);
-                    if !seen.insert(key.clone()) {
+                    if seen.contains(&key) {
                         continue;
                     }
-                    seen_order.push_back((trade.exchange_ts_ms, key));
                     let exchange_ts_ms = trade.exchange_ts_ms;
-                    let result = writer.lock().await.append(
+                    let append_result = append_checked(
+                        &writer,
+                        &append_errors,
+                        &last_error,
+                        &format!("trade journal append for {}", trade.token_id),
                         EventPayload::PublicTrade(trade),
                         now_ms(),
                         exchange_ts_ms,
                         None,
                         0,
-                    );
-                    if let Err(error) = result {
-                        *last_error.lock().await = Some(format!("trade journal append: {error}"));
+                    )
+                    .await;
+                    if append_result.is_err() {
                         stop.store(true, Ordering::SeqCst);
                         break;
                     }
+                    seen.insert(key.clone());
+                    seen_order.push_back((exchange_ts_ms, key));
                     event_count.fetch_add(1, Ordering::SeqCst);
                     pass_trades_written += 1;
                 }
@@ -1636,15 +1897,19 @@ async fn trade_loop(
                 "trade sweep: {pass_truncated} condition(s) hit the per-sweep page cap"
             ));
         }
-        let append_result = writer.lock().await.append(
+        let append_result = append_checked(
+            &writer,
+            &append_errors,
+            &last_error,
+            "trade sweep journal append",
             EventPayload::TradeSweep(sweep_event),
             pass_ended_at_ms,
             pass_ended_at_ms,
             None,
             0,
-        );
-        if let Err(error) = append_result {
-            *last_error.lock().await = Some(format!("trade sweep journal append: {error}"));
+        )
+        .await;
+        if append_result.is_err() {
             stop.store(true, Ordering::SeqCst);
         } else {
             event_count.fetch_add(1, Ordering::SeqCst);
@@ -1803,7 +2068,7 @@ struct CatalogReconciliation {
 }
 
 fn reconcile_catalog(
-    latest: &mut BTreeMap<String, MarketMetadata>,
+    latest: &BTreeMap<String, MarketMetadata>,
     page: &[MarketMetadata],
 ) -> CatalogReconciliation {
     let mut reconciliation = CatalogReconciliation::default();
@@ -1835,9 +2100,52 @@ fn reconcile_catalog(
         if changed {
             reconciliation.metadata_changes.push(market.clone());
         }
-        latest.insert(market.condition_id.clone(), market.clone());
     }
     reconciliation
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn commit_catalog_reconciliation(
+    writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    latest_markets: &Arc<RwLock<BTreeMap<String, MarketMetadata>>>,
+    page: &[MarketMetadata],
+    reconciliation: &CatalogReconciliation,
+    received_at_ms: TimestampMs,
+    event_count: &Arc<AtomicU64>,
+) {
+    let mut failed_metadata = BTreeSet::new();
+    for market in &reconciliation.metadata_changes {
+        let append_result = append_checked(
+            writer,
+            append_errors,
+            last_error,
+            &format!("catalog metadata append for {}", market.condition_id),
+            EventPayload::MarketMetadata(market.clone()),
+            received_at_ms,
+            received_at_ms,
+            None,
+            1,
+        )
+        .await;
+        match append_result {
+            Ok(_) => {
+                event_count.fetch_add(1, Ordering::SeqCst);
+            }
+            Err(_) => {
+                failed_metadata.insert(market.condition_id.clone());
+            }
+        }
+    }
+
+    let mut latest = latest_markets.write().await;
+    for market in page {
+        if failed_metadata.contains(&market.condition_id) {
+            continue;
+        }
+        latest.insert(market.condition_id.clone(), market.clone());
+    }
 }
 
 fn all_tokens(markets: &[crate::model::MarketMetadata]) -> Vec<String> {
@@ -1857,6 +2165,17 @@ fn now_ms() -> TimestampMs {
         .unwrap_or(0)
 }
 
+fn attach_append_errors(manifest: &mut serde_json::Value, append_errors: u64) {
+    manifest
+        .as_object_mut()
+        .expect("collector manifest is an object")
+        .insert(
+            "append_errors".to_string(),
+            serde_json::json!(append_errors),
+        );
+}
+
+#[allow(clippy::too_many_arguments)]
 fn write_status(
     path: &Path,
     session_id: &str,
@@ -1865,6 +2184,7 @@ fn write_status(
     ready_tokens: usize,
     status: &str,
     last_error: Option<String>,
+    append_errors: u64,
 ) -> Result<(), CollectorError> {
     let value = serde_json::json!({
         "schema": "polyweather.collector_status.v1",
@@ -1873,6 +2193,7 @@ fn write_status(
         "events": events,
         "registered_tokens": registered_tokens,
         "ready_tokens": ready_tokens,
+        "append_errors": append_errors,
         "status": status,
         "last_error": last_error,
         "pnl_status": crate::PNL_STATUS,
@@ -1900,14 +2221,61 @@ mod tests {
         queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
         select_resolution_batch, try_emit_lifecycle, ConnectGate,
     };
-    use crate::journal::EventPayload;
-    use crate::model::{BookDelta, Heartbeat, MarketMetadata, OutcomeLeg};
+    use crate::clob::ParsedMarketEvent;
+    use crate::journal::{EventPayload, JournalWriter};
+    use crate::model::{BookDelta, BookSnapshot, Heartbeat, MarketMetadata, OutcomeLeg};
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
     use std::collections::{BTreeMap, BTreeSet, HashSet};
-    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::Arc;
     use std::time::Duration;
+
+    #[cfg(unix)]
+    use super::append_checked;
+    #[cfg(unix)]
+    use super::append_gaps;
+    #[cfg(unix)]
+    use super::append_market_event;
+    #[cfg(unix)]
+    use super::append_reconnect;
+    #[cfg(unix)]
+    use super::append_repair_snapshot;
+    use super::attach_append_errors;
+    use super::collector_status;
+    #[cfg(unix)]
+    use super::commit_catalog_reconciliation;
+
+    #[cfg(unix)]
+    fn broken_pipe_journal_writer() -> (tempfile::TempDir, JournalWriter) {
+        use std::ffi::CString;
+        use std::fs::File;
+        use std::os::unix::ffi::OsStrExt;
+        use std::sync::mpsc;
+        use std::thread;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let path_bytes = CString::new(path.as_os_str().as_bytes()).expect("fifo path");
+        // SAFETY: `path_bytes` is a valid NUL-terminated path and `mkfifo`
+        // only creates the named pipe at that path.
+        assert_eq!(unsafe { libc::mkfifo(path_bytes.as_ptr(), 0o600) }, 0);
+
+        let (opened_tx, opened_rx) = mpsc::channel();
+        let (close_tx, close_rx) = mpsc::channel();
+        let reader_path = path.clone();
+        let reader = thread::spawn(move || {
+            let file = File::open(reader_path).expect("open fifo reader");
+            opened_tx.send(()).expect("signal reader open");
+            close_rx.recv().expect("wait to close reader");
+            drop(file);
+        });
+        let writer = JournalWriter::create(&path, "append-fail-closed").expect("open writer");
+        opened_rx.recv().expect("wait for reader");
+        close_tx.send(()).expect("close reader");
+        reader.join().expect("join fifo reader");
+        (dir, writer)
+    }
 
     fn test_market(condition_id: &str) -> MarketMetadata {
         MarketMetadata {
@@ -1929,6 +2297,26 @@ mod tests {
             }],
             observed_at_ms: 1,
             source: "test".to_string(),
+        }
+    }
+
+    fn book_snapshot(token_id: &str) -> BookSnapshot {
+        BookSnapshot {
+            token_id: token_id.to_string(),
+            exchange_ts_ms: 2,
+            sequence: Some(1),
+            hash: None,
+            bids: Vec::new(),
+            asks: Vec::new(),
+            tick_size: None,
+            min_order_size: None,
+        }
+    }
+
+    fn snapshot_event(token_id: &str) -> ParsedMarketEvent {
+        ParsedMarketEvent {
+            exchange_ts_ms: 2,
+            payload: EventPayload::BookSnapshot(book_snapshot(token_id)),
         }
     }
 
@@ -1959,9 +2347,9 @@ mod tests {
     #[test]
     fn catalog_absence_is_not_a_lifecycle_observation() {
         let market = test_market("0xcondition");
-        let mut latest = BTreeMap::from([(market.condition_id.clone(), market.clone())]);
+        let latest = BTreeMap::from([(market.condition_id.clone(), market.clone())]);
 
-        let reconciliation = reconcile_catalog(&mut latest, &[]);
+        let reconciliation = reconcile_catalog(&latest, &[]);
 
         assert_eq!(reconciliation.absent_markets.len(), 1);
         assert_eq!(reconciliation.absent_markets[0].0, market.condition_id);
@@ -2149,5 +2537,332 @@ mod tests {
             ids(select_resolution_batch(&pending, &settled, Some("e"), 2)),
             vec!["a", "b"]
         );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_gap_append_keeps_the_token_ready() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let token = "token-gap".to_string();
+        let tokens = vec![token.clone()];
+        let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::from([token.clone()])));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        append_gaps(
+            &writer,
+            0,
+            1,
+            &tokens,
+            "disconnected",
+            &event_count,
+            &ready_tokens,
+            &append_errors,
+            &last_error,
+        )
+        .await;
+
+        assert!(
+            ready_tokens.read().await.contains(&token),
+            "a gap whose journal append failed must remain ready in memory"
+        );
+        assert_eq!(
+            event_count.load(AtomicOrdering::SeqCst),
+            0,
+            "a failed gap append is not a written event"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_gap_append_is_counted_and_surfaced() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let token = "token-gap".to_string();
+        let tokens = vec![token.clone()];
+        let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::from([token])));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        append_gaps(
+            &writer,
+            0,
+            1,
+            &tokens,
+            "disconnected",
+            &event_count,
+            &ready_tokens,
+            &append_errors,
+            &last_error,
+        )
+        .await;
+
+        assert_eq!(
+            append_errors.load(AtomicOrdering::SeqCst),
+            1,
+            "a failed gap append must increment the shared counter"
+        );
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("gap append")),
+            "a failed gap append must surface a useful last_error"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_metadata_append_does_not_advance_latest_markets() {
+        let previous = test_market("0xmetadata");
+        let mut next = previous.clone();
+        next.tick_size = Some(Decimal::new(5, 3));
+        let latest_markets = Arc::new(tokio::sync::RwLock::new(BTreeMap::from([(
+            previous.condition_id.clone(),
+            previous.clone(),
+        )])));
+        let reconciliation = {
+            let latest = latest_markets.read().await;
+            reconcile_catalog(&latest, std::slice::from_ref(&next))
+        };
+        assert_eq!(reconciliation.metadata_changes.len(), 1);
+
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        commit_catalog_reconciliation(
+            &writer,
+            &append_errors,
+            &last_error,
+            &latest_markets,
+            std::slice::from_ref(&next),
+            &reconciliation,
+            2,
+            &event_count,
+        )
+        .await;
+
+        assert_eq!(
+            latest_markets
+                .read()
+                .await
+                .get(&previous.condition_id)
+                .and_then(|market| market.tick_size),
+            previous.tick_size,
+            "a failed metadata append must leave the previous market value in place"
+        );
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("metadata append")),
+            "a failed metadata append must surface a useful last_error"
+        );
+        let retry = {
+            let latest = latest_markets.read().await;
+            reconcile_catalog(&latest, std::slice::from_ref(&next))
+        };
+        assert_eq!(
+            retry.metadata_changes.len(),
+            1,
+            "the next catalog poll must still see the uncommitted metadata change"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_snapshot_append_does_not_mark_the_token_ready() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let appended = append_market_event(
+            &writer,
+            &ready_tokens,
+            &event_count,
+            &append_errors,
+            &last_error,
+            3,
+            4,
+            5,
+            snapshot_event("token-snapshot"),
+        )
+        .await;
+
+        assert!(!appended);
+        assert!(ready_tokens.read().await.is_empty());
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("append")),
+            "a failed websocket append must surface a useful last_error"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn successful_snapshot_append_counts_the_event_and_marks_ready() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let writer = JournalWriter::create(&dir.path().join("events.jsonl"), "successful-append")
+            .expect("writer");
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let appended = append_market_event(
+            &writer,
+            &ready_tokens,
+            &event_count,
+            &append_errors,
+            &last_error,
+            3,
+            4,
+            5,
+            snapshot_event("token-snapshot"),
+        )
+        .await;
+
+        assert!(appended);
+        assert!(ready_tokens.read().await.contains("token-snapshot"));
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
+        assert!(last_error.lock().await.is_none());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn checked_append_failure_is_counted_and_surfaced() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let result = append_checked(
+            &writer,
+            &append_errors,
+            &last_error,
+            "heartbeat append",
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 1,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            1,
+            1,
+            None,
+            0,
+        )
+        .await;
+
+        assert!(result.is_err());
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("heartbeat append")),
+            "a checked append must surface its context and the journal error"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_reconnect_append_is_not_counted_as_a_written_event() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        append_reconnect(
+            &writer,
+            &append_errors,
+            &last_error,
+            2,
+            3,
+            "reconnect",
+            &event_count,
+        )
+        .await;
+
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert!(last_error
+            .lock()
+            .await
+            .as_deref()
+            .is_some_and(|message| message.contains("reconnect append")));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_repair_snapshot_append_keeps_the_book_unready() {
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let appended = append_repair_snapshot(
+            &writer,
+            &event_count,
+            &ready_tokens,
+            &append_errors,
+            &last_error,
+            2,
+            3,
+            4,
+            book_snapshot("token-repair"),
+        )
+        .await;
+
+        assert!(!appended);
+        assert!(ready_tokens.read().await.is_empty());
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert!(last_error
+            .lock()
+            .await
+            .as_deref()
+            .is_some_and(|message| message.contains("REST repair snapshot append")));
+    }
+
+    #[test]
+    fn append_errors_degrade_an_otherwise_clean_stop() {
+        assert_eq!(collector_status(1, 0), "stopped");
+        assert_eq!(collector_status(1, 1), "degraded");
+        assert_eq!(collector_status(0, 0), "degraded");
+    }
+
+    #[test]
+    fn manifest_surfaces_append_errors_without_expanding_the_json_macro() {
+        let mut manifest = serde_json::json!({
+            "schema": "polyweather.collector_manifest.v1",
+            "status": "degraded"
+        });
+        attach_append_errors(&mut manifest, 3);
+        assert_eq!(manifest["append_errors"], 3);
+        assert_eq!(manifest["status"], "degraded");
     }
 }
