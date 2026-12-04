@@ -240,6 +240,17 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     ));
     let pending_resolutions = Arc::new(Mutex::new(BTreeMap::<String, MarketMetadata>::new()));
     let settled_conditions = Arc::new(Mutex::new(BTreeSet::<String>::new()));
+    {
+        let settled = settled_conditions.lock().await;
+        let mut pending = pending_resolutions.lock().await;
+        for market in initial_catalog
+            .markets
+            .iter()
+            .filter(|market| market.closed)
+        {
+            queue_resolution_candidate(&mut pending, &settled, market);
+        }
+    }
     let initial_epoch = membership
         .append(
             initial_observed_at_ms,
@@ -413,7 +424,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         let known = latest_markets.read().await.clone();
                         enrich_missing_catalog_metadata(&client, &mut page.markets, &known).await;
                         let observed = now_ms();
-                        let mut new_tokens = Vec::new();
+                        let mut new_tokens = BTreeSet::new();
                         let mut new_epoch = None;
                         match membership.append(
                             observed,
@@ -444,9 +455,12 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                     }
                                 };
                             }
+                            let active = active_tokens.read().await;
                             for market in &epoch.markets {
                                 for leg in &market.outcomes {
-                                    new_tokens.push(leg.token_id.clone());
+                                    if !active.contains(&leg.token_id) {
+                                        new_tokens.insert(leg.token_id.clone());
+                                    }
                                 }
                             }
                         }
@@ -466,8 +480,15 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             for (_, market) in &reconciliation.absent_markets {
                                 queue_resolution_candidate(&mut pending, &settled, market);
                             }
+                            // A closed market can remain inside an otherwise open
+                            // event/catalog page. Presence is not resolution evidence.
+                            for market in &reconciliation.closed_present_markets {
+                                queue_resolution_candidate(&mut pending, &settled, market);
+                            }
                             for market in &page.markets {
-                                pending.remove(&market.condition_id);
+                                if !market.closed {
+                                    pending.remove(&market.condition_id);
+                                }
                             }
                         }
                         for market in &reconciliation.metadata_changes {
@@ -481,6 +502,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             );
                         }
                         if !new_tokens.is_empty() {
+                            let new_tokens = new_tokens.into_iter().collect::<Vec<_>>();
                             active_tokens.write().await.extend(new_tokens.clone());
                             spawn_shard_tasks(
                                 &profile,
@@ -1799,6 +1821,7 @@ async fn enrich_missing_catalog_metadata(
 #[derive(Debug, Clone, Default)]
 struct CatalogReconciliation {
     absent_markets: Vec<(String, MarketMetadata)>,
+    closed_present_markets: Vec<MarketMetadata>,
     metadata_changes: Vec<MarketMetadata>,
 }
 
@@ -1824,6 +1847,9 @@ fn reconcile_catalog(
         }
     }
     for market in page {
+        if market.closed {
+            reconciliation.closed_present_markets.push(market.clone());
+        }
         let changed = latest.get(&market.condition_id).is_some_and(|previous| {
             previous.tick_size != market.tick_size
                 || previous.min_order_size != market.min_order_size
@@ -1831,6 +1857,7 @@ fn reconcile_catalog(
                 || previous.active != market.active
                 || previous.closed != market.closed
                 || previous.accepting_orders != market.accepting_orders
+                || previous.outcomes != market.outcomes
         });
         if changed {
             reconciliation.metadata_changes.push(market.clone());
@@ -1971,6 +1998,40 @@ mod tests {
         // live trade sweep for that condition.
         assert!(latest[&market.condition_id].active);
         assert!(!latest[&market.condition_id].closed);
+    }
+
+    #[test]
+    fn outcome_token_change_is_a_catalog_metadata_change() {
+        let previous = test_market("0xoutcome");
+        let mut latest = BTreeMap::from([(previous.condition_id.clone(), previous)]);
+        let mut changed = test_market("0xoutcome");
+        changed.outcomes[0].token_id = "new-token".to_string();
+
+        let reconciliation = reconcile_catalog(&mut latest, &[changed]);
+
+        assert_eq!(reconciliation.metadata_changes.len(), 1);
+        assert_eq!(
+            reconciliation.metadata_changes[0].outcomes[0].token_id,
+            "new-token"
+        );
+    }
+
+    #[test]
+    fn a_closed_market_present_in_catalog_remains_a_resolution_candidate() {
+        let mut market = test_market("0xclosed-present");
+        market.active = false;
+        market.closed = true;
+        market.accepting_orders = false;
+        let mut latest = BTreeMap::new();
+
+        let reconciliation = reconcile_catalog(&mut latest, &[market]);
+
+        assert!(reconciliation.absent_markets.is_empty());
+        assert_eq!(reconciliation.closed_present_markets.len(), 1);
+        assert_eq!(
+            reconciliation.closed_present_markets[0].condition_id,
+            "0xclosed-present"
+        );
     }
 
     #[test]

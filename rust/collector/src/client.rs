@@ -14,6 +14,12 @@ use url::Url;
 const GAMMA_BASE: &str = "https://gamma-api.polymarket.com";
 const CLOB_BASE: &str = "https://clob.polymarket.com";
 const DATA_BASE: &str = "https://data-api.polymarket.com";
+const CATALOG_PAGE_LIMIT: usize = 100;
+// A hard guard against a cursor graph that never terminates. The old offset
+// implementation stopped at 100k rows; keyset pages are followed by cursor,
+// not by offset, and this bound is large enough for the weather catalog while
+// still failing loudly instead of spinning forever.
+const CATALOG_MAX_PAGES: usize = 1_000;
 
 #[derive(Debug, Clone)]
 pub struct PublicClient {
@@ -64,34 +70,41 @@ impl PublicClient {
         Self::new(std::env::var("PM_PROXY").ok().as_deref())
     }
 
+    /// Fetch one point-in-time catalog snapshot through Gamma's deprecated
+    /// `/events/keyset` successor.
+    ///
+    /// Ordering is requested as `order=id&ascending=true` with an opaque
+    /// `after_cursor`. This avoids offset pagination's silent skips under
+    /// concurrent mutation, but no keyset implementation can prove that the
+    /// server's ordering remains consistent while the collection changes.
+    /// A repeated cursor or an implausible page count is a protocol failure,
+    /// never a silent truncation. The fixture tests below do not validate a
+    /// live collector run against Gamma.
     pub async fn fetch_catalog(
         &self,
         profile: &ProfileSpec,
         observed_at_ms: TimestampMs,
     ) -> Result<CatalogPage, PublicApiError> {
         let mut all_events = Vec::new();
-        let mut offset = 0usize;
-        let limit = 100usize;
-        loop {
+        let mut after_cursor: Option<String> = None;
+        let mut seen_cursors = HashSet::new();
+        let mut reached_terminal_page = false;
+
+        for _ in 0..CATALOG_MAX_PAGES {
             let mut url = self
                 .gamma_base
-                .join("/events")
+                .join("/events/keyset")
                 .map_err(|error| PublicApiError::Transport(error.to_string()))?;
             {
                 let mut query = url.query_pairs_mut();
                 query.append_pair("tag_slug", &profile.tag_slug);
-                query.append_pair(
-                    "closed",
-                    if profile.include_closed {
-                        "true"
-                    } else {
-                        "false"
-                    },
-                );
-                query.append_pair("limit", &limit.to_string());
-                query.append_pair("offset", &offset.to_string());
-                query.append_pair("order", "volume24hr");
-                query.append_pair("ascending", "false");
+                query.append_pair("closed", Self::catalog_closed_query_value(profile));
+                query.append_pair("limit", &CATALOG_PAGE_LIMIT.to_string());
+                query.append_pair("order", "id");
+                query.append_pair("ascending", "true");
+                if let Some(cursor) = &after_cursor {
+                    query.append_pair("after_cursor", cursor);
+                }
             }
             let response = self
                 .http
@@ -102,38 +115,78 @@ impl PublicClient {
             let status = response.status();
             if !status.is_success() {
                 return Err(PublicApiError::Transport(format!(
-                    "Gamma events returned HTTP {status}"
+                    "Gamma events keyset returned HTTP {status}"
                 )));
             }
             let page: Value = response
                 .json()
                 .await
                 .map_err(|error| PublicApiError::Json(error.to_string()))?;
-            let rows = page.as_array().ok_or_else(|| {
-                PublicApiError::Protocol("Gamma events page must be an array".to_string())
-            })?;
-            let count = rows.len();
-            all_events.extend(rows.iter().cloned());
-            if count < limit {
-                break;
-            }
-            offset += limit;
-            if offset > 100_000 {
-                return Err(PublicApiError::Protocol(
-                    "Gamma pagination exceeded safety limit".to_string(),
-                ));
+            let events = Self::catalog_page_events(&page)?;
+            all_events.extend(events.iter().cloned());
+
+            match Self::catalog_next_cursor(&page)? {
+                Some(next_cursor) => {
+                    if !seen_cursors.insert(next_cursor.clone()) {
+                        return Err(PublicApiError::Protocol(format!(
+                            "Gamma keyset pagination repeated cursor {next_cursor:?}"
+                        )));
+                    }
+                    after_cursor = Some(next_cursor);
+                }
+                None => {
+                    reached_terminal_page = true;
+                    break;
+                }
             }
         }
+
+        if !reached_terminal_page {
+            return Err(PublicApiError::Protocol(format!(
+                "Gamma keyset pagination exceeded {CATALOG_MAX_PAGES} page guard"
+            )));
+        }
+
         let canonical = serde_json::to_vec(&all_events)
             .map_err(|error| PublicApiError::Json(error.to_string()))?;
         let source_hash = hex::encode(Sha256::digest(canonical));
-        parse_catalog_page(
-            profile,
-            &Value::Array(all_events),
-            observed_at_ms,
-            &source_hash,
-        )
-        .map_err(|error| PublicApiError::Protocol(error.to_string()))
+        let page = serde_json::json!({
+            "events": all_events,
+            "next_cursor": Value::Null,
+        });
+        parse_catalog_page(profile, &page, observed_at_ms, &source_hash)
+            .map_err(|error| PublicApiError::Protocol(error.to_string()))
+    }
+
+    fn catalog_closed_query_value(profile: &ProfileSpec) -> &'static str {
+        match (profile.include_active, profile.include_closed) {
+            (true, true) => "any",
+            (true, false) => "false",
+            (false, true) => "true",
+            (false, false) => "false",
+        }
+    }
+
+    fn catalog_page_events(page: &Value) -> Result<&[Value], PublicApiError> {
+        page.get("events")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .ok_or_else(|| {
+                PublicApiError::Protocol(
+                    "Gamma keyset page must contain an events array".to_string(),
+                )
+            })
+    }
+
+    fn catalog_next_cursor(page: &Value) -> Result<Option<String>, PublicApiError> {
+        match page.get("next_cursor") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(cursor)) if cursor.trim().is_empty() => Ok(None),
+            Some(Value::String(cursor)) => Ok(Some(cursor.clone())),
+            Some(_) => Err(PublicApiError::Protocol(
+                "Gamma keyset next_cursor must be a string or null".to_string(),
+            )),
+        }
     }
 
     pub async fn fetch_books(
