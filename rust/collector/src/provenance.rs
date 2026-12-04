@@ -1,11 +1,19 @@
 //! Which binary produced this evidence.
 //!
-//! Every evidence report carries this block so a reader can tell whether the
-//! artifacts were produced by a binary that actually supports the flags that
-//! were passed to it. On 2026-12-04 15:56 a finalizer ran `coverage
-//! --allow-unverified-journal` against a stale release binary, died, and left a
-//! 0-byte coverage report; nothing in the output identified the binary, so the
-//! failure was undiagnosable from the artifacts alone.
+//! Every evidence report carries this block so a reader can tell which binary
+//! produced the artifacts. On 2026-12-04 15:56 a finalizer ran `coverage
+//! --allow-unverified-journal`, died, and left a 0-byte coverage report;
+//! nothing in the output identified the producing binary, so the failure was
+//! undiagnosable from the artifacts alone.
+//!
+//! The cause of that failure was never established. It was *not* a binary that
+//! predated the flag: `cf6cf2a` (15:50:15, the commit that was HEAD for the
+//! 15:56:45 build) already declared `--allow-unverified-journal` as a global
+//! arg and set the process-global opt-in from it, and a probe of a rebuilt
+//! binary against a truncated fixture honours the flag in both positions
+//! (before and after the subcommand) while a run without it fails with the
+//! same error string. What this block guarantees is the part that was
+//! genuinely missing: the artifact now names its producer.
 //!
 //! `git_sha` is resolved at build time by `build.rs` and is the honest value
 //! `unknown` whenever git could not answer or the working tree was dirty.

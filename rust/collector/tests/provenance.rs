@@ -1,11 +1,15 @@
 //! Every evidence report must name the binary that produced it.
 //!
 //! On 2026-12-04 15:56 the 24h finalizer ran `coverage
-//! --allow-unverified-journal` against a release binary that predated the
-//! commit adding that flag, so it died and left a 0-byte coverage report. The
-//! flag was correct on the command line; the binary was stale. Nothing in the
-//! output recorded which binary produced the evidence, so the failure was
-//! undiagnosable from the artifacts alone.
+//! --allow-unverified-journal`, died, and left a 0-byte coverage report.
+//! Nothing in the output recorded which binary produced the evidence, so the
+//! failure was undiagnosable from the artifacts alone.
+//!
+//! The cause of that failure was never established, and it was *not* a binary
+//! that predated the flag: the commit that was HEAD for that build already
+//! wired `--allow-unverified-journal` as a global arg, and a rebuilt binary
+//! honours it in both positions. These tests therefore pin only what is
+//! actually owed to a reader: every report names the binary that produced it.
 //!
 //! These tests pin a `provenance` block on the coverage report, the replay
 //! report and the portfolio simulation report, and pin that a scanned journal

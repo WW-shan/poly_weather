@@ -1,23 +1,36 @@
 //! Record which source tree produced a binary.
 //!
-//! On 2026-12-04 15:56 the 24h finalizer ran `coverage
-//! --allow-unverified-journal` against a release binary that predated the
-//! commit adding that flag, so it died and left a 0-byte coverage report. The
-//! flag was correct on the command line; the binary was stale. Nothing in the
-//! output recorded which binary produced the evidence.
+//! On 2026-12-04 15:56 the 24h finalizer died and left a 0-byte coverage
+//! report. Nothing in the output recorded which binary produced the evidence,
+//! which made the failure undiagnosable from the artifacts alone.
 //!
 //! This script is deliberately dependency-free and never fabricates a value:
 //! when git is unavailable, or the tree is dirty (so the commit does not
 //! describe the bytes that were compiled), it emits `unknown`.
 //!
-//! The value is only re-derived when it could change: a commit, or a file that
-//! `git status` reports as modified. Without that filter a dirty working tree
-//! would force a full rebuild on every `cargo` invocation, because
-//! `cargo:rerun-if-changed` cannot express "any tracked file changed".
+//! The value is re-derived when package inputs or git state change. Source
+//! directories are watched recursively rather than as individual files, so a
+//! newly added source file is covered without maintaining a file list. Those
+//! watches keep an unchanged tree from forcing this script to run on every
+//! `cargo` invocation.
 
+use std::path::Path;
 use std::process::Command;
 
 const UNKNOWN: &str = "unknown";
+const PACKAGE_INPUTS: &[&str] = &[
+    "build.rs",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".cargo",
+    "rust-toolchain",
+    "rust-toolchain.toml",
+    "src",
+    "tests",
+    "benches",
+    "examples",
+    "scripts",
+];
 
 fn git(args: &[&str]) -> Option<String> {
     let output = Command::new("git").args(args).output().ok()?;
@@ -33,14 +46,35 @@ fn git(args: &[&str]) -> Option<String> {
     }
 }
 
+fn git_path(path: &str) -> Option<String> {
+    git(&["rev-parse", "--git-path", path])
+}
+
+fn rerun_if_changed(path: &str) {
+    println!("cargo:rerun-if-changed={path}");
+}
+
+fn rerun_if_exists(path: &str) {
+    if Path::new(path).exists() {
+        rerun_if_changed(path);
+    }
+}
+
 fn main() {
-    println!("cargo:rerun-if-changed=build.rs");
-    // `HEAD` covers the committed state; the index/working-tree stamp covers
-    // uncommitted edits to tracked files. Both are cheap and change on exactly
-    // the events that change the answer.
-    for path in [".git/HEAD", ".git/index"] {
-        if std::path::Path::new(path).exists() {
-            println!("cargo:rerun-if-changed={path}");
+    for path in PACKAGE_INPUTS {
+        rerun_if_exists(path);
+    }
+
+    // Resolve git metadata through git so linked worktrees work too: there
+    // `.git` is a file, and `.git/HEAD` / `.git/index` do not exist.
+    for path in ["HEAD", "index", "packed-refs", "logs/HEAD"] {
+        if let Some(path) = git_path(path) {
+            rerun_if_exists(&path);
+        }
+    }
+    if let Some(head_ref) = git(&["symbolic-ref", "--quiet", "HEAD"]) {
+        if let Some(path) = git_path(&head_ref) {
+            rerun_if_exists(&path);
         }
     }
 

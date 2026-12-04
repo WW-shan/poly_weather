@@ -718,9 +718,10 @@ async fn main() -> Result<()> {
                 object.insert("journal_verification_note".to_string(), json!(journal_note));
                 // A coverage report is the artifact a launch gate reads, so it
                 // names the binary that produced it. On 2026-12-04 15:56 a
-                // stale binary died under `--allow-unverified-journal` and left
+                // coverage run died under `--allow-unverified-journal` and left
                 // a 0-byte report; nothing in the output identified the
-                // producer. See `polyweather_collector::provenance`.
+                // producer, so the failure was undiagnosable from the artifacts
+                // alone. See `polyweather_collector::provenance`.
                 object.insert(
                     "provenance".to_string(),
                     json!(polyweather_collector::provenance::Provenance::for_events(
