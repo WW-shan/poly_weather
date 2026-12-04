@@ -440,52 +440,21 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         let known = latest_markets.read().await.clone();
                         enrich_missing_catalog_metadata(&client, &mut page.markets, &known).await;
                         let observed = now_ms();
-                        let mut new_tokens = BTreeSet::new();
-                        let mut new_epoch = None;
                         let membership_before_catalog = membership.clone();
-                        match membership.append(
+                        let active = active_tokens.read().await.clone();
+                        let new_tokens = commit_catalog_membership(
+                            &writer,
+                            &append_errors,
+                            &last_error,
+                            &event_count,
+                            &mut membership,
+                            membership_before_catalog,
                             observed,
-                            page.source_sha256.as_deref().map(|_| observed),
                             page.source_sha256.clone(),
-                            MembershipReason::CatalogNew,
                             page.markets.clone(),
-                        ) {
-                            Ok(epoch) => new_epoch = epoch,
-                            Err(error) => {
-                                *last_error.lock().await = Some(error.to_string());
-                            }
-                        }
-                        if let Some(epoch) = new_epoch {
-                            let membership_appended = append_checked(
-                                &writer,
-                                &append_errors,
-                                &last_error,
-                                "catalog membership append",
-                                EventPayload::Membership(epoch.clone()),
-                                observed,
-                                observed,
-                                None,
-                                1,
-                            )
-                            .await
-                            .is_ok();
-                            if membership_appended {
-                                event_count.fetch_add(1, Ordering::SeqCst);
-                                // A token already covered by a live shard must not
-                                // spawn a duplicate shard; BTreeSet also collapses a
-                                // leg repeated across two markets in one epoch.
-                                let active = active_tokens.read().await;
-                                for market in &epoch.markets {
-                                    for leg in &market.outcomes {
-                                        if !active.contains(&leg.token_id) {
-                                            new_tokens.insert(leg.token_id.clone());
-                                        }
-                                    }
-                                }
-                            } else {
-                                membership = membership_before_catalog;
-                            }
-                        }
+                            &active,
+                        )
+                        .await;
                         // Catalog absence is a soft local observation, not a
                         // public lifecycle fact. The Gamma resolution poller
                         // emits Closed/Settlement only from exact closedTime /
@@ -499,19 +468,12 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         {
                             let settled = settled_conditions.lock().await;
                             let mut pending = pending_resolutions.lock().await;
-                            for (_, market) in &reconciliation.absent_markets {
-                                queue_resolution_candidate(&mut pending, &settled, market);
-                            }
-                            // A closed market can remain inside an otherwise open
-                            // event/catalog page. Presence is not resolution evidence.
-                            for market in &reconciliation.closed_present_markets {
-                                queue_resolution_candidate(&mut pending, &settled, market);
-                            }
-                            for market in &page.markets {
-                                if !market.closed {
-                                    pending.remove(&market.condition_id);
-                                }
-                            }
+                            queue_catalog_resolution_candidates(
+                                &mut pending,
+                                &settled,
+                                &reconciliation,
+                                &page.markets,
+                            );
                         }
                         commit_catalog_reconciliation(
                             &writer,
@@ -1864,31 +1826,24 @@ async fn trade_loop(
                     ));
                 }
                 for trade in result.trades {
-                    let key = trade_identity_key(&trade);
-                    if seen.contains(&key) {
-                        continue;
-                    }
-                    let exchange_ts_ms = trade.exchange_ts_ms;
-                    let append_result = append_checked(
+                    match append_trade_once(
                         &writer,
                         &append_errors,
                         &last_error,
-                        &format!("trade journal append for {}", trade.token_id),
-                        EventPayload::PublicTrade(trade),
-                        now_ms(),
-                        exchange_ts_ms,
-                        None,
-                        0,
+                        &mut seen,
+                        &mut seen_order,
+                        &event_count,
+                        trade,
                     )
-                    .await;
-                    if append_result.is_err() {
-                        stop.store(true, Ordering::SeqCst);
-                        break;
+                    .await
+                    {
+                        Ok(true) => pass_trades_written += 1,
+                        Ok(false) => {}
+                        Err(_) => {
+                            stop.store(true, Ordering::SeqCst);
+                            break;
+                        }
                     }
-                    seen.insert(key.clone());
-                    seen_order.push_back((exchange_ts_ms, key));
-                    event_count.fetch_add(1, Ordering::SeqCst);
-                    pass_trades_written += 1;
                 }
                 if !result.truncated {
                     if let Some(max_exchange_ts_ms) = result.max_exchange_ts_ms {
@@ -2038,6 +1993,39 @@ fn trade_identity_key(trade: &PublicTrade) -> String {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn append_trade_once(
+    writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    seen: &mut HashSet<String>,
+    seen_order: &mut VecDeque<(TimestampMs, String)>,
+    event_count: &Arc<AtomicU64>,
+    trade: PublicTrade,
+) -> Result<bool, JournalError> {
+    let key = trade_identity_key(&trade);
+    if seen.contains(&key) {
+        return Ok(false);
+    }
+    let exchange_ts_ms = trade.exchange_ts_ms;
+    append_checked(
+        writer,
+        append_errors,
+        last_error,
+        &format!("trade journal append for {}", trade.token_id),
+        EventPayload::PublicTrade(trade),
+        now_ms(),
+        exchange_ts_ms,
+        None,
+        0,
+    )
+    .await?;
+    seen.insert(key.clone());
+    seen_order.push_back((exchange_ts_ms, key));
+    event_count.fetch_add(1, Ordering::SeqCst);
+    Ok(true)
+}
+
 fn fill_missing_metadata_from_known(
     market: &mut MarketMetadata,
     known: &BTreeMap<String, MarketMetadata>,
@@ -2093,6 +2081,27 @@ struct CatalogReconciliation {
     metadata_changes: Vec<MarketMetadata>,
 }
 
+fn queue_catalog_resolution_candidates(
+    pending: &mut BTreeMap<String, MarketMetadata>,
+    settled: &BTreeSet<String>,
+    reconciliation: &CatalogReconciliation,
+    page_markets: &[MarketMetadata],
+) {
+    for (_, market) in &reconciliation.absent_markets {
+        queue_resolution_candidate(pending, settled, market);
+    }
+    // A closed market can remain inside an otherwise open event/catalog page.
+    // Presence is not resolution evidence.
+    for market in &reconciliation.closed_present_markets {
+        queue_resolution_candidate(pending, settled, market);
+    }
+    for market in page_markets {
+        if !market.closed {
+            pending.remove(&market.condition_id);
+        }
+    }
+}
+
 fn reconcile_catalog(
     latest: &BTreeMap<String, MarketMetadata>,
     page: &[MarketMetadata],
@@ -2132,6 +2141,66 @@ fn reconcile_catalog(
         }
     }
     reconciliation
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn commit_catalog_membership(
+    writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<Option<String>>>,
+    event_count: &Arc<AtomicU64>,
+    membership: &mut MembershipJournal,
+    before: MembershipJournal,
+    observed: TimestampMs,
+    source_sha256: Option<String>,
+    markets: Vec<MarketMetadata>,
+    active: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let epoch = match membership.append(
+        observed,
+        source_sha256.as_deref().map(|_| observed),
+        source_sha256,
+        MembershipReason::CatalogNew,
+        markets,
+    ) {
+        Ok(Some(epoch)) => epoch,
+        Ok(None) => return BTreeSet::new(),
+        Err(error) => {
+            *membership = before;
+            *last_error.lock().await = Some(error.to_string());
+            return BTreeSet::new();
+        }
+    };
+    let membership_appended = append_checked(
+        writer,
+        append_errors,
+        last_error,
+        "catalog membership append",
+        EventPayload::Membership(epoch.clone()),
+        observed,
+        observed,
+        None,
+        1,
+    )
+    .await
+    .is_ok();
+    if !membership_appended {
+        *membership = before;
+        return BTreeSet::new();
+    }
+    event_count.fetch_add(1, Ordering::SeqCst);
+    // A token already covered by a live shard must not spawn a duplicate
+    // shard; BTreeSet also collapses a leg repeated across two markets in one
+    // epoch.
+    let mut new_tokens = BTreeSet::new();
+    for market in &epoch.markets {
+        for leg in &market.outcomes {
+            if !active.contains(&leg.token_id) {
+                new_tokens.insert(leg.token_id.clone());
+            }
+        }
+    }
+    new_tokens
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2248,8 +2317,8 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 mod tests {
     use super::{
         event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
-        queue_resolution_candidate, reconcile_catalog, resolution_matches_market,
-        select_resolution_batch, try_emit_lifecycle, ConnectGate,
+        queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
+        resolution_matches_market, select_resolution_batch, try_emit_lifecycle, ConnectGate,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -2260,6 +2329,19 @@ mod tests {
     use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::Arc;
     use std::time::Duration;
+
+    #[cfg(unix)]
+    use super::append_trade_once;
+    #[cfg(unix)]
+    use super::trade_identity_key;
+    #[cfg(unix)]
+    use crate::journal::JournalReader;
+    #[cfg(unix)]
+    use crate::membership::{MembershipJournal, MembershipReason};
+    #[cfg(unix)]
+    use crate::model::{PublicTrade, PublicTradeSource, Side};
+    #[cfg(unix)]
+    use std::collections::VecDeque;
 
     #[cfg(unix)]
     use super::append_checked;
@@ -2273,6 +2355,8 @@ mod tests {
     use super::append_repair_snapshot;
     use super::attach_append_errors;
     use super::collector_status;
+    #[cfg(unix)]
+    use super::commit_catalog_membership;
     #[cfg(unix)]
     use super::commit_catalog_reconciliation;
 
@@ -2305,6 +2389,19 @@ mod tests {
         close_tx.send(()).expect("close reader");
         reader.join().expect("join fifo reader");
         (dir, writer)
+    }
+
+    #[cfg(unix)]
+    fn test_public_trade() -> PublicTrade {
+        PublicTrade {
+            token_id: "token-trade".to_string(),
+            exchange_ts_ms: 1_234,
+            price: Decimal::new(25, 2),
+            size: Decimal::new(10, 0),
+            side: Side::Buy,
+            trade_id: Some("trade-1".to_string()),
+            source: PublicTradeSource::DataApi,
+        }
     }
 
     fn test_market(condition_id: &str) -> MarketMetadata {
@@ -2910,6 +3007,356 @@ mod tests {
             .await
             .as_deref()
             .is_some_and(|message| message.contains("REST repair snapshot append")));
+    }
+
+    #[cfg(unix)]
+    fn drain_broken_pipe_after_writer(
+        dir: &tempfile::TempDir,
+        writer: Arc<tokio::sync::Mutex<JournalWriter>>,
+    ) -> Vec<u8> {
+        use std::fs::File;
+        use std::io::Read;
+        use std::sync::mpsc;
+        use std::thread;
+
+        let path = dir.path().join("events.jsonl");
+        let (opened_tx, opened_rx) = mpsc::channel();
+        let reader = thread::spawn(move || {
+            let mut file = File::open(path).expect("open fifo reader");
+            opened_tx.send(()).expect("signal reader open");
+            let mut bytes = Vec::new();
+            file.read_to_end(&mut bytes).expect("read fifo bytes");
+            bytes
+        });
+        opened_rx.recv().expect("wait for reader");
+        drop(writer);
+        reader.join().expect("join fifo reader")
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_trade_append_does_not_mark_the_trade_seen_or_write_a_record() {
+        let (dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let mut seen = HashSet::new();
+        let mut seen_order = VecDeque::new();
+        let trade = test_public_trade();
+        let key = trade_identity_key(&trade);
+
+        let result = append_trade_once(
+            &writer,
+            &append_errors,
+            &last_error,
+            &mut seen,
+            &mut seen_order,
+            &event_count,
+            trade,
+        )
+        .await;
+
+        assert!(
+            result.is_err(),
+            "a failed journal append must report failure"
+        );
+        assert!(
+            !seen.contains(&key),
+            "a trade whose append failed must remain eligible for retry"
+        );
+        assert!(
+            seen_order.iter().all(|(_, seen_key)| seen_key != &key),
+            "a trade whose append failed must not enter the dedup order"
+        );
+        assert!(seen_order.is_empty());
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("trade journal append")),
+            "the failed trade append must surface a useful last_error"
+        );
+        assert_eq!(writer.lock().await.acknowledged_records(), 0);
+        let journal_bytes = drain_broken_pipe_after_writer(&dir, writer);
+        assert!(
+            journal_bytes.is_empty(),
+            "a failed trade append must not leave a journal record"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn successful_trade_append_marks_seen_once_and_suppresses_the_duplicate() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let writer = JournalWriter::create(&path, "trade-success").expect("create journal writer");
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let mut seen = HashSet::new();
+        let mut seen_order = VecDeque::new();
+        let trade = test_public_trade();
+        let key = trade_identity_key(&trade);
+
+        let first = append_trade_once(
+            &writer,
+            &append_errors,
+            &last_error,
+            &mut seen,
+            &mut seen_order,
+            &event_count,
+            trade.clone(),
+        )
+        .await;
+        let duplicate = append_trade_once(
+            &writer,
+            &append_errors,
+            &last_error,
+            &mut seen,
+            &mut seen_order,
+            &event_count,
+            trade.clone(),
+        )
+        .await;
+
+        assert!(first.expect("first trade append"));
+        assert!(!duplicate.expect("duplicate trade append"));
+        assert_eq!(seen.len(), 1);
+        assert!(seen.contains(&key));
+        assert_eq!(
+            seen_order,
+            VecDeque::from([(trade.exchange_ts_ms, key.clone())]),
+            "a successful trade must be recorded in dedup order exactly once"
+        );
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
+        assert!(last_error.lock().await.is_none());
+        assert_eq!(writer.lock().await.acknowledged_records(), 1);
+
+        let records = JournalReader::open(&path)
+            .expect("open journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read journal records");
+        assert_eq!(
+            records.len(),
+            1,
+            "the duplicate trade must not append a second journal record"
+        );
+        assert_eq!(records[0].payload, EventPayload::PublicTrade(trade));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_catalog_membership_append_rolls_back_and_returns_no_shard_tokens() {
+        let active_market = test_market("0xactive");
+        let mut membership = MembershipJournal::new("catalog-membership", 1);
+        assert!(membership
+            .append(
+                1,
+                Some(1),
+                Some("initial".to_string()),
+                MembershipReason::Startup,
+                vec![active_market.clone()],
+            )
+            .expect("initial membership append")
+            .is_some());
+        let before = membership.clone();
+        let mut new_market = test_market("0xnew");
+        new_market.outcomes = vec![
+            OutcomeLeg {
+                token_id: "token".to_string(),
+                outcome_index: 0,
+                label: "Yes".to_string(),
+            },
+            OutcomeLeg {
+                token_id: "token-new".to_string(),
+                outcome_index: 1,
+                label: "No".to_string(),
+            },
+        ];
+        let active = BTreeSet::from(["token".to_string()]);
+        let (dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let new_tokens = commit_catalog_membership(
+            &writer,
+            &append_errors,
+            &last_error,
+            &event_count,
+            &mut membership,
+            before.clone(),
+            2,
+            Some("catalog-sha".to_string()),
+            vec![active_market, new_market],
+            &active,
+        )
+        .await;
+
+        assert!(
+            new_tokens.is_empty(),
+            "a failed membership append must not return tokens for shard spawning"
+        );
+        assert_eq!(
+            membership.epochs(),
+            before.epochs(),
+            "a failed membership journal append must restore the in-memory epochs"
+        );
+        assert_eq!(membership.tokens_at(2), before.tokens_at(2));
+        assert!(
+            !membership
+                .conditions_at(2)
+                .iter()
+                .any(|condition| condition == "0xnew"),
+            "a condition whose membership append failed must not appear in membership state"
+        );
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
+        assert!(
+            last_error
+                .lock()
+                .await
+                .as_deref()
+                .is_some_and(|message| message.contains("catalog membership append")),
+            "the failed membership append must surface a useful last_error"
+        );
+        assert_eq!(writer.lock().await.acknowledged_records(), 0);
+        let journal_bytes = drain_broken_pipe_after_writer(&dir, writer);
+        assert!(
+            journal_bytes.is_empty(),
+            "a condition whose membership append failed must not appear in the journal"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn successful_catalog_membership_append_advances_once_and_excludes_active_tokens() {
+        let active_market = test_market("0xactive");
+        let mut membership = MembershipJournal::new("catalog-membership", 1);
+        assert!(membership
+            .append(
+                1,
+                Some(1),
+                Some("initial".to_string()),
+                MembershipReason::Startup,
+                vec![active_market.clone()],
+            )
+            .expect("initial membership append")
+            .is_some());
+        let before = membership.clone();
+        let mut new_market = test_market("0xnew");
+        new_market.outcomes = vec![
+            OutcomeLeg {
+                token_id: "token".to_string(),
+                outcome_index: 0,
+                label: "Yes".to_string(),
+            },
+            OutcomeLeg {
+                token_id: "token-new".to_string(),
+                outcome_index: 1,
+                label: "No".to_string(),
+            },
+        ];
+        let active = BTreeSet::from(["token".to_string()]);
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let writer =
+            JournalWriter::create(&path, "catalog-membership").expect("create journal writer");
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+
+        let new_tokens = commit_catalog_membership(
+            &writer,
+            &append_errors,
+            &last_error,
+            &event_count,
+            &mut membership,
+            before,
+            2,
+            Some("catalog-sha".to_string()),
+            vec![active_market, new_market.clone()],
+            &active,
+        )
+        .await;
+
+        assert_eq!(
+            new_tokens,
+            BTreeSet::from(["token-new".to_string()]),
+            "only legs absent from the active shard set may be returned"
+        );
+        assert_eq!(
+            membership.epochs().len(),
+            2,
+            "one catalog update must advance membership by exactly one epoch"
+        );
+        assert_eq!(membership.epochs()[1].markets, vec![new_market]);
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
+        assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
+        assert!(last_error.lock().await.is_none());
+        assert_eq!(writer.lock().await.acknowledged_records(), 1);
+
+        let records = JournalReader::open(&path)
+            .expect("open journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read journal records");
+        assert_eq!(records.len(), 1);
+        let EventPayload::Membership(epoch) = &records[0].payload else {
+            panic!("expected a membership journal record");
+        };
+        assert_eq!(epoch.markets.len(), 1);
+        assert_eq!(epoch.markets[0].condition_id, "0xnew");
+    }
+
+    #[test]
+    fn catalog_resolution_queue_consumes_absent_closed_present_open_and_settled_markets() {
+        let absent = test_market("0xabsent");
+        let mut closed_present = test_market("0xclosed-present");
+        closed_present.active = false;
+        closed_present.closed = true;
+        closed_present.accepting_orders = false;
+        let open_present = test_market("0xopen-present");
+        let mut settled_present = test_market("0xsettled-present");
+        settled_present.closed = true;
+        settled_present.accepting_orders = false;
+        let latest = BTreeMap::from([(absent.condition_id.clone(), absent.clone())]);
+        let page_markets = vec![
+            closed_present.clone(),
+            open_present.clone(),
+            settled_present.clone(),
+        ];
+        let reconciliation = reconcile_catalog(&latest, &page_markets);
+        let settled = BTreeSet::from(["0xsettled-present".to_string()]);
+        let mut pending =
+            BTreeMap::from([(open_present.condition_id.clone(), open_present.clone())]);
+
+        queue_catalog_resolution_candidates(&mut pending, &settled, &reconciliation, &page_markets);
+
+        assert!(
+            pending.contains_key("0xabsent"),
+            "an absent catalog market must become a resolution candidate"
+        );
+        assert!(
+            pending.contains_key("0xclosed-present"),
+            "a closed market present in the catalog page must become a resolution candidate"
+        );
+        assert!(
+            !pending.contains_key("0xopen-present"),
+            "an open market present in the current page must clear its stale candidate"
+        );
+        assert!(
+            !pending.contains_key("0xsettled-present"),
+            "an already-settled condition must not be requeued"
+        );
+        assert_eq!(pending.len(), 2);
     }
 
     #[test]
