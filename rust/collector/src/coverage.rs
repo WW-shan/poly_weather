@@ -161,9 +161,19 @@ impl TokenCoverage {
     }
 
     fn close(&mut self, now_ms: TimestampMs) {
+        // `now_ms` may be an exchange-side close that is *earlier* than the
+        // last receive-time event already accounted for. `settle_ready` then
+        // credits ready time past the true close while `active_ms` stops at
+        // `now_ms`, so ready time can exceed active time and the ready fraction
+        // can exceed 1. Ready time is a subset of the active window by
+        // definition, so clamp it to that window.
         self.settle_ready(now_ms);
         self.ready = false;
         self.active_end_ms = Some(now_ms);
+        let active = self.active_ms(now_ms);
+        if self.ready_ms > active {
+            self.ready_ms = active;
+        }
     }
 
     fn update_repair(&mut self, repair_required: bool, now_ms: TimestampMs) {

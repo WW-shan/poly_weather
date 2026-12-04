@@ -1829,3 +1829,96 @@ fn a_distinct_public_trade_at_the_same_timestamp_is_not_deduplicated() {
     assert_eq!(scan.facts.public_trades, 2);
     assert_eq!(scan.replay.duplicate_public_trades, 0);
 }
+
+#[test]
+fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_exceed_active_time() {
+    // Regression: applying real post-run Gamma evidence to the 24h pilot
+    // produced `ready leg time 460596354112 exceeds active leg time
+    // 455872978882` and a pooled ready fraction of 1.0104. `close()` settles
+    // ready time up to `last_accounted_ms` (a receive-time stamp) and then
+    // caps active time at `closed_time_ms` (an earlier exchange-time stamp),
+    // so ready time accrued after the true close was credited while the
+    // matching active time was not.
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-early-close.jsonl");
+    let mut writer = JournalWriter::create(&path, "early-close-session").expect("writer");
+    let epoch = MembershipJournal::new("early-close-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 2_000)),
+                2_000,
+                2_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    // A book event arrives at receive time 9_000, well after the condition's
+    // true exchange-side close at 5_000. This is the normal shape of the real
+    // journal: the public feed keeps delivering after a market closes.
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 9_000)),
+                9_000,
+                9_000,
+                Some(0),
+                1,
+            )
+            .expect("late snapshot");
+    }
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "early-close-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: Some("weather-market".to_string()),
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Settled,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: Some("resolved".to_string()),
+            exact_settlement: true,
+            winning_token_id: Some("token-1".to_string()),
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.postrun_closes_applied, 1);
+    assert_eq!(scan.postrun_settlements_applied, 1);
+
+    // Ready time is a subset of active time by construction. If it is not, the
+    // accounting is wrong and the ready fraction is meaningless.
+    assert!(
+        scan.facts.leg_ready_ms <= scan.facts.leg_active_ms,
+        "ready leg time {} must never exceed active leg time {}",
+        scan.facts.leg_ready_ms,
+        scan.facts.leg_active_ms
+    );
+    // The worst single leg must also stay inside [0, 1]. This is the gate that
+    // actually decides readiness, so a leg above 1 would silently pass it.
+    assert!(
+        scan.facts.minimum_leg_ready_fraction <= Decimal::ONE,
+        "minimum leg ready fraction {} must not exceed 1",
+        scan.facts.minimum_leg_ready_fraction
+    );
+}
