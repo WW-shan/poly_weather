@@ -140,6 +140,18 @@ enum Command {
         #[arg(long)]
         entry_at_ms: Option<i64>,
     },
+    /// Decide whether the seven-day window may start from a pilot coverage
+    /// report. Exits non-zero when the launch is blocked.
+    LaunchDecision {
+        #[arg(long, required = true)]
+        coverage: PathBuf,
+        #[arg(long, required = true)]
+        out: PathBuf,
+        /// Record an explicit operator request for the documented pilot
+        /// exception. Never bypasses a short or broken pilot.
+        #[arg(long, default_value_t = false)]
+        allow_exception: bool,
+    },
     /// Replay one condition's legs through a shared queue/fill portfolio.
     SimulatePortfolio {
         #[arg(long, required = true)]
@@ -666,6 +678,64 @@ async fn main() -> Result<()> {
                 )?
             };
             println!("{}", serde_json::to_string_pretty(&report)?);
+        }
+        Command::LaunchDecision {
+            coverage,
+            out,
+            allow_exception,
+        } => {
+            let bytes = std::fs::read(&coverage)
+                .with_context(|| format!("read coverage report {}", coverage.display()))?;
+            let report: serde_json::Value = serde_json::from_slice(&bytes)
+                .with_context(|| format!("parse coverage report {}", coverage.display()))?;
+            // `coverage`/`pilot-report` emit readiness at the top level;
+            // `window_snapshot` nests it under `scan`. Accept both so the
+            // transition cannot silently fail on a shape mismatch.
+            let readiness = report
+                .get("readiness")
+                .or_else(|| report.get("scan").and_then(|scan| scan.get("readiness")))
+                .ok_or_else(|| anyhow::anyhow!("coverage report has no readiness section"))?;
+            let pilot_pass = readiness
+                .get("pilot_pass")
+                .and_then(serde_json::Value::as_bool)
+                .ok_or_else(|| anyhow::anyhow!("coverage report has no readiness.pilot_pass"))?;
+            let reasons = readiness
+                .get("reasons")
+                .and_then(serde_json::Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(serde_json::Value::as_str)
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let decision =
+                polyweather_collector::launch::decide_launch(pilot_pass, &reasons, allow_exception);
+            let doc = serde_json::json!({
+                "schema": "polyweather.full_launch_decision.v1",
+                "pilot_coverage": coverage.display().to_string(),
+                "pilot_pass": pilot_pass,
+                "pilot_status": readiness.get("status"),
+                "pilot_reasons": reasons,
+                "allow_exception": allow_exception,
+                "pilot_exception": if decision
+                    == polyweather_collector::launch::LaunchDecision::StartFullWithPilotException
+                {
+                    Some("old_non_rotating_resolution_worker")
+                } else {
+                    None
+                },
+                "decision": decision.as_str(),
+                "pnl_status": polyweather_collector::PNL_STATUS,
+                "production": polyweather_collector::PRODUCTION_STATUS,
+            });
+            std::fs::write(&out, serde_json::to_vec_pretty(&doc)?)
+                .with_context(|| format!("write launch decision {}", out.display()))?;
+            println!("{}", serde_json::to_string_pretty(&doc)?);
+            if !decision.launches() {
+                bail!("pilot gate did not pass; seven-day launch is blocked");
+            }
         }
         Command::SimulatePortfolio {
             events,

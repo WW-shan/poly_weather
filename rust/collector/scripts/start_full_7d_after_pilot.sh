@@ -43,68 +43,21 @@ if [[ ! -f "$COVERAGE" ]]; then
   exit 3
 fi
 
-python3 - "$COVERAGE" "$FULL_OUT/launch-decision.json" "$ALLOW_OLD_RESOLVER_EXCEPTION" <<'PY'
-import json
-import sys
-from pathlib import Path
-
-coverage_path, output_path, allow_exception = sys.argv[1:4]
-coverage = json.loads(Path(coverage_path).read_text())
-readiness = coverage.get("readiness", {})
-reasons = readiness.get("reasons", [])
-pilot_pass = bool(readiness.get("pilot_pass", False))
-pilot_exception_prefixes = ("ready leg fraction", "unresolved gap", "pilot duration")
-full_window_only_prefixes = (
-    "full duration",
-    "active event clusters",
-    "public trades",
-    "settled legs",
-)
-exception = (
-    allow_exception == "1"
-    and not pilot_pass
-    and bool(reasons)
-    and any(reason.startswith(prefix) for prefix in pilot_exception_prefixes for reason in reasons)
-    and all(
-        any(reason.startswith(prefix) for prefix in pilot_exception_prefixes + full_window_only_prefixes)
-        for reason in reasons
-    )
-)
-if pilot_pass:
-    decision = "START_7D"
-elif exception:
-    decision = "START_7D_WITH_PILOT_EXCEPTION"
-else:
-    decision = "BLOCKED_PILOT_GATE"
-doc = {
-    "schema": "polyweather.full_launch_decision.v1",
-    "pilot_coverage": str(coverage_path),
-    "pilot_pass": pilot_pass,
-    "pilot_status": readiness.get("status"),
-    "pilot_reasons": reasons,
-    "allow_old_resolver_exception": allow_exception == "1",
-    "pilot_exception": (
-        "old_non_rotating_resolution_worker"
-        if decision == "START_7D_WITH_PILOT_EXCEPTION"
-        else None
-    ),
-    "decision": decision,
-    "pnl_status": "PNL_PENDING",
-    "production": "NO-GO",
-}
-Path(output_path).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
-PY
-
-if ! python3 - "$FULL_OUT/launch-decision.json" <<'PY'
-import json
-import sys
-decision = json.load(open(sys.argv[1]))["decision"]
-raise SystemExit(0 if decision in ("START_7D", "START_7D_WITH_PILOT_EXCEPTION") else 1)
-PY
-then
+# The decision logic lives in the tested Rust binary (launch::decide_launch).
+# A shell re-implementation is how a pilot that exited early was previously
+# allowed to authorize a seven-day window.
+EXCEPTION_FLAG=()
+if [[ "$ALLOW_OLD_RESOLVER_EXCEPTION" == "1" ]]; then
+  EXCEPTION_FLAG=(--allow-exception)
+fi
+if ! "$BIN" launch-decision \
+  --coverage "$COVERAGE" \
+  --out "$FULL_OUT/launch-decision.json" \
+  "${EXCEPTION_FLAG[@]}" >> "$FULL_OUT/transition.log" 2>&1; then
   echo "pilot gate did not pass; 7-day launch blocked $(date -Iseconds)" >> "$FULL_OUT/transition.log"
   exit 2
 fi
+
 
 if [[ "$DRY_RUN" == "1" ]]; then
   echo "dry run: launch decision accepted $(date -Iseconds)" >> "$FULL_OUT/transition.log"

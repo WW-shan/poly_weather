@@ -11,6 +11,7 @@ pub mod collector;
 pub mod coverage;
 pub mod execution;
 pub mod journal;
+pub mod launch;
 pub mod membership;
 pub mod model;
 pub mod postrun;
