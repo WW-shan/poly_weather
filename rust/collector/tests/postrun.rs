@@ -125,6 +125,21 @@ fn postrun_resolution_keeps_a_closed_unresolved_row_as_closed() {
 }
 
 #[test]
+fn postrun_resolution_does_not_settle_without_a_closed_time() {
+    let mut row = gamma("condition-1", ["token-1", "token-2"]);
+    row.closed = false;
+    row.closed_time_ms = None;
+    row.exact_settlement = true;
+    row.winning_token_id = Some("token-1".to_string());
+
+    let resolution = resolution_from_gamma(&market(), Some(&row), 9_000);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Unresolved);
+    assert!(!resolution.exact_settlement);
+    assert_eq!(resolution.winning_token_id.as_deref(), Some("token-1"));
+}
+
+#[test]
 fn membership_snapshot_reads_a_compressed_append_only_journal() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("membership.jsonl.gz");

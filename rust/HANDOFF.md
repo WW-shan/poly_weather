@@ -47,7 +47,7 @@ before its deadline.
   off-by-one.
 - `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
   before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 63 Rust tests,
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 75 Rust tests,
   and the Python `BookCache` oracle pass.
 
 ## Late cross-shard and repair-signal fixes
@@ -94,7 +94,9 @@ is fixed and tested; the transition watcher is configured with the explicit
 
 The 24-hour pilot is still PID `7008` and must not be restarted. The
 `polyweather-transition-7d` tmux watcher is now waiting for it, for the final
-coverage scan, and for `pilot_pass=true` before launching the 7-day collector. The watcher
+coverage scan, and for either `pilot_pass=true` or the explicitly recorded
+`old_non_rotating_resolution_worker` exception before launching the 7-day
+collector. The watcher
 `data/rust/pilot-snapshots/finalize-pilot-24h.sh` waits for it and rebuilds the
 latest release before running coverage, arbitrary-leg replay, and portfolio
 simulation. The live `ready_tokens` field includes ever-admitted, now-closed
@@ -126,11 +128,15 @@ rust/collector/scripts/finalize_full_window.sh \
   data/rust/full/weather/<session>/events.jsonl.gz \
   <session> data/rust/full-snapshots \
   '<token-a>:buy:<maker-price>:<size>' \
-  '<token-b>:sell:<maker-price>:<size>'
+  '<token-b>:sell:<maker-price>:<size>' \
+  data/rust/full/weather/<session>/postrun-resolutions.json
 ```
 
 The final script writes `FINAL_SCAN_AWAITING_REVIEW`; only the Rust evaluator's
 `MM_BACKTEST_READY` and a reviewed evidence file may support that claim.
+The optional sixth path triggers a public Gamma `resolution-sweep` when absent
+and passes `--resolutions` into coverage. That evidence is marked
+`postrun=true` and is never backdated into event-time replay.
 
 ## Next checkpoints
 

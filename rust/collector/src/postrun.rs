@@ -162,7 +162,10 @@ pub fn resolution_from_gamma(
         };
     }
 
-    let exact_settlement = row.exact_settlement && row.winning_token_id.is_some();
+    let exact_settlement = row.exact_settlement
+        && row.closed
+        && row.closed_time_ms.is_some()
+        && row.winning_token_id.is_some();
     let status = if exact_settlement {
         PostrunResolutionStatus::Settled
     } else if row.closed && row.closed_time_ms.is_some() {
