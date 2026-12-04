@@ -92,6 +92,7 @@ struct TokenCoverage {
     active_end_ms: Option<TimestampMs>,
     last_accounted_ms: TimestampMs,
     ready: bool,
+    ever_ready: bool,
     ready_ms: u64,
     gap_start_ms: Option<TimestampMs>,
     gap_ms: u64,
@@ -110,6 +111,7 @@ impl TokenCoverage {
             active_end_ms: None,
             last_accounted_ms: active_start_ms,
             ready: false,
+            ever_ready: false,
             ready_ms: 0,
             gap_start_ms: None,
             gap_ms: 0,
@@ -144,6 +146,7 @@ impl TokenCoverage {
             }
         }
         self.ready = true;
+        self.ever_ready = true;
         self.last_accounted_ms = now_ms;
     }
 
@@ -357,6 +360,13 @@ where
     let mut gap_reason_counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut reconnects = 0u64;
     let mut out_of_scope = 0u64;
+    // A public trade can be journalled more than once (overlapping REST
+    // repair windows, reconnect frame replay, two shards carrying the same
+    // fill). None of those repeats share a journal `sequence`, so the
+    // sequence chain cannot catch them. Counting them would inflate
+    // `public_trades` and therefore the self-derived trade denominator.
+    let mut duplicate_public_trades = 0u64;
+    let mut seen_public_trades: BTreeSet<String> = BTreeSet::new();
     // Only an exact public settlement event establishes a settled leg.
     // A closed lifecycle alone can be observed before UMA resolution.
     let mut settled_conditions = BTreeSet::new();
@@ -462,7 +472,6 @@ where
                 coverage.update_repair(repair_required, record.received_at_ms);
             }
             EventPayload::BookDelta(delta) => {
-                book_delta_events += 1;
                 let Some(coverage) = token_coverage.get_mut(&delta.token_id) else {
                     out_of_scope += 1;
                     continue;
@@ -474,6 +483,11 @@ where
                     record.generation,
                 ) {
                     Ok(result) if result.applied && result.gap.is_none() => {
+                        // The touch-mismatch ratio is over deltas that were
+                        // actually applied to an admitted token. Counting
+                        // out-of-scope or stale deliveries here would dilute
+                        // the denominator with events that were never checked.
+                        book_delta_events += 1;
                         if let Some(view) = books.snapshot(&delta.token_id) {
                             // A touch mismatch is a repair/execution signal, not a
                             // missing-data gap: the full-depth book and all deltas
@@ -512,7 +526,19 @@ where
             }
             EventPayload::PublicTrade(trade) => {
                 if trade.source == crate::model::PublicTradeSource::DataApi {
-                    trade_count += 1;
+                    if token_coverage.contains_key(&trade.token_id) {
+                        // Dedup by payload identity, not journal sequence: the
+                        // REST sweep overlaps its previous window by 120s and a
+                        // reconnect can replay frames, so the same fill arrives
+                        // under different sequences.
+                        if !seen_public_trades.insert(crate::model::trade_identity_key(trade)) {
+                            duplicate_public_trades += 1;
+                        } else {
+                            trade_count += 1;
+                        }
+                    } else {
+                        out_of_scope += 1;
+                    }
                 }
             }
             EventPayload::TradeSweep(sweep) => {
@@ -580,6 +606,8 @@ where
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
                     note_gap_reason(&mut gap_reason_counts, &gap.reason);
                     coverage.mark_gap(record.received_at_ms, &gap.reason);
+                } else {
+                    out_of_scope += 1;
                 }
             }
             EventPayload::Reconnect(_) => {
@@ -665,6 +693,18 @@ where
         .values()
         .map(|coverage| coverage.ready_ms)
         .sum();
+    let minimum_leg_ready_fraction = token_coverage
+        .values()
+        .filter_map(|coverage| {
+            let active_ms = coverage.active_ms(ended_at_ms);
+            (active_ms > 0).then(|| Decimal::from(coverage.ready_ms) / Decimal::from(active_ms))
+        })
+        .min()
+        .unwrap_or(Decimal::ZERO);
+    let never_ready_legs = token_coverage
+        .values()
+        .filter(|coverage| !coverage.ever_ready)
+        .count() as u64;
     let leg_repair_required_ms = token_coverage
         .values()
         .map(|coverage| coverage.repair_ms)
@@ -683,6 +723,7 @@ where
         .unwrap_or((None, None));
     let active_event_clusters = markets_by_token
         .values()
+        .filter(|market| market.active && !market.closed)
         .map(|market| market.event_slug.clone())
         .collect::<BTreeSet<_>>()
         .len() as u64;
@@ -717,12 +758,16 @@ where
         .count() as u64;
     let unready_tokens = token_coverage
         .iter()
-        .filter(|(_, coverage)| coverage.active_end_ms.is_none() && !coverage.ready)
+        .filter(|(_, coverage)| !coverage.ever_ready)
         .map(|(token, _)| token.clone())
         .collect::<Vec<_>>();
     let replay = ReplaySummary {
         records: record_count,
         out_of_scope_events: out_of_scope,
+        duplicate_public_trades,
+        // The coverage scan replays in receive order, so no record is ever
+        // observed after its own decision time.
+        future_observed_events: 0,
         gaps,
         touch_mismatches: books.stats().touch_mismatches,
         reconnects,
@@ -744,6 +789,9 @@ where
             metadata_complete_legs,
             leg_active_ms,
             leg_ready_ms,
+            minimum_leg_ready_fraction,
+            never_ready_legs,
+            out_of_scope_events: out_of_scope,
             unresolved_gap_seconds,
             book_delta_events,
             touch_mismatch_events: books.stats().touch_mismatches,
@@ -793,6 +841,9 @@ fn empty_coverage(
             metadata_complete_legs: 0,
             leg_active_ms: 0,
             leg_ready_ms: 0,
+            minimum_leg_ready_fraction: Decimal::ZERO,
+            never_ready_legs: 0,
+            out_of_scope_events: 0,
             unresolved_gap_seconds: 0,
             book_delta_events: 0,
             touch_mismatch_events: 0,

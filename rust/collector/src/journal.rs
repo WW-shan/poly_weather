@@ -84,6 +84,17 @@ pub struct JournalWriter {
 }
 
 const GZIP_FLUSH_BYTES: usize = 256 * 1024;
+/// A few compressed members fit comfortably in this window. The real pilot
+/// writes ~41 KiB compressed members, so checking the final record costs a
+/// small tail read instead of scanning the full 24.7 GiB journal.
+const JOURNAL_TAIL_PREPASS_BYTES: u64 = 512 * 1024;
+const JOURNAL_TAIL_DECODE_LIMIT: u64 = 2 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct TailInspection {
+    final_is_session_end: bool,
+    records_after_session_end: bool,
+}
 
 /// When set, a journal without a `SessionEnd` marker is read anyway and the
 /// caller is expected to label the result unverified. This exists only so
@@ -99,6 +110,142 @@ pub fn set_allow_unverified_journal(allow: bool) {
 
 pub fn allow_unverified_journal() -> bool {
     ALLOW_UNVERIFIED_JOURNAL.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Inspect only the final journal bytes for a terminal marker.
+///
+/// This is deliberately a one-sided check: it returns `Some` only when the
+/// tail is complete and internally parseable enough to prove what the final
+/// record is. Any boundary, compression, UTF-8, JSON or hash ambiguity returns
+/// `None`, causing the caller to fall back to the existing full scan. A false
+/// incomplete verdict is worse than paying for that scan.
+fn inspect_journal_tail(path: &Path) -> Option<TailInspection> {
+    let mut file = File::open(path).ok()?;
+    let length = file.metadata().ok()?.len();
+    if length == 0 {
+        return None;
+    }
+    let mut magic = [0u8; 2];
+    let is_gzip = file.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
+    let start = length.saturating_sub(JOURNAL_TAIL_PREPASS_BYTES);
+    file.seek(SeekFrom::Start(start)).ok()?;
+    let mut tail = Vec::new();
+    file.read_to_end(&mut tail).ok()?;
+    if tail.len() as u64 != length - start {
+        return None;
+    }
+    if is_gzip {
+        inspect_gzip_tail(&tail)
+    } else {
+        inspect_plain_tail(&tail, start)
+    }
+}
+
+fn inspect_plain_tail(tail: &[u8], file_offset: u64) -> Option<TailInspection> {
+    if file_offset == 0 {
+        return inspect_complete_tail(tail);
+    }
+    // The window usually starts in the middle of a JSON line. Only lines that
+    // begin after that first newline are complete records.
+    let first_newline = tail.iter().position(|byte| *byte == b'\n')?;
+    inspect_complete_tail(&tail[first_newline + 1..])
+}
+
+fn inspect_gzip_tail(tail: &[u8]) -> Option<TailInspection> {
+    // Try candidate member boundaries from oldest to newest. Starting at the
+    // earliest valid boundary preserves any earlier SessionEnd in the window,
+    // while the newest boundary is still enough when the window begins inside
+    // an older member.
+    for start in 0..tail.len().saturating_sub(2) {
+        if tail[start..].starts_with(&[0x1f, 0x8b, 0x08]) {
+            let decoder = MultiGzDecoder::new(&tail[start..]);
+            let mut decoded = Vec::new();
+            let mut limited = decoder.take(JOURNAL_TAIL_DECODE_LIMIT);
+            if limited.read_to_end(&mut decoded).is_err() {
+                continue;
+            }
+            if decoded.len() as u64 >= JOURNAL_TAIL_DECODE_LIMIT {
+                continue;
+            }
+            if let Some(inspection) = inspect_complete_tail(&decoded) {
+                return Some(inspection);
+            }
+        }
+    }
+    None
+}
+
+fn check_terminal_marker_tail(path: &Path) -> Result<(), JournalError> {
+    if allow_unverified_journal() {
+        return Ok(());
+    }
+    let Some(inspection) = inspect_journal_tail(path) else {
+        return Ok(());
+    };
+    if inspection.records_after_session_end {
+        return Err(JournalError::Sequence(format!(
+            "journal {}: records follow the terminal SessionEnd marker",
+            path.display()
+        )));
+    }
+    if !inspection.final_is_session_end {
+        return Err(JournalError::Incomplete(format!(
+            "journal {} does not end with a SessionEnd marker; it was interrupted, truncated, or malformed",
+            path.display()
+        )));
+    }
+    Ok(())
+}
+
+fn inspect_complete_tail(bytes: &[u8]) -> Option<TailInspection> {
+    if !bytes.ends_with(b"\n") {
+        return None;
+    }
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut previous: Option<JournalRecord> = None;
+    let mut records = 0usize;
+    let mut saw_session_end = false;
+    let mut records_after_session_end = false;
+    let mut final_is_session_end = false;
+
+    for line in text.split_terminator('\n') {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let record: JournalRecord = serde_json::from_str(line).ok()?;
+        if record.schema != JOURNAL_SCHEMA {
+            return None;
+        }
+        if let Some(previous) = previous.as_ref() {
+            if record.sequence != previous.sequence.saturating_add(1) {
+                return None;
+            }
+            if record.prev_hash.as_deref() != Some(previous.record_hash.as_str()) {
+                return None;
+            }
+        }
+        if record_hash(&record).ok()? != record.record_hash {
+            return None;
+        }
+
+        if saw_session_end {
+            records_after_session_end = true;
+        }
+        final_is_session_end = matches!(record.payload, EventPayload::SessionEnd(_));
+        if final_is_session_end {
+            saw_session_end = true;
+        }
+        previous = Some(record);
+        records += 1;
+    }
+
+    if records == 0 {
+        return None;
+    }
+    Some(TailInspection {
+        final_is_session_end,
+        records_after_session_end,
+    })
 }
 
 #[derive(Debug, Error)]
@@ -329,6 +476,12 @@ impl Iterator for JournalReader {
             if line.trim().is_empty() {
                 continue;
             }
+            if self.saw_session_end {
+                return Some(Err(JournalError::Sequence(format!(
+                    "line {}: records follow the terminal SessionEnd marker",
+                    self.line_number
+                ))));
+            }
             let record: JournalRecord = match serde_json::from_str(&line) {
                 Ok(record) => record,
                 Err(error) => {
@@ -377,6 +530,7 @@ impl Iterator for JournalReader {
 }
 
 pub fn read_journal(path: &Path) -> Result<Vec<JournalRecord>, JournalError> {
+    check_terminal_marker_tail(path)?;
     let mut reader = JournalReader::open(path)?;
     let records = reader.by_ref().collect::<Result<Vec<_>, _>>()?;
     if !reader.saw_session_end() && !allow_unverified_journal() {
@@ -442,6 +596,7 @@ impl OrderedJournalReader {
     }
 
     pub fn open(path: &Path, order: JournalOrder, max_buffer: usize) -> Result<Self, JournalError> {
+        check_terminal_marker_tail(path)?;
         Ok(Self {
             reader: JournalReader::open(path)?,
             heap: BinaryHeap::new(),

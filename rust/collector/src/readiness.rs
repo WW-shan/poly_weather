@@ -4,7 +4,7 @@ use crate::model::TimestampMs;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReadinessPolicy {
     pub pilot_min_hours: u64,
     pub full_min_days: u64,
@@ -15,6 +15,7 @@ pub struct ReadinessPolicy {
     pub max_unresolved_gap_seconds: u64,
     pub min_trade_coverage: Decimal,
     pub max_touch_mismatch_fraction: Decimal,
+    pub queue_model: String,
 }
 
 impl ReadinessPolicy {
@@ -29,6 +30,7 @@ impl ReadinessPolicy {
             max_unresolved_gap_seconds: profile.max_unresolved_gap_seconds,
             min_trade_coverage: profile.min_trade_coverage,
             max_touch_mismatch_fraction: profile.max_touch_mismatch_fraction,
+            queue_model: profile.queue_model.clone(),
         }
     }
 }
@@ -52,6 +54,15 @@ pub struct CoverageFacts {
     pub metadata_complete_legs: u64,
     pub leg_active_ms: u64,
     pub leg_ready_ms: u64,
+    /// Worst per-leg ready-time fraction over legs with positive active time.
+    /// The pooled `leg_ready_ms / leg_active_ms` ratio is reported separately,
+    /// but it cannot satisfy this gate because a short or zero-duration leg
+    /// could otherwise be diluted by thousands of healthy legs.
+    pub minimum_leg_ready_fraction: Decimal,
+    /// Admitted legs that never held a usable full-depth book.
+    pub never_ready_legs: u64,
+    /// Feed events for tokens that were never admitted by membership.
+    pub out_of_scope_events: u64,
     pub unresolved_gap_seconds: u64,
     pub book_delta_events: u64,
     pub touch_mismatch_events: u64,
@@ -130,11 +141,6 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     } else {
         Decimal::from(facts.metadata_complete_legs) / Decimal::from(facts.admitted_legs)
     };
-    let ready_fraction = if facts.leg_active_ms == 0 {
-        Decimal::ZERO
-    } else {
-        Decimal::from(facts.leg_ready_ms) / Decimal::from(facts.leg_active_ms)
-    };
     let trade_coverage = facts.trade_coverage();
     let lifecycle_coverage = if facts.lifecycle_closes_expected == 0 {
         Decimal::ONE
@@ -174,9 +180,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     if !facts.replay_fidelity_pass {
         reasons.push(format!(
             "replay fidelity failed: {} admitted leg(s) never held a usable book",
-            facts
-                .admitted_legs
-                .saturating_sub(facts.metadata_complete_legs.min(facts.admitted_legs))
+            facts.never_ready_legs
         ));
     }
     if duration_ms < pilot_min_ms {
@@ -185,10 +189,10 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             policy.pilot_min_hours
         ));
     }
-    if ready_fraction < policy.min_leg_ready_fraction {
+    if facts.minimum_leg_ready_fraction < policy.min_leg_ready_fraction {
         reasons.push(format!(
-            "ready leg fraction {ready_fraction} is below {}",
-            policy.min_leg_ready_fraction
+            "minimum leg ready fraction {} is below {}",
+            facts.minimum_leg_ready_fraction, policy.min_leg_ready_fraction
         ));
     }
     if facts.unresolved_gap_seconds > policy.max_unresolved_gap_seconds {
@@ -197,10 +201,18 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             facts.unresolved_gap_seconds, policy.max_unresolved_gap_seconds
         ));
     }
-    if touch_mismatch_fraction > policy.max_touch_mismatch_fraction {
+    if facts.book_delta_events == 0 {
+        reasons.push("book delta denominator is missing".to_string());
+    } else if touch_mismatch_fraction > policy.max_touch_mismatch_fraction {
         reasons.push(format!(
             "touch mismatch fraction {touch_mismatch_fraction} exceeds {}",
             policy.max_touch_mismatch_fraction
+        ));
+    }
+    if facts.out_of_scope_events > 0 {
+        reasons.push(format!(
+            "{} feed event(s) referenced tokens absent from membership",
+            facts.out_of_scope_events
         ));
     }
     if facts.trade_sweeps_total == 0 {
@@ -243,9 +255,11 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.replay_pass
         && facts.replay_fidelity_pass
         && facts.leg_ready_ms <= facts.leg_active_ms
-        && ready_fraction >= policy.min_leg_ready_fraction
+        && facts.minimum_leg_ready_fraction >= policy.min_leg_ready_fraction
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
+        && facts.book_delta_events > 0
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
+        && facts.out_of_scope_events == 0
         && facts.trade_sweeps_complete > 0
         && facts.expected_public_trades > 0
         && facts.trade_denominator_basis == TradeDenominatorBasis::IndependentSupplied
@@ -289,7 +303,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         || metadata_coverage < Decimal::ONE
         || !facts.membership_monotonic
         || !facts.replay_pass
-        || !facts.replay_fidelity_pass;
+        || !facts.replay_fidelity_pass
+        || facts.out_of_scope_events > 0;
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

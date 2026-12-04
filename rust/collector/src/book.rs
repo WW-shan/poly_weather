@@ -304,6 +304,8 @@ impl BookCache {
                 generation,
                 delta.exchange_ts_ms,
                 "generation_change",
+                None,
+                delta.sequence,
             );
             return Ok(ApplyResult {
                 applied: false,
@@ -329,6 +331,10 @@ impl BookCache {
                 generation,
                 reason: "delta_before_snapshot".to_string(),
                 exchange_ts_ms: delta.exchange_ts_ms,
+                // The book has no snapshot, so there is no expected sequence
+                // to report; only the observed one is meaningful.
+                expected_sequence: None,
+                observed_sequence: delta.sequence,
             };
             self.stats.gaps += 1;
             return Ok(ApplyResult {
@@ -355,6 +361,12 @@ impl BookCache {
                 });
             }
             if seq > last_seq + 1 {
+                // `last_seq + 1` is the first sequence the book needed and did
+                // not get; `seq` is the first one it did get. Recording both
+                // turns "a gap happened" into "exactly sequences
+                // last_seq+1..seq-1 are missing", which is what a replay needs
+                // to know whether a fill or an inventory change fell inside
+                // the hole.
                 let gap = invalidate_state(
                     &mut self.stats,
                     state,
@@ -362,6 +374,8 @@ impl BookCache {
                     generation,
                     delta.exchange_ts_ms,
                     "sequence_gap",
+                    Some(last_seq + 1),
+                    Some(seq),
                 );
                 return Ok(ApplyResult {
                     applied: false,
@@ -494,7 +508,16 @@ impl BookCache {
         let ts = state.exchange_ts_ms.unwrap_or(0);
         let shard = state.shard;
         let generation = state.generation;
-        invalidate_state(&mut self.stats, state, shard, generation, ts, reason);
+        invalidate_state(
+            &mut self.stats,
+            state,
+            shard,
+            generation,
+            ts,
+            reason,
+            state.exchange_sequence.map(|seq| seq + 1),
+            None,
+        );
         Ok(())
     }
 
@@ -559,6 +582,7 @@ impl BookCache {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn invalidate_state(
     stats: &mut BookStats,
     state: &mut BookState,
@@ -566,6 +590,8 @@ fn invalidate_state(
     generation: u64,
     exchange_ts_ms: TimestampMs,
     reason: &str,
+    expected_sequence: Option<u64>,
+    observed_sequence: Option<u64>,
 ) -> Gap {
     state.ready = false;
     state.repair_required = true;
@@ -577,6 +603,8 @@ fn invalidate_state(
         generation,
         reason: reason.to_string(),
         exchange_ts_ms,
+        expected_sequence,
+        observed_sequence,
     }
 }
 

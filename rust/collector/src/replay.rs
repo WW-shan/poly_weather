@@ -4,7 +4,7 @@ use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
     LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent, TimestampMs,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use thiserror::Error;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +17,11 @@ pub enum ReplayClock {
 pub struct ReplaySummary {
     pub records: u64,
     pub out_of_scope_events: u64,
+    pub duplicate_public_trades: u64,
+    /// Lifecycle/settlement records that were skipped because they were
+    /// observed after the replay decision time. Non-zero means the journal
+    /// contains observations that a point-in-time replay must not apply.
+    pub future_observed_events: u64,
     pub gaps: u64,
     pub touch_mismatches: u64,
     pub reconnects: u64,
@@ -30,6 +35,7 @@ pub struct ReplayEngine {
     membership: MembershipJournal,
     books: BookCache,
     trades: Vec<PublicTrade>,
+    public_trade_keys: HashSet<String>,
     lifecycle: BTreeMap<String, LifecycleEvent>,
     settlements: Vec<SettlementEvent>,
     markets_by_token: BTreeMap<String, MarketMetadata>,
@@ -51,6 +57,7 @@ impl ReplayEngine {
             membership: MembershipJournal::new(String::new(), 0),
             books: BookCache::new(10_000),
             trades: Vec::new(),
+            public_trade_keys: HashSet::new(),
             lifecycle: BTreeMap::new(),
             settlements: Vec::new(),
             markets_by_token: BTreeMap::new(),
@@ -158,9 +165,34 @@ impl ReplayEngine {
                     self.summary.out_of_scope_events += 1;
                     return Ok(());
                 }
+                // Public trades are much rarer than book deltas in this journal
+                // (about 106k trades versus 230M deltas), so one identity string
+                // per accepted trade bounds this set at roughly 20 MB. If trade
+                // volume grows to tens of millions, replace it with a Bloom or
+                // sharded deduplication structure.
+                if !self
+                    .public_trade_keys
+                    .insert(crate::model::trade_identity_key(trade))
+                {
+                    self.summary.duplicate_public_trades += 1;
+                    return Ok(());
+                }
                 self.trades.push(trade.clone());
             }
             EventPayload::Lifecycle(event) => {
+                // Point-in-time guard. A lifecycle close is journalled with the
+                // market's historical `closedTime` as `exchange_ts_ms` and the
+                // moment the collector actually observed it as `received_at_ms`.
+                // Under `--clock exchange` the replay sorts by `exchange_ts_ms`,
+                // so without this guard a close observed hours late would be
+                // applied at a decision time long before it was knowable, and
+                // would invalidate books that were genuinely tradable then.
+                // An observation may only affect decisions taken at or after it
+                // was received.
+                if record.received_at_ms > decision_time {
+                    self.summary.future_observed_events += 1;
+                    return Ok(());
+                }
                 self.lifecycle
                     .insert(event.condition_id.clone(), event.clone());
                 if matches!(
@@ -179,6 +211,14 @@ impl ReplayEngine {
                 }
             }
             EventPayload::Settlement(settlement) => {
+                // Same point-in-time guard as lifecycle: an exact settlement
+                // observed after the decision time must not be replayed into
+                // the past, or inventory would be cleared against prices that
+                // were still live.
+                if record.received_at_ms > decision_time {
+                    self.summary.future_observed_events += 1;
+                    return Ok(());
+                }
                 self.settlements.push(settlement.clone());
             }
             EventPayload::Gap(gap) => {

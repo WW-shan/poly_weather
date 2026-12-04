@@ -3,8 +3,9 @@ use crate::clob::{parse_market_frame, ParsedMarketEvent};
 use crate::journal::{EventPayload, JournalError, JournalWriter};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
-    BookSnapshot, Gap, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade,
-    Reconnect, RestRepair, SettlementEvent, TimestampMs, TradeSweepEvent,
+    trade_identity_key, BookSnapshot, Gap, Heartbeat, LifecycleEvent, LifecycleState,
+    MarketMetadata, PublicTrade, Reconnect, RestRepair, SettlementEvent, TimestampMs,
+    TradeSweepEvent,
 };
 use crate::public_api::{GammaMarketResolution, PublicApiError};
 use futures_util::{SinkExt, StreamExt};
@@ -1230,6 +1231,12 @@ async fn append_gaps(
                 generation,
                 reason: reason.to_string(),
                 exchange_ts_ms: now,
+                // A connection-level gap (disconnect, shard restart) is not a
+                // sequence jump: the collector has no exchange sequence to
+                // report for either end of the hole, so both stay None and the
+                // fields are omitted from the serialized record.
+                expected_sequence: None,
+                observed_sequence: None,
             }),
             now,
             now,
@@ -1979,18 +1986,6 @@ async fn sweep_condition_trades(
         max_exchange_ts_ms,
         truncated: !reached_boundary,
     })
-}
-
-fn trade_identity_key(trade: &PublicTrade) -> String {
-    format!(
-        "{}|{}|{}|{}|{:?}|{}",
-        trade.token_id,
-        trade.exchange_ts_ms,
-        trade.price.normalize(),
-        trade.size.normalize(),
-        trade.side,
-        trade.trade_id.as_deref().unwrap_or("")
-    )
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -2,8 +2,8 @@ use polyweather_collector::book::BookCache;
 use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
 use polyweather_collector::coverage::{LifecycleDenominatorBasis, TradeDenominatorBasis};
 use polyweather_collector::execution::{
-    fee_for_fill, simulate_journal_path, simulate_records, ExecutionSimulator, OrderIntent,
-    QueueModel, SimulationSpec,
+    fee_for_fill, simulate_journal_path, simulate_records, simulate_records_with_queue_model,
+    ExecutionSimulator, OrderIntent, QueueModel, SimulationSpec,
 };
 use polyweather_collector::journal::{
     read_journal, EventPayload, JournalOrder, JournalWriter, OrderedJournalReader,
@@ -19,6 +19,7 @@ use polyweather_collector::readiness::{
 use polyweather_collector::replay::{ReplayClock, ReplayEngine};
 use rust_decimal::Decimal;
 use serde_json::json;
+use std::process::Command;
 use std::str::FromStr;
 use tempfile::tempdir;
 
@@ -89,6 +90,25 @@ fn snapshot(token: &str, ts: i64, seq: Option<u64>) -> BookSnapshot {
                 size: d("9"),
             },
         ],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    }
+}
+
+fn book(token: &str, ts: i64) -> BookSnapshot {
+    BookSnapshot {
+        token_id: token.to_string(),
+        exchange_ts_ms: ts,
+        sequence: Some(ts as u64),
+        hash: Some(format!("h-{ts}")),
+        bids: vec![Level {
+            price: d("0.40"),
+            size: d("5"),
+        }],
+        asks: vec![Level {
+            price: d("0.45"),
+            size: d("5"),
+        }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
     }
@@ -232,6 +252,49 @@ queue_model = "public_l2_touch_conservative_v1"
     assert_eq!(profile.tag_slug, "compute");
     assert_eq!(parsed.markets.len(), 1);
     assert_eq!(parsed.markets[0].outcomes.len(), 3);
+}
+
+fn minimal_profile_toml(queue_model: &str, min_leg_ready_fraction: &str) -> String {
+    format!(
+        r#"
+name = "compute"
+category = "compute"
+tag_slug = "compute"
+include_active = true
+include_closed = false
+min_volume_24h = "0"
+catalog_poll_seconds = 10
+trade_poll_seconds = 30
+shard_size = 50
+ready_timeout_seconds = 90
+pilot_min_hours = 24
+full_min_days = 7
+full_min_active_events = 1
+full_min_public_trades = 1
+full_min_settled_legs = 1
+min_leg_ready_fraction = "{min_leg_ready_fraction}"
+max_unresolved_gap_seconds = 60
+min_trade_coverage = "0.90"
+queue_model = "{queue_model}"
+"#
+    )
+}
+
+#[test]
+fn profile_rejects_an_unknown_queue_model_instead_of_ignoring_it() {
+    let error = ProfileSpec::from_toml_str(&minimal_profile_toml("some_other_queue_model", "0.99"))
+        .expect_err("an unsupported queue model must not be silently accepted");
+    assert!(error.to_string().contains("queue_model"));
+}
+
+#[test]
+fn profile_rejects_out_of_range_readiness_fractions() {
+    let error = ProfileSpec::from_toml_str(&minimal_profile_toml(
+        "public_l2_touch_conservative_v1",
+        "0",
+    ))
+    .expect_err("a zero ready-fraction gate would silently disable the gate");
+    assert!(error.to_string().contains("min_leg_ready_fraction"));
 }
 
 #[test]
@@ -612,6 +675,8 @@ fn wal_is_sequence_checked_and_tamper_evident() {
                 generation: 1,
                 reason: "test gap".to_string(),
                 exchange_ts_ms: 110,
+                expected_sequence: None,
+                observed_sequence: None,
             }),
             111,
             110,
@@ -833,6 +898,172 @@ fn replay_never_uses_future_membership() {
 }
 
 #[test]
+fn a_duplicate_public_trade_is_counted_once() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("duplicate-public-trade.jsonl");
+    let mut writer = JournalWriter::create(&path, "duplicate-public-trade").expect("writer");
+    let epoch = MembershipJournal::new("duplicate-public-trade", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-duplicate", "duplicate-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    let trade = PublicTrade {
+        token_id: "duplicate-token".to_string(),
+        exchange_ts_ms: 1_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Sell,
+        trade_id: Some("duplicate-trade-1".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    writer
+        .append(
+            EventPayload::PublicTrade(trade.clone()),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("first trade");
+    writer
+        .append(EventPayload::PublicTrade(trade), 1_000, 1_000, Some(0), 1)
+        .expect("duplicate trade");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert_eq!(replay.trades().len(), 1);
+    assert_eq!(replay.summary().duplicate_public_trades, 1);
+}
+
+#[test]
+fn a_duplicate_public_trade_with_different_sequence_still_dedups() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("duplicate-public-trade-sequence.jsonl");
+    let mut writer =
+        JournalWriter::create(&path, "duplicate-public-trade-sequence").expect("writer");
+    let epoch = MembershipJournal::new("duplicate-public-trade-sequence", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-sequence", "sequence-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    let trade = PublicTrade {
+        token_id: "sequence-token".to_string(),
+        exchange_ts_ms: 2_000,
+        price: d("0.42"),
+        size: d("7"),
+        side: Side::Buy,
+        trade_id: Some("sequence-trade-1".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    writer
+        .append(
+            EventPayload::PublicTrade(trade.clone()),
+            2_000,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("first trade");
+    writer
+        .append(
+            EventPayload::PublicTrade(trade.clone()),
+            2_001,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("duplicate trade");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let trades = records
+        .iter()
+        .filter_map(|record| match &record.payload {
+            EventPayload::PublicTrade(trade) => Some((record.sequence, trade)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(trades.len(), 2);
+    assert_ne!(trades[0].0, trades[1].0);
+    assert_eq!(trades[0].1, trades[1].1);
+
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert_eq!(replay.trades().len(), 1);
+    assert_eq!(replay.summary().duplicate_public_trades, 1);
+}
+
+#[test]
+fn a_public_trade_with_different_price_is_not_a_duplicate() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("different-price-public-trade.jsonl");
+    let mut writer = JournalWriter::create(&path, "different-price-public-trade").expect("writer");
+    let epoch = MembershipJournal::new("different-price-public-trade", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-price", "price-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    let first = PublicTrade {
+        token_id: "price-token".to_string(),
+        exchange_ts_ms: 3_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Sell,
+        trade_id: Some("price-trade-1".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    let second = PublicTrade {
+        price: d("0.41"),
+        ..first.clone()
+    };
+    writer
+        .append(EventPayload::PublicTrade(first), 3_000, 3_000, Some(0), 1)
+        .expect("first trade");
+    writer
+        .append(EventPayload::PublicTrade(second), 3_000, 3_000, Some(0), 1)
+        .expect("different price trade");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert_eq!(replay.trades().len(), 2);
+    assert_eq!(replay.summary().duplicate_public_trades, 0);
+}
+
+#[test]
 fn disk_reserve_gate_stops_before_exhausting_the_filesystem() {
     assert!(polyweather_collector::collector::disk_reserve_breached(
         10_000, 20_000
@@ -866,6 +1097,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         max_unresolved_gap_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
+        queue_model: "public_l2_touch_conservative_v1".to_string(),
     };
     let storage = StorageMetrics {
         logical_bytes: 1_000_000,
@@ -883,6 +1115,9 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         metadata_complete_legs: 10,
         leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
+        minimum_leg_ready_fraction: d("1"),
+        never_ready_legs: 0,
+        out_of_scope_events: 0,
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         touch_mismatch_events: 0,
@@ -956,6 +1191,57 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("touch mismatch fraction")));
+
+    let no_delta_evidence = CoverageFacts {
+        book_delta_events: 0,
+        ..pilot
+    };
+    let report = evaluate_readiness(&policy, &no_delta_evidence);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("book delta denominator")));
+
+    let one_bad_leg = CoverageFacts {
+        minimum_leg_ready_fraction: d("0.98"),
+        ..pilot
+    };
+    let report = evaluate_readiness(&policy, &one_bad_leg);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("minimum leg ready fraction")));
+
+    let out_of_scope = CoverageFacts {
+        out_of_scope_events: 1,
+        ..pilot
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &out_of_scope).status,
+        ReadinessStatus::DataBlocked
+    );
+}
+
+#[test]
+fn readiness_policy_serializes_every_configured_gate_for_evidence() {
+    let value = serde_json::to_value(denominator_policy()).expect("policy serializes");
+    let object = value.as_object().expect("policy object");
+    for key in [
+        "pilot_min_hours",
+        "full_min_days",
+        "full_min_active_events",
+        "full_min_public_trades",
+        "full_min_settled_legs",
+        "min_leg_ready_fraction",
+        "max_unresolved_gap_seconds",
+        "min_trade_coverage",
+        "max_touch_mismatch_fraction",
+        "queue_model",
+    ] {
+        assert!(object.contains_key(key), "missing policy field {key}");
+    }
 }
 
 #[test]
@@ -1753,6 +2039,73 @@ fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
     assert_eq!(report.pnl_status, "PNL_PENDING");
 }
 
+#[test]
+fn execution_rejects_unknown_configured_queue_model_instead_of_using_default() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("unknown-queue-model.jsonl");
+    let mut writer = JournalWriter::create(&path, "unknown-queue-model-session").expect("writer");
+    let epoch = MembershipJournal::new("unknown-queue-model-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-queue", "queue-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("queue-token", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "queue-token".to_string(),
+                exchange_ts_ms: 120_000,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("queue-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer.finish("test").expect("finish");
+    let records = read_journal(&path).expect("read");
+
+    let error = simulate_records_with_queue_model(
+        SimulationSpec {
+            records: &records,
+            token_id: "queue-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        "unknown_queue_model",
+    )
+    .expect_err("an unknown configured queue model must not fall back to the default");
+    let message = error.to_string();
+    assert!(message.contains("unsupported queue_model"));
+    assert!(message.contains("unknown_queue_model"));
+    assert!(message.contains("public_l2_touch_conservative_v1"));
+}
+
 fn denominator_policy() -> ReadinessPolicy {
     ReadinessPolicy {
         pilot_min_hours: 24,
@@ -1764,6 +2117,7 @@ fn denominator_policy() -> ReadinessPolicy {
         max_unresolved_gap_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
+        queue_model: "public_l2_touch_conservative_v1".to_string(),
     }
 }
 
@@ -1775,6 +2129,9 @@ fn denominator_facts() -> CoverageFacts {
         metadata_complete_legs: 10,
         leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
+        minimum_leg_ready_fraction: d("1"),
+        never_ready_legs: 0,
+        out_of_scope_events: 0,
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         touch_mismatch_events: 0,
@@ -1944,5 +2301,180 @@ fn an_older_snapshot_cannot_repair_a_diverged_book() {
     assert!(
         view.repair_required,
         "the book must still require repair after a stale snapshot"
+    );
+}
+
+/// A lifecycle close is written with the market's historical `closedTime` as
+/// `exchange_ts_ms` and the moment the collector actually observed it as
+/// `received_at_ms`. Under `--clock exchange` the replay sorts by
+/// `exchange_ts_ms`, so a close observed hours late would be applied at a
+/// decision time long before it was knowable — backfilling the past with a
+/// future observation. That is exactly the point-in-time violation the data
+/// contract forbids: a book that was genuinely tradable at `at_ms` must stay
+/// tradable at `at_ms`.
+#[test]
+fn a_late_observed_lifecycle_close_cannot_invalidate_a_book_in_the_past() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("late-close.jsonl");
+    let mut writer = JournalWriter::create(&path, "late-close-session").expect("writer");
+    let epoch = MembershipJournal::new("late-close-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-late", "late-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("late-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+
+    // Observed at 900_000, but the exchange says the market closed at 2_000.
+    // At decision time 3_000 nobody knew the market had closed.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-late".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 2_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            900_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("late close");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    let view = engine
+        .snapshot("late-token")
+        .expect("book must survive a close that was not yet observed");
+    assert!(
+        view.ready,
+        "a close observed at 900_000 must not invalidate the book at exchange time 2_000"
+    );
+}
+
+/// The same violation for settlement: an exact settlement observed late must
+/// not be replayed into the past.
+#[test]
+fn a_late_observed_settlement_is_not_replayed_into_the_past() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("late-settlement.jsonl");
+    let mut writer = JournalWriter::create(&path, "late-settlement-session").expect("writer");
+    let epoch = MembershipJournal::new("late-settlement-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-settle", "settle-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("settle-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Settlement(polyweather_collector::model::SettlementEvent {
+                condition_id: "c-settle".to_string(),
+                winning_token_id: "settle-token".to_string(),
+                resolved_at_ms: 2_000,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            900_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("late settlement");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert!(
+        engine.settlements().is_empty(),
+        "a settlement observed at 900_000 must not be applied at exchange time 2_000"
+    );
+}
+
+#[test]
+fn replay_report_exposes_dedup_and_future_observation_counters() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("replay-summary.jsonl");
+    let mut writer = JournalWriter::create(&path, "replay-summary").expect("writer");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 1_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_polyweather-collector"))
+        .args([
+            "replay",
+            "--events",
+            path.to_str().expect("path"),
+            "--clock",
+            "receive",
+        ])
+        .output()
+        .expect("run replay");
+    assert!(
+        output.status.success(),
+        "replay failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("replay JSON");
+    let summary = report.get("summary").expect("summary object");
+    assert_eq!(
+        summary.get("duplicate_public_trades"),
+        Some(&json!(0)),
+        "the replay summary must expose the dedup counter: {summary}"
+    );
+    assert_eq!(
+        summary.get("future_observed_events"),
+        Some(&json!(0)),
+        "the replay summary must expose the future-observation counter: {summary}"
     );
 }

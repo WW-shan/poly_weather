@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use thiserror::Error;
 
+pub const PUBLIC_L2_TOUCH_CONSERVATIVE_V1: &str = "public_l2_touch_conservative_v1";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QueueModel {
     PublicL2TouchConservative { participation: Decimal },
@@ -19,6 +21,17 @@ pub enum QueueModel {
 impl QueueModel {
     pub fn public_l2_touch_conservative(participation: Decimal) -> Self {
         Self::PublicL2TouchConservative { participation }
+    }
+
+    pub fn from_name(name: &str, participation: Decimal) -> Option<Self> {
+        (name == PUBLIC_L2_TOUCH_CONSERVATIVE_V1)
+            .then_some(Self::PublicL2TouchConservative { participation })
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::PublicL2TouchConservative { .. } => PUBLIC_L2_TOUCH_CONSERVATIVE_V1,
+        }
     }
 }
 
@@ -460,11 +473,7 @@ impl ExecutionSimulator {
     }
 
     pub fn report(&self) -> ExecutionReport {
-        let queue_model = match self.queue_model {
-            QueueModel::PublicL2TouchConservative { .. } => {
-                "public_l2_touch_conservative_v1".to_string()
-            }
-        };
+        let queue_model = self.queue_model.name().to_string();
         ExecutionReport {
             fills: self.fills.clone(),
             inventory: self.inventory.clone(),
@@ -550,6 +559,31 @@ pub fn simulate_journal_path(
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError> {
+    simulate_journal_path_with_queue_model(
+        path,
+        token_id,
+        side,
+        price,
+        size,
+        participation,
+        PUBLIC_L2_TOUCH_CONSERVATIVE_V1,
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_journal_path_with_queue_model(
+    path: &std::path::Path,
+    token_id: &str,
+    side: Side,
+    price: Decimal,
+    size: Decimal,
+    participation: Decimal,
+    queue_model: &str,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
     let orders = vec![SimulationOrderSpec {
         order_id: format!("simulated-order-{token_id}"),
         token_id: token_id.to_string(),
@@ -557,7 +591,14 @@ pub fn simulate_journal_path(
         price,
         size,
     }];
-    simulate_journal_path_orders(path, &orders, participation, latency_ms, entry_at_ms)
+    simulate_journal_path_orders_with_queue_model(
+        path,
+        &orders,
+        participation,
+        queue_model,
+        latency_ms,
+        entry_at_ms,
+    )
 }
 
 pub fn simulate_journal_path_orders(
@@ -567,12 +608,44 @@ pub fn simulate_journal_path_orders(
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError> {
+    simulate_journal_path_orders_with_queue_model(
+        path,
+        orders,
+        participation,
+        PUBLIC_L2_TOUCH_CONSERVATIVE_V1,
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
+pub fn simulate_journal_path_orders_with_queue_model(
+    path: &std::path::Path,
+    orders: &[SimulationOrderSpec],
+    participation: Decimal,
+    queue_model: &str,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
     let reader = OrderedJournalReader::open(path, JournalOrder::Receive, 100_000)
         .map_err(|error| ExecutionError::Message(error.to_string()))?;
-    simulate_stream(reader, orders, participation, latency_ms, entry_at_ms)
+    simulate_stream(
+        reader,
+        orders,
+        participation,
+        queue_model,
+        latency_ms,
+        entry_at_ms,
+    )
 }
 
 pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, ExecutionError> {
+    simulate_records_with_queue_model(spec, PUBLIC_L2_TOUCH_CONSERVATIVE_V1)
+}
+
+pub fn simulate_records_with_queue_model(
+    spec: SimulationSpec<'_>,
+    queue_model: &str,
+) -> Result<ExecutionReport, ExecutionError> {
     let SimulationSpec {
         records,
         token_id,
@@ -596,6 +669,7 @@ pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, Exe
         ordered.into_iter().map(Ok::<_, JournalError>),
         &orders,
         participation,
+        queue_model,
         latency_ms,
         entry_at_ms,
     )
@@ -605,6 +679,7 @@ fn simulate_stream<I, E>(
     records: I,
     orders: &[SimulationOrderSpec],
     participation: Decimal,
+    queue_model: &str,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError>
@@ -612,6 +687,11 @@ where
     I: IntoIterator<Item = Result<JournalRecord, E>>,
     E: std::fmt::Display,
 {
+    let queue_model = QueueModel::from_name(queue_model, participation).ok_or_else(|| {
+        ExecutionError::Message(format!(
+            "unsupported queue_model {queue_model:?}; expected {PUBLIC_L2_TOUCH_CONSERVATIVE_V1}"
+        ))
+    })?;
     if orders.is_empty() {
         return Err(ExecutionError::Message(
             "at least one simulation order is required".to_string(),
@@ -621,8 +701,7 @@ where
         .iter()
         .map(|order| order.token_id.clone())
         .collect::<std::collections::BTreeSet<_>>();
-    let mut simulator =
-        ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(participation));
+    let mut simulator = ExecutionSimulator::new(queue_model);
     let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut submitted = std::collections::BTreeSet::new();
 

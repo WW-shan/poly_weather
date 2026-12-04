@@ -120,6 +120,23 @@ pub struct Gap {
     pub generation: u64,
     pub reason: String,
     pub exchange_ts_ms: TimestampMs,
+    /// Exchange sequence the book expected next, when the gap was detected by
+    /// a sequence jump. `None` for gaps whose cause is not a sequence jump
+    /// (for example `delta_before_snapshot`).
+    ///
+    /// `skip_serializing_if` is load-bearing: `JournalRecord::record_hash` is a
+    /// SHA-256 over the canonical JSON of the record, so a field that
+    /// serialized as `null` would change the bytes of every already-written
+    /// gap record and invalidate the hash chain of the existing journals.
+    /// Omitting the key keeps old records byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected_sequence: Option<u64>,
+    /// Exchange sequence actually observed, i.e. the first sequence that was
+    /// received after the hole. `expected_sequence..observed_sequence` is the
+    /// exact span that was lost, so a replay can quantify the missing depth
+    /// and know whether a fill or inventory event fell inside the hole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_sequence: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -200,4 +217,25 @@ pub struct SettlementEvent {
 
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+/// Stable identity of one public trade, used for both write-side and read-side
+/// deduplication.
+///
+/// A public trade can legitimately be observed more than once: the REST repair
+/// sweep overlaps its previous window by 120s, a reconnect can replay frames,
+/// and two journal shards can both carry the same fill. None of those repeats
+/// share a journal `sequence`, so the sequence chain cannot catch them. This
+/// key is derived from the trade payload itself, so a repeat of the same fill
+/// produces the same key while a genuinely different fill does not.
+pub fn trade_identity_key(trade: &PublicTrade) -> String {
+    format!(
+        "{}|{}|{}|{}|{:?}|{}",
+        trade.token_id,
+        trade.exchange_ts_ms,
+        trade.price.normalize(),
+        trade.size.normalize(),
+        trade.side,
+        trade.trade_id.as_deref().unwrap_or("")
+    )
 }

@@ -571,3 +571,197 @@ Public L2 still cannot prove private order state or exact own queue position;
 streaming replay also cancels simulated resting orders on a public close or
 settlement and refuses later trade prints for the condition. Every simulated
 fill remains `own_fill_exact=false`.
+
+## ADR-026: Make readiness denominators explicit and report the applied policy
+
+Status: accepted (2026-12-04)
+
+Context: a read-only audit found that the readiness chain could hide short or
+zero-duration unready legs. `unready_tokens` excluded every token whose
+condition had closed, and `min_leg_ready_fraction` compared the pooled
+`sum(ready_ms)/sum(active_ms)` ratio instead of a worst-leg ratio. A closed leg
+that never held a usable book could therefore disappear from replay fidelity,
+and a short bad leg could be diluted by thousands of healthy legs. The same
+audit found that out-of-scope feed events were not a gate, a zero book-delta
+denominator made the touch-mismatch gate silently pass, and the applied
+thresholds were absent from the coverage report.
+
+Decision: readiness now requires `book_delta_events > 0`, rejects any
+`out_of_scope_events > 0`, and uses the minimum per-leg ready-time fraction over
+legs with positive active time as `min_leg_ready_fraction`. Replay fidelity
+tracks `ever_ready` per admitted token and reports every never-ready token,
+including one whose condition later closed. Only in-scope applied deltas form
+the touch-mismatch denominator; out-of-scope Data API trades do not count toward
+the full-window trade gate. Every coverage report embeds the complete
+`ReadinessPolicy` (all thresholds plus `queue_model`). Profile parsing rejects
+unknown queue models and out-of-range fraction thresholds instead of silently
+ignoring them.
+
+Consequences: this is stricter than the old evaluator; a journal that passed
+because of a closed or short unready leg can now be `DATA_INCOMPLETE` or
+`DATA_BLOCKED`. Public L2 still cannot provide private order IDs, exact own
+queue position, or exact own fills, so `PNL_PENDING` and `NO-GO` are unchanged.
+
+## ADR-027: Count only markets still active and unclosed as active event clusters
+
+Status: accepted (2026-12-04)
+
+Context: `active_event_clusters` was computed as the number of distinct event
+slugs across every market ever seen in the journal, including markets that were
+already closed or inactive. The full-window gate `full_min_active_events=20`
+therefore compared against a denominator that could not shrink: a condition that
+closed during the window still counted as an active event, so a window that no
+longer contained 20 genuinely tradeable events could still pass. This was a
+fail-open against the gate's intent.
+
+Decision: `active_event_clusters` now counts distinct event slugs over markets
+whose final maintained state is `active && !closed`. A market with no lifecycle
+or settlement event retains its admission metadata (`active=true`,
+`closed=false`) and is counted as active. A market that received a public
+`LifecycleState::Closed` or settlement, or whose metadata marks it inactive, is
+excluded. The field name, type, and JSON shape are unchanged.
+
+Consequences: the gate is strictly stricter. The regression test
+`active_event_clusters_exclude_a_market_closed_during_the_window` and the
+updated expectation in `coverage_measures_ready_and_gap_intervals_per_leg`
+(`1` -> `0`) both fail if the filter is removed, which was confirmed by
+mutation. A journal whose only events closed mid-window now reports `0` active
+clusters and fails the full-window gate.
+
+## ADR-028: `collect` exits non-zero unless the stop reason is a clean completion
+
+Status: accepted (2026-12-04)
+
+Context: `collect` decided success from `report.status != "stopped"` alone, and
+`status` is derived by `collector_status(ready_tokens, append_errors)`, which
+never inspects the stop reason. A run ended by `max_events`, `interrupted`,
+or `disk_reserve` therefore exited `0` whenever it had at least one ready token
+and no append error. A launch script or CI step that used the exit code as the
+completion signal would treat a truncated window as a complete collection.
+
+Decision: success now requires both conjuncts via
+`collect_exit_is_success(stop_reason, status)`: `stop_reason` must be
+`stopped` or `duration_complete`, and `status` must be `stopped`. Unknown stop
+reasons fail closed. The four `stop.store(true)` sites inside the shard, trade,
+and resolution tasks do not set a stop reason; they all follow an append
+failure, which increments `append_errors`, which makes `collector_status` return
+`degraded`, which the `status == "stopped"` conjunct rejects. No false-success
+path remains.
+
+Consequences: `collect` exit codes change. Any caller that previously relied on
+exit `0` for `max_events`, `interrupted`, or `disk_reserve` now sees a non-zero
+exit and an error naming both the stop reason and the status. The unit test
+`collect_exit_is_success_only_for_a_clean_completion` covers every known reason
+plus an unknown reason and a degraded status; removing the `stop_reason` conjunct
+makes it fail, confirmed by mutation.
+
+## ADR-029: Exchange-timestamp order is not a causally meaningful clock
+
+Status: accepted (2026-12-04)
+
+Context: replay supports an `--clock exchange` mode that reorders records by
+`exchange_ts_ms` inside a bounded buffer. Before enabling it for a full window,
+the real 24-hour pilot journal was measured to decide whether the reorder buffer
+can bound the disorder, and whether exchange order is even meaningful.
+
+Decision: measured over all 232,452,444 records of the pilot journal
+(24,708,357,982 compressed bytes, 538.28s, zero parse errors, zero sequence
+gaps, sequence 1..232,452,444):
+
+- `exchange_ts_ms` min 1790370938000, max 1796370512824, with 188,427,039
+  regressions. Maximum regression depth is 5,914,031,684 ms (~68.5 days).
+  4,254 regressions exceed 24h.
+- `exchange_ts_ms` reorder window: maximum 3,936 records (strict variant 3,938).
+  Zero windows exceed 10,000 records.
+- `received_at_ms` control: 8,303,638 regressions, maximum depth 39,829 ms
+  (~40s), maximum window 5,171 records (strict 5,270). Zero exceed 10,000.
+
+The reorder buffer of `max_buffer = 100,000` records holds for both clocks with
+roughly 25x headroom, so exchange-order reading is *feasible*. It is not
+*proven*: that requires an actual `--clock exchange` run. The ~68.5-day maximum
+exchange depth shows exchange timestamps carry historical `closedTime`-style
+values and are heavily non-monotonic, so exchange order is not causally
+meaningful. Receive order remains the defensible clock for replay.
+
+Consequences: `--clock exchange` stays available but is not the default and is
+not used to claim readiness. No readiness or coverage gate depends on exchange
+ordering. The measurement artifacts were scratch and have been removed; the
+numbers above are the durable record.
+
+## ADR-030: A journal must end with `SessionEnd`, and an unverified journal fails fast
+
+Status: accepted (2026-12-04)
+
+Context: a journal without a terminal marker is indistinguishable from a shorter
+complete one, so an interrupted or truncated collection could be read as a
+complete window. The 24-hour pilot journal (last record sequence 232,452,444, a
+`heartbeat`, no `SessionEnd`) is exactly that case. Reading it also used to be
+very slow: a full scan to discover the missing marker took 1266.79s before the
+tail pre-pass existed.
+
+Decision: `SessionEnd` is enforced as the final record. Records after a
+`SessionEnd` are an error, and a journal whose last record is not `SessionEnd`
+is reported as interrupted, truncated, or malformed. To keep that check O(1) in
+journal size, `read_journal` and `OrderedJournalReader::open` run a tail
+pre-pass (`JOURNAL_TAIL_PREPASS_BYTES = 512 * 1024`,
+`JOURNAL_TAIL_DECODE_LIMIT = 2 * 1024 * 1024`) before any full scan. The
+pre-pass is strictly one-sided: any ambiguity in the tail falls back to the full
+scan rather than guessing. It is attached to the two high-level readers, not to
+the low-level `JournalReader::open`, so raw streaming keeps its existing
+semantics. `--allow-unverified-journal` remains an explicit opt-in that reads
+such a journal anyway and records `journal_verified=false` in the report.
+
+Consequences: the same 24.7 GB unverified journal now fails with exit 1 in about
+1s instead of 1266.79s. The pilot evidence chain runs with
+`--allow-unverified-journal` and every derived report carries
+`journal_verified=false`, so no report can present an unverified journal as a
+complete window. `data/rust/pilot-snapshots/final-coverage-24h.json` is 0 bytes
+because the old binary hit the slow EOF failure; it is stale evidence, not a
+valid coverage result.
+
+## ADR-031: Coverage reports carry the applied readiness policy
+
+Status: accepted (2026-12-04)
+
+Context: a coverage report is the artifact a launch gate reads. If the
+thresholds that produced a verdict are not in the report, a later reader cannot
+tell whether a `DATA_BLOCKED` verdict came from a strict policy or a lax one,
+and a policy change silently changes verdicts without leaving a trace in the
+evidence.
+
+Decision: every coverage report embeds the complete `ReadinessPolicy` that was
+applied, including all thresholds and `queue_model`, alongside
+`journal_verified` and `journal_verification_note`. Profile parsing rejects
+unknown queue models and out-of-range fraction thresholds rather than ignoring
+them.
+
+Consequences: a coverage report is self-describing and reproducible against its
+own policy. Comparing two reports with different verdicts now also shows whether
+the policy changed. `queue_model` is enforced end to end: `main.rs` passes
+`&profile.queue_model` into the simulation paths and `execution.rs` resolves it
+through `QueueModel::from_name`, so a profile cannot name a queue model that the
+simulator ignores.
+
+## ADR-032: Point-in-time guards and read-side trade dedup are part of replay
+
+Status: accepted (2026-12-04)
+
+Context: replay must not use information that was not yet observable at a
+decision time, and must not double-count a public trade that the feed delivered
+more than once. Both are silent failure modes: a future observation folded into
+an earlier decision looks like a correct replay, and a duplicated trade inflates
+the trade count that feeds the readiness gate.
+
+Decision: replay applies a point-in-time guard to public `Lifecycle` and
+`Settlement` records: if `record.received_at_ms > decision_time`, the record is
+counted in `future_observed_events` and skipped. Replay also dedups public
+trades on the read side using a `public_trade_keys` set, counting skips in
+`duplicate_public_trades`. Both counters are exposed in the replay JSON summary.
+An exchange-clock variant of the same guard is covered by a unit test in
+`main.rs`.
+
+Consequences: a replay cannot fold a later close or settlement into an earlier
+decision, so a market that was still tradeable at the decision time stays
+tradeable. Duplicate public trade deliveries no longer inflate
+`public_trades`. Both counters are visible in the replay summary, so a report
+that silently dropped events or double-counted trades is detectable.

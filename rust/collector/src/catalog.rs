@@ -1,5 +1,6 @@
 use crate::model::{MarketMetadata, TimestampMs};
 use rust_decimal::prelude::ToPrimitive;
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use thiserror::Error;
 
@@ -92,7 +93,50 @@ fn default_max_touch_mismatch_fraction() -> rust_decimal::Decimal {
 
 impl ProfileSpec {
     pub fn from_toml_str(raw: &str) -> Result<Self, CatalogError> {
-        toml::from_str(raw).map_err(|error| CatalogError::Profile(error.to_string()))
+        let profile: Self =
+            toml::from_str(raw).map_err(|error| CatalogError::Profile(error.to_string()))?;
+        profile.validate()?;
+        Ok(profile)
+    }
+
+    fn validate(&self) -> Result<(), CatalogError> {
+        if self.pilot_min_hours == 0
+            || self.full_min_days == 0
+            || self.full_min_active_events == 0
+            || self.full_min_public_trades == 0
+            || self.full_min_settled_legs == 0
+        {
+            return Err(CatalogError::Profile(
+                "readiness duration and full-window count gates must be positive".to_string(),
+            ));
+        }
+        if self.min_leg_ready_fraction <= Decimal::ZERO
+            || self.min_leg_ready_fraction > Decimal::ONE
+        {
+            return Err(CatalogError::Profile(
+                "min_leg_ready_fraction must be in (0, 1]".to_string(),
+            ));
+        }
+        if self.min_trade_coverage <= Decimal::ZERO || self.min_trade_coverage > Decimal::ONE {
+            return Err(CatalogError::Profile(
+                "min_trade_coverage must be in (0, 1]".to_string(),
+            ));
+        }
+        if self.max_touch_mismatch_fraction < Decimal::ZERO
+            || self.max_touch_mismatch_fraction > Decimal::ONE
+        {
+            return Err(CatalogError::Profile(
+                "max_touch_mismatch_fraction must be in [0, 1]".to_string(),
+            ));
+        }
+        if crate::execution::QueueModel::from_name(&self.queue_model, Decimal::ONE).is_none() {
+            return Err(CatalogError::Profile(format!(
+                "unsupported queue_model {:?}; expected {}",
+                self.queue_model,
+                crate::execution::PUBLIC_L2_TOUCH_CONSERVATIVE_V1
+            )));
+        }
+        Ok(())
     }
 }
 

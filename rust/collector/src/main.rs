@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
 use polyweather_collector::catalog::ProfileSpec;
@@ -140,6 +142,8 @@ enum Command {
     Simulate {
         #[arg(long, required = true)]
         events: Vec<PathBuf>,
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
         #[arg(long)]
         token: String,
         #[arg(long, value_enum)]
@@ -171,6 +175,8 @@ enum Command {
     SimulatePortfolio {
         #[arg(long, required = true)]
         events: Vec<PathBuf>,
+        #[arg(long, default_value = "rust/profiles/weather.toml")]
+        profile: PathBuf,
         /// Repeatable order spec: <token_id>:<buy|sell>:<price>:<size>
         #[arg(long = "order", required = true, value_parser = parse_order_arg)]
         orders: Vec<SimulationOrderArg>,
@@ -292,8 +298,12 @@ async fn main() -> Result<()> {
             }
             let report = run_collector(options).await?;
             println!("{}", serde_json::to_string_pretty(&report)?);
-            if report.status != "stopped" {
-                bail!("collector ended with status {}", report.status);
+            if !collect_exit_is_success(&report.stop_reason, &report.status) {
+                bail!(
+                    "collector ended with stop_reason {} and status {}",
+                    report.stop_reason,
+                    report.status
+                );
             }
         }
         Command::Resolution { condition, proxy } => {
@@ -491,6 +501,8 @@ async fn main() -> Result<()> {
                 "summary": {
                     "records": engine.summary().records,
                     "out_of_scope_events": engine.summary().out_of_scope_events,
+                    "duplicate_public_trades": engine.summary().duplicate_public_trades,
+                    "future_observed_events": engine.summary().future_observed_events,
                     "gaps": engine.summary().gaps,
                     "touch_mismatches": engine.summary().touch_mismatches,
                     "reconnects": engine.summary().reconnects,
@@ -672,9 +684,26 @@ async fn main() -> Result<()> {
                     "metadata_complete_legs": scan.facts.metadata_complete_legs,
                     "leg_active_ms": scan.facts.leg_active_ms,
                     "leg_ready_ms": scan.facts.leg_ready_ms,
+                    "leg_ready_fraction": if scan.facts.leg_active_ms == 0 {
+                        "0".to_string()
+                    } else {
+                        (rust_decimal::Decimal::from(scan.facts.leg_ready_ms)
+                            / rust_decimal::Decimal::from(scan.facts.leg_active_ms))
+                        .to_string()
+                    },
+                    "minimum_leg_ready_fraction": scan.facts.minimum_leg_ready_fraction.to_string(),
+                    "never_ready_legs": scan.facts.never_ready_legs,
+                    "out_of_scope_events": scan.facts.out_of_scope_events,
                     "unresolved_gap_seconds": scan.facts.unresolved_gap_seconds,
                     "book_delta_events": scan.facts.book_delta_events,
                     "touch_mismatch_events": scan.facts.touch_mismatch_events,
+                    "touch_mismatch_fraction": if scan.facts.book_delta_events == 0 {
+                        "0".to_string()
+                    } else {
+                        (rust_decimal::Decimal::from(scan.facts.touch_mismatch_events)
+                            / rust_decimal::Decimal::from(scan.facts.book_delta_events))
+                        .to_string()
+                    },
                     "leg_repair_required_ms": scan.leg_repair_required_ms,
                     "public_trades": scan.facts.public_trades,
                     "expected_public_trades": scan.facts.expected_public_trades,
@@ -714,6 +743,10 @@ async fn main() -> Result<()> {
             // recursion limit in this report.
             let mut value = value;
             if let Some(object) = value.as_object_mut() {
+                object.insert(
+                    "policy".to_string(),
+                    serde_json::to_value(&policy).context("serialize readiness policy")?,
+                );
                 object.insert("journal_verified".to_string(), json!(journal_verified));
                 object.insert("journal_verification_note".to_string(), json!(journal_note));
                 // A coverage report is the artifact a launch gate reads, so it
@@ -733,6 +766,7 @@ async fn main() -> Result<()> {
         }
         Command::Simulate {
             events,
+            profile,
             token,
             side,
             price,
@@ -741,24 +775,26 @@ async fn main() -> Result<()> {
             latency_ms,
             entry_at_ms,
         } => {
+            let profile = load_profile(&profile)?;
             let side = match side {
                 SideArg::Buy => polyweather_collector::model::Side::Buy,
                 SideArg::Sell => polyweather_collector::model::Side::Sell,
             };
             let report = if events.len() == 1 && events[0].is_file() {
-                polyweather_collector::execution::simulate_journal_path(
+                polyweather_collector::execution::simulate_journal_path_with_queue_model(
                     &events[0],
                     &token,
                     side,
                     price,
                     size,
                     participation,
+                    &profile.queue_model,
                     latency_ms,
                     entry_at_ms,
                 )?
             } else {
                 let records = load_records(&events)?;
-                polyweather_collector::execution::simulate_records(
+                polyweather_collector::execution::simulate_records_with_queue_model(
                     polyweather_collector::execution::SimulationSpec {
                         records: &records,
                         token_id: &token,
@@ -769,6 +805,7 @@ async fn main() -> Result<()> {
                         latency_ms,
                         entry_at_ms,
                     },
+                    &profile.queue_model,
                 )?
             };
             println!("{}", serde_json::to_string_pretty(&report)?);
@@ -833,6 +870,7 @@ async fn main() -> Result<()> {
         }
         Command::SimulatePortfolio {
             events,
+            profile,
             orders,
             participation,
             latency_ms,
@@ -841,6 +879,7 @@ async fn main() -> Result<()> {
             if events.len() != 1 || !events[0].is_file() {
                 bail!("portfolio simulation currently requires exactly one journal file");
             }
+            let profile = load_profile(&profile)?;
             let orders = orders
                 .into_iter()
                 .enumerate()
@@ -854,13 +893,15 @@ async fn main() -> Result<()> {
                     },
                 )
                 .collect::<Vec<_>>();
-            let report = polyweather_collector::execution::simulate_journal_path_orders(
-                &events[0],
-                &orders,
-                participation,
-                latency_ms,
-                entry_at_ms,
-            )?;
+            let report =
+                polyweather_collector::execution::simulate_journal_path_orders_with_queue_model(
+                    &events[0],
+                    &orders,
+                    participation,
+                    &profile.queue_model,
+                    latency_ms,
+                    entry_at_ms,
+                )?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
@@ -893,7 +934,14 @@ fn filter_records(
         .iter()
         .filter(|record| match clock {
             ClockArg::Receive => record.received_at_ms <= at_ms,
-            ClockArg::Exchange => record.exchange_ts_ms <= at_ms,
+            // `--clock exchange` selects the ordering, not what was knowable.
+            // A lifecycle or settlement record carries the market's historical
+            // `closedTime` as `exchange_ts_ms` but the moment the collector
+            // observed it as `received_at_ms`, so filtering on exchange time
+            // alone would admit an observation that did not exist at `at_ms`.
+            // Both bounds must hold: the event belongs to the window AND it
+            // had been observed by then.
+            ClockArg::Exchange => record.exchange_ts_ms <= at_ms && record.received_at_ms <= at_ms,
         })
         .cloned()
         .collect()
@@ -977,4 +1025,99 @@ fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
         bail!("attested denominators must record when the count was observed");
     }
     Ok(value)
+}
+
+fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
+    matches!(stop_reason, "stopped" | "duration_complete") && status == "stopped"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{collect_exit_is_success, filter_records, ClockArg};
+    use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
+    use polyweather_collector::model::{Heartbeat, LifecycleEvent, LifecycleState};
+    use tempfile::tempdir;
+
+    #[test]
+    fn collect_exit_is_success_only_for_a_clean_completion() {
+        assert!(collect_exit_is_success("stopped", "stopped"));
+        assert!(collect_exit_is_success("duration_complete", "stopped"));
+
+        assert!(!collect_exit_is_success("interrupted", "stopped"));
+        assert!(!collect_exit_is_success("disk_reserve", "stopped"));
+        assert!(!collect_exit_is_success("max_events", "stopped"));
+
+        assert!(!collect_exit_is_success("duration_complete", "degraded"));
+        assert!(!collect_exit_is_success("unknown_future_reason", "stopped"));
+    }
+
+    #[test]
+    fn an_exchange_clock_filter_excludes_a_record_not_yet_observed_at_the_decision_time() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("pit-filter.jsonl");
+        let mut writer = JournalWriter::create(&path, "pit-filter").expect("writer");
+
+        // The exchange says the market closed at 2_000, but the collector only
+        // learned that at 900_000. A decision at 3_000 must not see the close.
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: "condition-late".to_string(),
+                    state: LifecycleState::Closed,
+                    exchange_ts_ms: 2_000,
+                    source: "gamma_closedTime".to_string(),
+                }),
+                900_000,
+                2_000,
+                None,
+                1,
+            )
+            .expect("late lifecycle");
+
+        // A control record observed at the decision time proves the filter is
+        // not simply dropping every record under the exchange clock.
+        writer
+            .append(
+                EventPayload::Heartbeat(Heartbeat {
+                    received_at_ms: 1_000,
+                    registered_tokens: 1,
+                    ready_tokens: 1,
+                }),
+                1_000,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("heartbeat");
+        writer.finish("test").expect("finish");
+
+        let records = read_journal(&path).expect("records");
+        let exchange_at_decision = filter_records(&records, ClockArg::Exchange, Some(3_000));
+        assert_eq!(exchange_at_decision.len(), 1);
+        assert!(matches!(
+            exchange_at_decision[0].payload,
+            EventPayload::Heartbeat(_)
+        ));
+
+        // Receive time is a different clock: the late record is also
+        // unavailable at 3_000 in that clock, while the control record is.
+        let receive_at_decision = filter_records(&records, ClockArg::Receive, Some(3_000));
+        assert_eq!(receive_at_decision.len(), 1);
+        assert!(matches!(
+            receive_at_decision[0].payload,
+            EventPayload::Heartbeat(_)
+        ));
+
+        // Once its actual observation time is reached, the late record is
+        // included under both clocks; this separates "not observed yet" from
+        // "never part of the replay window".
+        let exchange_at_observation = filter_records(&records, ClockArg::Exchange, Some(900_000));
+        assert!(exchange_at_observation
+            .iter()
+            .any(|record| matches!(record.payload, EventPayload::Lifecycle(_))));
+        let receive_at_observation = filter_records(&records, ClockArg::Receive, Some(900_000));
+        assert!(receive_at_observation
+            .iter()
+            .any(|record| matches!(record.payload, EventPayload::Lifecycle(_))));
+    }
 }

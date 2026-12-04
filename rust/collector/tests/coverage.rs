@@ -76,6 +76,36 @@ fn book(token: &str, ts: TimestampMs) -> BookSnapshot {
     }
 }
 
+fn one_leg_market(condition_id: &str, event_slug: &str, token_id: &str) -> MarketMetadata {
+    MarketMetadata {
+        condition_id: condition_id.to_string(),
+        event_slug: event_slug.to_string(),
+        slug: format!("{condition_id}-slug"),
+        question: format!("{condition_id} question?"),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0.05"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: true,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![OutcomeLeg {
+            token_id: token_id.to_string(),
+            outcome_index: 0,
+            label: "YES".to_string(),
+        }],
+        observed_at_ms: 100,
+        source: "test".to_string(),
+    }
+}
+
 #[test]
 fn coverage_measures_ready_and_gap_intervals_per_leg() {
     let dir = tempdir().expect("tempdir");
@@ -122,6 +152,10 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
                     generation: 1,
                     reason: "test".to_string(),
                     exchange_ts_ms: 120_000,
+                    // Synthetic gap, not a sequence jump: no exchange
+                    // sequence to report for either end of the hole.
+                    expected_sequence: None,
+                    observed_sequence: None,
                 }),
                 120_000,
                 120_000,
@@ -217,7 +251,7 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
     assert_eq!(scan.facts.metadata_complete_legs, 2);
     assert_eq!(scan.facts.public_trades, 1);
     assert_eq!(scan.facts.settled_legs, 2);
-    assert_eq!(scan.facts.active_event_clusters, 1);
+    assert_eq!(scan.facts.active_event_clusters, 0);
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
     assert_eq!(scan.facts.lifecycle_closes_expected, 1);
     assert_eq!(scan.facts.leg_active_ms, 100_000);
@@ -305,6 +339,49 @@ fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 2);
     assert_eq!(scan.facts.settled_legs, 2);
+}
+
+#[test]
+fn active_event_clusters_exclude_a_market_closed_during_the_window() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("active-event-clusters.jsonl");
+    let mut writer = JournalWriter::create(&path, "active-event-clusters-session").expect("writer");
+    let epoch = MembershipJournal::new("active-event-clusters-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![
+                market(),
+                one_leg_market("condition-2", "second-event", "token-3"),
+            ],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-2".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 200,
+                source: "test".to_string(),
+            }),
+            200,
+            200,
+            None,
+            1,
+        )
+        .expect("close");
+    writer.finish("test").expect("finish");
+
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+
+    assert_eq!(scan.facts.active_event_clusters, 1);
 }
 
 #[test]
@@ -648,6 +725,10 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
                     generation: 1,
                     reason: "test".to_string(),
                     exchange_ts_ms: gap_at,
+                    // Synthetic gap, not a sequence jump: no exchange
+                    // sequence to report for either end of the hole.
+                    expected_sequence: None,
+                    observed_sequence: None,
                 }),
                 gap_at,
                 gap_at,
@@ -1321,6 +1402,10 @@ fn replay_fidelity_fails_when_legs_never_became_ready() {
                 generation: 1,
                 reason: "disconnected".to_string(),
                 exchange_ts_ms: 200,
+                // Synthetic gap, not a sequence jump: no exchange
+                // sequence to report for either end of the hole.
+                expected_sequence: None,
+                observed_sequence: None,
             }),
             200,
             200,
@@ -1393,6 +1478,138 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
         scan.facts.replay_fidelity_pass,
         "a journal where every admitted leg is ready must pass replay fidelity"
     );
+}
+
+#[test]
+fn a_closed_leg_that_never_became_ready_fails_fidelity_and_worst_leg_fraction() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("closed-never-ready.jsonl");
+    let mut writer = JournalWriter::create(&path, "closed-never-ready-session").expect("writer");
+    let epoch = MembershipJournal::new("closed-never-ready-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![
+                market(),
+                one_leg_market("condition-2", "second-event", "token-3"),
+            ],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 1_000)),
+                1_000,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    // token-3 is admitted and closes after one second without ever receiving
+    // a usable book. Its short lifetime must not let the pooled ready-time
+    // ratio dilute it out of replay fidelity.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-2".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 2_000,
+                source: "gamma".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 1_001_000,
+                registered_tokens: 3,
+                ready_tokens: 2,
+            }),
+            1_001_000,
+            1_001_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.leg_ready_ms, 2_000_000);
+    assert_eq!(scan.facts.leg_active_ms, 2_001_000);
+    assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ZERO);
+    assert_eq!(scan.facts.never_ready_legs, 1);
+    assert_eq!(scan.unready_tokens, vec!["token-3"]);
+    assert!(!scan.facts.replay_fidelity_pass);
+}
+
+#[test]
+fn out_of_scope_feed_events_do_not_inflate_readiness_denominators() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("out-of-scope.jsonl");
+    let mut writer = JournalWriter::create(&path, "out-of-scope-session").expect("writer");
+    let epoch = MembershipJournal::new("out-of-scope-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "not-admitted".to_string(),
+                exchange_ts_ms: 2_000,
+                sequence: None,
+                hash: None,
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.40"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            2_000,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("out-of-scope delta");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "not-admitted".to_string(),
+                exchange_ts_ms: 3_000,
+                price: d("0.50"),
+                size: d("1"),
+                side: Side::Buy,
+                trade_id: Some("trade-1".to_string()),
+                source: PublicTradeSource::DataApi,
+            }),
+            3_000,
+            3_000,
+            Some(0),
+            1,
+        )
+        .expect("out-of-scope trade");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.replay.out_of_scope_events, 2);
+    assert_eq!(scan.facts.out_of_scope_events, 2);
+    assert_eq!(scan.facts.book_delta_events, 0);
+    assert_eq!(scan.facts.public_trades, 0);
 }
 
 #[test]
@@ -1498,4 +1715,96 @@ fn a_late_event_after_close_cannot_add_ready_time() {
         scan.facts.leg_ready_ms, 100,
         "the late snapshot must not add ready time after the close"
     );
+}
+
+/// The readiness gate reads its own scan loop, not `ReplayEngine`. A duplicate
+/// public trade there would inflate `public_trades` and, because the derived
+/// denominator is `sweep_trades_written.max(trade_count)`, could make a
+/// self-derived `trade_coverage` look better than it is. The duplicate must be
+/// excluded from the counted numerator.
+#[test]
+fn a_duplicate_public_trade_does_not_inflate_the_coverage_trade_count() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("duplicate-trade.jsonl");
+    let mut writer = JournalWriter::create(&path, "duplicate-trade-session").expect("writer");
+    let epoch = MembershipJournal::new("duplicate-trade-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+
+    let trade = PublicTrade {
+        token_id: "token-1".to_string(),
+        exchange_ts_ms: 2_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: Some("trade-1".to_string()),
+        source: PublicTradeSource::DataApi,
+    };
+    // Written twice under two different journal sequences, exactly as the
+    // overlapping REST repair sweep and a reconnect frame replay would.
+    writer
+        .append(
+            EventPayload::PublicTrade(trade.clone()),
+            2_000,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("first trade");
+    writer
+        .append(EventPayload::PublicTrade(trade), 2_000, 2_000, Some(0), 1)
+        .expect("duplicate trade");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(
+        scan.facts.public_trades, 1,
+        "the duplicate must not be counted as a second public trade"
+    );
+    assert_eq!(scan.replay.duplicate_public_trades, 1);
+}
+
+/// A genuinely different fill at the same timestamp must survive: dedup keyed
+/// on price/size would silently delete real trades.
+#[test]
+fn a_distinct_public_trade_at_the_same_timestamp_is_not_deduplicated() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("distinct-trades.jsonl");
+    let mut writer = JournalWriter::create(&path, "distinct-trades-session").expect("writer");
+    let epoch = MembershipJournal::new("distinct-trades-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+
+    let first = PublicTrade {
+        token_id: "token-1".to_string(),
+        exchange_ts_ms: 2_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: Some("trade-1".to_string()),
+        source: PublicTradeSource::DataApi,
+    };
+    let second = PublicTrade {
+        price: d("0.41"),
+        ..first.clone()
+    };
+    writer
+        .append(EventPayload::PublicTrade(first), 2_000, 2_000, Some(0), 1)
+        .expect("first trade");
+    writer
+        .append(EventPayload::PublicTrade(second), 2_000, 2_000, Some(0), 1)
+        .expect("second trade");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.public_trades, 2);
+    assert_eq!(scan.replay.duplicate_public_trades, 0);
 }
