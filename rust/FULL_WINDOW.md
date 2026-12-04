@@ -89,6 +89,19 @@ they fit with the configured 40 GiB reserve. Otherwise preserve the compact
 coverage/replay evidence and a hash-bound sample, document the deletion, and
 never prune silently.
 
+## Retention decision (pre-registered)
+
+The 18.1-hour pilot journal was 18.24 GB; the 24-hour journal is projected at
+about 23 GB. The 6h44 scan projected 187 GB for seven days, and the current
+volume has about 299 GB free. The expected 24-hour + seven-day raw total is
+about 210-225 GB, leaving more than the 40 GiB reserve.
+
+Decision: keep both raw journals if the post-window free space is at least
+40 GiB. If it is below that reserve, preserve the compact coverage/replay
+evidence and a hash-bound sample first, then remove the older 24-hour raw
+journal before touching the seven-day journal. Never prune silently and never
+delete the research/execution/settlement code or reports.
+
 ## Blocked and pending facts
 
 - Authenticated order lifecycle, exact private queue position, private fills,
