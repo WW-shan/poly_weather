@@ -21,6 +21,9 @@ mkdir -p "$OUT_DIR"
 
 RESOLUTIONS="$OUT_DIR/postrun-resolutions.json"
 SWEEP_ARGS=(resolution-sweep --events "$JOURNAL" --out "$RESOLUTIONS")
+if [[ "${PM_ALLOW_UNVERIFIED:-0}" == "1" ]]; then
+  SWEEP_ARGS+=(--allow-unverified-journal)
+fi
 if [[ -n "$PROXY" ]]; then
   SWEEP_ARGS+=(--proxy "$PROXY")
 fi
@@ -31,8 +34,18 @@ if [[ ! -f "$RESOLUTIONS" ]]; then
     > "$OUT_DIR/postrun-resolution.log" 2> "$OUT_DIR/postrun-resolution.time"
 fi
 
+# A journal written before the SessionEnd marker existed cannot be proven
+# complete. PM_ALLOW_UNVERIFIED=1 reads it anyway; the report then carries
+# journal_verified=false and its figures are not completeness evidence.
+PM_ALLOW_UNVERIFIED=${PM_ALLOW_UNVERIFIED:-0}
+UNVERIFIED_FLAG=()
+if [[ "$PM_ALLOW_UNVERIFIED" == "1" ]]; then
+  UNVERIFIED_FLAG=(--allow-unverified-journal)
+fi
+
 /usr/bin/time -l nice -n 10 "$BIN" coverage \
   --events "$JOURNAL" --profile "$PROFILE" --resolutions "$RESOLUTIONS" \
+  "${UNVERIFIED_FLAG[@]}" \
   > "$OUT_DIR/postrun-coverage.json" 2> "$OUT_DIR/postrun-coverage.time"
 
 python3 - "$JOURNAL" "$SESSION" "$RESOLUTIONS" "$OUT_DIR/postrun-coverage.json" \
