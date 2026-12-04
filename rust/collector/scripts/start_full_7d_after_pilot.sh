@@ -25,7 +25,7 @@ COVERAGE="$PILOT_OUT/final-coverage-24h.json"
 mkdir -p "$FULL_OUT"
 echo "transition start $(date -Iseconds) pid=$PILOT_PID expected_end=$EXPECTED_END" >> "$FULL_OUT/transition.log"
 
-while kill -0 "$PILOT_PID" 2>/dev/null; do
+while ps -p "$PILOT_PID" -o command= 2>/dev/null | grep -q 'polyweather-collector collect'; do
   sleep 60
 done
 NOW=$(date +%s)
