@@ -550,3 +550,21 @@ number in the error context; no partial evidence document is published.
 Consequences: transient failures are less likely to block finalization, while
 persistent failures remain explicit and fail closed. The sweep still publishes
 only one complete, schema-checked evidence document.
+
+## ADR-025: Refuse execution quotes for non-tradeable public markets
+
+Status: accepted (2026-12-04)
+
+Context: public catalog metadata carries `active`, `closed`, and
+`acceptingOrders` state. A point-in-time replay must not create simulated
+maker fills for a market that was closed, inactive, or not accepting orders at
+the quote time, even when an old full-depth book snapshot is still cached.
+
+Decision: `ExecutionSimulator::submit_order` rejects orders unless the latest
+point-in-time market metadata says the market is active, not closed, and
+accepting orders. The checks run before book, tick, minimum-size, or queue
+validation.
+
+Consequences: a stale book cannot make a closed or paused market executable.
+Public L2 still cannot prove private order state or exact own queue position;
+every simulated fill remains `own_fill_exact=false`.

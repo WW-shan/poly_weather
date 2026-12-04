@@ -159,6 +159,17 @@ impl ExecutionSimulator {
             .markets
             .get(&order.condition_id)
             .ok_or_else(|| ExecutionError::Message("unknown condition".to_string()))?;
+        if !market.active {
+            return Err(ExecutionError::Message("market is not active".to_string()));
+        }
+        if market.closed {
+            return Err(ExecutionError::Message("market is closed".to_string()));
+        }
+        if !market.accepting_orders {
+            return Err(ExecutionError::Message(
+                "market is not accepting orders".to_string(),
+            ));
+        }
         if !market
             .outcomes
             .iter()

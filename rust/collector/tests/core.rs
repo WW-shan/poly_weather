@@ -999,6 +999,52 @@ fn execution_queue_model_consumes_visible_ahead_before_filling() {
 }
 
 #[test]
+fn execution_rejects_orders_for_a_closed_market() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    let mut closed = market("c-closed", "closed-token");
+    closed.closed = true;
+    sim.register_market(&closed);
+    sim.apply_snapshot(&snapshot("closed-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+    let result = sim.submit_order(OrderIntent {
+        order_id: "closed-order".to_string(),
+        condition_id: "c-closed".to_string(),
+        token_id: "closed-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    });
+
+    assert!(result.is_err());
+}
+
+#[test]
+fn execution_rejects_orders_for_a_non_accepting_market() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    let mut blocked = market("c-blocked", "blocked-token");
+    blocked.accepting_orders = false;
+    sim.register_market(&blocked);
+    sim.apply_snapshot(&snapshot("blocked-token", 1_000, Some(1)), 0, 1, 1_000)
+        .expect("book");
+    let result = sim.submit_order(OrderIntent {
+        order_id: "blocked-order".to_string(),
+        condition_id: "c-blocked".to_string(),
+        token_id: "blocked-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    });
+
+    assert!(result.is_err());
+}
+
+#[test]
 fn execution_enforces_public_min_size_and_tick_alignment() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c-rules", "rules-token"));
