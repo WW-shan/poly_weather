@@ -93,9 +93,10 @@ impl PostrunResolutionEvidence {
         self.conditions
             .iter()
             .filter(|condition| {
-                condition
-                    .closed_time_ms
-                    .is_some_and(|closed| closed >= started_at_ms && closed <= ended_at_ms)
+                condition.closed
+                    && condition
+                        .closed_time_ms
+                        .is_some_and(|closed| closed >= started_at_ms && closed <= ended_at_ms)
             })
             .count()
     }
@@ -104,7 +105,8 @@ impl PostrunResolutionEvidence {
         self.conditions
             .iter()
             .filter(|condition| {
-                condition.exact_settlement
+                condition.closed
+                    && condition.exact_settlement
                     && condition
                         .closed_time_ms
                         .is_some_and(|closed| closed >= started_at_ms && closed <= ended_at_ms)

@@ -2,7 +2,7 @@ use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg, TimestampMs};
 use polyweather_collector::postrun::{
-    read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence,
+    read_membership_snapshot, resolution_from_gamma, PostrunResolution, PostrunResolutionEvidence,
     PostrunResolutionStatus, POSTRUN_SCHEMA,
 };
 use polyweather_collector::public_api::{GammaMarketResolution, GammaResolutionOutcome};
@@ -149,6 +149,35 @@ fn postrun_resolution_ignores_a_closed_time_without_a_closed_flag() {
     assert_eq!(resolution.status, PostrunResolutionStatus::Unresolved);
     assert!(!resolution.closed);
     assert_eq!(resolution.closed_time_ms, None);
+}
+
+#[test]
+fn postrun_evidence_helpers_do_not_count_an_unclosed_row() {
+    let evidence = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 9_000,
+        source_journal: "journal".to_string(),
+        session_id: "session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Unresolved,
+            closed: false,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: None,
+            exact_settlement: true,
+            winning_token_id: Some("token-1".to_string()),
+            observed_at_ms: 9_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+
+    assert_eq!(evidence.closed_within(1_000, 10_000), 0);
+    assert_eq!(evidence.settled_within(1_000, 10_000), 0);
 }
 
 #[test]
