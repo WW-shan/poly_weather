@@ -107,3 +107,29 @@ this unit. Use a separate reviewed change for any additional source.
 
 The raw session journal stays under `data/rust/` and must not be committed.
 Store only compact readiness/coverage reports under `data/research/`.
+
+## Seven-day snapshots and final scan
+
+The checked-in helper scripts are generic and take public token IDs as
+arguments:
+
+```bash
+# One point-in-time coverage snapshot per 24h boundary.
+rust/collector/scripts/monitor_full_7d.sh \
+  data/rust/full/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-snapshots <collector-pid> <start-epoch-seconds>
+
+# After the process has ended at/after the 7-day deadline.
+rust/collector/scripts/finalize_full_window.sh \
+  data/rust/full/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-snapshots \
+  '<token-a>:buy:<maker-price>:<size>' \
+  '<token-b>:sell:<maker-price>:<size>'
+```
+
+The portfolio simulator refuses marketable taker orders; choose maker prices
+against a live snapshot. A portfolio failure is recorded in the scan instead
+of aborting the whole report. `final-report.json` is written with
+`FINAL_SCAN_AWAITING_REVIEW`; its readiness field comes from the Rust
+evaluator. Only a reviewed report whose readiness is `MM_BACKTEST_READY` may be
+used for that claim.
