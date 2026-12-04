@@ -9,6 +9,7 @@ use polyweather_collector::coverage::{
     measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
 };
 use polyweather_collector::journal::{read_journal, JournalRecord};
+use polyweather_collector::model::MarketMetadata;
 use polyweather_collector::postrun::{
     read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence, POSTRUN_SCHEMA,
 };
@@ -356,10 +357,11 @@ async fn main() -> Result<()> {
             }
             let (session_id, markets) = read_membership_snapshot(&events)
                 .with_context(|| format!("read membership snapshot from {}", events.display()))?;
+            // Record the pre-truncation count so a `--max-conditions` sweep can
+            // never be mistaken for a complete one.
+            let admitted_conditions = markets.len();
             let mut admitted = markets.into_values().collect::<Vec<_>>();
-            if max_conditions > 0 {
-                admitted.truncate(max_conditions);
-            }
+            let swept_conditions = apply_max_conditions(&mut admitted, max_conditions);
             let batch_size = batch_size.clamp(1, 20);
             let batch_count = admitted.len().div_ceil(batch_size);
             let client = PublicClient::new(proxy.as_deref())?;
@@ -439,6 +441,9 @@ async fn main() -> Result<()> {
                 note: format!(
                     "postrun=true; public Gamma close/settlement evidence is not backdated into event-time replay; invalid_gamma_rows={invalid_rows}"
                 ),
+                admitted_conditions,
+                swept_conditions,
+                sweep_complete: sweep_is_complete(admitted_conditions, swept_conditions),
             };
             write_or_print(Some(&out), &serde_json::to_value(evidence)?)?;
         }
@@ -1027,12 +1032,29 @@ fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
     Ok(value)
 }
 
+/// Truncate the admitted condition list to `max_conditions` (0 means no limit)
+/// and return how many conditions the sweep will actually query. Keeping this
+/// pure makes the truncation decision testable without a live Gamma sweep.
+fn apply_max_conditions(admitted: &mut Vec<MarketMetadata>, max_conditions: usize) -> usize {
+    if max_conditions > 0 {
+        admitted.truncate(max_conditions);
+    }
+    admitted.len()
+}
+
+/// A sweep is complete only when it queried every admitted condition. A
+/// `--max-conditions` truncation must never be reported as complete evidence.
+fn sweep_is_complete(admitted_conditions: usize, swept_conditions: usize) -> bool {
+    swept_conditions == admitted_conditions
+}
+
 fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
     matches!(stop_reason, "stopped" | "duration_complete") && status == "stopped"
 }
 
 #[cfg(test)]
 mod tests {
+    use super::{apply_max_conditions, sweep_is_complete};
     use super::{collect_exit_is_success, filter_records, ClockArg};
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -1160,6 +1182,76 @@ mod tests {
             late.iter()
                 .any(|record| matches!(record.payload, EventPayload::Membership(_))),
             "the epoch must be visible once it has been observed"
+        );
+    }
+
+    #[test]
+    fn max_conditions_truncation_is_reported_and_never_claims_completeness() {
+        let build = |count: usize| {
+            (0..count)
+                .map(|index| MarketMetadata {
+                    condition_id: format!("condition-{index}"),
+                    event_slug: "event".to_string(),
+                    slug: format!("slug-{index}"),
+                    question: "Will it?".to_string(),
+                    active: true,
+                    closed: false,
+                    accepting_orders: true,
+                    end_time_ms: None,
+                    tick_size: None,
+                    min_order_size: None,
+                    fee_schedule: None,
+                    outcomes: vec![],
+                    observed_at_ms: 1,
+                    source: "test".to_string(),
+                })
+                .collect::<Vec<_>>()
+        };
+
+        // A truncated sweep must report the reduced count, so sweep_complete
+        // computed from admitted vs swept is false.
+        let mut admitted = build(10);
+        let swept = apply_max_conditions(&mut admitted, 3);
+        assert_eq!(swept, 3);
+        assert_eq!(admitted.len(), 3);
+        assert_ne!(swept, 10, "truncation must not report full coverage");
+
+        // No limit leaves the list intact and the sweep complete.
+        let mut all = build(10);
+        let swept_all = apply_max_conditions(&mut all, 0);
+        assert_eq!(swept_all, 10);
+        assert_eq!(all.len(), 10);
+
+        // A limit at or above the admitted count is still a complete sweep.
+        let mut at_limit = build(4);
+        let swept_at_limit = apply_max_conditions(&mut at_limit, 4);
+        assert_eq!(swept_at_limit, 4);
+
+        // A limit larger than the admitted count must not invent conditions.
+        let mut over = build(2);
+        assert_eq!(apply_max_conditions(&mut over, 99), 2);
+    }
+
+    #[test]
+    fn a_truncated_sweep_is_never_reported_as_complete() {
+        // The defect this guards: a `--max-conditions` sweep emitting evidence
+        // that looks like a complete pass over every admitted condition.
+        assert!(
+            !sweep_is_complete(10, 3),
+            "a sweep that queried 3 of 10 must not claim completeness"
+        );
+        assert!(
+            !sweep_is_complete(10, 0),
+            "a sweep that queried nothing must not claim completeness"
+        );
+        assert!(
+            !sweep_is_complete(10, 9),
+            "one missing condition is still incomplete"
+        );
+        assert!(sweep_is_complete(10, 10), "a full sweep is complete");
+        assert!(
+            sweep_is_complete(0, 0),
+            "no admitted conditions is vacuously complete"
         );
     }
 

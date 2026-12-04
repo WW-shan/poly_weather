@@ -59,6 +59,15 @@ pub struct PostrunResolutionEvidence {
     pub postrun: bool,
     pub conditions: Vec<PostrunResolution>,
     pub note: String,
+    /// How many conditions the journal admitted, before any `--max-conditions`
+    /// truncation. Without this a truncated sweep is indistinguishable from a
+    /// complete one, because `conditions` only ever lists what was queried.
+    pub admitted_conditions: usize,
+    /// How many conditions this sweep actually queried.
+    pub swept_conditions: usize,
+    /// True only when every admitted condition was queried. A truncated sweep
+    /// must not present itself as complete evidence.
+    pub sweep_complete: bool,
 }
 
 #[derive(Debug, Error)]

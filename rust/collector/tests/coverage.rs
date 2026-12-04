@@ -830,6 +830,9 @@ fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
@@ -889,6 +892,9 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
@@ -944,6 +950,9 @@ fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
@@ -1014,6 +1023,9 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
@@ -1043,6 +1055,9 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
         postrun: true,
         conditions: vec![],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
 
     assert!(scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).is_err());
@@ -1096,6 +1111,9 @@ fn coverage_ignores_postrun_close_without_a_closed_flag() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
 
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
@@ -1152,6 +1170,9 @@ fn coverage_ignores_postrun_close_with_an_invalid_status() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
 
     let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");

@@ -174,6 +174,9 @@ fn postrun_evidence_helpers_do_not_count_an_unclosed_row() {
             note: None,
         }],
         note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
     };
 
     assert_eq!(evidence.closed_within(1_000, 10_000), 0);
@@ -274,4 +277,59 @@ fn membership_snapshot_rejects_mixed_session_ids() {
     .expect("mixed write");
 
     assert!(read_membership_snapshot(&mixed_path).is_err());
+}
+
+#[test]
+fn postrun_evidence_records_that_a_sweep_covered_only_a_subset_of_conditions() {
+    // `--max-conditions` truncates the admitted list. Without an explicit
+    // coverage record, the resulting evidence looks like a complete sweep of
+    // every admitted condition, so a reader cannot tell that conditions were
+    // never queried. This must be visible in the evidence itself, not only in
+    // the command line.
+    let evidence = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 5_000,
+        source_journal: "journal.jsonl.gz".to_string(),
+        session_id: "session".to_string(),
+        postrun: true,
+        conditions: vec![],
+        note: "postrun=true".to_string(),
+        admitted_conditions: 10,
+        swept_conditions: 3,
+        sweep_complete: false,
+    };
+
+    let value = serde_json::to_value(&evidence).expect("serialize");
+    assert_eq!(value["admitted_conditions"], 10);
+    assert_eq!(value["swept_conditions"], 3);
+    assert_eq!(
+        value["sweep_complete"], false,
+        "a truncated sweep must not claim completeness"
+    );
+
+    // The loaded form must preserve the same fields, so a downstream coverage
+    // report cannot lose the truncation marker.
+    let round_trip: PostrunResolutionEvidence = serde_json::from_value(value).expect("deserialize");
+    assert_eq!(round_trip.admitted_conditions, 10);
+    assert_eq!(round_trip.swept_conditions, 3);
+    assert!(!round_trip.sweep_complete);
+}
+
+#[test]
+fn postrun_evidence_marks_a_full_sweep_complete() {
+    let evidence = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 5_000,
+        source_journal: "journal.jsonl.gz".to_string(),
+        session_id: "session".to_string(),
+        postrun: true,
+        conditions: vec![],
+        note: "postrun=true".to_string(),
+        admitted_conditions: 4,
+        swept_conditions: 4,
+        sweep_complete: true,
+    };
+    let value = serde_json::to_value(&evidence).expect("serialize");
+    assert_eq!(value["sweep_complete"], true);
+    assert_eq!(value["admitted_conditions"], value["swept_conditions"]);
 }
