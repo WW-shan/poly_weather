@@ -85,6 +85,22 @@ pub struct JournalWriter {
 
 const GZIP_FLUSH_BYTES: usize = 256 * 1024;
 
+/// When set, a journal without a `SessionEnd` marker is read anyway and the
+/// caller is expected to label the result unverified. This exists only so
+/// journals written before the marker existed remain analyzable; it must never
+/// be the default, because an unclosed journal cannot be distinguished from a
+/// truncated one.
+static ALLOW_UNVERIFIED_JOURNAL: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_allow_unverified_journal(allow: bool) {
+    ALLOW_UNVERIFIED_JOURNAL.store(allow, std::sync::atomic::Ordering::SeqCst);
+}
+
+pub fn allow_unverified_journal() -> bool {
+    ALLOW_UNVERIFIED_JOURNAL.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 #[derive(Debug, Error)]
 pub enum JournalError {
     #[error("journal io error: {0}")]
@@ -363,7 +379,7 @@ impl Iterator for JournalReader {
 pub fn read_journal(path: &Path) -> Result<Vec<JournalRecord>, JournalError> {
     let mut reader = JournalReader::open(path)?;
     let records = reader.by_ref().collect::<Result<Vec<_>, _>>()?;
-    if !reader.saw_session_end() {
+    if !reader.saw_session_end() && !allow_unverified_journal() {
         return Err(JournalError::Incomplete(format!(
             "journal {} has no SessionEnd marker; it was interrupted or truncated",
             path.display()
@@ -442,7 +458,7 @@ impl OrderedJournalReader {
     /// as if it were a shorter complete one, and coverage or readiness could
     /// pass on a journal that is missing its tail.
     fn completeness(&self) -> Option<Result<JournalRecord, JournalError>> {
-        if self.reader.saw_session_end() {
+        if self.reader.saw_session_end() || allow_unverified_journal() {
             None
         } else {
             Some(Err(JournalError::Incomplete(

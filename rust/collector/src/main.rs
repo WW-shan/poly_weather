@@ -26,6 +26,13 @@ use std::time::Duration;
     about = "Read-only Polymarket public market data collector"
 )]
 struct Cli {
+    /// Read journals written before the SessionEnd marker existed.
+    ///
+    /// An unclosed journal cannot be distinguished from a truncated one, so
+    /// this is opt-in and every report produced under it must be labelled
+    /// unverified.
+    #[arg(long, global = true, default_value_t = false)]
+    allow_unverified_journal: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -240,6 +247,7 @@ async fn main() -> Result<()> {
         .try_init()
         .ok();
     let cli = Cli::parse();
+    polyweather_collector::journal::set_allow_unverified_journal(cli.allow_unverified_journal);
     match cli.command {
         Command::Catalog {
             profile,
@@ -607,6 +615,14 @@ async fn main() -> Result<()> {
             }
             let policy = ReadinessPolicy::from_profile(&profile);
             let readiness = evaluate_readiness(&policy, &scan.facts);
+            // An unclosed journal may be truncated, so its numbers are not
+            // evidence of completeness and must be labelled.
+            let journal_verified = !cli.allow_unverified_journal;
+            let journal_note = if cli.allow_unverified_journal {
+                Some("read with --allow-unverified-journal: the journal has no SessionEnd marker, so it may be truncated and these figures are unverified")
+            } else {
+                None
+            };
             let value = json!({
                 "schema": "polyweather.coverage_report.v1",
                 "membership_epochs": scan.membership_epochs,
@@ -681,6 +697,14 @@ async fn main() -> Result<()> {
                 "production": readiness.production,
                 "private_lifecycle": polyweather_collector::PRIVATE_LIFECYCLE_STATUS,
             });
+
+            // Injected after construction: the json! macro is already at its
+            // recursion limit in this report.
+            let mut value = value;
+            if let Some(object) = value.as_object_mut() {
+                object.insert("journal_verified".to_string(), json!(journal_verified));
+                object.insert("journal_verification_note".to_string(), json!(journal_note));
+            }
             println!("{}", serde_json::to_string_pretty(&value)?);
         }
         Command::Simulate {
