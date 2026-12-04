@@ -568,4 +568,6 @@ records to the target market metadata before considering later book snapshots.
 
 Consequences: a stale book cannot make a closed or paused market executable.
 Public L2 still cannot prove private order state or exact own queue position;
-every simulated fill remains `own_fill_exact=false`.
+streaming replay also cancels simulated resting orders on a public close or
+settlement and refuses later trade prints for the condition. Every simulated
+fill remains `own_fill_exact=false`.

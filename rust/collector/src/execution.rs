@@ -279,6 +279,13 @@ impl ExecutionSimulator {
         false
     }
 
+    pub fn cancel_condition_orders(&mut self, condition_id: &str) -> usize {
+        let before = self.orders.len();
+        self.orders
+            .retain(|_, order| order.intent.condition_id != condition_id);
+        before - self.orders.len()
+    }
+
     pub fn on_public_trade(
         &mut self,
         trade: &PublicTrade,
@@ -313,6 +320,15 @@ impl ExecutionSimulator {
                     continue;
                 };
                 if order.intent.token_id != trade.token_id {
+                    continue;
+                }
+                if self
+                    .markets
+                    .get(&order.intent.condition_id)
+                    .is_none_or(|market| {
+                        !market.active || market.closed || !market.accepting_orders
+                    })
+                {
                     continue;
                 }
                 if self
@@ -661,6 +677,12 @@ where
                 for market in updated {
                     simulator.register_market(&market);
                 }
+                if matches!(
+                    event.state,
+                    LifecycleState::Inactive | LifecycleState::Closed | LifecycleState::Resolved
+                ) {
+                    simulator.cancel_condition_orders(&event.condition_id);
+                }
             }
             EventPayload::BookSnapshot(snapshot) => {
                 if !target_tokens.contains(&snapshot.token_id) {
@@ -760,6 +782,7 @@ where
                 for market in updated {
                     simulator.register_market(&market);
                 }
+                simulator.cancel_condition_orders(&settlement.condition_id);
                 let _ = simulator.settle(settlement);
             }
             _ => {}

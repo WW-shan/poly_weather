@@ -1595,6 +1595,89 @@ fn execution_replay_rejects_quotes_after_a_public_lifecycle_close() {
 }
 
 #[test]
+fn execution_replay_does_not_fill_after_a_public_lifecycle_close() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("closed-after-submit.jsonl");
+    let mut writer = JournalWriter::create(&path, "closed-after-submit-session").expect("writer");
+    let epoch = MembershipJournal::new("closed-after-submit-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-after", "after-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("after-token", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-after".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 115_000,
+                source: "test".to_string(),
+            }),
+            115_000,
+            115_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "after-token".to_string(),
+                exchange_ts_ms: 120_000,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("late-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer.sync().expect("sync");
+
+    let report = simulate_journal_path(
+        &path,
+        "after-token",
+        Side::Buy,
+        d("0.40"),
+        d("5"),
+        d("1"),
+        0,
+        None,
+    )
+    .expect("simulation should complete without fill");
+
+    assert!(report.fills.is_empty());
+    assert_eq!(
+        report
+            .inventory
+            .get("after-token")
+            .copied()
+            .unwrap_or(Decimal::ZERO),
+        Decimal::ZERO
+    );
+}
+
+#[test]
 fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("execution.jsonl");

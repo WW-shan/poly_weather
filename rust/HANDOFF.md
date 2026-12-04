@@ -47,7 +47,7 @@ before its deadline.
   off-by-one.
 - `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
   before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 84 Rust tests,
+- Verification: `cargo fmt --check`, clippy `-D warnings`, all 85 Rust tests,
   and the Python `BookCache` oracle pass.
 
 ## Late cross-shard and repair-signal fixes
