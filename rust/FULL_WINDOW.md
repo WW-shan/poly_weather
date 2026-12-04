@@ -71,7 +71,8 @@ appropriate.
 
 Store compact reviewed evidence under `data/research/rust_collector/`:
 
-1. final coverage JSON with journal size and SHA-256;
+1. final coverage JSON with journal size and SHA-256, optionally augmented by
+   separate post-run public Gamma resolution evidence marked `postrun=true`;
 2. arbitrary-leg receive-time replay result (token, records, readiness, peak
    RSS);
 3. at least one multi-leg portfolio replay with partial fills, inventory,

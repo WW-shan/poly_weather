@@ -1270,7 +1270,10 @@ async fn resolution_loop(
     }
 }
 
-fn resolution_matches_market(resolution: &GammaMarketResolution, market: &MarketMetadata) -> bool {
+pub fn resolution_matches_market(
+    resolution: &GammaMarketResolution,
+    market: &MarketMetadata,
+) -> bool {
     let expected = market
         .outcomes
         .iter()

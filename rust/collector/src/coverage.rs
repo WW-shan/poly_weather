@@ -4,6 +4,7 @@ use crate::journal::{
 };
 use crate::membership::MembershipJournal;
 use crate::model::{LifecycleState, MarketMetadata, TimestampMs};
+use crate::postrun::PostrunResolutionEvidence;
 use crate::readiness::{CoverageFacts, StorageMetrics};
 use crate::replay::ReplaySummary;
 use flate2::write::GzEncoder;
@@ -52,6 +53,8 @@ pub struct CoverageScan {
     pub cross_shard_deltas: u64,
     pub cross_shard_snapshots: u64,
     pub leg_repair_required_ms: u64,
+    pub postrun_closes_applied: usize,
+    pub postrun_settlements_applied: usize,
 }
 
 #[derive(Debug, Error)]
@@ -192,13 +195,30 @@ pub fn scan_journal(
     lifecycle_closes_expected: u64,
     storage: Option<StorageMetrics>,
 ) -> Result<CoverageScan, CoverageError> {
+    scan_journal_with_postrun(
+        records,
+        expected_public_trades,
+        lifecycle_closes_expected,
+        storage,
+        None,
+    )
+}
+
+pub fn scan_journal_with_postrun(
+    records: &[JournalRecord],
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+    postrun: Option<&PostrunResolutionEvidence>,
+) -> Result<CoverageScan, CoverageError> {
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
-    scan_journal_iter(
+    scan_journal_iter_with_postrun(
         ordered.into_iter().map(Ok::<_, JournalError>),
         expected_public_trades,
         lifecycle_closes_expected,
         storage,
+        postrun,
     )
 }
 
@@ -209,13 +229,32 @@ pub fn scan_journal_path(
     storage: Option<StorageMetrics>,
     max_buffer: usize,
 ) -> Result<CoverageScan, CoverageError> {
+    scan_journal_path_with_postrun(
+        path,
+        expected_public_trades,
+        lifecycle_closes_expected,
+        storage,
+        max_buffer,
+        None,
+    )
+}
+
+pub fn scan_journal_path_with_postrun(
+    path: &std::path::Path,
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+    max_buffer: usize,
+    postrun: Option<&PostrunResolutionEvidence>,
+) -> Result<CoverageScan, CoverageError> {
     let mut reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
         .map_err(|error| CoverageError::Message(error.to_string()))?;
-    let mut scan = scan_journal_iter(
+    let mut scan = scan_journal_iter_with_postrun(
         &mut reader,
         expected_public_trades,
         lifecycle_closes_expected,
         storage,
+        postrun,
     )?;
     scan.logical_bytes = reader.logical_bytes();
     Ok(scan)
@@ -230,6 +269,25 @@ pub fn scan_journal_iter<I>(
     expected_public_trades: u64,
     lifecycle_closes_expected: u64,
     storage: Option<StorageMetrics>,
+) -> Result<CoverageScan, CoverageError>
+where
+    I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
+{
+    scan_journal_iter_with_postrun(
+        records,
+        expected_public_trades,
+        lifecycle_closes_expected,
+        storage,
+        None,
+    )
+}
+
+pub fn scan_journal_iter_with_postrun<I>(
+    records: I,
+    expected_public_trades: u64,
+    lifecycle_closes_expected: u64,
+    storage: Option<StorageMetrics>,
+    postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError>
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
@@ -508,6 +566,40 @@ where
         }
     }
 
+    let mut postrun_closes_applied = 0usize;
+    let mut postrun_settlements_applied = 0usize;
+    if let Some(postrun) = postrun {
+        for condition in &postrun.conditions {
+            let Some(closed_time_ms) = condition.closed_time_ms else {
+                continue;
+            };
+            if closed_time_ms < started_at_ms || closed_time_ms > ended_at_ms {
+                continue;
+            }
+            if !markets_by_token
+                .values()
+                .any(|market| market.condition_id == condition.condition_id)
+            {
+                continue;
+            }
+            if closed_conditions.insert(condition.condition_id.clone()) {
+                inactive_conditions.remove(&condition.condition_id);
+                close_condition_coverage(
+                    &markets_by_token,
+                    &mut token_coverage,
+                    &condition.condition_id,
+                    closed_time_ms,
+                );
+                postrun_closes_applied += 1;
+            }
+            if condition.exact_settlement
+                && settled_conditions.insert(condition.condition_id.clone())
+            {
+                postrun_settlements_applied += 1;
+            }
+        }
+    }
+
     for coverage in token_coverage.values_mut() {
         coverage.finish(ended_at_ms);
     }
@@ -621,6 +713,8 @@ where
         cross_shard_deltas: books.stats().cross_shard_deltas,
         cross_shard_snapshots: books.stats().cross_shard_snapshots,
         leg_repair_required_ms,
+        postrun_closes_applied,
+        postrun_settlements_applied,
     })
 }
 
@@ -669,6 +763,8 @@ fn empty_coverage(
         cross_shard_deltas: 0,
         cross_shard_snapshots: 0,
         leg_repair_required_ms: 0,
+        postrun_closes_applied: 0,
+        postrun_settlements_applied: 0,
     }
 }
 
@@ -681,7 +777,9 @@ fn close_condition_coverage(
     for (token, market) in markets_by_token {
         if market.condition_id == condition_id {
             if let Some(coverage) = token_coverage.get_mut(token) {
-                coverage.close(received_at_ms);
+                if coverage.active_end_ms.is_none() {
+                    coverage.close(received_at_ms);
+                }
             }
         }
     }

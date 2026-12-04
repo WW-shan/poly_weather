@@ -1,0 +1,220 @@
+//! Post-run public Gamma resolution evidence.
+//!
+//! This evidence is deliberately separate from the append-only event-time
+//! journal. A post-run sweep can label a market that closed near the end of a
+//! collection window, but it must never be replayed as if it were known at an
+//! earlier decision time.
+
+use crate::collector::resolution_matches_market;
+use crate::journal::{EventPayload, JournalRecord};
+use crate::model::{MarketMetadata, TimestampMs};
+use crate::public_api::GammaMarketResolution;
+use flate2::read::MultiGzDecoder;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
+use std::path::Path;
+use thiserror::Error;
+
+pub const POSTRUN_SCHEMA: &str = "polyweather.postrun_resolution_evidence.v1";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PostrunResolutionStatus {
+    Closed,
+    Settled,
+    Unresolved,
+    Missing,
+    Invalid,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PostrunResolution {
+    pub condition_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    pub token_ids: Vec<String>,
+    pub status: PostrunResolutionStatus,
+    pub closed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed_time_ms: Option<TimestampMs>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uma_resolution_status: Option<String>,
+    pub exact_settlement: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub winning_token_id: Option<String>,
+    pub observed_at_ms: TimestampMs,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PostrunResolutionEvidence {
+    pub schema: String,
+    pub generated_at_ms: TimestampMs,
+    pub source_journal: String,
+    pub session_id: String,
+    pub postrun: bool,
+    pub conditions: Vec<PostrunResolution>,
+    pub note: String,
+}
+
+#[derive(Debug, Error)]
+pub enum PostrunError {
+    #[error("post-run evidence io error: {0}")]
+    Io(String),
+    #[error("post-run evidence json error: {0}")]
+    Json(String),
+    #[error("post-run evidence schema mismatch: {0}")]
+    Schema(String),
+}
+
+impl PostrunResolutionEvidence {
+    pub fn load(path: &Path) -> Result<Self, PostrunError> {
+        let bytes = std::fs::read(path).map_err(|error| PostrunError::Io(error.to_string()))?;
+        let evidence: Self = serde_json::from_slice(&bytes)
+            .map_err(|error| PostrunError::Json(error.to_string()))?;
+        if evidence.schema != POSTRUN_SCHEMA {
+            return Err(PostrunError::Schema(evidence.schema));
+        }
+        Ok(evidence)
+    }
+
+    pub fn closed_within(&self, started_at_ms: TimestampMs, ended_at_ms: TimestampMs) -> usize {
+        self.conditions
+            .iter()
+            .filter(|condition| {
+                condition
+                    .closed_time_ms
+                    .is_some_and(|closed| closed >= started_at_ms && closed <= ended_at_ms)
+            })
+            .count()
+    }
+
+    pub fn settled_within(&self, started_at_ms: TimestampMs, ended_at_ms: TimestampMs) -> usize {
+        self.conditions
+            .iter()
+            .filter(|condition| {
+                condition.exact_settlement
+                    && condition
+                        .closed_time_ms
+                        .is_some_and(|closed| closed >= started_at_ms && closed <= ended_at_ms)
+            })
+            .count()
+    }
+}
+
+/// Convert one Gamma resolution row into explicit post-run evidence for an
+/// admitted market. A row that is present but does not describe the same token
+/// set is never allowed to close or settle the market.
+pub fn resolution_from_gamma(
+    market: &MarketMetadata,
+    row: Option<&GammaMarketResolution>,
+    observed_at_ms: TimestampMs,
+) -> PostrunResolution {
+    let token_ids = market
+        .outcomes
+        .iter()
+        .map(|leg| leg.token_id.clone())
+        .collect::<Vec<_>>();
+    let Some(row) = row else {
+        return PostrunResolution {
+            condition_id: market.condition_id.clone(),
+            slug: Some(market.slug.clone()),
+            token_ids,
+            status: PostrunResolutionStatus::Missing,
+            closed: false,
+            closed_time_ms: None,
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms,
+            source: "gamma_postrun".to_string(),
+            note: Some("Gamma returned no matching row for this admitted condition".to_string()),
+        };
+    };
+
+    if row.condition_id != market.condition_id || !resolution_matches_market(row, market) {
+        return PostrunResolution {
+            condition_id: market.condition_id.clone(),
+            slug: Some(market.slug.clone()),
+            token_ids,
+            status: PostrunResolutionStatus::Invalid,
+            closed: false,
+            closed_time_ms: None,
+            uma_resolution_status: row.uma_resolution_status.clone(),
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms,
+            source: "gamma_postrun".to_string(),
+            note: Some(
+                "Gamma row condition or token set did not match the admitted market".to_string(),
+            ),
+        };
+    }
+
+    let exact_settlement = row.exact_settlement && row.winning_token_id.is_some();
+    let status = if exact_settlement {
+        PostrunResolutionStatus::Settled
+    } else if row.closed && row.closed_time_ms.is_some() {
+        PostrunResolutionStatus::Closed
+    } else {
+        PostrunResolutionStatus::Unresolved
+    };
+    PostrunResolution {
+        condition_id: market.condition_id.clone(),
+        slug: Some(market.slug.clone()),
+        token_ids,
+        status,
+        closed: row.closed,
+        closed_time_ms: row.closed_time_ms,
+        uma_resolution_status: row.uma_resolution_status.clone(),
+        exact_settlement,
+        winning_token_id: row.winning_token_id.clone(),
+        observed_at_ms,
+        source: "gamma_postrun".to_string(),
+        note: None,
+    }
+}
+
+/// Read the append-only membership epochs without fully decoding every book
+/// delta. The membership records are the only records needed to construct the
+/// post-run resolution sweep.
+pub fn read_membership_snapshot(
+    path: &Path,
+) -> Result<(String, BTreeMap<String, MarketMetadata>), PostrunError> {
+    let mut file = File::open(path).map_err(|error| PostrunError::Io(error.to_string()))?;
+    let mut magic = [0u8; 2];
+    let is_gzip = file.read_exact(&mut magic).is_ok() && magic == [0x1f, 0x8b];
+    file.seek(SeekFrom::Start(0))
+        .map_err(|error| PostrunError::Io(error.to_string()))?;
+    let reader: Box<dyn BufRead> = if is_gzip {
+        Box::new(BufReader::new(MultiGzDecoder::new(file)))
+    } else {
+        Box::new(BufReader::new(file))
+    };
+    let mut session_id: Option<String> = None;
+    let mut markets = BTreeMap::new();
+    for (line_number, line) in reader.lines().enumerate() {
+        let line = line.map_err(|error| PostrunError::Io(error.to_string()))?;
+        if !line.contains("\"type\":\"membership\"") {
+            continue;
+        }
+        let record: JournalRecord = serde_json::from_str(&line).map_err(|error| {
+            PostrunError::Json(format!("membership line {}: {error}", line_number + 1))
+        })?;
+        if session_id.is_none() {
+            session_id = Some(record.session_id.clone());
+        }
+        if let EventPayload::Membership(epoch) = record.payload {
+            for market in epoch.markets {
+                markets.insert(market.condition_id.clone(), market);
+            }
+        }
+    }
+    let session_id = session_id
+        .ok_or_else(|| PostrunError::Json("journal contains no membership record".to_string()))?;
+    Ok((session_id, markets))
+}

@@ -506,3 +506,30 @@ Consequences: the final window starts without pretending the old pilot passed.
 If the rotating resolver does not eliminate the stale-close gaps during the
 7-day run, the 7-day coverage report still fails. The launch decision and
 evidence must carry the exception text.
+
+## ADR-023: Treat post-run Gamma resolutions as separate, non-backdated evidence
+
+Status: accepted (2026-12-04)
+
+Context: a condition can close near the end of a collection window after the
+event-time resolver's last successful poll. Its public Gamma `closedTime` and
+UMA 0/1 result may be available immediately after the journal is finalized.
+Using that later observation to rewrite the event-time journal would create
+look-ahead bias; ignoring it would leave otherwise explainable boundary
+unready tokens in coverage.
+
+Decision: `resolution-sweep` reads the append-only membership epochs, queries
+public Gamma in batches of at most 20 conditions, and writes a separate
+`polyweather.postrun_resolution_evidence.v1` document with
+`postrun=true`. A row can close coverage only when its condition was admitted
+and its exact public `closedTime` lies inside the journal window. Exact
+settlement still requires both that timestamp and a UMA-resolved 0/1 outcome
+set. Rows with a mismatched condition or token set are `invalid`; absent rows
+are `missing`. The coverage report records how many post-run closes and
+settlements were applied, but the raw journal and replay clock remain
+unchanged.
+
+Consequences: post-run evidence can explain a boundary close without being
+replayed as if it were known before the close. It cannot turn an incomplete
+journal into MM-ready data, cannot supply private queue/fill facts, and does
+not change `DATA_BLOCKED`, `PNL_PENDING`, or `NO-GO`.

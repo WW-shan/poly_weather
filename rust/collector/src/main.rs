@@ -3,13 +3,19 @@ use clap::{Parser, Subcommand, ValueEnum};
 use polyweather_collector::catalog::ProfileSpec;
 use polyweather_collector::client::PublicClient;
 use polyweather_collector::collector::{run_collector, CollectorOptions};
-use polyweather_collector::coverage::{measure_storage, scan_journal, scan_journal_path};
+use polyweather_collector::coverage::{
+    measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
+};
 use polyweather_collector::journal::{read_journal, JournalRecord};
+use polyweather_collector::postrun::{
+    read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence, POSTRUN_SCHEMA,
+};
 use polyweather_collector::readiness::{evaluate_readiness, ReadinessPolicy};
 use polyweather_collector::replay::{
     replay_journal_path, replay_journal_path_for_tokens, replay_records, ReplayClock,
 };
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -63,6 +69,21 @@ enum Command {
         #[arg(long)]
         proxy: Option<String>,
     },
+    /// Fetch post-run public Gamma resolution evidence for every admitted condition.
+    ResolutionSweep {
+        #[arg(long, required = true)]
+        events: PathBuf,
+        #[arg(long, required = true)]
+        out: PathBuf,
+        #[arg(long)]
+        proxy: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        batch_size: usize,
+        #[arg(long, default_value_t = 500)]
+        pause_ms: u64,
+        #[arg(long, default_value_t = 0)]
+        max_conditions: usize,
+    },
     /// Replay one or more journal files by receive or exchange time.
     Replay {
         #[arg(long, required = true)]
@@ -84,6 +105,8 @@ enum Command {
         expected_trades: u64,
         #[arg(long, default_value_t = 0)]
         lifecycle_expected: u64,
+        #[arg(long)]
+        resolutions: Option<PathBuf>,
     },
     /// Emit the pilot storage and coverage report.
     PilotReport {
@@ -95,6 +118,8 @@ enum Command {
         expected_trades: u64,
         #[arg(long, default_value_t = 0)]
         lifecycle_expected: u64,
+        #[arg(long)]
+        resolutions: Option<PathBuf>,
     },
     /// Replay public events through the bounded queue/fill simulator.
     Simulate {
@@ -278,6 +303,71 @@ async fn main() -> Result<()> {
             });
             println!("{}", serde_json::to_string_pretty(&value)?);
         }
+        Command::ResolutionSweep {
+            events,
+            out,
+            proxy,
+            batch_size,
+            pause_ms,
+            max_conditions,
+        } => {
+            let (session_id, markets) = read_membership_snapshot(&events)
+                .with_context(|| format!("read membership snapshot from {}", events.display()))?;
+            let mut admitted = markets.into_values().collect::<Vec<_>>();
+            if max_conditions > 0 {
+                admitted.truncate(max_conditions);
+            }
+            let batch_size = batch_size.clamp(1, 20);
+            let batch_count = admitted.len().div_ceil(batch_size);
+            let generated_at_ms = now_ms();
+            let client = PublicClient::new(proxy.as_deref())?;
+            let mut conditions = Vec::with_capacity(admitted.len());
+            let mut invalid_rows = 0usize;
+            for (batch_index, batch) in admitted.chunks(batch_size).enumerate() {
+                let condition_ids = batch
+                    .iter()
+                    .map(|market| market.condition_id.clone())
+                    .collect::<Vec<_>>();
+                let page = client
+                    .fetch_gamma_resolutions(&condition_ids)
+                    .await
+                    .with_context(|| {
+                        format!(
+                            "fetch Gamma resolutions for batch {} of {}",
+                            batch_index + 1,
+                            batch_count
+                        )
+                    })?;
+                invalid_rows = invalid_rows.saturating_add(page.invalid_rows);
+                let rows_by_condition = page
+                    .rows
+                    .iter()
+                    .map(|row| (row.condition_id.as_str(), row))
+                    .collect::<BTreeMap<_, _>>();
+                for market in batch {
+                    conditions.push(resolution_from_gamma(
+                        market,
+                        rows_by_condition.get(market.condition_id.as_str()).copied(),
+                        generated_at_ms,
+                    ));
+                }
+                if pause_ms > 0 && batch_index + 1 < batch_count {
+                    tokio::time::sleep(Duration::from_millis(pause_ms)).await;
+                }
+            }
+            let evidence = PostrunResolutionEvidence {
+                schema: POSTRUN_SCHEMA.to_string(),
+                generated_at_ms,
+                source_journal: events.to_string_lossy().to_string(),
+                session_id,
+                postrun: true,
+                conditions,
+                note: format!(
+                    "postrun=true; public Gamma close/settlement evidence is not backdated into event-time replay; invalid_gamma_rows={invalid_rows}"
+                ),
+            };
+            write_or_print(Some(&out), &serde_json::to_value(evidence)?)?;
+        }
         Command::Replay {
             events,
             token,
@@ -357,21 +447,28 @@ async fn main() -> Result<()> {
             profile,
             expected_trades,
             lifecycle_expected,
+            resolutions,
         }
         | Command::PilotReport {
             events,
             profile,
             expected_trades,
             lifecycle_expected,
+            resolutions,
         } => {
             let profile = load_profile(&profile)?;
+            let postrun = resolutions
+                .as_deref()
+                .map(PostrunResolutionEvidence::load)
+                .transpose()?;
             let mut scan = if events.len() == 1 && events[0].is_file() {
-                scan_journal_path(
+                scan_journal_path_with_postrun(
                     &events[0],
                     expected_trades,
                     lifecycle_expected,
                     None,
                     100_000,
+                    postrun.as_ref(),
                 )?
             } else {
                 let records = load_records(&events)?;
@@ -389,7 +486,13 @@ async fn main() -> Result<()> {
                     )
                     .max(0) as u64;
                 let storage = measure_storage(&events, records.len() as u64, duration_ms).ok();
-                scan_journal(&records, expected_trades, lifecycle_expected, storage)?
+                scan_journal_with_postrun(
+                    &records,
+                    expected_trades,
+                    lifecycle_expected,
+                    storage,
+                    postrun.as_ref(),
+                )?
             };
             if scan.facts.storage.is_none() {
                 let duration_ms = scan
@@ -426,6 +529,12 @@ async fn main() -> Result<()> {
                     "server_time_regressions": scan.server_time_regressions,
                     "cross_shard_deltas": scan.cross_shard_deltas,
                     "cross_shard_snapshots": scan.cross_shard_snapshots,
+                    "postrun_closes_applied": scan.postrun_closes_applied,
+                    "postrun_settlements_applied": scan.postrun_settlements_applied,
+                },
+                "postrun_resolution_evidence": {
+                    "path": resolutions.as_ref().map(|path| path.to_string_lossy().to_string()),
+                    "applied": scan.postrun_closes_applied > 0 || scan.postrun_settlements_applied > 0,
                 },
                 "replay": {
                     "records": scan.replay.records,

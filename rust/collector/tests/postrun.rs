@@ -1,0 +1,145 @@
+use polyweather_collector::journal::{EventPayload, JournalWriter};
+use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg, TimestampMs};
+use polyweather_collector::postrun::{
+    read_membership_snapshot, resolution_from_gamma, PostrunResolutionStatus,
+};
+use polyweather_collector::public_api::{GammaMarketResolution, GammaResolutionOutcome};
+use rust_decimal::Decimal;
+use std::str::FromStr;
+
+fn d(value: &str) -> Decimal {
+    Decimal::from_str(value).expect("decimal")
+}
+
+fn market() -> MarketMetadata {
+    MarketMetadata {
+        condition_id: "condition-1".to_string(),
+        event_slug: "weather-event".to_string(),
+        slug: "weather-market".to_string(),
+        question: "Question?".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0.05"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: true,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![
+            OutcomeLeg {
+                token_id: "token-1".to_string(),
+                outcome_index: 0,
+                label: "YES".to_string(),
+            },
+            OutcomeLeg {
+                token_id: "token-2".to_string(),
+                outcome_index: 1,
+                label: "NO".to_string(),
+            },
+        ],
+        observed_at_ms: 1_000,
+        source: "test".to_string(),
+    }
+}
+
+fn gamma(condition_id: &str, token_ids: [&str; 2]) -> GammaMarketResolution {
+    GammaMarketResolution {
+        condition_id: condition_id.to_string(),
+        closed: true,
+        closed_time_ms: Some(5_000),
+        uma_resolution_status: Some("resolved".to_string()),
+        outcomes: token_ids
+            .into_iter()
+            .map(|token_id| GammaResolutionOutcome {
+                token_id: token_id.to_string(),
+                label: "outcome".to_string(),
+                price: Some(Decimal::ZERO),
+            })
+            .collect(),
+        winning_token_id: None,
+        exact_settlement: false,
+    }
+}
+
+#[test]
+fn postrun_resolution_maps_exact_gamma_settlement() {
+    let mut row = gamma("condition-1", ["token-1", "token-2"]);
+    row.outcomes[0].price = Some(Decimal::ONE);
+    row.outcomes[1].price = Some(Decimal::ZERO);
+    row.winning_token_id = Some("token-1".to_string());
+    row.exact_settlement = true;
+
+    let resolution = resolution_from_gamma(&market(), Some(&row), 9_000 as TimestampMs);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Settled);
+    assert!(resolution.closed);
+    assert!(resolution.exact_settlement);
+    assert_eq!(resolution.closed_time_ms, Some(5_000));
+    assert_eq!(resolution.winning_token_id.as_deref(), Some("token-1"));
+    assert_eq!(resolution.observed_at_ms, 9_000);
+}
+
+#[test]
+fn postrun_resolution_rejects_a_token_mismatch() {
+    let row = gamma("condition-1", ["token-1", "other-token"]);
+
+    let resolution = resolution_from_gamma(&market(), Some(&row), 9_000);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Invalid);
+    assert!(!resolution.closed);
+    assert!(!resolution.exact_settlement);
+    assert!(resolution
+        .note
+        .as_deref()
+        .is_some_and(|note| note.contains("token")));
+}
+
+#[test]
+fn postrun_resolution_marks_a_missing_gamma_row() {
+    let resolution = resolution_from_gamma(&market(), None, 9_000);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Missing);
+    assert!(!resolution.closed);
+    assert!(!resolution.exact_settlement);
+    assert_eq!(resolution.token_ids, vec!["token-1", "token-2"]);
+}
+
+#[test]
+fn postrun_resolution_keeps_a_closed_unresolved_row_as_closed() {
+    let mut row = gamma("condition-1", ["token-1", "token-2"]);
+    row.uma_resolution_status = Some("unresolved".to_string());
+
+    let resolution = resolution_from_gamma(&market(), Some(&row), 9_000);
+
+    assert_eq!(resolution.status, PostrunResolutionStatus::Closed);
+    assert!(resolution.closed);
+    assert!(!resolution.exact_settlement);
+}
+
+#[test]
+fn membership_snapshot_reads_a_compressed_append_only_journal() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("membership.jsonl.gz");
+    let mut writer = JournalWriter::create_compressed(&path, "membership-session").expect("writer");
+    let epoch = MembershipJournal::new("membership-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("append");
+    writer.sync().expect("sync");
+
+    let (session_id, markets) = read_membership_snapshot(&path).expect("snapshot");
+
+    assert_eq!(session_id, "membership-session");
+    assert_eq!(markets.len(), 1);
+    assert_eq!(markets["condition-1"].outcomes.len(), 2);
+}

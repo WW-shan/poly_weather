@@ -13,6 +13,7 @@ pub mod execution;
 pub mod journal;
 pub mod membership;
 pub mod model;
+pub mod postrun;
 pub mod public_api;
 pub mod readiness;
 pub mod replay;

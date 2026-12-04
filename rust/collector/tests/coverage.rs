@@ -1,11 +1,15 @@
 use polyweather_collector::coverage::{
-    measure_storage, scan_journal, scan_journal_path, TradeDenominatorBasis,
+    measure_storage, scan_journal, scan_journal_path, scan_journal_with_postrun,
+    TradeDenominatorBasis,
 };
 use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
     BookSnapshot, FeeSchedule, Gap, Level, LifecycleEvent, LifecycleState, MarketMetadata,
     OutcomeLeg, PublicTrade, PublicTradeSource, Side, TimestampMs, TradeSweepEvent,
+};
+use polyweather_collector::postrun::{
+    PostrunResolution, PostrunResolutionEvidence, PostrunResolutionStatus, POSTRUN_SCHEMA,
 };
 use rust_decimal::Decimal;
 use std::path::PathBuf;
@@ -684,6 +688,256 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     assert_eq!(scan.facts.leg_ready_ms, 34_000);
     assert_eq!(scan.gap_reason_counts.get("test"), Some(&2));
     assert!(scan.unready_tokens.is_empty());
+}
+
+#[test]
+fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 2_000)),
+                2_000,
+                2_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: Some("weather-market".to_string()),
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Settled,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: Some("resolved".to_string()),
+            exact_settlement: true,
+            winning_token_id: Some("token-1".to_string()),
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.facts.lifecycle_closes_observed, 1);
+    assert_eq!(scan.facts.lifecycle_closes_expected, 1);
+    assert_eq!(scan.facts.settled_legs, 2);
+    assert_eq!(scan.facts.leg_active_ms, 8_000);
+    assert_eq!(scan.facts.leg_ready_ms, 6_000);
+    assert_eq!(scan.postrun_closes_applied, 1);
+    assert_eq!(scan.postrun_settlements_applied, 1);
+}
+
+#[test]
+fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-after.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-after-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-after-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 30_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-after-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(20_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 30_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.facts.lifecycle_closes_observed, 0);
+    assert_eq!(scan.postrun_closes_applied, 0);
+    assert_eq!(scan.postrun_settlements_applied, 0);
+}
+
+#[test]
+fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-non-admitted.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-non-admitted-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-non-admitted-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-non-admitted-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-not-admitted".to_string(),
+            slug: None,
+            token_ids: vec!["token-x".to_string(), "token-y".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.facts.lifecycle_closes_observed, 0);
+    assert_eq!(scan.postrun_closes_applied, 0);
+    assert_eq!(scan.postrun_settlements_applied, 0);
+}
+
+#[test]
+fn postrun_close_does_not_double_count_an_event_time_close() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-duplicate-close.jsonl");
+    let mut writer =
+        JournalWriter::create(&path, "postrun-duplicate-close-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-duplicate-close-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 5_000,
+                source: "test".to_string(),
+            }),
+            5_000,
+            5_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.sync().expect("sync");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-duplicate-close-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.facts.lifecycle_closes_observed, 1);
+    assert_eq!(scan.postrun_closes_applied, 0);
+    assert_eq!(scan.postrun_settlements_applied, 0);
 }
 
 #[test]

@@ -4,9 +4,14 @@
 # scan whose readiness field comes from the Rust evaluator.
 #
 # Usage:
-#   finalize_full_window.sh <journal> <session-id> <out-dir> <order-a> <order-b>
+#   finalize_full_window.sh <journal> <session-id> <out-dir> <order-a> <order-b> [resolutions-json]
 # Each order is <public-token-id>:<buy|sell>:<price>:<size>. Use maker prices;
 # the simulator refuses marketable taker orders.
+# When the optional resolutions-json path is supplied, a public Gamma
+# resolution-sweep is created there (unless it already exists) and the coverage
+# scan is run with that evidence. Set PM_PROXY when the public endpoints require
+# the same proxy as collection. Post-run evidence is explicitly not backdated
+# into event-time replay.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -17,6 +22,8 @@ SESSION=${2:?session id}
 OUT_DIR=${3:?output directory}
 ORDER_A=${4:?first maker order}
 ORDER_B=${5:?second maker order}
+RESOLUTIONS=${6:-}
+PROXY=${PM_PROXY:-}
 REPLAY_TOKEN=${ORDER_A%%:*}
 
 [[ -f "$JOURNAL" ]] || { echo "journal not found: $JOURNAL" >&2; exit 2; }
@@ -34,7 +41,19 @@ SIZE=$(stat -f %z "$JOURNAL")
 SHA=$(shasum -a 256 "$JOURNAL" | awk '{print $1}')
 echo "journal bytes=$SIZE sha256=$SHA" >> "$OUT_DIR/finalize.log"
 
-/usr/bin/time -l "$BIN" coverage --events "$JOURNAL" --profile "$PROFILE" \
+COVERAGE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE")
+if [[ -n "$RESOLUTIONS" ]]; then
+  if [[ ! -f "$RESOLUTIONS" ]]; then
+    SWEEP_ARGS=(resolution-sweep --events "$JOURNAL" --out "$RESOLUTIONS")
+    if [[ -n "$PROXY" ]]; then
+      SWEEP_ARGS+=(--proxy "$PROXY")
+    fi
+    /usr/bin/time -l "$BIN" "${SWEEP_ARGS[@]}" \
+      > "$OUT_DIR/final-resolution-sweep.log" 2> "$OUT_DIR/final-resolution-sweep.time"
+  fi
+  COVERAGE_ARGS+=(--resolutions "$RESOLUTIONS")
+fi
+/usr/bin/time -l "$BIN" "${COVERAGE_ARGS[@]}" \
   > "$OUT_DIR/final-coverage.json" 2> "$OUT_DIR/final-coverage.time"
 REPLAY_STATUS=0
 /usr/bin/time -l "$BIN" replay --events "$JOURNAL" --token "$REPLAY_TOKEN" --clock receive \
@@ -47,7 +66,7 @@ PORTFOLIO_STATUS=0
   > "$OUT_DIR/final-portfolio.json" 2> "$OUT_DIR/final-portfolio.time" || PORTFOLIO_STATUS=$?
 echo "$PORTFOLIO_STATUS" > "$OUT_DIR/final-portfolio.status"
 
-python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" <<'PY'
+python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -56,6 +75,7 @@ out = Path(sys.argv[1])
 size = int(sys.argv[2])
 sha = sys.argv[3]
 session = sys.argv[4]
+resolutions = sys.argv[5] or None
 
 def timing(name):
     text = (out / name).read_text()
@@ -98,6 +118,11 @@ doc = {
     "session_id": session,
     "journal": {"bytes": size, "sha256": sha},
     "coverage": coverage,
+    "postrun_resolution_evidence": {
+        "path": resolutions,
+        "included": resolutions is not None,
+        "backdated_into_event_time_replay": False,
+    },
     "arbitrary_leg_replay": {
         "clock": "receive",
         "result": replay,

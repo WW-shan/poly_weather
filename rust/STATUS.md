@@ -1,6 +1,6 @@
 # Implementation status
 
-Status date: 2026-12-03.
+Status date: 2026-12-04.
 
 ## Completed layers
 
@@ -31,6 +31,10 @@ Status date: 2026-12-03.
 - Public Gamma settlement polling: exact `closedTime`, `umaResolutionStatus=resolved`,
   and exactly one `1` / remaining `0` outcome prices are required. No winner is
   inferred from title, last price, end date, or partial prices.
+- Post-run public Gamma resolution sweep (`resolution-sweep`) over every
+  admitted condition. The separate `postrun=true` evidence can close coverage
+  only at an exact in-window `closedTime` and can settle only with the same UMA
+  0/1 rule; it is never inserted into the event-time journal or replay clock.
 - Append-only gzip-member session WAL with a SHA-256 hash chain, sequence
   validation, bounded pending buffer, and fsync per compressed member.
 - Streaming ordered journal reader and replay path. A single-leg replay does
