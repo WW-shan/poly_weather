@@ -81,7 +81,9 @@ not a reason to relax the 7-day lifecycle gate.
 
 ## Operational commands for the handoff
 
-The 24-hour pilot is still PID `7008` and must not be restarted. The watcher
+The 24-hour pilot is still PID `7008` and must not be restarted. The
+`polyweather-transition-7d` tmux watcher is now waiting for it, for the final
+coverage scan, and for `pilot_pass=true` before launching the 7-day collector. The watcher
 `data/rust/pilot-snapshots/finalize-pilot-24h.sh` waits for it and rebuilds the
 latest release before running coverage, arbitrary-leg replay, and portfolio
 simulation. The live `ready_tokens` field includes ever-admitted, now-closed

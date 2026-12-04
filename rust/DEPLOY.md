@@ -133,3 +133,20 @@ of aborting the whole report. `final-report.json` is written with
 `FINAL_SCAN_AWAITING_REVIEW`; its readiness field comes from the Rust
 evaluator. Only a reviewed report whose readiness is `MM_BACKTEST_READY` may be
 used for that claim.
+
+## Automatic pilot-to-7-day transition
+
+`start_full_7d_after_pilot.sh` waits for a 24h pilot process to end at or after
+its deadline, waits for `final-coverage-24h.json`, and starts the 7-day
+collector only when the Rust evaluator reports `pilot_pass=true`. If the
+pilot gate fails it writes `launch-decision.json` with the reasons and does
+not launch. The script rebuilds the release after the pilot scan, starts the
+collector in `polyweather-full-7d`, and starts the daily snapshot monitor.
+
+```bash
+tmux new-session -d -s polyweather-transition-7d \
+  "cd /Users/ww/Project/poly_weather && \
+   rust/collector/scripts/start_full_7d_after_pilot.sh \
+     7008 <pilot-start-epoch> data/rust/pilot-snapshots data/rust/full \
+     >> data/rust/full/transition.log 2>&1"
+```
