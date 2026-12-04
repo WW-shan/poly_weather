@@ -319,7 +319,6 @@ async fn main() -> Result<()> {
             }
             let batch_size = batch_size.clamp(1, 20);
             let batch_count = admitted.len().div_ceil(batch_size);
-            let generated_at_ms = now_ms();
             let client = PublicClient::new(proxy.as_deref())?;
             tracing::info!(
                 conditions = admitted.len(),
@@ -350,6 +349,7 @@ async fn main() -> Result<()> {
                             batch_count
                         )
                     })?;
+                let observed_at_ms = now_ms();
                 invalid_rows = invalid_rows.saturating_add(page.invalid_rows);
                 let rows_by_condition = page
                     .rows
@@ -360,13 +360,14 @@ async fn main() -> Result<()> {
                     conditions.push(resolution_from_gamma(
                         market,
                         rows_by_condition.get(market.condition_id.as_str()).copied(),
-                        generated_at_ms,
+                        observed_at_ms,
                     ));
                 }
                 if pause_ms > 0 && batch_index + 1 < batch_count {
                     tokio::time::sleep(Duration::from_millis(pause_ms)).await;
                 }
             }
+            let generated_at_ms = now_ms();
             let evidence = PostrunResolutionEvidence {
                 schema: POSTRUN_SCHEMA.to_string(),
                 generated_at_ms,
