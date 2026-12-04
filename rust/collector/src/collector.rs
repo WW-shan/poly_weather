@@ -400,6 +400,13 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 let requested_at = now_ms();
                 match client.fetch_catalog(&profile, requested_at).await {
                     Ok(mut page) => {
+                        if !page.conflicting_conditions.is_empty() {
+                            *last_error.lock().await = Some(format!(
+                                "catalog poll quarantined {} conflicting condition(s): {}",
+                                page.conflicting_conditions.len(),
+                                page.conflicting_conditions.join(",")
+                            ));
+                        }
                         if let Some(limit) = market_limit {
                             page.markets.truncate(limit);
                         }

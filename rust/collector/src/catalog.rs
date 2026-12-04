@@ -101,6 +101,9 @@ pub struct CatalogPage {
     pub observed_at_ms: TimestampMs,
     pub source_sha256: Option<String>,
     pub markets: Vec<MarketMetadata>,
+    /// Conditions dropped because the page described them two incompatible
+    /// ways. Retained so a caller can surface the skip instead of losing it.
+    pub conflicting_conditions: Vec<String>,
 }
 
 #[derive(Debug, Error)]
@@ -121,6 +124,7 @@ pub fn parse_catalog_page(
         .as_array()
         .ok_or_else(|| CatalogError::Catalog("catalog page must be an array".to_string()))?;
     let mut by_condition = std::collections::BTreeMap::new();
+    let mut conflicting_conditions: Vec<String> = Vec::new();
 
     for event in events {
         let event_slug = event
@@ -244,13 +248,21 @@ pub fn parse_catalog_page(
                 observed_at_ms,
                 source: "gamma".to_string(),
             };
-            if let Some(existing) = by_condition.insert(condition_id.clone(), metadata) {
-                if existing != by_condition[&condition_id] {
-                    return Err(CatalogError::Catalog(format!(
-                        "conflicting duplicate condition {condition_id}"
-                    )));
+            // A conflicting duplicate is a per-condition defect, not a
+            // page-level one. Failing the whole page would stop admitting every
+            // other newly listed market and stop detecting absent markets, an
+            // unbounded append-only membership hole that no readiness gate
+            // observes. Quarantine only the conflicting condition and report
+            // it so the skip is never silent.
+            if let Some(existing) = by_condition.get(&condition_id) {
+                if *existing == metadata {
+                    continue;
                 }
+                conflicting_conditions.push(condition_id.clone());
+                by_condition.remove(&condition_id);
+                continue;
             }
+            by_condition.insert(condition_id.clone(), metadata);
         }
     }
 
@@ -262,6 +274,7 @@ pub fn parse_catalog_page(
             Some(source_sha256.to_string())
         },
         markets: by_condition.into_values().collect(),
+        conflicting_conditions,
     })
 }
 
@@ -365,4 +378,96 @@ fn parse_fee_schedule(
             "gamma".to_string()
         },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile() -> ProfileSpec {
+        ProfileSpec {
+            name: "test".to_string(),
+            category: "test".to_string(),
+            tag_slug: "weather".to_string(),
+            slug_contains: Vec::new(),
+            question_contains: Vec::new(),
+            include_active: true,
+            include_closed: false,
+            min_volume_24h: rust_decimal::Decimal::ZERO,
+            catalog_poll_seconds: 10,
+            trade_poll_seconds: 30,
+            trade_sweep_workers: 4,
+            trade_page_limit: 1000,
+            trade_max_pages_per_condition: 10,
+            trade_overlap_seconds: 120,
+            trade_requests_per_second: 8,
+            shard_size: 100,
+            connect_concurrency: 4,
+            connect_stagger_ms: 100,
+            resolution_poll_seconds: 10,
+            book_resync_seconds: 240,
+            ready_timeout_seconds: 90,
+            pilot_min_hours: 24,
+            full_min_days: 7,
+            full_min_active_events: 20,
+            full_min_public_trades: 500,
+            full_min_settled_legs: 100,
+            min_leg_ready_fraction: rust_decimal::Decimal::ONE,
+            max_unresolved_gap_seconds: 300,
+            min_trade_coverage: rust_decimal::Decimal::ONE,
+            max_touch_mismatch_fraction: rust_decimal::Decimal::ONE,
+            queue_model: "public_l2_touch_conservative_v1".to_string(),
+        }
+    }
+
+    fn event(slug: &str, markets: serde_json::Value) -> serde_json::Value {
+        serde_json::json!({ "slug": slug, "markets": markets })
+    }
+
+    fn market(condition_id: &str, tick: &str) -> serde_json::Value {
+        serde_json::json!({
+            "conditionId": condition_id,
+            "slug": "slug",
+            "question": "question",
+            "active": true,
+            "closed": false,
+            "acceptingOrders": true,
+            "orderPriceMinTickSize": tick,
+            "orderMinSize": "5",
+            "clobTokenIds": "[\"t1\",\"t2\"]",
+            "outcomes": "[\"Yes\",\"No\"]",
+        })
+    }
+
+    #[test]
+    fn one_conflicting_duplicate_does_not_discard_the_whole_page() {
+        // A conflicting duplicate is a per-condition defect. Failing the whole
+        // page would stop admitting every other newly listed market and stop
+        // detecting absent markets, which is an unbounded append-only
+        // membership hole that no readiness gate observes.
+        let page = serde_json::json!([
+            event(
+                "event-a",
+                serde_json::json!([market("0xgood", "0.001"), market("0xgood", "0.01"),])
+            ),
+            event("event-b", serde_json::json!([market("0xother", "0.001")])),
+        ]);
+
+        let parsed = parse_catalog_page(&profile(), &page, 1_000, "sha")
+            .expect("a conflicting duplicate must not fail the whole page");
+
+        let ids = parsed
+            .markets
+            .iter()
+            .map(|m| m.condition_id.as_str())
+            .collect::<Vec<_>>();
+        assert!(
+            ids.contains(&"0xother"),
+            "unaffected markets must still be admitted, got {ids:?}"
+        );
+        assert!(
+            !ids.contains(&"0xgood"),
+            "the conflicting condition must be excluded rather than guessed"
+        );
+    }
 }
