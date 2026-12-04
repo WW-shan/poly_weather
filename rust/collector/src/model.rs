@@ -150,12 +150,19 @@ pub struct Heartbeat {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RestRepair {
     pub shard: u32,
+    /// Requested token IDs. The historical field name is retained for serde
+    /// compatibility with existing journals.
     pub token_ids: Vec<String>,
     pub received_at_ms: TimestampMs,
     #[serde(default)]
     pub trigger: Option<String>,
     pub ok: bool,
     pub error: Option<String>,
+    /// Token IDs actually returned by the REST response, including any that
+    /// could not be journaled. Omitted while empty to preserve old record
+    /// hashes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub returned_token_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

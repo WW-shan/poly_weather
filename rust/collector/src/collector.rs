@@ -3,8 +3,8 @@ use crate::clob::parse_market_frame;
 use crate::journal::{EventPayload, JournalError, JournalWriter};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
-    Gap, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, Reconnect,
-    RestRepair, SettlementEvent, TimestampMs, TradeSweepEvent,
+    BookSnapshot, Gap, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade,
+    Reconnect, RestRepair, SettlementEvent, TimestampMs, TradeSweepEvent,
 };
 use crate::public_api::{GammaMarketResolution, PublicApiError};
 use futures_util::{SinkExt, StreamExt};
@@ -1020,8 +1020,68 @@ async fn append_gaps(
     event_count.fetch_add(tokens.len() as u64, Ordering::SeqCst);
 }
 
+struct RepairApplication {
+    returned_token_ids: Vec<String>,
+    applied_token_ids: Vec<String>,
+    errors: Vec<String>,
+}
+
+fn apply_repair_books<F>(
+    requested: &[String],
+    books: Vec<BookSnapshot>,
+    ready_tokens: &mut BTreeSet<String>,
+    mut append: F,
+) -> RepairApplication
+where
+    F: FnMut(&BookSnapshot) -> Result<(), String>,
+{
+    let requested_set: HashSet<&str> = requested.iter().map(String::as_str).collect();
+    for token in requested {
+        ready_tokens.remove(token);
+    }
+
+    let mut returned_token_ids = Vec::new();
+    let mut returned = HashSet::new();
+    let mut applied_token_ids = Vec::new();
+    let mut errors = Vec::new();
+    for book in books {
+        if !returned.insert(book.token_id.clone()) {
+            continue;
+        }
+        returned_token_ids.push(book.token_id.clone());
+        if !requested_set.contains(book.token_id.as_str()) {
+            continue;
+        }
+        match append(&book) {
+            Ok(()) => {
+                ready_tokens.insert(book.token_id.clone());
+                applied_token_ids.push(book.token_id);
+            }
+            Err(error) => {
+                ready_tokens.remove(&book.token_id);
+                errors.push(format!("{} append: {error}", book.token_id));
+            }
+        }
+    }
+
+    let missing = requested
+        .iter()
+        .filter(|token| !returned.contains(token.as_str()))
+        .cloned()
+        .collect::<Vec<_>>();
+    if !missing.is_empty() {
+        errors.push(format!("missing requested books: {}", missing.join(", ")));
+    }
+
+    RepairApplication {
+        returned_token_ids,
+        applied_token_ids,
+        errors,
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
-async fn repair_tokens(
+pub async fn repair_tokens(
     client: &PublicClient,
     writer: &Arc<Mutex<JournalWriter>>,
     event_count: &Arc<AtomicU64>,
@@ -1038,14 +1098,75 @@ async fn repair_tokens(
     // within the same repair pass before recording a failed repair.
     let attempts = 3usize;
     let mut last_failure = None;
-    let mut books = None;
+    let mut last_returned_token_ids = Vec::new();
     for attempt in 0..attempts {
         match client.fetch_books(tokens).await {
-            Ok(value) => {
-                books = Some(value);
-                break;
+            Ok(books) => {
+                let now = now_ms();
+                let mut writer = writer.lock().await;
+                let mut ready = ready_tokens.write().await;
+                let application = apply_repair_books(tokens, books, &mut ready, |book| {
+                    writer
+                        .append(
+                            EventPayload::BookSnapshot(book.clone()),
+                            now,
+                            book.exchange_ts_ms,
+                            Some(shard_id),
+                            generation,
+                        )
+                        .map(|_| ())
+                        .map_err(|error| error.to_string())
+                });
+                drop(ready);
+
+                let applied_books = application.applied_token_ids.len() as u64;
+                let errors = application.errors;
+                let ok = errors.is_empty();
+                let error = (!ok).then(|| errors.join("; "));
+                let repair = RestRepair {
+                    shard: shard_id,
+                    token_ids: tokens.to_vec(),
+                    received_at_ms: now,
+                    trigger: Some(trigger.to_string()),
+                    ok,
+                    error,
+                    returned_token_ids: application.returned_token_ids,
+                };
+                let append_result = writer.append(
+                    EventPayload::RestRepair(repair),
+                    now,
+                    now,
+                    Some(shard_id),
+                    generation,
+                );
+                drop(writer);
+                event_count.fetch_add(applied_books, Ordering::SeqCst);
+                match append_result {
+                    Ok(_) => {
+                        event_count.fetch_add(1, Ordering::SeqCst);
+                        if !ok {
+                            let message =
+                                format!("shard {shard_id} REST repair: {}", errors.join("; "));
+                            *last_error.lock().await = Some(message);
+                        }
+                    }
+                    Err(error) => {
+                        let mut message = errors.join("; ");
+                        if !message.is_empty() {
+                            message.push_str("; ");
+                        }
+                        message.push_str(&format!("REST repair append: {error}"));
+                        *last_error.lock().await =
+                            Some(format!("shard {shard_id} REST repair: {message}"));
+                    }
+                }
+                return;
             }
             Err(error) => {
+                last_returned_token_ids = error
+                    .returned_book_token_ids()
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_default();
                 last_failure = Some(error.to_string());
                 if attempt + 1 < attempts {
                     let delay = Duration::from_secs(2 + (attempt as u64 * 3));
@@ -1055,55 +1176,38 @@ async fn repair_tokens(
         }
     }
     let now = now_ms();
-    if let Some(books) = books {
-        let mut writer = writer.lock().await;
-        let _ = writer.append(
-            EventPayload::RestRepair(RestRepair {
-                shard: shard_id,
-                token_ids: tokens.to_vec(),
-                received_at_ms: now,
-                trigger: Some(trigger.to_string()),
-                ok: true,
-                error: None,
-            }),
-            now,
-            now,
-            Some(shard_id),
-            generation,
-        );
-        for book in books {
-            if !token_set.contains(book.token_id.as_str()) {
-                continue;
-            }
-            let _ = writer.append(
-                EventPayload::BookSnapshot(book.clone()),
-                now,
-                book.exchange_ts_ms,
-                Some(shard_id),
-                generation,
-            );
-            ready_tokens.write().await.insert(book.token_id);
+    let error = last_failure.unwrap_or_else(|| "REST repair failed".to_string());
+    let mut writer = writer.lock().await;
+    ready_tokens
+        .write()
+        .await
+        .retain(|token| !token_set.contains(token.as_str()));
+    let append_result = writer.append(
+        EventPayload::RestRepair(RestRepair {
+            shard: shard_id,
+            token_ids: tokens.to_vec(),
+            received_at_ms: now,
+            trigger: Some(trigger.to_string()),
+            ok: false,
+            error: Some(error.clone()),
+            returned_token_ids: last_returned_token_ids,
+        }),
+        now,
+        now,
+        Some(shard_id),
+        generation,
+    );
+    drop(writer);
+    let mut final_error = error;
+    match append_result {
+        Ok(_) => {
+            event_count.fetch_add(1, Ordering::SeqCst);
         }
-        event_count.fetch_add(1, Ordering::SeqCst);
-    } else {
-        let error = last_failure.unwrap_or_else(|| "REST repair failed".to_string());
-        *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {error}"));
-        let mut writer = writer.lock().await;
-        let _ = writer.append(
-            EventPayload::RestRepair(RestRepair {
-                shard: shard_id,
-                token_ids: tokens.to_vec(),
-                received_at_ms: now,
-                trigger: Some(trigger.to_string()),
-                ok: false,
-                error: Some(error),
-            }),
-            now,
-            now,
-            Some(shard_id),
-            generation,
-        );
+        Err(append_error) => {
+            final_error = format!("{final_error}; REST repair append: {append_error}");
+        }
     }
+    *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {final_error}"));
 }
 
 fn mark_settled(settled: &mut BTreeSet<String>, condition_id: &str) -> bool {

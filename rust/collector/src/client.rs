@@ -7,6 +7,7 @@ use crate::public_api::{
 use reqwest::Client;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::time::Duration;
 use url::Url;
 
@@ -24,6 +25,21 @@ pub struct PublicClient {
 
 impl PublicClient {
     pub fn new(proxy: Option<&str>) -> Result<Self, PublicApiError> {
+        Self::with_base_urls(
+            proxy,
+            Url::parse(GAMMA_BASE).expect("constant URL"),
+            Url::parse(CLOB_BASE).expect("constant URL"),
+            Url::parse(DATA_BASE).expect("constant URL"),
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn with_base_urls(
+        proxy: Option<&str>,
+        gamma_base: Url,
+        clob_base: Url,
+        data_base: Url,
+    ) -> Result<Self, PublicApiError> {
         let mut builder = Client::builder()
             .timeout(Duration::from_secs(30))
             .user_agent("polyweather-collector/0.1 public-data-only");
@@ -38,9 +54,9 @@ impl PublicClient {
             .map_err(|error| PublicApiError::Transport(error.to_string()))?;
         Ok(Self {
             http,
-            gamma_base: Url::parse(GAMMA_BASE).expect("constant URL"),
-            clob_base: Url::parse(CLOB_BASE).expect("constant URL"),
-            data_base: Url::parse(DATA_BASE).expect("constant URL"),
+            gamma_base,
+            clob_base,
+            data_base,
         })
     }
 
@@ -149,7 +165,28 @@ impl PublicClient {
             .json()
             .await
             .map_err(|error| PublicApiError::Json(error.to_string()))?;
-        parse_books_response(&payload)
+        let books = parse_books_response(&payload)?;
+        let mut returned_token_ids = Vec::new();
+        let mut returned = HashSet::new();
+        for book in &books {
+            if returned.insert(book.token_id.clone()) {
+                returned_token_ids.push(book.token_id.clone());
+            }
+        }
+        let mut missing_token_ids = Vec::new();
+        let mut missing = HashSet::new();
+        for token in tokens {
+            if !returned.contains(token.as_str()) && missing.insert(token.clone()) {
+                missing_token_ids.push(token.clone());
+            }
+        }
+        if !missing_token_ids.is_empty() {
+            return Err(PublicApiError::IncompleteBooks {
+                returned_token_ids,
+                missing_token_ids,
+            });
+        }
+        Ok(books)
     }
 
     pub async fn fetch_clob_market_metadata(
