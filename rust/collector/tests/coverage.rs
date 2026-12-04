@@ -1288,3 +1288,109 @@ fn stale_snapshot_is_ignored_instead_of_creating_a_coverage_gap() {
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.facts.leg_ready_ms, 400);
 }
+
+#[test]
+fn replay_fidelity_fails_when_legs_never_became_ready() {
+    // `replay_pass` only meant "no membership or book-apply error and at
+    // least one record", so committed evidence reported it true alongside
+    // 15,194 gaps and thousands of never-ready legs. A journal that cannot be
+    // replayed into a coherent book must not satisfy a replay gate.
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("unready.jsonl");
+    let mut writer = JournalWriter::create(&path, "session-unready").expect("writer");
+    writer
+        .append(
+            EventPayload::Membership(
+                MembershipJournal::new("session-unready", 100)
+                    .append(100, None, None, MembershipReason::Startup, vec![market()])
+                    .expect("epoch")
+                    .expect("new"),
+            ),
+            100,
+            100,
+            None,
+            1,
+        )
+        .expect("membership");
+    // A gap with no following snapshot: the leg never becomes ready.
+    writer
+        .append(
+            EventPayload::Gap(Gap {
+                token_id: "token-1".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "disconnected".to_string(),
+                exchange_ts_ms: 200,
+            }),
+            200,
+            200,
+            Some(0),
+            1,
+        )
+        .expect("gap");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert!(
+        !scan.facts.replay_fidelity_pass,
+        "a leg that never became ready must not pass replay fidelity"
+    );
+    assert!(
+        !scan.unready_tokens.is_empty(),
+        "the unready leg must be reported"
+    );
+}
+
+#[test]
+fn replay_fidelity_passes_for_a_fully_ready_journal() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("ready.jsonl");
+    let mut writer = JournalWriter::create(&path, "session-ready").expect("writer");
+    writer
+        .append(
+            EventPayload::Membership(
+                MembershipJournal::new("session-ready", 100)
+                    .append(100, None, None, MembershipReason::Startup, vec![market()])
+                    .expect("epoch")
+                    .expect("new"),
+            ),
+            100,
+            100,
+            None,
+            1,
+        )
+        .expect("membership");
+    for (token, index) in [("token-1", 0u32), ("token-2", 1u32)] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(BookSnapshot {
+                    token_id: token.to_string(),
+                    exchange_ts_ms: 150,
+                    sequence: None,
+                    hash: None,
+                    tick_size: None,
+                    min_order_size: None,
+                    bids: vec![Level {
+                        price: d("0.40"),
+                        size: d("10"),
+                    }],
+                    asks: vec![Level {
+                        price: d("0.60"),
+                        size: d("10"),
+                    }],
+                }),
+                150,
+                150,
+                Some(index),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert!(
+        scan.facts.replay_fidelity_pass,
+        "a journal where every admitted leg is ready must pass replay fidelity"
+    );
+}

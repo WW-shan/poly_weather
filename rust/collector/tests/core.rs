@@ -894,6 +894,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         lifecycle_closes_expected: 5,
         lifecycle_closes_observed: 5,
         replay_pass: true,
+        replay_fidelity_pass: true,
         membership_monotonic: true,
         storage: Some(storage),
     };

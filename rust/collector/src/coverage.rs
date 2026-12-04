@@ -702,6 +702,9 @@ where
         last_received_at_ms: Some(ended_at_ms),
     };
     let replay_pass = replay_ok && record_count > 0;
+    // Fidelity is a separate question from integrity: a journal can be
+    // perfectly intact and still be unusable because legs never became ready.
+    let replay_fidelity_pass = replay_pass && unready_tokens.is_empty();
     let membership_monotonic =
         membership_monotonic && membership.epochs().len() == membership_epochs;
 
@@ -725,6 +728,7 @@ where
             lifecycle_closes_expected,
             lifecycle_closes_observed: closed_conditions.len() as u64,
             replay_pass,
+            replay_fidelity_pass,
             membership_monotonic,
             storage,
         },
@@ -771,6 +775,7 @@ fn empty_coverage(
             lifecycle_closes_expected,
             lifecycle_closes_observed: 0,
             replay_pass: false,
+            replay_fidelity_pass: false,
             membership_monotonic: false,
             storage,
         },

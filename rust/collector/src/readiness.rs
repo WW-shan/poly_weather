@@ -62,7 +62,13 @@ pub struct CoverageFacts {
     pub active_event_clusters: u64,
     pub lifecycle_closes_expected: u64,
     pub lifecycle_closes_observed: u64,
+    /// The journal's hash chain, schema and sequence are intact and every
+    /// record could be applied. This says nothing about whether the data can
+    /// be replayed into a coherent market.
     pub replay_pass: bool,
+    /// Every admitted leg ended the window with a usable book, so the journal
+    /// can actually be replayed leg by leg at event time.
+    pub replay_fidelity_pass: bool,
     pub membership_monotonic: bool,
     pub storage: Option<StorageMetrics>,
 }
@@ -149,6 +155,14 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     if !facts.replay_pass {
         reasons.push("replay gate failed".to_string());
     }
+    if !facts.replay_fidelity_pass {
+        reasons.push(format!(
+            "replay fidelity failed: {} admitted leg(s) never held a usable book",
+            facts
+                .admitted_legs
+                .saturating_sub(facts.metadata_complete_legs.min(facts.admitted_legs))
+        ));
+    }
     if duration_ms < pilot_min_ms {
         reasons.push(format!(
             "pilot duration {duration_ms}ms is below {}h",
@@ -201,6 +215,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && metadata_coverage >= Decimal::ONE
         && facts.membership_monotonic
         && facts.replay_pass
+        && facts.replay_fidelity_pass
         && ready_fraction >= policy.min_leg_ready_fraction
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
@@ -244,7 +259,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     let blocked = facts.admitted_legs == 0
         || metadata_coverage < Decimal::ONE
         || !facts.membership_monotonic
-        || !facts.replay_pass;
+        || !facts.replay_pass
+        || !facts.replay_fidelity_pass;
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

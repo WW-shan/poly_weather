@@ -614,6 +614,7 @@ async fn main() -> Result<()> {
                     "lifecycle_closes_expected": scan.facts.lifecycle_closes_expected,
                     "lifecycle_closes_observed": scan.facts.lifecycle_closes_observed,
                     "replay_pass": scan.facts.replay_pass,
+                    "replay_fidelity_pass": scan.facts.replay_fidelity_pass,
                     "membership_monotonic": scan.facts.membership_monotonic,
                     "storage": scan.facts.storage.map(|s| json!({
                         "logical_bytes": s.logical_bytes,
