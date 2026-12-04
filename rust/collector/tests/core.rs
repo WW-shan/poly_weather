@@ -1538,6 +1538,63 @@ fn replay_execution_streams_a_journal_path_without_materializing_all_records() {
 }
 
 #[test]
+fn execution_replay_rejects_quotes_after_a_public_lifecycle_close() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("closed-execution.jsonl");
+    let mut writer = JournalWriter::create(&path, "closed-execution-session").expect("writer");
+    let epoch = MembershipJournal::new("closed-execution-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-life", "life-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-life".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 105_000,
+                source: "test".to_string(),
+            }),
+            105_000,
+            105_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("life-token", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer.sync().expect("sync");
+
+    let result = simulate_journal_path(
+        &path,
+        "life-token",
+        Side::Buy,
+        d("0.40"),
+        d("5"),
+        d("1"),
+        0,
+        None,
+    );
+
+    assert!(result.is_err());
+}
+
+#[test]
 fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("execution.jsonl");

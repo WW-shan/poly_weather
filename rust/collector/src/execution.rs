@@ -3,8 +3,8 @@ use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
 };
 use crate::model::{
-    BookSnapshot, FeeSchedule, MarketMetadata, PublicTrade, SettlementEvent, Side, TickSizeChange,
-    TimestampMs,
+    BookSnapshot, FeeSchedule, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent, Side,
+    TickSizeChange, TimestampMs,
 };
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
@@ -635,6 +635,33 @@ where
                     }
                 }
             }
+            EventPayload::Lifecycle(event) => {
+                let mut updated = Vec::new();
+                for market in token_markets.values_mut() {
+                    if market.condition_id != event.condition_id {
+                        continue;
+                    }
+                    match event.state {
+                        LifecycleState::Active => {
+                            market.active = true;
+                            market.closed = false;
+                        }
+                        LifecycleState::Inactive => {
+                            market.active = false;
+                            market.accepting_orders = false;
+                        }
+                        LifecycleState::Closed | LifecycleState::Resolved => {
+                            market.active = false;
+                            market.closed = true;
+                            market.accepting_orders = false;
+                        }
+                    }
+                    updated.push(market.clone());
+                }
+                for market in updated {
+                    simulator.register_market(&market);
+                }
+            }
             EventPayload::BookSnapshot(snapshot) => {
                 if !target_tokens.contains(&snapshot.token_id) {
                     continue;
@@ -721,6 +748,18 @@ where
                     .values()
                     .any(|market| market.condition_id == settlement.condition_id) =>
             {
+                let mut updated = Vec::new();
+                for market in token_markets.values_mut() {
+                    if market.condition_id == settlement.condition_id {
+                        market.active = false;
+                        market.closed = true;
+                        market.accepting_orders = false;
+                        updated.push(market.clone());
+                    }
+                }
+                for market in updated {
+                    simulator.register_market(&market);
+                }
                 let _ = simulator.settle(settlement);
             }
             _ => {}

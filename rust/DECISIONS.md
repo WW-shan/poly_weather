@@ -563,7 +563,8 @@ the quote time, even when an old full-depth book snapshot is still cached.
 Decision: `ExecutionSimulator::submit_order` rejects orders unless the latest
 point-in-time market metadata says the market is active, not closed, and
 accepting orders. The checks run before book, tick, minimum-size, or queue
-validation.
+validation. Streaming replay applies public `Lifecycle` and `Settlement`
+records to the target market metadata before considering later book snapshots.
 
 Consequences: a stale book cannot make a closed or paused market executable.
 Public L2 still cannot prove private order state or exact own queue position;

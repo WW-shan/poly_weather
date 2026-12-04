@@ -16,7 +16,7 @@ coverage evaluator against a completed window.
 | Lifecycle and exact settlement | rotating Gamma resolver; exact `closedTime` + UMA 0/1 | public API, resolver, settlement, and coverage tests | implemented |
 | Tick size, minimum size, public fee schedule | catalog enrichment; metadata-change records; fee curve | profile, metadata, execution-fee, and readiness tests | implemented; missing values remain unknown |
 | Arbitrary-leg replay | `replay --token`, streaming token filter | replay tests; historical arbitrary-leg probe | implemented |
-| Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, and closed/non-accepting market rejection | implemented; public-only queue proxy |
+| Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
 | Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses | readiness unit tests; coverage reports | implemented; current data is `DATA_INCOMPLETE` |
