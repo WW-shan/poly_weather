@@ -163,6 +163,7 @@ async fn complete_repair_records_requested_and_returned_tokens() {
     let ready = Arc::new(RwLock::new(BTreeSet::new()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
+    let append_errors = Arc::new(AtomicU64::new(0));
     let requested = tokens();
 
     repair_tokens(
@@ -171,6 +172,7 @@ async fn complete_repair_records_requested_and_returned_tokens() {
         &event_count,
         &ready,
         &last_error,
+        &append_errors,
         7,
         7,
         &requested,
@@ -212,6 +214,7 @@ async fn partial_repair_is_recorded_as_failed_and_clears_readiness() {
     let ready = Arc::new(RwLock::new(tokens().into_iter().collect::<BTreeSet<_>>()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
+    let append_errors = Arc::new(AtomicU64::new(0));
     let requested = tokens();
 
     repair_tokens(
@@ -220,6 +223,7 @@ async fn partial_repair_is_recorded_as_failed_and_clears_readiness() {
         &event_count,
         &ready,
         &last_error,
+        &append_errors,
         7,
         7,
         &requested,
@@ -270,6 +274,7 @@ async fn empty_repair_response_is_recorded_as_failed_and_clears_readiness() {
     let ready = Arc::new(RwLock::new(tokens().into_iter().collect::<BTreeSet<_>>()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
+    let append_errors = Arc::new(AtomicU64::new(0));
     let requested = tokens();
 
     repair_tokens(
@@ -278,6 +283,7 @@ async fn empty_repair_response_is_recorded_as_failed_and_clears_readiness() {
         &event_count,
         &ready,
         &last_error,
+        &append_errors,
         7,
         7,
         &requested,
@@ -342,6 +348,7 @@ async fn failed_snapshot_journal_append_does_not_mark_tokens_ready() {
     let ready = Arc::new(RwLock::new(tokens().into_iter().collect::<BTreeSet<_>>()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
+    let append_errors = Arc::new(AtomicU64::new(0));
     let requested = tokens();
 
     repair_tokens(
@@ -350,6 +357,7 @@ async fn failed_snapshot_journal_append_does_not_mark_tokens_ready() {
         &event_count,
         &ready,
         &last_error,
+        &append_errors,
         7,
         7,
         &requested,
@@ -367,6 +375,10 @@ async fn failed_snapshot_journal_append_does_not_mark_tokens_ready() {
             .as_deref()
             .is_some_and(|error| error.contains("append") || error.contains("Broken pipe")),
         "the journal append failure must be retained: {error:?}"
+    );
+    assert!(
+        append_errors.load(Ordering::SeqCst) > 0,
+        "a failed snapshot append must be counted as an append error"
     );
 }
 
