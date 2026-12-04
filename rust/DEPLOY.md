@@ -98,12 +98,27 @@ this unit. Use a separate reviewed change for any additional source.
   --expected-trades <independent-public-trade-count> \
   --lifecycle-expected <observed-close-denominator>
 
+./rust/collector/target/release/polyweather-collector resolution-sweep \
+  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --out data/rust/full/weather/<session>/postrun-resolutions.json \
+  --proxy socks5://127.0.0.1:10808
+
+./rust/collector/target/release/polyweather-collector coverage \
+  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --profile rust/profiles/weather.toml \
+  --resolutions data/rust/full/weather/<session>/postrun-resolutions.json
+
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
   --events data/rust/full/weather/<session>/events.jsonl.gz \
   --order '<yes-token>:sell:<price>:<size>' \
   --order '<no-token>:sell:<price>:<size>' \
   --participation 1 --latency-ms 0
 ```
+
+Post-run resolution evidence is marked `postrun=true` and is never inserted
+into the event-time journal or replay clock. `finalize_full_window.sh` accepts
+the same evidence path as its optional sixth argument and runs the sweep when
+the file does not already exist.
 
 The raw session journal stays under `data/rust/` and must not be committed.
 Store only compact readiness/coverage reports under `data/research/`.

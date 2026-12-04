@@ -26,9 +26,11 @@ execution simulator.
 collect       run a profile collector and append to a compressed session journal
 catalog       fetch one public catalog snapshot
 resolution    inspect exact public Gamma settlement resolution
+resolution-sweep  fetch post-run Gamma evidence for every admitted condition
 replay        event-time replay for one or more outcome legs
 coverage      evaluate the MM backtest data-readiness policy
 simulate      replay public events with the explicit queue model
+simulate-portfolio  replay multiple legs through shared inventory
 pilot-report  emit the 24-hour pilot/storage report
 ```
 
