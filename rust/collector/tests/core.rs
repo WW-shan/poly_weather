@@ -574,7 +574,7 @@ fn tick_size_changes_update_tick_metadata_and_are_replayable() {
             1,
         )
         .expect("tick change");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("read");
     let mut replay = ReplayEngine::new(ReplayClock::Receive);
     for record in &records {
@@ -618,10 +618,11 @@ fn wal_is_sequence_checked_and_tamper_evident() {
             1,
         )
         .expect("append gap");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read valid wal");
-    assert_eq!(records.len(), 2);
+    // Two appended records plus the terminal SessionEnd marker.
+    assert_eq!(records.len(), 3);
     assert_eq!(records[0].sequence, 1);
     assert_eq!(records[1].sequence, 2);
     assert!(records[1].prev_hash.is_some());
@@ -654,11 +655,11 @@ fn compressed_journal_round_trips_hash_chain() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let bytes = std::fs::read(&path).expect("read bytes");
     assert_eq!(&bytes[..2], &[0x1f, 0x8b]);
     let records = read_journal(&path).expect("read gzip journal");
-    assert_eq!(records.len(), 2);
+    assert_eq!(records.len(), 3, "two records plus the SessionEnd marker");
     assert_eq!(records[1].prev_hash, Some(records[0].record_hash.clone()));
 }
 
@@ -685,13 +686,18 @@ fn compressed_writer_sequence_is_the_streamed_record_count_for_large_finalizatio
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     // The finalizer reports `writer.sequence()` instead of materializing the
     // journal. That is only sound if it matches the streamed record count
     // across every flushed gzip member.
-    assert_eq!(writer.sequence(), total);
+    // finish() appends the terminal marker, so the final sequence is total+1.
+    assert_eq!(writer.sequence(), total + 1);
     let streamed = read_journal(&path).expect("stream journal").len() as u64;
-    assert_eq!(streamed, total);
+    assert_eq!(
+        streamed,
+        total + 1,
+        "streamed records plus the SessionEnd marker"
+    );
 }
 
 #[test]
@@ -716,7 +722,7 @@ fn compressed_writer_tracks_logical_bytes_across_flushed_members() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let measured = polyweather_collector::coverage::measure_storage(
         std::slice::from_ref(&path),
         writer.sequence(),
@@ -748,7 +754,7 @@ fn ordered_reader_sorts_a_bounded_receive_time_window() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let ordered = OrderedJournalReader::open(&path, JournalOrder::Receive, 10)
         .expect("reader")
         .collect::<Result<Vec<_>, _>>()
@@ -757,7 +763,9 @@ fn ordered_reader_sorts_a_bounded_receive_time_window() {
         .iter()
         .map(|record| record.received_at_ms)
         .collect::<Vec<_>>();
-    assert_eq!(times, vec![100, 150, 200]);
+    // The terminal marker is placed at the latest observed receive time so it
+    // never sorts ahead of a real record.
+    assert_eq!(times, vec![100, 150, 200, 200]);
 }
 
 #[test]
@@ -811,7 +819,7 @@ fn replay_never_uses_future_membership() {
             1,
         )
         .expect("future membership");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("records");
     let mut replay = ReplayEngine::new(ReplayClock::Receive);
@@ -1438,7 +1446,7 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
             1,
         )
         .expect("settlement");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let orders = [
         polyweather_collector::execution::SimulationOrderSpec {
@@ -1518,7 +1526,7 @@ fn replay_execution_streams_a_journal_path_without_materializing_all_records() {
             1,
         )
         .expect("trade");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let report = simulate_journal_path(
         &path,
@@ -1578,7 +1586,7 @@ fn execution_replay_rejects_quotes_after_a_public_lifecycle_close() {
             1,
         )
         .expect("snapshot");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let result = simulate_journal_path(
         &path,
@@ -1652,7 +1660,7 @@ fn execution_replay_does_not_fill_after_a_public_lifecycle_close() {
             1,
         )
         .expect("trade");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let report = simulate_journal_path(
         &path,
@@ -1722,7 +1730,7 @@ fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
             1,
         )
         .expect("trade");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("read");
     let report = simulate_records(SimulationSpec {
         records: &records,

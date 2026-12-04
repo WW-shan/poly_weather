@@ -578,7 +578,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             None,
             0,
         );
-        writer.sync()?;
+        // Close the journal explicitly so a later reader can prove it is
+        // complete. Without the terminal marker an interrupted or truncated
+        // journal is indistinguishable from a shorter complete one.
+        writer.finish(&final_reason)?;
         writer.sequence()
     };
     let ready_count = ready_tokens.read().await.len();

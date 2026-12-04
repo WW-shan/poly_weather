@@ -566,6 +566,7 @@ where
             }
             EventPayload::RestRepair(_) => {}
             EventPayload::Heartbeat(_) => {}
+            EventPayload::SessionEnd(_) => {}
             EventPayload::TickSizeChange(change) => {
                 if token_coverage.contains_key(&change.token_id) {
                     let _ = books.apply_tick_size_change(
@@ -827,6 +828,7 @@ fn payload_kind(payload: &EventPayload) -> &'static str {
         EventPayload::Reconnect(_) => "reconnect",
         EventPayload::RestRepair(_) => "rest_repair",
         EventPayload::Heartbeat(_) => "heartbeat",
+        EventPayload::SessionEnd(_) => "session_end",
     }
 }
 

@@ -192,7 +192,7 @@ fn membership_snapshot_reads_a_compressed_append_only_journal() {
     writer
         .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
         .expect("append");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
 
     let (session_id, markets) = read_membership_snapshot(&path).expect("snapshot");
 

@@ -193,6 +193,7 @@ impl ReplayEngine {
             EventPayload::RestRepair(_) => {}
             EventPayload::TradeSweep(_) => {}
             EventPayload::Heartbeat(_) => {}
+            EventPayload::SessionEnd(_) => {}
         }
         Ok(())
     }
@@ -329,6 +330,7 @@ pub fn replay_journal_path_for_tokens(
             EventPayload::Gap(gap) => target_tokens.contains(&gap.token_id),
             EventPayload::Reconnect(_) | EventPayload::RestRepair(_) => true,
             EventPayload::Heartbeat(_) | EventPayload::TradeSweep(_) => false,
+            EventPayload::SessionEnd(_) => true,
         };
         if keep {
             engine.process(&record)?;

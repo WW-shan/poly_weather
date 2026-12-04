@@ -210,7 +210,7 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
             1,
         )
         .expect("settlement");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 1, 0, None).expect("scan");
     assert_eq!(scan.facts.admitted_legs, 2);
@@ -300,7 +300,7 @@ fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
             1,
         )
         .expect("settlement");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 2);
@@ -376,7 +376,7 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
             1,
         )
         .expect("sweep");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.public_trades, 2);
@@ -445,7 +445,7 @@ fn truncated_trade_sweep_never_counts_as_complete() {
             1,
         )
         .expect("sweep");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.trade_sweeps_total, 1);
@@ -473,7 +473,7 @@ fn storage_measurement_calculates_ratio_for_compressed_journal() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let storage = measure_storage(&[path], 50, 24 * 60 * 60 * 1_000).expect("measure gzip");
     assert!(storage.logical_bytes > storage.compressed_bytes);
     assert!(storage.compressed_bytes > 0);
@@ -501,7 +501,7 @@ fn streaming_coverage_scan_reports_logical_bytes_without_a_second_pass() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let scan = scan_journal_path(&path, 0, 0, None, 100_000).expect("scan");
     let measured =
         measure_storage(std::slice::from_ref(&path), writer.sequence(), 1_000).expect("measure");
@@ -530,7 +530,7 @@ fn fast_storage_measurement_matches_full_scan_on_a_gzip_journal() {
             )
             .expect("append");
     }
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let full = measure_storage(std::slice::from_ref(&path), 200, 3_600_000).expect("full");
     let fast = polyweather_collector::coverage::measure_storage_fast(
         &[path],
@@ -601,7 +601,7 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
             1,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
@@ -678,7 +678,7 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     // token-1 had two repaired outages: 2s and 4s. The readiness metric is the
@@ -726,7 +726,7 @@ fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -785,7 +785,7 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -840,7 +840,7 @@ fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -910,7 +910,7 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -952,7 +952,7 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
     writer
         .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
         .expect("membership");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -992,7 +992,7 @@ fn coverage_ignores_postrun_close_without_a_closed_flag() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -1048,7 +1048,7 @@ fn coverage_ignores_postrun_close_with_an_invalid_status() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let postrun = PostrunResolutionEvidence {
         schema: POSTRUN_SCHEMA.to_string(),
@@ -1142,7 +1142,7 @@ fn stale_deltas_do_not_invalidate_an_existing_book() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.leg_ready_ms, 40_000);
@@ -1222,7 +1222,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 1);
@@ -1282,7 +1282,7 @@ fn stale_snapshot_is_ignored_instead_of_creating_a_coverage_gap() {
             0,
         )
         .expect("heartbeat");
-    writer.sync().expect("sync");
+    writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);

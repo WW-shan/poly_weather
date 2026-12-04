@@ -33,6 +33,17 @@ pub enum EventPayload {
     Reconnect(Reconnect),
     RestRepair(crate::model::RestRepair),
     Heartbeat(crate::model::Heartbeat),
+    /// Explicit terminal marker. A journal without one was never closed
+    /// cleanly, so a truncated or crashed journal can never be mistaken for a
+    /// complete one.
+    SessionEnd(SessionEnd),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionEnd {
+    pub reason: String,
+    pub acknowledged_records: u64,
+    pub unflushed_records: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +73,14 @@ pub struct JournalWriter {
     sequence: u64,
     logical_bytes: u64,
     last_hash: Option<String>,
+    /// Records acknowledged by `append` that are still buffered in memory.
+    /// A crash loses exactly this many, so it must be visible rather than
+    /// silently folded into `sequence` and `logical_bytes`.
+    unflushed_records: u64,
+    /// Timestamps of the last appended record, used to place the terminal
+    /// marker after every real record in both replay clocks.
+    last_received_at_ms: TimestampMs,
+    last_exchange_ts_ms: TimestampMs,
 }
 
 const GZIP_FLUSH_BYTES: usize = 256 * 1024;
@@ -76,6 +95,8 @@ pub enum JournalError {
     Sequence(String),
     #[error("journal hash error: {0}")]
     Hash(String),
+    #[error("journal is incomplete: {0}")]
+    Incomplete(String),
 }
 
 impl JournalWriter {
@@ -115,6 +136,9 @@ impl JournalWriter {
             sequence: 0,
             logical_bytes: 0,
             last_hash: None,
+            unflushed_records: 0,
+            last_received_at_ms: 0,
+            last_exchange_ts_ms: 0,
         })
     }
 
@@ -153,14 +177,18 @@ impl JournalWriter {
             JournalSink::Gzip { file, pending } => {
                 pending.extend_from_slice(line.as_bytes());
                 pending.push(b'\n');
+                self.unflushed_records += 1;
                 if pending.len() >= GZIP_FLUSH_BYTES {
                     flush_gzip_pending(file, pending)?;
+                    self.unflushed_records = 0;
                 }
             }
         }
         self.logical_bytes = self.logical_bytes.saturating_add(line.len() as u64 + 1);
         self.sequence = sequence;
         self.last_hash = Some(record.record_hash.clone());
+        self.last_received_at_ms = self.last_received_at_ms.max(received_at_ms);
+        self.last_exchange_ts_ms = self.last_exchange_ts_ms.max(exchange_ts_ms);
         Ok(record)
     }
 
@@ -171,10 +199,34 @@ impl JournalWriter {
                 .map_err(|error| JournalError::Io(error.to_string())),
             JournalSink::Gzip { file, pending } => {
                 flush_gzip_pending(file, pending)?;
+                self.unflushed_records = 0;
                 file.sync_data()
                     .map_err(|error| JournalError::Io(error.to_string()))
             }
         }
+    }
+
+    /// Durably append the terminal marker and flush everything.
+    ///
+    /// After this returns, the journal on disk is provably complete: it ends
+    /// with a `SessionEnd` record. A journal that lacks one was interrupted.
+    pub fn finish(&mut self, reason: &str) -> Result<(), JournalError> {
+        let acknowledged = self.sequence;
+        let unflushed = self.unflushed_records;
+        // Place the marker at the latest observed time in both clocks so it
+        // always sorts after every real record during ordered replay.
+        self.append(
+            EventPayload::SessionEnd(SessionEnd {
+                reason: reason.to_string(),
+                acknowledged_records: acknowledged,
+                unflushed_records: unflushed,
+            }),
+            self.last_received_at_ms,
+            self.last_exchange_ts_ms,
+            None,
+            0,
+        )?;
+        self.sync()
     }
 
     pub fn sequence(&self) -> u64 {
@@ -188,6 +240,16 @@ impl JournalWriter {
     pub fn last_hash(&self) -> Option<&str> {
         self.last_hash.as_deref()
     }
+
+    /// Number of acknowledged records not yet durable on disk.
+    pub fn unflushed_records(&self) -> u64 {
+        self.unflushed_records
+    }
+
+    /// Total acknowledged records, durable or not.
+    pub fn acknowledged_records(&self) -> u64 {
+        self.sequence
+    }
 }
 
 pub struct JournalReader {
@@ -196,6 +258,7 @@ pub struct JournalReader {
     previous_hash: Option<String>,
     line_number: usize,
     logical_bytes: u64,
+    saw_session_end: bool,
 }
 
 impl JournalReader {
@@ -213,6 +276,7 @@ impl JournalReader {
         Ok(Self {
             reader,
             expected_sequence: 1,
+            saw_session_end: false,
             previous_hash: None,
             line_number: 0,
             logical_bytes: 0,
@@ -223,6 +287,11 @@ impl JournalReader {
 impl JournalReader {
     pub fn logical_bytes(&self) -> u64 {
         self.logical_bytes
+    }
+
+    /// True when the journal ended with an explicit `SessionEnd` marker.
+    pub fn saw_session_end(&self) -> bool {
+        self.saw_session_end
     }
 }
 
@@ -281,6 +350,9 @@ impl Iterator for JournalReader {
                     self.line_number
                 ))));
             }
+            if matches!(record.payload, EventPayload::SessionEnd(_)) {
+                self.saw_session_end = true;
+            }
             self.previous_hash = Some(record.record_hash.clone());
             self.expected_sequence += 1;
             return Some(Ok(record));
@@ -289,7 +361,15 @@ impl Iterator for JournalReader {
 }
 
 pub fn read_journal(path: &Path) -> Result<Vec<JournalRecord>, JournalError> {
-    JournalReader::open(path)?.collect()
+    let mut reader = JournalReader::open(path)?;
+    let records = reader.by_ref().collect::<Result<Vec<_>, _>>()?;
+    if !reader.saw_session_end() {
+        return Err(JournalError::Incomplete(format!(
+            "journal {} has no SessionEnd marker; it was interrupted or truncated",
+            path.display()
+        )));
+    }
+    Ok(records)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -357,6 +437,20 @@ impl OrderedJournalReader {
         (time, record.sequence)
     }
 
+    /// At end of stream, prove the journal was closed cleanly. Without the
+    /// terminal marker an interrupted or truncated journal would be consumed
+    /// as if it were a shorter complete one, and coverage or readiness could
+    /// pass on a journal that is missing its tail.
+    fn completeness(&self) -> Option<Result<JournalRecord, JournalError>> {
+        if self.reader.saw_session_end() {
+            None
+        } else {
+            Some(Err(JournalError::Incomplete(
+                "journal has no SessionEnd marker; it was interrupted or truncated".to_string(),
+            )))
+        }
+    }
+
     fn fill(&mut self) -> Result<(), JournalError> {
         while !self.eof && self.heap.len() < self.max_buffer {
             match self.reader.next() {
@@ -387,13 +481,13 @@ impl Iterator for OrderedJournalReader {
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.heap.is_empty() && self.eof {
-            return None;
+            return self.completeness();
         }
         if let Err(error) = self.fill() {
             return Some(Err(error));
         }
         if self.heap.is_empty() {
-            return None;
+            return self.completeness();
         }
         let mut item = self.heap.pop().expect("heap is non-empty");
         // Keep the smallest record stable by `(time, sequence)`. A bounded
