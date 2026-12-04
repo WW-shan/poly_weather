@@ -311,6 +311,11 @@ async fn main() -> Result<()> {
             pause_ms,
             max_conditions,
         } => {
+            if events == out
+                || (out.exists() && events.canonicalize().ok() == out.canonicalize().ok())
+            {
+                bail!("resolution-sweep output must not overwrite the source journal");
+            }
             let (session_id, markets) = read_membership_snapshot(&events)
                 .with_context(|| format!("read membership snapshot from {}", events.display()))?;
             let mut admitted = markets.into_values().collect::<Vec<_>>();
