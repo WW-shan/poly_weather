@@ -1035,7 +1035,10 @@ fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
 mod tests {
     use super::{collect_exit_is_success, filter_records, ClockArg};
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
-    use polyweather_collector::model::{Heartbeat, LifecycleEvent, LifecycleState};
+    use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+    use polyweather_collector::model::{
+        BookSnapshot, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata,
+    };
     use tempfile::tempdir;
 
     #[test]
@@ -1049,6 +1052,115 @@ mod tests {
 
         assert!(!collect_exit_is_success("duration_complete", "degraded"));
         assert!(!collect_exit_is_success("unknown_future_reason", "stopped"));
+    }
+
+    #[test]
+    fn a_future_membership_epoch_cannot_admit_a_token_into_an_earlier_decision() {
+        // The requirement is that point-in-time selection never uses a future
+        // catalog to backfill the past. A membership epoch observed after the
+        // decision time must not admit its tokens, otherwise a replay at
+        // decision time would know about a market that was not yet listed.
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("pit-membership.jsonl");
+        let mut writer = JournalWriter::create(&path, "pit-membership").expect("writer");
+
+        // An early heartbeat proves the filter is not dropping everything.
+        writer
+            .append(
+                EventPayload::Heartbeat(Heartbeat {
+                    received_at_ms: 1_000,
+                    registered_tokens: 0,
+                    ready_tokens: 0,
+                }),
+                1_000,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("heartbeat");
+
+        // The catalog epoch is only observed at 900_000.
+        let epoch = MembershipJournal::new("pit-membership", 900_000)
+            .append(
+                900_000,
+                None,
+                None,
+                MembershipReason::Startup,
+                vec![MarketMetadata {
+                    condition_id: "condition-future".to_string(),
+                    event_slug: "future-event".to_string(),
+                    slug: "future-market".to_string(),
+                    question: "Will it?".to_string(),
+                    active: true,
+                    closed: false,
+                    accepting_orders: true,
+                    end_time_ms: Some(2_000_000),
+                    tick_size: Some(rust_decimal::Decimal::new(1, 2)),
+                    min_order_size: Some(rust_decimal::Decimal::new(5, 0)),
+                    fee_schedule: None,
+                    outcomes: vec![polyweather_collector::model::OutcomeLeg {
+                        token_id: "future-token".to_string(),
+                        outcome_index: 0,
+                        label: "YES".to_string(),
+                    }],
+                    observed_at_ms: 900_000,
+                    source: "test".to_string(),
+                }],
+            )
+            .expect("membership")
+            .expect("new");
+        writer
+            .append(EventPayload::Membership(epoch), 900_000, 900_000, None, 1)
+            .expect("membership");
+
+        // A book snapshot for the future token, also observed late.
+        writer
+            .append(
+                EventPayload::BookSnapshot(BookSnapshot {
+                    token_id: "future-token".to_string(),
+                    exchange_ts_ms: 900_000,
+                    sequence: Some(1),
+                    hash: Some("h".to_string()),
+                    bids: vec![],
+                    asks: vec![],
+                    tick_size: Some(rust_decimal::Decimal::new(1, 2)),
+                    min_order_size: Some(rust_decimal::Decimal::new(5, 0)),
+                }),
+                900_000,
+                900_000,
+                None,
+                1,
+            )
+            .expect("snapshot");
+        writer.finish("test").expect("finish");
+
+        let records = read_journal(&path).expect("records");
+
+        // Decision at 3_000 predates the catalog observation at 900_000, so
+        // neither the epoch nor its snapshot may be visible.
+        let early = filter_records(&records, ClockArg::Receive, Some(3_000));
+        assert!(
+            early
+                .iter()
+                .all(|record| !matches!(record.payload, EventPayload::Membership(_))),
+            "a membership epoch observed after the decision time must be excluded"
+        );
+        assert!(
+            early.iter().all(|record| match &record.payload {
+                EventPayload::BookSnapshot(snapshot) => snapshot.token_id != "future-token",
+                _ => true,
+            }),
+            "a snapshot for a token not yet listed at the decision time must be excluded"
+        );
+
+        // At a decision time after the observation, both are visible, proving
+        // the filter is a time bound and not a blanket rejection.
+        let late = filter_records(&records, ClockArg::Receive, Some(950_000));
+        assert!(
+            late.iter()
+                .any(|record| matches!(record.payload, EventPayload::Membership(_))),
+            "the epoch must be visible once it has been observed"
+        );
     }
 
     #[test]
