@@ -120,9 +120,7 @@ pub fn parse_catalog_page(
     observed_at_ms: TimestampMs,
     source_sha256: &str,
 ) -> Result<CatalogPage, CatalogError> {
-    let events = page
-        .as_array()
-        .ok_or_else(|| CatalogError::Catalog("catalog page must be an array".to_string()))?;
+    let events = catalog_events(page)?;
     let mut by_condition = std::collections::BTreeMap::new();
     let mut conflicting_conditions: Vec<String> = Vec::new();
 
@@ -149,7 +147,7 @@ pub fn parse_catalog_page(
                 .get("acceptingOrders")
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(true);
-            if !active || (!profile.include_closed && closed) {
+            if !market_is_admitted(profile, active, closed, accepting) {
                 continue;
             }
             let slug = market
@@ -276,6 +274,37 @@ pub fn parse_catalog_page(
         markets: by_condition.into_values().collect(),
         conflicting_conditions,
     })
+}
+
+fn catalog_events(page: &serde_json::Value) -> Result<&[serde_json::Value], CatalogError> {
+    match page {
+        serde_json::Value::Array(events) => Ok(events),
+        serde_json::Value::Object(object) => object
+            .get("events")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .ok_or_else(|| {
+                CatalogError::Catalog(
+                    "keyset catalog page must contain an events array".to_string(),
+                )
+            }),
+        _ => Err(CatalogError::Catalog(
+            "catalog page must be a JSON array or a keyset object with events".to_string(),
+        )),
+    }
+}
+
+fn market_is_admitted(
+    profile: &ProfileSpec,
+    active: bool,
+    closed: bool,
+    accepting_orders: bool,
+) -> bool {
+    if closed {
+        profile.include_closed
+    } else {
+        profile.include_active && active && accepting_orders
+    }
 }
 
 fn parse_string_list(

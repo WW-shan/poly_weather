@@ -28,7 +28,7 @@ pub struct MembershipJournal {
     pub session_id: String,
     pub started_at_ms: TimestampMs,
     epochs: Vec<MembershipEpoch>,
-    conditions: std::collections::BTreeSet<String>,
+    latest_markets: std::collections::BTreeMap<String, MarketMetadata>,
     last_observed_at_ms: TimestampMs,
 }
 
@@ -50,7 +50,7 @@ impl MembershipJournal {
             session_id: session_id.into(),
             started_at_ms,
             epochs: Vec::new(),
-            conditions: std::collections::BTreeSet::new(),
+            latest_markets: std::collections::BTreeMap::new(),
             last_observed_at_ms: started_at_ms,
         }
     }
@@ -75,7 +75,7 @@ impl MembershipJournal {
         }
 
         let mut seen_in_batch = std::collections::BTreeSet::new();
-        let mut fresh = Vec::new();
+        let mut staged = Vec::with_capacity(markets.len());
         for market in markets {
             if market.condition_id.trim().is_empty() {
                 return Err(MembershipError::MissingCondition);
@@ -84,7 +84,20 @@ impl MembershipJournal {
             if !seen_in_batch.insert(condition.clone()) {
                 return Err(MembershipError::DuplicateCondition(condition));
             }
-            if self.conditions.insert(condition) {
+            // An outcome/token-list change re-admits the condition so the new
+            // legs receive subscriptions. This is append-only: there is no
+            // unsubscription path for legs removed mid-session, so `tokens_at`
+            // intentionally remains a union of every observed epoch.
+            let changed = self
+                .latest_markets
+                .get(&condition)
+                .is_none_or(|previous| previous.outcomes != market.outcomes);
+            staged.push((condition, market, changed));
+        }
+        let mut fresh = Vec::new();
+        for (condition, market, changed) in staged {
+            self.latest_markets.insert(condition, market.clone());
+            if changed {
                 fresh.push(market);
             }
         }
