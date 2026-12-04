@@ -504,6 +504,18 @@ async fn main() -> Result<()> {
                 "pnl_status": polyweather_collector::PNL_STATUS,
                 "production": polyweather_collector::PRODUCTION_STATUS,
             });
+            // A replay report is evidence, so it names the binary that
+            // produced it; a stale binary must be diagnosable from the
+            // artifact alone. See `polyweather_collector::provenance`.
+            let mut value = value;
+            if let Some(object) = value.as_object_mut() {
+                object.insert(
+                    "provenance".to_string(),
+                    json!(polyweather_collector::provenance::Provenance::for_events(
+                        &events
+                    )),
+                );
+            }
             println!("{}", serde_json::to_string_pretty(&value)?);
         }
         Command::Coverage {
@@ -704,6 +716,17 @@ async fn main() -> Result<()> {
             if let Some(object) = value.as_object_mut() {
                 object.insert("journal_verified".to_string(), json!(journal_verified));
                 object.insert("journal_verification_note".to_string(), json!(journal_note));
+                // A coverage report is the artifact a launch gate reads, so it
+                // names the binary that produced it. On 2026-12-04 15:56 a
+                // stale binary died under `--allow-unverified-journal` and left
+                // a 0-byte report; nothing in the output identified the
+                // producer. See `polyweather_collector::provenance`.
+                object.insert(
+                    "provenance".to_string(),
+                    json!(polyweather_collector::provenance::Provenance::for_events(
+                        &events
+                    )),
+                );
             }
             println!("{}", serde_json::to_string_pretty(&value)?);
         }

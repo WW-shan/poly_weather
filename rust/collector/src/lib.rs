@@ -15,6 +15,7 @@ pub mod launch;
 pub mod membership;
 pub mod model;
 pub mod postrun;
+pub mod provenance;
 pub mod public_api;
 pub mod readiness;
 pub mod replay;

@@ -60,6 +60,9 @@ pub struct ExecutionReport {
     pub production: String,
     pub private_lifecycle: String,
     pub queue_model: String,
+    /// Which binary produced this report. A simulation is evidence, so it
+    /// names its own producer; see `crate::provenance`.
+    pub provenance: crate::provenance::Provenance,
 }
 
 #[derive(Debug, Clone)]
@@ -476,6 +479,7 @@ impl ExecutionSimulator {
             production: crate::PRODUCTION_STATUS.to_string(),
             private_lifecycle: crate::PRIVATE_LIFECYCLE_STATUS.to_string(),
             queue_model,
+            provenance: crate::provenance::Provenance::current(),
         }
     }
 
