@@ -156,7 +156,14 @@ impl BookCache {
                 fee_schedule.clone(),
             )
         });
-        state.shard = shard;
+        // A ready book keeps the shard that established it. MarketMetadata
+        // records are journaled with shard=None, so reassigning here would
+        // move a live book to shard 0 and make every later snapshot and delta
+        // from the real owner look cross-shard, freezing the book while it is
+        // still reported ready.
+        if !state.ready {
+            state.shard = shard;
+        }
         state.generation = state.generation.max(generation);
         if tick_size.is_some() {
             state.tick_size = tick_size;
@@ -202,11 +209,21 @@ impl BookCache {
                 reason: Some("stale_generation_snapshot".to_string()),
             });
         }
+        // A repair must be demonstrably newer than the state it replaces.
+        // Skipping this guard while repair_required was true meant the one
+        // case that most needs a fresh snapshot accepted an older one,
+        // clearing the repair flag with stale data. A strictly higher exchange
+        // sequence is proof of freshness even when the timestamp is older; a
+        // snapshot with no sequence has only its timestamp to stand on.
+        let provably_newer = match (state.exchange_sequence, snapshot.sequence) {
+            (Some(last), Some(next)) => next > last,
+            _ => false,
+        };
         if generation == state.generation
+            && !provably_newer
             && state
                 .exchange_ts_ms
                 .is_some_and(|last| snapshot.exchange_ts_ms < last)
-            && !state.repair_required
         {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {

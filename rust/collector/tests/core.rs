@@ -1846,3 +1846,103 @@ fn an_independent_trade_denominator_can_satisfy_the_trade_gate() {
         report.reasons
     );
 }
+
+#[test]
+fn a_metadata_record_does_not_steal_shard_ownership_of_a_ready_book() {
+    // MarketMetadata records are journaled with shard=None, so register() moved
+    // a live ready book to shard 0. Every later snapshot and delta from the
+    // real owning shard was then rejected as cross-shard, freezing the book
+    // while it was still reported ready.
+    use polyweather_collector::book::BookCache;
+
+    let mut books = BookCache::new(10);
+    let token = "token-1";
+    books.register(token, 3, 1, None, None, None);
+
+    let snapshot = BookSnapshot {
+        token_id: token.to_string(),
+        exchange_ts_ms: 1_000,
+        sequence: None,
+        hash: None,
+        bids: vec![Level {
+            price: d("0.40"),
+            size: d("10"),
+        }],
+        asks: vec![Level {
+            price: d("0.60"),
+            size: d("10"),
+        }],
+        tick_size: None,
+        min_order_size: None,
+    };
+    let applied = books
+        .apply_snapshot(&snapshot, 1_000, 3, 1)
+        .expect("snapshot from the owning shard");
+    assert!(applied.applied, "the owning shard must establish the book");
+
+    // A metadata update arrives with shard=None -> unwrap_or(0).
+    books.register(token, 0, 1, None, None, None);
+
+    let later = BookSnapshot {
+        exchange_ts_ms: 2_000,
+        ..snapshot.clone()
+    };
+    let result = books
+        .apply_snapshot(&later, 2_000, 3, 1)
+        .expect("later snapshot from the owning shard");
+    assert!(
+        result.applied,
+        "the owning shard must keep the book after a metadata record, got {:?}",
+        result.reason
+    );
+}
+
+#[test]
+fn an_older_snapshot_cannot_repair_a_diverged_book() {
+    // The stale-timestamp guard was skipped whenever repair_required was true,
+    // so the one case that most needs a fresh snapshot accepted an older one.
+    // A delayed REST snapshot could then clear the repair flag with stale data
+    // and the book was reported ready again.
+    use polyweather_collector::book::BookCache;
+
+    let mut books = BookCache::new(10);
+    let token = "token-1";
+    books.register(token, 1, 1, None, None, None);
+
+    let snapshot = |ts: i64, bid: &str| BookSnapshot {
+        token_id: token.to_string(),
+        exchange_ts_ms: ts,
+        sequence: None,
+        hash: None,
+        bids: vec![Level {
+            price: d(bid),
+            size: d("10"),
+        }],
+        asks: vec![Level {
+            price: d("0.60"),
+            size: d("10"),
+        }],
+        tick_size: None,
+        min_order_size: None,
+    };
+
+    books
+        .apply_snapshot(&snapshot(2_000, "0.40"), 2_000, 1, 1)
+        .expect("fresh snapshot");
+    books.invalidate(token, "sequence_gap").expect("invalidate");
+
+    // An older snapshot arrives while the book needs repair.
+    let result = books
+        .apply_snapshot(&snapshot(1_000, "0.30"), 1_000, 1, 1)
+        .expect("older snapshot");
+    assert!(
+        !result.applied,
+        "an older snapshot must not repair a diverged book, got {:?}",
+        result.reason
+    );
+    let view = books.snapshot(token).expect("view");
+    assert!(
+        view.repair_required,
+        "the book must still require repair after a stale snapshot"
+    );
+}
