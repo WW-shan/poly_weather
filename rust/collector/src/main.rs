@@ -321,9 +321,21 @@ async fn main() -> Result<()> {
             let batch_count = admitted.len().div_ceil(batch_size);
             let generated_at_ms = now_ms();
             let client = PublicClient::new(proxy.as_deref())?;
+            tracing::info!(
+                conditions = admitted.len(),
+                batches = batch_count,
+                batch_size,
+                "starting post-run Gamma resolution sweep"
+            );
             let mut conditions = Vec::with_capacity(admitted.len());
             let mut invalid_rows = 0usize;
             for (batch_index, batch) in admitted.chunks(batch_size).enumerate() {
+                tracing::info!(
+                    batch = batch_index + 1,
+                    batches = batch_count,
+                    conditions = batch.len(),
+                    "fetching post-run Gamma resolution batch"
+                );
                 let condition_ids = batch
                     .iter()
                     .map(|market| market.condition_id.clone())
