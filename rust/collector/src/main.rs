@@ -339,16 +339,34 @@ async fn main() -> Result<()> {
                     .iter()
                     .map(|market| market.condition_id.clone())
                     .collect::<Vec<_>>();
-                let page = client
-                    .fetch_gamma_resolutions(&condition_ids)
-                    .await
-                    .with_context(|| {
-                        format!(
-                            "fetch Gamma resolutions for batch {} of {}",
-                            batch_index + 1,
-                            batch_count
-                        )
-                    })?;
+                let page = {
+                    let mut attempt = 0;
+                    loop {
+                        attempt += 1;
+                        match client.fetch_gamma_resolutions(&condition_ids).await {
+                            Ok(page) => break page,
+                            Err(error) if attempt < 3 => {
+                                tracing::warn!(
+                                    batch = batch_index + 1,
+                                    attempt,
+                                    error = %error,
+                                    "transient Gamma resolution fetch failure; retrying"
+                                );
+                                tokio::time::sleep(Duration::from_millis(500 * attempt as u64))
+                                    .await;
+                            }
+                            Err(error) => {
+                                return Err(error).with_context(|| {
+                                    format!(
+                                        "fetch Gamma resolutions for batch {} of {}",
+                                        batch_index + 1,
+                                        batch_count
+                                    )
+                                })
+                            }
+                        }
+                    }
+                };
                 let observed_at_ms = now_ms();
                 invalid_rows = invalid_rows.saturating_add(page.invalid_rows);
                 let rows_by_condition = page

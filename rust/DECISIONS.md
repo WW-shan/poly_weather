@@ -534,3 +534,19 @@ Consequences: post-run evidence can explain a boundary close without being
 replayed as if it were known before the close. It cannot turn an incomplete
 journal into MM-ready data, cannot supply private queue/fill facts, and does
 not change `DATA_BLOCKED`, `PNL_PENDING`, or `NO-GO`.
+
+## ADR-024: Retry transient Gamma batches in the post-run sweep
+
+Status: accepted (2026-12-04)
+
+Context: a full-window `resolution-sweep` can issue hundreds of public Gamma
+requests. One transient transport failure must not discard an otherwise
+complete post-run evidence pass.
+
+Decision: each Gamma batch is attempted up to three times with bounded linear
+backoff (0.5s then 1s). The final failure still aborts the sweep with the batch
+number in the error context; no partial evidence document is published.
+
+Consequences: transient failures are less likely to block finalization, while
+persistent failures remain explicit and fail closed. The sweep still publishes
+only one complete, schema-checked evidence document.
