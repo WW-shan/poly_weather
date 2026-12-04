@@ -120,6 +120,16 @@ into the event-time journal or replay clock. `finalize_full_window.sh` accepts
 the same evidence path as its optional sixth argument and runs the sweep when
 the file does not already exist.
 
+For a standalone post-run scan (including an in-progress pilot journal after it
+has stopped), use:
+
+```bash
+PM_PROXY=socks5://127.0.0.1:10808 \
+  rust/collector/scripts/coverage_with_postrun.sh \
+  data/rust/pilot/weather/<session>/events.jsonl.gz \
+  <session> data/rust/pilot-snapshots
+```
+
 The raw session journal stays under `data/rust/` and must not be committed.
 Store only compact readiness/coverage reports under `data/research/`.
 

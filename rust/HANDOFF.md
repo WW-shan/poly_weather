@@ -138,6 +138,9 @@ The optional sixth path triggers a public Gamma `resolution-sweep` when absent
 and passes `--resolutions` into coverage. That evidence is marked
 `postrun=true` and is never backdated into event-time replay.
 
+`rust/collector/scripts/coverage_with_postrun.sh` provides the same post-run
+sweep/coverage path as a standalone command for a stopped journal.
+
 ## Next checkpoints
 
 1. Keep fmt/clippy/test green.
