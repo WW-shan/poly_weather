@@ -9,8 +9,10 @@
 //! * a journal that was never closed cleanly has no `SessionEnd` marker, and
 //!   reading it is an error rather than a silently accepted shorter prefix.
 
-use polyweather_collector::journal::{read_journal, EventPayload, JournalReader, JournalWriter};
-use polyweather_collector::model::Heartbeat;
+use polyweather_collector::journal::{
+    read_journal, EventPayload, JournalOrder, JournalReader, JournalWriter, OrderedJournalReader,
+};
+use polyweather_collector::model::{Heartbeat, LifecycleEvent, LifecycleState};
 
 fn heartbeat(seq: u64) -> EventPayload {
     EventPayload::Heartbeat(Heartbeat {
@@ -119,4 +121,68 @@ fn a_cleanly_finished_journal_reads_completely() {
         read_journal(&path).is_ok(),
         "a cleanly finished journal must read"
     );
+}
+
+#[test]
+fn ordered_reader_refuses_a_reordering_wider_than_its_buffer() {
+    // A bounded heap can only reorder inside its window. If the journal is
+    // reordered by more than `max_buffer` records, the old reader emitted a
+    // record that was *not* the global minimum: `next()` only re-checked the
+    // records already in the heap, so it could not see a smaller key that was
+    // still unread. That silently corrupted replay order with no error, so it
+    // must become an explicit failure instead.
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = dir.path().join("wide-reorder.jsonl");
+    let mut writer = JournalWriter::create(&path, "wide-reorder").expect("writer");
+
+    // Descending receive times: the true global minimum (receive time 1) is
+    // only readable after the buffer window of `max_buffer = 4` has already
+    // drained, so a heap-local check cannot possibly see it in time.
+    let received_times = [10_i64, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+    for received in received_times {
+        writer
+            .append(
+                EventPayload::Lifecycle(LifecycleEvent {
+                    condition_id: format!("c{received}"),
+                    state: LifecycleState::Active,
+                    exchange_ts_ms: received,
+                    source: "test".to_string(),
+                }),
+                received,
+                received,
+                None,
+                1,
+            )
+            .expect("append");
+    }
+    writer.finish("test").expect("finish");
+
+    let outcome = OrderedJournalReader::open(&path, JournalOrder::Receive, 4)
+        .expect("reader")
+        .collect::<Result<Vec<_>, _>>();
+
+    match outcome {
+        Err(error) => {
+            let message = error.to_string();
+            assert!(
+                message.contains("order") || message.contains("sequence"),
+                "an out-of-order read must be an explicit ordering error, got: {message}"
+            );
+        }
+        Ok(records) => {
+            let times = records
+                .iter()
+                .map(|record| record.received_at_ms)
+                .collect::<Vec<_>>();
+            let mut sorted = times.clone();
+            sorted.sort_unstable();
+            assert_eq!(
+                times, sorted,
+                "ordered reader emitted a record that was not the global minimum: {times:?}"
+            );
+            panic!(
+                "a reordering wider than max_buffer must be refused, not silently reordered: {times:?}"
+            );
+        }
+    }
 }

@@ -425,7 +425,14 @@ pub struct OrderedJournalReader {
     heap: BinaryHeap<HeapRecord>,
     order: JournalOrder,
     max_buffer: usize,
-    max_seen_key: Option<i64>,
+    /// Highest key already handed to the caller. A later record that sorts
+    /// before it proves the journal is reordered by more than `max_buffer`
+    /// records, which a bounded heap can never repair. The reader must then
+    /// fail instead of emitting a record that is not the global minimum.
+    last_emitted_key: Option<(i64, u64)>,
+    /// Sticky ordering violation: once corruption is observed the reader stays
+    /// failed so a caller cannot resume past it and keep the bad prefix.
+    order_violation: Option<String>,
     eof: bool,
 }
 
@@ -440,7 +447,8 @@ impl OrderedJournalReader {
             heap: BinaryHeap::new(),
             order,
             max_buffer: max_buffer.max(1),
-            max_seen_key: None,
+            last_emitted_key: None,
+            order_violation: None,
             eof: false,
         })
     }
@@ -472,10 +480,11 @@ impl OrderedJournalReader {
             match self.reader.next() {
                 Some(Ok(record)) => {
                     let key = self.key(&record);
-                    self.max_seen_key = Some(
-                        self.max_seen_key
-                            .map_or(key.0, |current| current.max(key.0)),
-                    );
+                    if let Some(last) = self.last_emitted_key {
+                        if key < last {
+                            return Err(self.violation(key, last));
+                        }
+                    }
                     self.heap.push(HeapRecord { key, record });
                 }
                 Some(Err(error)) => {
@@ -490,12 +499,28 @@ impl OrderedJournalReader {
         }
         Ok(())
     }
+
+    /// Record and return an ordering violation. The bounded heap window was
+    /// exceeded, so the reader can no longer prove it emits the global
+    /// minimum; every later call keeps failing.
+    fn violation(&mut self, key: (i64, u64), last: (i64, u64)) -> JournalError {
+        let message = format!(
+            "ordered read window exceeded: record {key:?} sorts before already emitted {last:?} \
+             with max_buffer={}; the journal is reordered wider than this reader can repair",
+            self.max_buffer
+        );
+        self.order_violation = Some(message.clone());
+        JournalError::Sequence(message)
+    }
 }
 
 impl Iterator for OrderedJournalReader {
     type Item = Result<JournalRecord, JournalError>;
 
     fn next(&mut self) -> Option<Self::Item> {
+        if let Some(message) = self.order_violation.clone() {
+            return Some(Err(JournalError::Sequence(message)));
+        }
         if self.heap.is_empty() && self.eof {
             return self.completeness();
         }
@@ -518,6 +543,12 @@ impl Iterator for OrderedJournalReader {
                 break;
             }
         }
+        if let Some(last) = self.last_emitted_key {
+            if item.key < last {
+                return Some(Err(self.violation(item.key, last)));
+            }
+        }
+        self.last_emitted_key = Some(item.key);
         Some(Ok(item.record))
     }
 }
