@@ -27,6 +27,27 @@ pub enum TradeDenominatorBasis {
     DerivedObserved,
 }
 
+/// Where the lifecycle-close denominator came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LifecycleDenominatorBasis {
+    Missing,
+    /// An operator supplied a count independent of this journal.
+    IndependentSupplied,
+    /// The denominator is the set of closes this journal itself observed, so
+    /// coverage is 1.0 by construction and proves nothing.
+    DerivedObserved,
+}
+
+impl LifecycleDenominatorBasis {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Missing => "missing",
+            Self::IndependentSupplied => "independent_operator_supplied",
+            Self::DerivedObserved => "derived_observed_lifecycle_closes",
+        }
+    }
+}
+
 impl TradeDenominatorBasis {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -666,6 +687,13 @@ where
         .collect::<BTreeSet<_>>()
         .len() as u64;
     let measured_lifecycle_expected = closed_conditions.union(&inactive_conditions).count() as u64;
+    let lifecycle_denominator_basis = if lifecycle_closes_expected > 0 {
+        LifecycleDenominatorBasis::IndependentSupplied
+    } else if measured_lifecycle_expected > 0 {
+        LifecycleDenominatorBasis::DerivedObserved
+    } else {
+        LifecycleDenominatorBasis::Missing
+    };
     let lifecycle_closes_expected = if lifecycle_closes_expected == 0 {
         measured_lifecycle_expected
     } else {
@@ -731,6 +759,8 @@ where
             replay_fidelity_pass,
             membership_monotonic,
             storage,
+            trade_denominator_basis,
+            lifecycle_denominator_basis,
         },
         replay,
         membership_epochs,
@@ -778,6 +808,16 @@ fn empty_coverage(
             replay_fidelity_pass: false,
             membership_monotonic: false,
             storage,
+            trade_denominator_basis: if expected_public_trades > 0 {
+                TradeDenominatorBasis::IndependentSupplied
+            } else {
+                TradeDenominatorBasis::Missing
+            },
+            lifecycle_denominator_basis: if lifecycle_closes_expected > 0 {
+                LifecycleDenominatorBasis::IndependentSupplied
+            } else {
+                LifecycleDenominatorBasis::Missing
+            },
         },
         replay: ReplaySummary::default(),
         membership_epochs: 0,

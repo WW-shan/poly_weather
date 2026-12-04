@@ -1,4 +1,5 @@
 use crate::catalog::ProfileSpec;
+use crate::coverage::{LifecycleDenominatorBasis, TradeDenominatorBasis};
 use crate::model::TimestampMs;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -71,6 +72,12 @@ pub struct CoverageFacts {
     pub replay_fidelity_pass: bool,
     pub membership_monotonic: bool,
     pub storage: Option<StorageMetrics>,
+    /// Where the public-trade denominator came from. A denominator derived
+    /// from this same journal makes `trade_coverage` 1.0 by construction and
+    /// therefore proves nothing.
+    pub trade_denominator_basis: TradeDenominatorBasis,
+    /// Where the lifecycle-close denominator came from, with the same caveat.
+    pub lifecycle_denominator_basis: LifecycleDenominatorBasis,
 }
 
 impl CoverageFacts {
@@ -194,6 +201,11 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     }
     if facts.expected_public_trades == 0 {
         reasons.push("public trade coverage denominator is missing".to_string());
+    } else if facts.trade_denominator_basis != TradeDenominatorBasis::IndependentSupplied {
+        reasons.push(
+            "public trade coverage needs an independent denominator; the journal cannot audit itself"
+                .to_string(),
+        );
     } else if trade_coverage < policy.min_trade_coverage {
         reasons.push(format!(
             "public trade coverage {trade_coverage} is below {}",
@@ -202,6 +214,11 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     }
     if facts.lifecycle_closes_expected == 0 {
         reasons.push("lifecycle close denominator is missing".to_string());
+    } else if facts.lifecycle_denominator_basis != LifecycleDenominatorBasis::IndependentSupplied {
+        reasons.push(
+            "lifecycle close coverage needs an independent denominator; the journal cannot audit itself"
+                .to_string(),
+        );
     } else if lifecycle_coverage < Decimal::ONE {
         reasons.push(format!(
             "lifecycle coverage {lifecycle_coverage} is incomplete"
@@ -221,8 +238,10 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
         && facts.trade_sweeps_complete > 0
         && facts.expected_public_trades > 0
+        && facts.trade_denominator_basis == TradeDenominatorBasis::IndependentSupplied
         && trade_coverage >= policy.min_trade_coverage
         && facts.lifecycle_closes_expected > 0
+        && facts.lifecycle_denominator_basis == LifecycleDenominatorBasis::IndependentSupplied
         && lifecycle_coverage >= Decimal::ONE
         && facts.storage.is_some();
 

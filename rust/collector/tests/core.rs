@@ -1,5 +1,6 @@
 use polyweather_collector::book::BookCache;
 use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
+use polyweather_collector::coverage::{LifecycleDenominatorBasis, TradeDenominatorBasis};
 use polyweather_collector::execution::{
     fee_for_fill, simulate_journal_path, simulate_records, ExecutionSimulator, OrderIntent,
     QueueModel, SimulationSpec,
@@ -897,6 +898,8 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         replay_fidelity_pass: true,
         membership_monotonic: true,
         storage: Some(storage),
+        trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
+        lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
     };
     let report = evaluate_readiness(&policy, &pilot);
     assert_eq!(report.status, ReadinessStatus::DataComplete);
@@ -1748,4 +1751,98 @@ fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
     assert_eq!(report.fills[0].size, d("5"));
     assert_eq!(report.inventory.get("yes-token").copied(), Some(d("5")));
     assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+fn denominator_policy() -> ReadinessPolicy {
+    ReadinessPolicy {
+        pilot_min_hours: 24,
+        full_min_days: 7,
+        full_min_active_events: 20,
+        full_min_public_trades: 500,
+        full_min_settled_legs: 100,
+        min_leg_ready_fraction: d("0.995"),
+        max_unresolved_gap_seconds: 300,
+        min_trade_coverage: d("0.95"),
+        max_touch_mismatch_fraction: d("0.005"),
+    }
+}
+
+fn denominator_facts() -> CoverageFacts {
+    CoverageFacts {
+        session_started_at_ms: 0,
+        session_ended_at_ms: 24 * 60 * 60 * 1_000,
+        admitted_legs: 10,
+        metadata_complete_legs: 10,
+        leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
+        leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
+        unresolved_gap_seconds: 0,
+        book_delta_events: 10_000,
+        touch_mismatch_events: 0,
+        public_trades: 100,
+        expected_public_trades: 100,
+        trade_sweeps_total: 2,
+        trade_sweeps_complete: 2,
+        settled_legs: 10,
+        active_event_clusters: 5,
+        lifecycle_closes_expected: 5,
+        lifecycle_closes_observed: 5,
+        replay_pass: true,
+        replay_fidelity_pass: true,
+        membership_monotonic: true,
+        storage: Some(StorageMetrics {
+            logical_bytes: 1_000_000,
+            compressed_bytes: 250_000,
+            events: 10_000,
+            bytes_per_event: d("100"),
+            growth_bytes_per_day: 1_000_000,
+            projected_7d_bytes: 7_000_000,
+            projected_14d_bytes: 14_000_000,
+        }),
+        trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
+        lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
+    }
+}
+
+#[test]
+fn a_self_derived_trade_denominator_cannot_satisfy_the_trade_gate() {
+    // expected_public_trades defaults to sweep_trades_written.max(trade_count)
+    // from the same journal, so trade_coverage is 1.0 by construction no
+    // matter how many public trades were actually missed. A gate that can
+    // never fail is not evidence.
+    let policy = denominator_policy();
+    let mut facts = denominator_facts();
+    facts.expected_public_trades = facts.public_trades;
+    facts.trade_denominator_basis = TradeDenominatorBasis::DerivedObserved;
+
+    let report = evaluate_readiness(&policy, &facts);
+    assert!(
+        report
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("independent")),
+        "a self-derived trade denominator must be reported, got {:?}",
+        report.reasons
+    );
+    assert!(
+        !report.pilot_pass,
+        "trade coverage must not pass on a self-derived denominator"
+    );
+}
+
+#[test]
+fn an_independent_trade_denominator_can_satisfy_the_trade_gate() {
+    let policy = denominator_policy();
+    let mut facts = denominator_facts();
+    facts.expected_public_trades = facts.public_trades;
+    facts.trade_denominator_basis = TradeDenominatorBasis::IndependentSupplied;
+
+    let report = evaluate_readiness(&policy, &facts);
+    assert!(
+        !report
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("independent")),
+        "an independent denominator must not be flagged, got {:?}",
+        report.reasons
+    );
 }
