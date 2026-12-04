@@ -105,6 +105,10 @@ enum Command {
         expected_trades: u64,
         #[arg(long, default_value_t = 0)]
         lifecycle_expected: u64,
+        /// Attested independent denominator counts. Required whenever
+        /// --expected-trades or --lifecycle-expected is supplied.
+        #[arg(long)]
+        denominators: Option<PathBuf>,
         #[arg(long)]
         resolutions: Option<PathBuf>,
     },
@@ -118,6 +122,10 @@ enum Command {
         expected_trades: u64,
         #[arg(long, default_value_t = 0)]
         lifecycle_expected: u64,
+        /// Attested independent denominator counts. Required whenever
+        /// --expected-trades or --lifecycle-expected is supplied.
+        #[arg(long)]
+        denominators: Option<PathBuf>,
         #[arg(long)]
         resolutions: Option<PathBuf>,
     },
@@ -495,6 +503,7 @@ async fn main() -> Result<()> {
             profile,
             expected_trades,
             lifecycle_expected,
+            denominators,
             resolutions,
         }
         | Command::PilotReport {
@@ -502,8 +511,44 @@ async fn main() -> Result<()> {
             profile,
             expected_trades,
             lifecycle_expected,
+            denominators,
             resolutions,
         } => {
+            // A bare integer is not provenance: `--expected-trades 1` used to
+            // be labelled an independent denominator and made coverage pass.
+            // An attested file names its own source and is hash-bound.
+            if (expected_trades > 0 || lifecycle_expected > 0) && denominators.is_none() {
+                bail!(
+                    "--expected-trades/--lifecycle-expected require --denominators, \
+                     an attested JSON file naming the independent source and its counts"
+                );
+            }
+            let attested = denominators
+                .as_deref()
+                .map(load_attested_denominators)
+                .transpose()?;
+            if let Some(attested) = &attested {
+                if expected_trades > 0 && expected_trades != attested.expected_public_trades {
+                    bail!(
+                        "--expected-trades {expected_trades} does not match the attested count {}",
+                        attested.expected_public_trades
+                    );
+                }
+                if lifecycle_expected > 0 && lifecycle_expected != attested.lifecycle_closes {
+                    bail!(
+                        "--lifecycle-expected {lifecycle_expected} does not match the attested count {}",
+                        attested.lifecycle_closes
+                    );
+                }
+            }
+            let expected_trades = attested
+                .as_ref()
+                .map(|value| value.expected_public_trades)
+                .unwrap_or(expected_trades);
+            let lifecycle_expected = attested
+                .as_ref()
+                .map(|value| value.lifecycle_closes)
+                .unwrap_or(lifecycle_expected);
             let profile = load_profile(&profile)?;
             let postrun = resolutions
                 .as_deref()
@@ -847,4 +892,41 @@ fn parse_duration_arg(raw: &str) -> Result<Duration, String> {
         _ => return Err("duration must end with s, m, h, or d".to_string()),
     };
     Ok(Duration::from_secs(seconds))
+}
+
+/// An operator-attested independent denominator.
+///
+/// The journal cannot audit its own completeness, so a coverage claim needs a
+/// count that came from somewhere else. This file records where that count came
+/// from so the claim is checkable instead of asserted.
+#[derive(Debug, serde::Deserialize)]
+struct AttestedDenominators {
+    schema: String,
+    source: String,
+    source_sha256: String,
+    observed_at_ms: i64,
+    expected_public_trades: u64,
+    lifecycle_closes: u64,
+}
+
+const ATTESTED_DENOMINATORS_SCHEMA: &str = "polyweather.attested_denominators.v1";
+
+fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
+    let bytes = std::fs::read(path)
+        .with_context(|| format!("read attested denominators {}", path.display()))?;
+    let value: AttestedDenominators = serde_json::from_slice(&bytes)
+        .with_context(|| format!("parse attested denominators {}", path.display()))?;
+    if value.schema != ATTESTED_DENOMINATORS_SCHEMA {
+        bail!(
+            "attested denominators schema must be {ATTESTED_DENOMINATORS_SCHEMA}, got {}",
+            value.schema
+        );
+    }
+    if value.source.trim().is_empty() || value.source_sha256.trim().is_empty() {
+        bail!("attested denominators must name a source and its sha256");
+    }
+    if value.observed_at_ms <= 0 {
+        bail!("attested denominators must record when the count was observed");
+    }
+    Ok(value)
 }
