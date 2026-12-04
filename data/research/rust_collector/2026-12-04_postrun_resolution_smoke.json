@@ -1,7 +1,7 @@
 {
   "schema": "polyweather.postrun_resolution_smoke.v1",
   "status": "PUBLIC_POSTRUN_SMOKE_PASS",
-  "tested_at_local": "2026-12-04T10:39:51+0800",
+  "tested_at_local": "2026-12-04T10:47:58+0800",
   "condition_id": "0x7e2b222d0aa22c5086058c2a3fa69217a3f6b1073e2287ed11f3ab26753a35d6",
   "postrun": true,
   "result": {
@@ -11,11 +11,18 @@
     "uma_resolution_status": "resolved",
     "winning_token_id": "10484174517303084729004113747397789918501038264822503976658159644227366382948"
   },
+  "batch_probe": {
+    "requested_conditions": 20,
+    "returned_rows": 8,
+    "invalid_rows": 0,
+    "all_returned_rows_closed": true
+  },
   "assertions": [
     "resolution-sweep read a compressed membership journal",
     "resolution-sweep fetched the public Gamma row through the configured proxy",
     "the row matched the admitted condition and both outcome token ids",
-    "the evidence document was written with postrun=true"
+    "the evidence document was written with postrun=true",
+    "a separate 20-condition Gamma request completed with zero invalid rows"
   ],
   "limitations": [
     "This is a single-condition public smoke test, not a full-window coverage scan.",
