@@ -322,3 +322,186 @@ fn a_scanned_journal_records_its_size_and_never_a_fake_hash() {
         "journal_sha256 must be omitted rather than faked when it is not computed"
     );
 }
+
+/// A minimal unclosed journal written under a chosen session id.
+fn session_journal(path: &Path, session_id: &str) {
+    let mut writer = JournalWriter::create_compressed(path, session_id).expect("create writer");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 1_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("append");
+    writer.sync().expect("sync");
+}
+
+fn report_session_id(report: &serde_json::Value) -> Option<&str> {
+    report.get("session_id").and_then(serde_json::Value::as_str)
+}
+
+#[test]
+fn coverage_report_names_the_journal_session() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let journal = dir.path().join("events.jsonl.gz");
+    unverified_journal(&journal);
+
+    let output = bin()
+        .args([
+            "--allow-unverified-journal",
+            "coverage",
+            "--events",
+            journal.to_str().expect("journal path"),
+            "--profile",
+            profile().to_str().expect("profile path"),
+        ])
+        .output()
+        .expect("run coverage");
+    assert!(
+        output.status.success(),
+        "coverage must succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("coverage report must be JSON");
+    assert_eq!(
+        report_session_id(&report),
+        Some("session-provenance"),
+        "coverage evidence must name the journal session it describes; report: {report}"
+    );
+    assert!(
+        report
+            .get("session_id_note")
+            .is_some_and(serde_json::Value::is_null),
+        "a successfully resolved session id must not carry an error note; report: {report}"
+    );
+}
+
+#[test]
+fn replay_report_names_the_journal_session() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let journal = dir.path().join("events.jsonl.gz");
+    unverified_journal(&journal);
+
+    let output = bin()
+        .args([
+            "--allow-unverified-journal",
+            "replay",
+            "--events",
+            journal.to_str().expect("journal path"),
+            "--clock",
+            "receive",
+        ])
+        .output()
+        .expect("run replay");
+    assert!(
+        output.status.success(),
+        "replay must succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("replay report must be JSON");
+    assert_eq!(
+        report_session_id(&report),
+        Some("session-provenance"),
+        "replay evidence must name the journal session it describes; report: {report}"
+    );
+    assert!(
+        report
+            .get("session_id_note")
+            .is_some_and(serde_json::Value::is_null),
+        "a successfully resolved session id must not carry an error note; report: {report}"
+    );
+}
+
+#[test]
+fn coverage_report_does_not_invent_a_session_id_when_journals_disagree() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let first = dir.path().join("first.jsonl.gz");
+    let second = dir.path().join("second.jsonl.gz");
+    session_journal(&first, "session-one");
+    session_journal(&second, "session-two");
+
+    let output = bin()
+        .args([
+            "--allow-unverified-journal",
+            "coverage",
+            "--events",
+            first.to_str().expect("first journal path"),
+            "--events",
+            second.to_str().expect("second journal path"),
+            "--profile",
+            profile().to_str().expect("profile path"),
+        ])
+        .output()
+        .expect("run coverage");
+    assert!(
+        output.status.success(),
+        "coverage must succeed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("coverage report must be JSON");
+    assert_eq!(
+        report_session_id(&report),
+        None,
+        "two journals from different sessions must not be collapsed to one id; report: {report}"
+    );
+    let note = report
+        .get("session_id_note")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("a null session id must carry a note, got: {report}"));
+    assert!(
+        note.contains("multiple journals disagree"),
+        "the note must explain the disagreement, got: {note:?}"
+    );
+}
+
+#[test]
+fn coverage_report_does_not_invent_a_session_id_when_the_first_record_is_unreadable() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let empty = dir.path().join("empty.jsonl");
+    std::fs::write(&empty, b"").expect("write empty journal");
+
+    let output = bin()
+        .args([
+            "--allow-unverified-journal",
+            "coverage",
+            "--events",
+            empty.to_str().expect("empty journal path"),
+            "--profile",
+            profile().to_str().expect("profile path"),
+        ])
+        .output()
+        .expect("run coverage");
+    assert!(
+        output.status.success(),
+        "coverage must still report on an empty journal under the opt-in: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("coverage report must be JSON");
+    assert_eq!(
+        report_session_id(&report),
+        None,
+        "an unreadable first record must produce an honest null session id; report: {report}"
+    );
+    let note = report
+        .get("session_id_note")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| panic!("a null session id must carry a note, got: {report}"));
+    assert!(
+        note.contains("could not read first journal record"),
+        "the note must explain the read failure, got: {note:?}"
+    );
+}

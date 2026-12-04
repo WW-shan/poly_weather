@@ -78,6 +78,24 @@ impl Provenance {
     }
 }
 
+/// Read the session id from the first record of one journal.
+///
+/// Only the first record is read. The production journal can be tens of
+/// gigabytes and a report must not need a full scan merely to learn which
+/// session it describes. Any open, read, or validation failure is returned to
+/// the caller instead of being replaced with a guessed id.
+pub fn first_session_id(path: &Path) -> Result<String, crate::journal::JournalError> {
+    let mut reader = crate::journal::JournalReader::open(path)?;
+    match reader.next() {
+        Some(Ok(record)) => Ok(record.session_id),
+        Some(Err(error)) => Err(error),
+        None => Err(crate::journal::JournalError::Incomplete(format!(
+            "journal {} contains no records",
+            path.display()
+        ))),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +112,50 @@ mod tests {
         let provenance = Provenance::for_journal(Path::new("/nonexistent/events.jsonl.gz"));
         assert_eq!(provenance.journal_bytes, None);
         assert_eq!(provenance.journal_sha256, None);
+    }
+
+    #[test]
+    fn first_session_id_does_not_scan_past_the_first_record() {
+        use crate::journal::{EventPayload, JournalWriter};
+        use crate::model::Heartbeat;
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let mut writer = JournalWriter::create(&path, "session-first-only").expect("writer");
+        writer
+            .append(
+                EventPayload::Heartbeat(Heartbeat {
+                    received_at_ms: 1_000,
+                    registered_tokens: 0,
+                    ready_tokens: 0,
+                }),
+                1_000,
+                1_000,
+                None,
+                1,
+            )
+            .expect("append first record");
+        writer.sync().expect("sync");
+        // Append bytes that are not a valid journal record. A full read must
+        // reject this file, but learning the session only needs record one.
+        {
+            use std::io::Write;
+            let mut file = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&path)
+                .expect("open for corrupt tail");
+            file.write_all(b"{not a journal record}\n")
+                .expect("append corrupt tail");
+        }
+
+        assert_eq!(
+            self::super::first_session_id(&path).expect("first session id"),
+            "session-first-only"
+        );
+        assert!(
+            crate::journal::read_journal(&path).is_err(),
+            "the fixture must actually be corrupt after the first record"
+        );
     }
 
     #[test]

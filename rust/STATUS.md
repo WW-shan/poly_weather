@@ -1,6 +1,6 @@
 # Implementation status
 
-Status date: 2026-12-04.
+Status date: 2026-12-05.
 
 ## Completed layers
 
@@ -90,8 +90,27 @@ Status date: 2026-12-04.
 - Failed periodic `/books` repairs retry up to three times with bounded
   delays before a failure is recorded, preventing a single transient HTTP
   error from consuming a full 240-second resync cycle.
-- 85 Rust tests across core, transport, public API, post-run resolution,
-  coverage, and replay (plus the Python `BookCache` oracle).
+- Evidence integrity (ADR-036): coverage and replay reports now emit a
+  top-level `session_id` resolved from the first journal record (honest `null`
+  plus `session_id_note` on disagreement or read failure); every evidence
+  write refuses to silently clobber an existing file unless `--allow-overwrite`
+  is passed; and `run_collector` takes an exclusive non-blocking `flock` on
+  `output_root/<profile>/collector.lock` before the first network call, so a
+  duplicate collector fails fast and a crashed one cannot wedge the next run.
+- Book reconstruction (ADR-035): a delta from a non-owning shard carrying a
+  strictly higher `generation` now takes ownership instead of being discarded,
+  and a tick-size change revalidates existing levels and raises
+  `repair_required` with reason `tick_size_unaligned_levels` when any price is
+  off the new grid. Levels are retained as evidence, never rewritten.
+- Trade sweeps (ADR-037): trades filtered below the `since_ms` checkpoint are
+  counted in `TradeSweepResult::dropped_below_since_ms` and surfaced via
+  `tracing::warn!` and `last_error` instead of vanishing silently. `complete`
+  is unchanged by design. A journaled `dropped_below_since_ms` on
+  `TradeSweepEvent` remains an open follow-up.
+- 198 Rust tests across core, transport, public API, post-run resolution,
+  coverage, replay, launch, and provenance (plus the Python `BookCache`
+  oracle). `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
+  are both clean.
 
 ## Five-minute post-fix canary
 

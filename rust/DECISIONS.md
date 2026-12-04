@@ -826,3 +826,204 @@ the claim is backed by a real non-weather catalog rather than by inspection.
 `compute.toml` reuses the weather gates unchanged; tuning its thresholds is a
 separate profile decision and is not implied by this ADR. The collector remains
 read-only and public; no credentials, signing, or private API is involved.
+
+## ADR-035: A newer generation takes cross-shard book ownership; tick changes revalidate levels
+
+Status: accepted (2026-12-05)
+
+Context: two offline book-reconstruction defects were confirmed by reading
+`src/book.rs`. `BookCache` is used only by the offline scanners
+(`coverage.rs`, `replay.rs`, `execution.rs`); the live collector journals
+events and keeps no live `BookCache`.
+
+1. `apply_delta` treated *any* delta from a non-owning shard as a duplicate
+   and discarded it, because ownership was "whichever shard first made the
+   book ready". A delta carrying a strictly higher `generation` is the
+   legitimate authority, so discarding it froze the book on a stale owner's
+   view while the counter `cross_shard_deltas` absorbed real data loss.
+2. `apply_tick_size_change` updated `tick_size` and returned without checking
+   whether the levels already in the book are still on the new tick grid.
+   `execution.rs` separately rejects orders whose price is off-grid, so a
+   misaligned book would let execution reason about levels that cannot exist.
+
+Decision:
+
+- `apply_delta`: when `state.ready && state.shard != shard` and
+  `generation > state.generation`, adopt the newer shard/generation and keep
+  processing the delta under the normal stale/sequence rules. Equal or lower
+  generation keeps the previous behaviour exactly, so the duplicate-feed
+  protections stay intact.
+- `apply_tick_size_change`: after applying the new tick size, scan every price
+  in `bids` and `asks`. Any price with `price % new_tick_size != 0` sets
+  `repair_required = true` and returns reason `tick_size_unaligned_levels`.
+  Unaligned levels are retained as evidence and are never rewritten or
+  dropped; only a fresh full-depth snapshot clears `repair_required`, which is
+  how every other repair signal in this module already works.
+
+Verified by mutation: reverting the generation comparison to `false &&` fails
+`higher_generation_delta_from_a_new_shard_takes_ownership_and_applies`, and
+replacing the alignment scan with `.any(|_price| false)` fails
+`tick_size_change_flags_unaligned_levels_without_dropping_them`. Both tests
+were confirmed failing before the fix.
+
+Consequences: book reconstruction can now follow an authority change instead
+of silently discarding it, and an impossible tick grid is surfaced as repair
+evidence rather than being invisible. The pre-existing duplicate-feed tests
+(`duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap`,
+`coverage_ignores_duplicate_cross_shard_feed_deltas`) still pass unchanged,
+because they use equal generations.
+
+## ADR-036: Evidence names its session, refuses silent overwrite, and the collector takes a lock
+
+Status: accepted (2026-12-05)
+
+Context: three evidence-integrity defects were confirmed by reading the code.
+
+1. `CoverageScan` reads `session_id` from the first journal record and uses it
+   internally, but never exposed it, so a coverage report — the artifact a
+   launch gate consumes — did not say which session it described. Two reports
+   from different sessions were indistinguishable except by the path the
+   operator happened to pass.
+2. `write_or_print` used tmp + `std::fs::rename`, which silently replaces an
+   existing destination on POSIX. Re-running `coverage`/`resolution-sweep`/
+   `catalog` with the same `--out` destroyed prior evidence with no trace.
+3. `run_collector` creates a fresh UUID session dir, so journals never collide,
+   but nothing prevented two collectors running concurrently for the same
+   `(output_root, profile)`. That doubles the public request rate, doubles
+   disk consumption, and produces two overlapping journals a later coverage
+   run could conflate.
+
+Decision:
+
+- `provenance::first_session_id` reads only the first record of a journal.
+  `journal_session_id` in `main.rs` returns the id when all `--events` agree,
+  and `(null, note)` on disagreement or any read failure. Both the coverage and
+  replay reports emit top-level `session_id` and `session_id_note`. A wrong
+  session id is worse evidence than an honest null, so no value is invented.
+- A global `--allow-overwrite` flag (default false) gates every evidence
+  write. `ensure_overwrite_allowed` refuses an existing destination and names
+  the path plus the flag. The check runs *before* the tmp file is created, so a
+  refused run cannot disturb existing evidence, and tmp + rename atomicity is
+  preserved. Applied to `catalog --out`, `resolution-sweep --out`, and the
+  launch-decision write.
+- `acquire_collector_lock` takes an exclusive non-blocking `flock` on
+  `output_root/<profile>/collector.lock` before `PublicClient::new`, session-dir
+  creation, and the first catalog request. The `File` handle is held for the
+  whole run, so the OS releases the lock on drop or process death — a crashed
+  collector cannot wedge the next run behind a stale PID file. Non-Unix targets
+  fail closed rather than running unlocked.
+
+Verified by mutation: disabling the overwrite guard fails
+`launch_decision_refuses_to_overwrite_existing_evidence_without_opt_in` and the
+`write_or_print` unit test; replacing the lock with `None` fails
+`collector_refuses_to_start_when_the_profile_lock_is_held`; forcing the session
+resolver to null fails both `*_names_the_journal_session` tests.
+
+Consequences: an evidence artifact now identifies its own session, evidence
+cannot be clobbered by accident, and a duplicate collector fails fast with a
+message naming the held lock. `Provenance::journal_sha256` deliberately stays
+uncomputed (see ADR-031): hashing a 24.7 GB journal would more than double
+every finalizer run, so it is omitted rather than faked.
+
+## ADR-037: Trades dropped below the since_ms checkpoint are counted, not silent
+
+Status: accepted (2026-12-05)
+
+Context: `sweep_condition_trades` keeps a trade only when
+`trade.exchange_ts_ms >= since_ms`, where `since_ms` is
+`last_seen[condition] - overlap_ms`. `last_seen` advances to the max exchange
+timestamp of a non-truncated sweep. Public Data API trades are not strictly
+ordered and `exchange_ts_ms` can lag, so a late-arriving trade below the
+advanced checkpoint was silently discarded: no counter, no log, no evidence,
+while the journal's `TradeSweep` record still reported `complete: true`. That
+makes trade coverage look better than it is.
+
+Decision: `TradeSweepResult` gains `dropped_below_since_ms`, incremented for
+every in-scope-token trade filtered out below `since_ms`. `trade_loop`
+accumulates it per pass and, when non-zero, emits `tracing::warn!` and folds a
+message into `last_error` so it appears in `status.json` and the collector log.
+`complete` is deliberately unchanged: the counter also includes ordinary
+boundary-page rows older than the checkpoint that occur during normal
+pagination, so forcing `complete: false` would make `trade_sweeps_complete`
+meaningless. `complete` continues to mean "the sweep reached its pagination
+boundary without failure or truncation".
+
+Scope note: `TradeSweepEvent` lives in `src/model.rs` and could not be extended
+within the delegated write scope, so the durable evidence channel is the
+status/log surface rather than a journal field. Adding a journaled
+`dropped_below_since_ms` to `TradeSweepEvent` remains an open follow-up; until
+then the count is not part of the hashed journal record.
+
+Verified by mutation: removing the increment branch fails both
+`sweep_condition_trades_counts_rows_below_since` and
+`a_trade_below_the_since_checkpoint_is_surfaced_as_an_error`.
+
+Consequences: a below-checkpoint drop is now visible instead of invisible.
+This does not by itself change the readiness verdict, which already fails on
+`min_trade_coverage` because the journal cannot audit its own trade denominator.
+
+## ADR-038: "Missing BBO" is not a live defect; measured 0 of 1,979,988 deltas
+
+Status: accepted (2026-12-05)
+
+Context: a previously listed defect claimed that book deltas carrying no BBO
+were invisible to the touch-mismatch counter, which would understate the
+`max_touch_mismatch_fraction` gate. In `apply_delta` the mismatch checks only
+run when `normalize_best_bid`/`normalize_best_ask` yield a value, so a delta
+with `best_bid`/`best_ask` both absent is applied without any touch
+verification and without incrementing `touch_mismatches`.
+
+Decision: measured rather than assumed. Over the first 2,000,001 records of the
+authoritative 24h pilot journal, there are 1,979,988 `book_delta` records and
+**zero** of them have a missing `best_bid`, **zero** have a missing
+`best_ask`, and **zero** have both missing. Every delta carried both BBO
+fields, so no delta escaped touch verification in the only full pilot dataset
+that exists.
+
+Consequences: the defect is real as a code-path gap but empirically empty on
+the measured data, and the `touch_mismatch_fraction` gate of 0.00109 against a
+0.005 threshold was not understated by it. It is recorded here as a known
+non-issue rather than "fixed", and no code was changed for it. If a future feed
+revision starts emitting BBO-less deltas, the counter would understate
+mismatches and this ADR is the place to revisit — the correct fix would be a
+separate `unchecked_touch_deltas` counter surfaced next to
+`touch_mismatch_events`, not folding it into the mismatch numerator.
+
+## ADR-039: The 24h pilot contains duplicate-feed deliveries and a small, bounded reconstruction loss
+
+Status: accepted (2026-12-05)
+
+Context: the authoritative 24h coverage scan reports
+`cross_shard_deltas: 12,124,060` against `book_delta_events: 217,055,998`, i.e.
+5.29% of all delta records reaching `BookCache` were discarded as cross-shard
+duplicates. That number was previously unexplained. Two measurements were taken
+directly from the journal.
+
+1. Token/shard structure: over the first 3,000,001 records, 57 shards are
+   observed. Shard token sets derived from `book_snapshot` records have **zero
+   pairwise overlap**, and every token's owner shard does send deltas
+   (0 tokens whose owner shard never sent a delta). 546 tokens nevertheless
+   receive deltas from more than one shard.
+2. Content-level loss: over the first 4,000,001 records there are 3,750,198
+   distinct delta contents. 3,541,671 are delivered by exactly one shard, and
+   of those **370 are delivered only by a non-owner shard** — content the
+   first-come ownership rule discards. 63 tokens are affected. That is a
+   0.0099% loss rate over distinct contents.
+
+Decision: the 5.29% is overwhelmingly genuine duplicate public-feed delivery
+(the same asset arriving on more than one connection), not data loss, and the
+shard sets are disjoint because a token is *reassigned* over time rather than
+subscribed twice — consistent with `commit_catalog_membership` spawning a
+shard only for tokens not already in `active_tokens`, and with membership
+containing 0 tokens belonging to more than one condition. The residual loss is
+real but bounded and small. ADR-035's newer-generation takeover does not
+recover it, because these reassignments carry the *same* generation.
+
+Consequences: the pilot's `cross_shard_deltas` figure is now explained rather
+than alarming, and `book_delta_events` is not silently inflated by duplicates.
+The 370 lost contents per 4M records are an honest residual, not a rounding
+artifact, and they are one more reason the 24h pilot stays `DATA_INCOMPLETE`
+rather than being treated as replay-complete evidence. Closing this fully would
+require either a per-token content-dedup keyed on the public feed's own
+`hash` field or a generation bump on shard reassignment; neither is implemented,
+and neither is required for the current verdict.

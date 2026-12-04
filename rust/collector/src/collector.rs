@@ -189,6 +189,73 @@ pub fn available_bytes(_path: &Path) -> Option<u64> {
     None
 }
 
+/// Acquire the per-`(output_root, profile)` single-collector lock.
+///
+/// The returned `File` owns an exclusive `flock`. It must stay alive for the
+/// whole collector run; the OS releases the lock automatically when the file
+/// is closed or the process dies, so a crashed collector cannot wedge the next
+/// run behind a stale PID file.
+#[cfg(unix)]
+fn acquire_collector_lock(
+    output_root: &Path,
+    profile_name: &str,
+) -> Result<std::fs::File, CollectorError> {
+    use std::os::unix::io::AsRawFd;
+
+    let profile_root = output_root.join(profile_name);
+    std::fs::create_dir_all(&profile_root).map_err(|error| {
+        CollectorError::Io(format!(
+            "create collector output {}: {error}",
+            profile_root.display()
+        ))
+    })?;
+    let lock_path = profile_root.join("collector.lock");
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(&lock_path)
+        .map_err(|error| {
+            CollectorError::Io(format!(
+                "open collector lock {}: {error}",
+                lock_path.display()
+            ))
+        })?;
+    // SAFETY: `file` owns a valid descriptor that remains open for the
+    // lifetime of the returned handle; `flock` only acts on that descriptor.
+    let result = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+    if result != 0 {
+        let error = std::io::Error::last_os_error();
+        if error.kind() == std::io::ErrorKind::WouldBlock {
+            return Err(CollectorError::Message(format!(
+                "another collector is already running for profile {} (lock {} is held)",
+                profile_name,
+                lock_path.display()
+            )));
+        }
+        return Err(CollectorError::Io(format!(
+            "acquire collector lock {}: {error}",
+            lock_path.display()
+        )));
+    }
+    Ok(file)
+}
+
+#[cfg(not(unix))]
+#[allow(clippy::unnecessary_wraps)]
+fn acquire_collector_lock(
+    _output_root: &Path,
+    _profile_name: &str,
+) -> Result<std::fs::File, CollectorError> {
+    // Failing closed is safer than running two collectors. This target is
+    // shipped for Unix hosts; a non-Unix port must supply an equivalent
+    // OS-level lock rather than a PID-file heuristic.
+    Err(CollectorError::Message(
+        "single-instance collector locking requires Unix flock on this platform".to_string(),
+    ))
+}
+
 pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport, CollectorError> {
     let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
     let profile_text = std::fs::read_to_string(&options.profile_path)
@@ -200,6 +267,12 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             "shard_size must be positive".to_string(),
         ));
     }
+
+    // Hold this for the entire run. It deliberately precedes session-dir
+    // creation and every public request: two collectors for the same profile
+    // would multiply request rate and produce overlapping journals that a
+    // later coverage run could conflate.
+    let _collector_lock = acquire_collector_lock(&options.output_root, &profile.name)?;
 
     let proxy = options
         .proxy
@@ -1720,6 +1793,11 @@ struct TradeSweepResult {
     pages: usize,
     max_exchange_ts_ms: Option<TimestampMs>,
     truncated: bool,
+    /// Trades returned by the API for an in-scope token whose exchange
+    /// timestamp was older than this sweep's `since_ms` checkpoint. They are
+    /// filtered out by design, but the count must be visible: a late-arriving
+    /// trade below the overlap window would otherwise vanish silently.
+    dropped_below_since_ms: u64,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1785,6 +1863,7 @@ async fn trade_loop(
         let mut pass_trades_written = 0u64;
         let mut pass_invalid_rows = 0u64;
         let mut pass_truncated = 0usize;
+        let mut pass_dropped_below_since_ms = 0u64;
         let chunk_size = (workers * 4).max(1);
         for chunk in jobs.chunks(chunk_size) {
             if stop.load(Ordering::SeqCst) {
@@ -1826,6 +1905,8 @@ async fn trade_loop(
                 pass_pages += result.pages as u64;
                 pass_invalid_rows += result.invalid_rows as u64;
                 pass_truncated += usize::from(result.truncated);
+                pass_dropped_below_since_ms =
+                    pass_dropped_below_since_ms.saturating_add(result.dropped_below_since_ms);
                 if result.invalid_rows > 0 {
                     *last_error.lock().await = Some(format!(
                         "trade sweep {}: {} malformed rows",
@@ -1884,6 +1965,27 @@ async fn trade_loop(
                 "trade sweep: {pass_truncated} condition(s) hit the per-sweep page cap"
             ));
         }
+        if pass_dropped_below_since_ms > 0 {
+            tracing::warn!(
+                dropped = pass_dropped_below_since_ms,
+                "trade sweep dropped trades below the since_ms checkpoint"
+            );
+            // `TradeSweepEvent` is defined in model.rs, outside the write
+            // scope for this fix, so the durable journal record cannot carry
+            // the count. Surface it through the status/log channel instead of
+            // letting it vanish. `complete` keeps its original meaning: a
+            // nonzero count can also be normal boundary-page pagination, so
+            // forcing every such sweep incomplete would erase that signal.
+            let mut error = last_error.lock().await;
+            *error = Some(match error.take() {
+                Some(existing) => format!(
+                    "{existing}; trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
+                ),
+                None => format!(
+                    "trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
+                ),
+            });
+        }
         let append_result = append_checked(
             &writer,
             &append_errors,
@@ -1937,6 +2039,7 @@ async fn sweep_condition_trades(
     let mut invalid_rows = 0usize;
     let mut pages = 0usize;
     let mut max_exchange_ts_ms = None;
+    let mut dropped_below_since_ms = 0u64;
     let mut reached_boundary = false;
     for _page in 0..max_pages.max(1) {
         if stop.load(Ordering::SeqCst) {
@@ -1966,6 +2069,8 @@ async fn sweep_condition_trades(
             );
             if trade.exchange_ts_ms >= since_ms {
                 trades.push(trade);
+            } else {
+                dropped_below_since_ms = dropped_below_since_ms.saturating_add(1);
             }
         }
         if !page.has_more || oldest_ts.is_some_and(|oldest| oldest < since_ms) {
@@ -1985,6 +2090,7 @@ async fn sweep_condition_trades(
         pages,
         max_exchange_ts_ms,
         truncated: !reached_boundary,
+        dropped_below_since_ms,
     })
 }
 
@@ -2313,7 +2419,8 @@ mod tests {
     use super::{
         event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
         queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
-        resolution_matches_market, select_resolution_batch, try_emit_lifecycle, ConnectGate,
+        resolution_matches_market, select_resolution_batch, sweep_condition_trades, trade_loop,
+        try_emit_lifecycle, ConnectGate, RequestPacer, TradeSweepOptions,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -2321,9 +2428,12 @@ mod tests {
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
     use std::collections::{BTreeMap, BTreeSet, HashSet};
-    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
+    use std::sync::atomic::{
+        AtomicBool, AtomicU64, AtomicUsize, Ordering, Ordering as AtomicOrdering,
+    };
     use std::sync::Arc;
     use std::time::Duration;
+    use tokio::sync::{Mutex, RwLock};
 
     #[cfg(unix)]
     use super::append_trade_once;
@@ -2397,6 +2507,252 @@ mod tests {
             trade_id: Some("trade-1".to_string()),
             source: PublicTradeSource::DataApi,
         }
+    }
+
+    struct TradePageFixture {
+        address: std::net::SocketAddr,
+        stop: Arc<AtomicBool>,
+        handle: Option<std::thread::JoinHandle<()>>,
+    }
+
+    impl TradePageFixture {
+        fn start(body: serde_json::Value) -> Self {
+            use std::io::{Read, Write};
+
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind fixture");
+            listener
+                .set_nonblocking(true)
+                .expect("fixture listener nonblocking");
+            let address = listener.local_addr().expect("fixture address");
+            let body = serde_json::to_vec(&body).expect("fixture json");
+            let stop = Arc::new(AtomicBool::new(false));
+            let thread_stop = Arc::clone(&stop);
+            let handle = std::thread::spawn(move || {
+                while !thread_stop.load(AtomicOrdering::SeqCst) {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            stream
+                                .set_nonblocking(false)
+                                .expect("fixture stream blocking");
+                            stream
+                                .set_read_timeout(Some(Duration::from_secs(2)))
+                                .expect("fixture read timeout");
+                            let mut request = Vec::new();
+                            let mut buffer = [0u8; 4096];
+                            loop {
+                                match stream.read(&mut buffer) {
+                                    Ok(0) => break,
+                                    Ok(read) => {
+                                        request.extend_from_slice(&buffer[..read]);
+                                        if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                            break;
+                                        }
+                                    }
+                                    Err(_) => break,
+                                }
+                            }
+                            let headers = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                body.len()
+                            );
+                            let _ = stream.write_all(headers.as_bytes());
+                            let _ = stream.write_all(&body);
+                            let _ = stream.flush();
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Self {
+                address,
+                stop,
+                handle: Some(handle),
+            }
+        }
+
+        fn url(&self) -> url::Url {
+            url::Url::parse(&format!("http://{}/", self.address)).expect("fixture url")
+        }
+    }
+
+    impl Drop for TradePageFixture {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_trade_below_the_since_checkpoint_is_surfaced_as_an_error() {
+        let fixture = TradePageFixture::start(serde_json::json!({
+            "data": [{
+                "asset": "token",
+                "timestamp": 5,
+                "price": "0.5",
+                "size": "1",
+                "side": "BUY",
+                "transactionHash": "late-trade"
+            }],
+            "pagination": {"has_more": false, "next_cursor": null}
+        }));
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "trade-drop-session").expect("journal"),
+        ));
+        let market = test_market("condition-drop");
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            market.condition_id.clone(),
+            market,
+        )])));
+        let stop = Arc::new(AtomicBool::new(false));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(None::<String>));
+        let handle = tokio::spawn(trade_loop(
+            client,
+            Arc::clone(&writer),
+            latest_markets,
+            Arc::clone(&stop),
+            event_count,
+            append_errors,
+            Arc::clone(&last_error),
+            TradeSweepOptions {
+                pause: Duration::from_millis(5),
+                workers: 1,
+                page_limit: 10,
+                max_pages: 5,
+                overlap: Duration::ZERO,
+                requests_per_second: 1_000,
+            },
+            10_000,
+        ));
+
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        stop.store(true, Ordering::SeqCst);
+        handle.await.expect("trade loop");
+
+        let message = last_error
+            .lock()
+            .await
+            .clone()
+            .expect("a dropped below-since trade must be visible in last_error");
+        assert!(
+            message.contains("below the since_ms checkpoint"),
+            "the status error must explain the below-since drop, got: {message}"
+        );
+        assert!(
+            message.contains("trade(s)"),
+            "the status error must report a dropped-trade count, got: {message}"
+        );
+
+        writer.lock().await.finish("test").expect("finish journal");
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let sweeps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::TradeSweep(event) => Some(event),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            !sweeps.is_empty(),
+            "the loop must journal at least one sweep"
+        );
+        assert!(
+            sweeps
+                .iter()
+                .all(|event| event.failed == 0 && event.invalid_rows == 0 && !event.truncated),
+            "the fixture sweep itself must be healthy"
+        );
+        // The final pass can be interrupted by the stop flag, but earlier
+        // passes prove that a below-since drop does not by itself rewrite
+        // pagination completeness; the count is surfaced via status/logs.
+        assert!(
+            sweeps.iter().any(|event| event.complete),
+            "at least one complete sweep with a nonzero drop counter must stay complete"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_condition_trades_counts_rows_below_since() {
+        let fixture = TradePageFixture::start(serde_json::json!({
+            "data": [
+                {
+                    "asset": "token",
+                    "timestamp": 20,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY",
+                    "transactionHash": "in-window"
+                },
+                {
+                    "asset": "token",
+                    "timestamp": 5,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY",
+                    "transactionHash": "below-since"
+                },
+                {
+                    "asset": "other-token",
+                    "timestamp": 5,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY",
+                    "transactionHash": "out-of-scope-token"
+                },
+                {
+                    "asset": "token",
+                    "timestamp": 30,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "SELL",
+                    "transactionHash": "in-window-2"
+                }
+            ],
+            "pagination": {"has_more": false, "next_cursor": null}
+        }));
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+
+        let result = sweep_condition_trades(
+            client,
+            Arc::new(RequestPacer::new(Duration::from_millis(1))),
+            Arc::new(AtomicBool::new(false)),
+            "condition-count".to_string(),
+            BTreeSet::from(["token".to_string()]),
+            10_000,
+            10,
+            5,
+        )
+        .await
+        .expect("sweep");
+
+        assert_eq!(result.pages, 1);
+        assert_eq!(result.trades.len(), 2, "in-window trades must be kept");
+        assert_eq!(
+            result.dropped_below_since_ms, 1,
+            "only the in-scope trade below since_ms counts as dropped"
+        );
+        assert!(!result.truncated);
     }
 
     fn test_market(condition_id: &str) -> MarketMetadata {

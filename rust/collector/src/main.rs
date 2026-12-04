@@ -36,6 +36,13 @@ struct Cli {
     /// unverified.
     #[arg(long, global = true, default_value_t = false)]
     allow_unverified_journal: bool,
+    /// Replace an existing evidence file instead of refusing the write.
+    ///
+    /// Evidence outputs are append-only by default: re-running a command with
+    /// the same `--out` must be an explicit operator decision, never a silent
+    /// clobber of the earlier artifact.
+    #[arg(long, global = true, default_value_t = false)]
+    allow_overwrite: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -255,6 +262,7 @@ async fn main() -> Result<()> {
         .ok();
     let cli = Cli::parse();
     polyweather_collector::journal::set_allow_unverified_journal(cli.allow_unverified_journal);
+    let allow_overwrite = cli.allow_overwrite;
     match cli.command {
         Command::Catalog {
             profile,
@@ -275,7 +283,7 @@ async fn main() -> Result<()> {
                 "leg_count": page.markets.iter().map(|m| m.outcomes.len()).sum::<usize>(),
                 "markets": page.markets,
             });
-            write_or_print(out.as_deref(), &value)?;
+            write_or_print(out.as_deref(), &value, allow_overwrite)?;
         }
         Command::Collect {
             profile,
@@ -445,7 +453,11 @@ async fn main() -> Result<()> {
                 swept_conditions,
                 sweep_complete: sweep_is_complete(admitted_conditions, swept_conditions),
             };
-            write_or_print(Some(&out), &serde_json::to_value(evidence)?)?;
+            write_or_print(
+                Some(&out),
+                &serde_json::to_value(evidence)?,
+                allow_overwrite,
+            )?;
         }
         Command::Replay {
             events,
@@ -532,6 +544,9 @@ async fn main() -> Result<()> {
                         &events
                     )),
                 );
+                let (session_id, session_id_note) = journal_session_id(&events);
+                object.insert("session_id".to_string(), json!(session_id));
+                object.insert("session_id_note".to_string(), json!(session_id_note));
             }
             println!("{}", serde_json::to_string_pretty(&value)?);
         }
@@ -766,6 +781,9 @@ async fn main() -> Result<()> {
                         &events
                     )),
                 );
+                let (session_id, session_id_note) = journal_session_id(&events);
+                object.insert("session_id".to_string(), json!(session_id));
+                object.insert("session_id_note".to_string(), json!(session_id_note));
             }
             println!("{}", serde_json::to_string_pretty(&value)?);
         }
@@ -866,6 +884,7 @@ async fn main() -> Result<()> {
                 "pnl_status": polyweather_collector::PNL_STATUS,
                 "production": polyweather_collector::PRODUCTION_STATUS,
             });
+            ensure_overwrite_allowed(&out, allow_overwrite)?;
             std::fs::write(&out, serde_json::to_vec_pretty(&doc)?)
                 .with_context(|| format!("write launch decision {}", out.display()))?;
             println!("{}", serde_json::to_string_pretty(&doc)?);
@@ -927,6 +946,40 @@ fn load_records(paths: &[PathBuf]) -> Result<Vec<JournalRecord>> {
     Ok(records)
 }
 
+/// Resolve which journal session a report describes.
+///
+/// Only the first record of each journal is read. A disagreement or any read
+/// failure yields an honest null plus an operator-facing note: a report with a
+/// wrong session id is worse evidence than one that says it could not tell.
+fn journal_session_id(events: &[PathBuf]) -> (Option<String>, Option<String>) {
+    let mut resolved: Option<String> = None;
+    for path in events {
+        let session_id = match polyweather_collector::provenance::first_session_id(path) {
+            Ok(session_id) => session_id,
+            Err(error) => {
+                return (
+                    None,
+                    Some(format!(
+                        "could not read first journal record: {}: {error}",
+                        path.display()
+                    )),
+                );
+            }
+        };
+        if let Some(existing) = &resolved {
+            if existing != &session_id {
+                return (None, Some("multiple journals disagree".to_string()));
+            }
+        } else {
+            resolved = Some(session_id);
+        }
+    }
+    if resolved.is_none() {
+        return (None, Some("no journal paths supplied".to_string()));
+    }
+    (resolved, None)
+}
+
 fn filter_records(
     records: &[JournalRecord],
     clock: ClockArg,
@@ -952,12 +1005,31 @@ fn filter_records(
         .collect()
 }
 
-fn write_or_print(path: Option<&Path>, value: &serde_json::Value) -> Result<()> {
+/// Refuse to replace an existing evidence file unless the operator opted in.
+///
+/// This is deliberately checked before the atomic tmp+rename write so a
+/// refused run cannot disturb the artifact that is already on disk.
+fn ensure_overwrite_allowed(path: &Path, allow_overwrite: bool) -> Result<()> {
+    if path.exists() && !allow_overwrite {
+        bail!(
+            "refusing to overwrite existing evidence file {}; pass --allow-overwrite to replace it",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+fn write_or_print(
+    path: Option<&Path>,
+    value: &serde_json::Value,
+    allow_overwrite: bool,
+) -> Result<()> {
     let text = serde_json::to_string_pretty(value)?;
     if let Some(path) = path {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
+        ensure_overwrite_allowed(path, allow_overwrite)?;
         let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
         std::fs::write(&tmp, format!("{text}\n"))?;
         std::fs::rename(tmp, path)?;
@@ -1054,7 +1126,7 @@ fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_max_conditions, sweep_is_complete};
+    use super::{apply_max_conditions, sweep_is_complete, write_or_print};
     use super::{collect_exit_is_success, filter_records, ClockArg};
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -1323,5 +1395,58 @@ mod tests {
         assert!(receive_at_observation
             .iter()
             .any(|record| matches!(record.payload, EventPayload::Lifecycle(_))));
+    }
+
+    #[test]
+    fn write_or_print_refuses_to_clobber_existing_evidence_by_default() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("catalog.json");
+        std::fs::write(&path, b"original evidence").expect("seed evidence");
+
+        let error = write_or_print(Some(&path), &serde_json::json!({"new": true}), false)
+            .expect_err("an existing evidence file must not be silently replaced");
+        let message = error.to_string();
+        assert!(
+            message.contains(path.to_str().expect("path")),
+            "the refusal must name the existing path, got: {message}"
+        );
+        assert!(
+            message.contains("--allow-overwrite"),
+            "the refusal must tell the operator to pass --allow-overwrite, got: {message}"
+        );
+        assert_eq!(
+            std::fs::read(&path).expect("read evidence"),
+            b"original evidence",
+            "a refused write must leave the existing evidence untouched"
+        );
+    }
+
+    #[test]
+    fn write_or_print_replaces_existing_evidence_with_the_opt_in() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("catalog.json");
+        std::fs::write(&path, b"stale evidence").expect("seed evidence");
+
+        write_or_print(Some(&path), &serde_json::json!({"new": true}), true)
+            .expect("explicit overwrite must succeed");
+
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).expect("read evidence"))
+                .expect("written JSON");
+        assert_eq!(value, serde_json::json!({"new": true}));
+    }
+
+    #[test]
+    fn write_or_print_creates_a_missing_evidence_file() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("catalog.json");
+
+        write_or_print(Some(&path), &serde_json::json!({"new": true}), false)
+            .expect("a missing destination is written");
+
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).expect("read evidence"))
+                .expect("written JSON");
+        assert_eq!(value, serde_json::json!({"new": true}));
     }
 }

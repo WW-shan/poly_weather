@@ -288,12 +288,20 @@ impl BookCache {
             .ok_or_else(|| BookError::Unregistered(delta.token_id.clone()))?;
 
         if state.ready && state.shard != shard {
-            self.stats.cross_shard_deltas += 1;
-            return Ok(ApplyResult {
-                applied: false,
-                gap: None,
-                reason: Some("cross_shard_delta".to_string()),
-            });
+            if generation > state.generation {
+                // A shard with a newer generation is the legitimate authority.
+                // Adopt it and process this delta under the normal stale and
+                // sequencing rules rather than treating it as a duplicate.
+                state.shard = shard;
+                state.generation = generation;
+            } else {
+                self.stats.cross_shard_deltas += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("cross_shard_delta".to_string()),
+                });
+            }
         }
 
         if generation != state.generation {
@@ -493,10 +501,18 @@ impl BookCache {
         state.exchange_ts_ms = Some(change.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
         state.version += 1;
+        let unaligned_levels = state
+            .bids
+            .keys()
+            .chain(state.asks.keys())
+            .any(|price| *price % change.new_tick_size != Decimal::ZERO);
+        if unaligned_levels {
+            state.repair_required = true;
+        }
         Ok(ApplyResult {
             applied: true,
             gap: None,
-            reason: None,
+            reason: unaligned_levels.then(|| "tick_size_unaligned_levels".to_string()),
         })
     }
 
