@@ -70,6 +70,11 @@ pub struct CoverageScan {
     pub gap_reason_counts: BTreeMap<String, u64>,
     pub unready_tokens: Vec<String>,
     pub trade_denominator_basis: TradeDenominatorBasis,
+    /// Data API trade rows whose exchange timestamp predates the journal's
+    /// first observed session record. The initial sweep intentionally overlaps
+    /// by `trade_overlap_seconds`, so these rows are useful for recovery but
+    /// must not inflate the coverage numerator for the active window.
+    pub public_trades_before_window: u64,
     pub server_time_regressions: u64,
     pub cross_shard_deltas: u64,
     pub cross_shard_snapshots: u64,
@@ -621,6 +626,7 @@ where
     let mut membership_monotonic = true;
     let mut replay_ok = true;
     let mut trade_count = 0u64;
+    let mut public_trades_before_window = 0u64;
     let mut trade_sweeps_total = 0u64;
     let mut trade_sweeps_complete = 0u64;
     let mut sweep_trades_written = 0u64;
@@ -831,6 +837,10 @@ where
                 if trade.source == crate::model::PublicTradeSource::DataApi {
                     if !token_coverage.contains_key(&trade.token_id) {
                         out_of_scope += 1;
+                        continue;
+                    }
+                    if trade.exchange_ts_ms < started_at_ms {
+                        public_trades_before_window += 1;
                         continue;
                     }
                     if trade.trade_id.is_some() {
@@ -1232,6 +1242,7 @@ where
         gap_reason_counts,
         unready_tokens,
         trade_denominator_basis,
+        public_trades_before_window,
         server_time_regressions: books.stats().server_time_regressions,
         cross_shard_deltas: books.stats().cross_shard_deltas,
         cross_shard_snapshots: books.stats().cross_shard_snapshots,
@@ -1300,6 +1311,7 @@ fn empty_coverage(
         } else {
             TradeDenominatorBasis::Missing
         },
+        public_trades_before_window: 0,
         server_time_regressions: 0,
         cross_shard_deltas: 0,
         cross_shard_snapshots: 0,

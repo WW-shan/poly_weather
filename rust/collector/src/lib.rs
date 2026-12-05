@@ -9,6 +9,7 @@ pub mod client;
 pub mod clob;
 pub mod collector;
 pub mod coverage;
+pub mod denominators;
 pub mod execution;
 pub mod journal;
 pub mod launch;

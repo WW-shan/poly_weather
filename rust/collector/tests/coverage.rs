@@ -3521,3 +3521,39 @@ fn a_gap_invalidates_the_cache_so_a_lagging_repair_snapshot_can_close_it() {
     assert_eq!(scan.facts.leg_active_ms, 30_000);
     assert!(scan.facts.replay_fidelity_pass);
 }
+
+#[test]
+fn public_trades_before_the_session_window_do_not_inflate_the_numerator() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("pre-window-trade.jsonl");
+    let mut writer = JournalWriter::create(&path, "pre-window-session").expect("writer");
+    let epoch = MembershipJournal::new("pre-window-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 500,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Buy,
+                trade_id: Some("trade-before-window".to_string()),
+                source: PublicTradeSource::DataApi,
+            }),
+            1_100,
+            500,
+            Some(0),
+            1,
+        )
+        .expect("pre-window trade");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.public_trades, 0);
+    assert_eq!(scan.public_trades_before_window, 1);
+}

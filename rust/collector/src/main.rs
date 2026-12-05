@@ -8,6 +8,10 @@ use polyweather_collector::collector::{run_collector, CollectorOptions};
 use polyweather_collector::coverage::{
     measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
 };
+use polyweather_collector::denominators::{
+    attested_denominators_json, parse_coverage_window_json, sha256_hex,
+    sweep_public_trade_denominator, DenominatorSweepOptions,
+};
 use polyweather_collector::journal::{read_journal, JournalRecord};
 use polyweather_collector::model::MarketMetadata;
 use polyweather_collector::postrun::{
@@ -100,6 +104,30 @@ enum Command {
         pause_ms: u64,
         #[arg(long, default_value_t = 0)]
         max_conditions: usize,
+    },
+    /// Re-query public trades and Gamma post-run evidence to attest independent
+    /// readiness denominators.
+    DenominatorSweep {
+        #[arg(long, required = true)]
+        events: PathBuf,
+        #[arg(long, required = true)]
+        coverage: PathBuf,
+        #[arg(long, required = true)]
+        postrun: PathBuf,
+        #[arg(long, required = true)]
+        out_export: PathBuf,
+        #[arg(long, required = true)]
+        out_attested: PathBuf,
+        #[arg(long)]
+        proxy: Option<String>,
+        #[arg(long, default_value_t = 4)]
+        workers: usize,
+        #[arg(long, default_value_t = 1000)]
+        page_limit: u32,
+        #[arg(long, default_value_t = 10)]
+        max_pages_per_condition: usize,
+        #[arg(long, default_value_t = 8)]
+        requests_per_second: u64,
     },
     /// Replay one or more journal files by receive or exchange time.
     Replay {
@@ -459,6 +487,152 @@ async fn main() -> Result<()> {
                 allow_overwrite,
             )?;
         }
+        Command::DenominatorSweep {
+            events,
+            coverage,
+            postrun,
+            out_export,
+            out_attested,
+            proxy,
+            workers,
+            page_limit,
+            max_pages_per_condition,
+            requests_per_second,
+        } => {
+            if out_export == out_attested {
+                bail!("trade export and attested denominator outputs must be different files");
+            }
+            let coverage_bytes = std::fs::read(&coverage)
+                .with_context(|| format!("read coverage report {}", coverage.display()))?;
+            let (coverage_session, window) = parse_coverage_window_json(&coverage_bytes)?;
+            let (journal_session, markets) = read_membership_snapshot(&events)
+                .with_context(|| format!("read membership snapshot from {}", events.display()))?;
+            if coverage_session != journal_session {
+                bail!(
+                    "coverage report session {coverage_session} does not match journal session {journal_session}"
+                );
+            }
+            let postrun_evidence = PostrunResolutionEvidence::load(&postrun)
+                .with_context(|| "load post-run Gamma resolution evidence")?;
+            if postrun_evidence.session_id != journal_session {
+                bail!(
+                    "post-run evidence session {} does not match journal session {journal_session}",
+                    postrun_evidence.session_id
+                );
+            }
+            if !postrun_evidence.sweep_complete {
+                bail!(
+                    "post-run Gamma evidence is incomplete: admitted={} swept={}",
+                    postrun_evidence.admitted_conditions,
+                    postrun_evidence.swept_conditions
+                );
+            }
+            let client = PublicClient::new(proxy.as_deref())?;
+            let generated_at_ms = now_ms();
+            tracing::info!(
+                conditions = markets.len(),
+                workers,
+                page_limit,
+                max_pages_per_condition,
+                requests_per_second,
+                "starting independent public trade denominator re-sweep"
+            );
+            let export = sweep_public_trade_denominator(
+                &client,
+                journal_session.clone(),
+                window,
+                &markets,
+                DenominatorSweepOptions {
+                    workers,
+                    page_limit,
+                    max_pages_per_condition,
+                    requests_per_second,
+                },
+                generated_at_ms,
+            )
+            .await?;
+            write_or_print(
+                Some(&out_export),
+                &serde_json::to_value(&export)?,
+                allow_overwrite,
+            )?;
+            if !export.sweep_complete {
+                bail!(
+                    "independent trade denominator export is incomplete: {} condition(s) failed; refusing to attest",
+                    export.incomplete_conditions
+                );
+            }
+            if export.unique_trades == 0 {
+                bail!("independent trade denominator is zero; refusing to attest");
+            }
+            let lifecycle_closes =
+                postrun_evidence.closed_within(window.started_at_ms, window.ended_at_ms) as u64;
+            if lifecycle_closes == 0 {
+                bail!("post-run evidence has no lifecycle closes inside the journal window");
+            }
+            let trade_export_sha256 =
+                sha256_hex(&std::fs::read(&out_export).with_context(|| {
+                    format!("read trade denominator export {}", out_export.display())
+                })?);
+            let postrun_sha256 = sha256_hex(
+                &std::fs::read(&postrun)
+                    .with_context(|| "read post-run evidence for attestation hash")?,
+            );
+            let combined_source_sha256 = sha256_hex(
+                format!(
+                    "trade_export_sha256={trade_export_sha256}\npostrun_sha256={postrun_sha256}\n"
+                )
+                .as_bytes(),
+            );
+            let source = format!(
+                "independent public Data API condition re-sweep ({}) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; session={}; window={}..{}",
+                export.conditions.len(),
+                journal_session,
+                window.started_at_ms,
+                window.ended_at_ms
+            );
+            let mut attested = attested_denominators_json(
+                &source,
+                &combined_source_sha256,
+                generated_at_ms,
+                export.unique_trades,
+                lifecycle_closes,
+            )?;
+            if let Some(object) = attested.as_object_mut() {
+                object.insert(
+                    "trade_export_sha256".to_string(),
+                    serde_json::json!(trade_export_sha256),
+                );
+                object.insert(
+                    "postrun_evidence_sha256".to_string(),
+                    serde_json::json!(postrun_sha256),
+                );
+                object.insert("session_id".to_string(), serde_json::json!(journal_session));
+                object.insert(
+                    "window".to_string(),
+                    serde_json::json!({
+                        "started_at_ms": window.started_at_ms,
+                        "ended_at_ms": window.ended_at_ms,
+                    }),
+                );
+            }
+            write_or_print(Some(&out_attested), &attested, allow_overwrite)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "schema": "polyweather.denominator_sweep_report.v1",
+                    "session_id": journal_session,
+                    "conditions": export.conditions.len(),
+                    "unique_trades": export.unique_trades,
+                    "lifecycle_closes": lifecycle_closes,
+                    "trade_export_sha256": trade_export_sha256,
+                    "postrun_evidence_sha256": postrun_sha256,
+                    "attested_path": out_attested.to_string_lossy(),
+                    "pnl_status": polyweather_collector::PNL_STATUS,
+                    "production": polyweather_collector::PRODUCTION_STATUS,
+                }))?
+            );
+        }
         Command::Replay {
             events,
             token,
@@ -680,6 +854,7 @@ async fn main() -> Result<()> {
                     "gap_reason_counts": scan.gap_reason_counts,
                     "unready_tokens": scan.unready_tokens,
                     "server_time_regressions": scan.server_time_regressions,
+                    "public_trades_before_window": scan.public_trades_before_window,
                     "cross_shard_deltas": scan.cross_shard_deltas,
                     "cross_shard_snapshots": scan.cross_shard_snapshots,
                     "postrun_closes_applied": scan.postrun_closes_applied,
