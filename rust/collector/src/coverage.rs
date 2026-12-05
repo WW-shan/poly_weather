@@ -92,16 +92,50 @@ struct TokenCoverage {
     active_end_ms: Option<TimestampMs>,
     last_accounted_ms: TimestampMs,
     ready: bool,
-    ever_ready: bool,
-    ready_ms: u64,
+    /// Receive time at which this leg *first* became usable, or `None` if it
+    /// never did. This is deliberately *not* a sticky `ever_ready` bool: the
+    /// public feed keeps delivering book events after a condition closes, and
+    /// the post-run close is applied only after the whole scan loop, so a
+    /// post-close book event reaches `mark_ready` while the leg still looks
+    /// open. `ever_ready()` therefore compares this stamp against the true
+    /// close instead of trusting the flag.
+    first_ready_at_ms: Option<TimestampMs>,
+    /// Ready time is kept as explicit `[start, end]` intervals rather than a
+    /// running sum. A condition's true close can be an exchange-side stamp
+    /// *earlier* than receive-time events already accounted for, so an
+    /// interval may have to be clipped retroactively. A running sum plus an
+    /// aggregate clamp cannot do that: it hides the over-credit by flattening
+    /// the whole leg to 100% instead of reporting the real window.
+    ///
+    /// `ready_ms <= active_ms` per leg is therefore enforced by construction
+    /// here, and `minimum_leg_ready_fraction` cannot exceed 1. The readiness
+    /// gate does not need a separate per-leg upper bound.
+    ///
+    /// Length is bounded by the number of ready/gap transitions on one leg
+    /// (two per resolved gap), so this is proportional to the gap count and
+    /// not to the event count.
+    ready_intervals: Vec<(TimestampMs, TimestampMs)>,
     gap_start_ms: Option<TimestampMs>,
-    gap_ms: u64,
-    max_gap_ms: u64,
     gap_reason: Option<String>,
-    max_gap_reason: Option<String>,
+    /// Closed gap spans. Kept as explicit intervals for the same reason as
+    /// `ready_intervals`: a lifecycle/settlement record carries the exchange
+    /// close in `exchange_ts_ms`, which can be earlier than the receive time
+    /// of the book event that closed the gap. An aggregate could not be
+    /// clipped retroactively; an interval can.
+    gap_intervals: Vec<(TimestampMs, TimestampMs, String)>,
     metadata_complete: bool,
     repair_start_ms: Option<TimestampMs>,
-    repair_ms: u64,
+    /// Closed `repair_required` spans, clipped on an exchange-time close just
+    /// like ready and gap spans.
+    repair_intervals: Vec<(TimestampMs, TimestampMs)>,
+    /// Latest observed `repair_required` flag from the book cache.
+    ///
+    /// Tracked separately from `ready` because the two answer different
+    /// questions: `ready` is "does the cache hold a full-depth book", while
+    /// `repair_required` is "will the executor accept that book". A book can
+    /// be `ready && repair_required`, and that window is not replayable for MM
+    /// execution, so it must not be credited as ready time.
+    repair_required: bool,
 }
 
 impl TokenCoverage {
@@ -111,110 +145,329 @@ impl TokenCoverage {
             active_end_ms: None,
             last_accounted_ms: active_start_ms,
             ready: false,
-            ever_ready: false,
-            ready_ms: 0,
+            first_ready_at_ms: None,
+            ready_intervals: Vec::new(),
             gap_start_ms: None,
-            gap_ms: 0,
-            max_gap_ms: 0,
             gap_reason: None,
-            max_gap_reason: None,
+            gap_intervals: Vec::new(),
             metadata_complete,
             repair_start_ms: None,
-            repair_ms: 0,
+            repair_intervals: Vec::new(),
+            repair_required: false,
         }
     }
 
+    fn is_closed(&self) -> bool {
+        self.active_end_ms.is_some()
+    }
+
+    // `settle_ready` itself does not check `active_end_ms`; every mutating
+    // entry point (`mark_ready`, `mark_unusable`, `mark_gap`,
+    // `mark_book_usable`, `update_repair`) guards on `is_closed()` first.
+    // `close()` then banks the span open at the close and retroactively clips
+    // every recorded span, which is the single correction point for an
+    // exchange-time close that is earlier than the receive-time events
+    // already processed.
     fn settle_ready(&mut self, now_ms: TimestampMs) {
         if self.ready && now_ms > self.last_accounted_ms {
-            self.ready_ms += (now_ms - self.last_accounted_ms) as u64;
+            let start = self.last_accounted_ms;
+            let end = now_ms;
+            if let Some((_, last_end)) = self.ready_intervals.last_mut() {
+                // Coalesce adjacent spans. The journal carries ~232M book
+                // events; one interval per event would need gigabytes and
+                // could OOM the scanner. Two spans are only ever adjacent
+                // when ready time was continuous, so extending is exact.
+                if *last_end >= start {
+                    *last_end = end;
+                } else {
+                    self.ready_intervals.push((start, end));
+                }
+            } else {
+                self.ready_intervals.push((start, end));
+            }
         }
         self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
     }
 
-    fn mark_ready(&mut self, now_ms: TimestampMs) {
-        self.settle_ready(now_ms);
+    /// Bank an open data gap at `now_ms`.
+    ///
+    /// A gap measures *missing data*. It is closed by the cache holding a
+    /// full-depth book again, independently of whether execution will accept
+    /// that book: a `repair_required` book still proves the hole was filled,
+    /// so `unresolved_gap_seconds` stays pointed at real holes instead of
+    /// absorbing execution-usability problems.
+    fn close_open_gap(&mut self, now_ms: TimestampMs) {
         if let Some(gap_start) = self.gap_start_ms.take() {
+            let reason = self.gap_reason.take();
             if now_ms > gap_start {
-                let gap = (now_ms - gap_start) as u64;
-                self.gap_ms += gap;
-                if gap > self.max_gap_ms {
-                    self.max_gap_ms = gap;
-                    self.max_gap_reason = self.gap_reason.take();
-                } else {
-                    self.gap_reason = None;
-                }
+                self.gap_intervals.push((
+                    gap_start,
+                    now_ms,
+                    reason.unwrap_or_else(|| "unknown".to_string()),
+                ));
             }
         }
+    }
+
+    fn mark_ready(&mut self, now_ms: TimestampMs) {
+        if self.is_closed() {
+            // The leg already left the active window. A post-close book event
+            // says nothing about usability while the leg was active, so it
+            // must not credit ready time.
+            self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+            return;
+        }
+        self.settle_ready(now_ms);
+        self.close_open_gap(now_ms);
         self.ready = true;
-        self.ever_ready = true;
-        self.last_accounted_ms = now_ms;
+        self.first_ready_at_ms.get_or_insert(now_ms);
+        // `settle_ready` already advanced the clock with `max`; a plain
+        // assignment here would move it backwards on a same-token receive
+        // inversion and let the next event double-credit ready time.
+        self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+    }
+
+    /// Stop crediting ready time *without* opening a data gap.
+    ///
+    /// Used for a book the cache accepted but the executor refuses. The
+    /// full-depth book and every delta are present, so this is not a hole in
+    /// the data and must not inflate `unresolved_gap_seconds`; only the repair
+    /// duration is measured (by `update_repair`) and the ready interval closes.
+    fn mark_unusable(&mut self, now_ms: TimestampMs) {
+        if self.is_closed() {
+            self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+            return;
+        }
+        self.settle_ready(now_ms);
+        self.ready = false;
+        self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+    }
+
+    /// Credit or refuse ready time for a book event the cache accepted.
+    ///
+    /// Ready time is credited only when the cache holds a full-depth book
+    /// *and* the book is not `repair_required`.
+    /// `ExecutionSimulator::submit_order` rejects a `repair_required` book
+    /// outright and the fill loop skips it, so crediting that window would
+    /// report replayability the executor cannot deliver. The touch-mismatch
+    /// ratio gate remains as a separate, weaker signal.
+    fn mark_book_usable(&mut self, book_ready: bool, repair_required: bool, now_ms: TimestampMs) {
+        self.repair_required = repair_required;
+        if self.is_closed() {
+            // A post-close book event must not bank an open gap past the
+            // exchange-time close. The closed-leg guards in `mark_ready` /
+            // `mark_unusable` run too late to protect this side effect.
+            self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+            return;
+        }
+        if book_ready {
+            // The data hole is resolved even if execution will refuse the book.
+            self.close_open_gap(now_ms);
+        }
+        if book_ready && !repair_required {
+            self.mark_ready(now_ms);
+        } else {
+            self.mark_unusable(now_ms);
+        }
+    }
+
+    /// Whether this leg ever held a usable book *inside its active window*.
+    ///
+    /// This cannot be derived from `ready_intervals` alone: a leg that becomes
+    /// usable at the exact instant the session ends has zero measured ready
+    /// duration but genuinely was ready. It also cannot be a plain sticky bool,
+    /// because a post-close book event would permanently mark a leg that was
+    /// never usable while active as ready and drop it out of
+    /// `never_ready_legs` / `unready_tokens`, which are the replay-fidelity
+    /// gate. The first-ready stamp compared against the true close gives both.
+    ///
+    /// The comparison is strict, so a book that first arrives at the very
+    /// instant the market closed counts as post-close. That is the conservative
+    /// direction for a readiness gate: it can only understate usability.
+    fn ever_ready(&self) -> bool {
+        match (self.first_ready_at_ms, self.active_end_ms) {
+            (Some(ready_at), Some(closed_at)) => ready_at < closed_at,
+            (Some(_), None) => true,
+            (None, _) => false,
+        }
+    }
+
+    /// Whether this leg cannot be replayed for MM execution over the window.
+    ///
+    /// This is the predicate behind `unready_at_end_legs`, `unready_tokens`
+    /// and therefore `replay_fidelity_pass`. `never_ready_legs` is the
+    /// narrower `!ever_ready()` count. It folds two distinct failure modes
+    /// together because both make a leg un-replayable and both must fail the
+    /// fidelity gate:
+    ///
+    /// * the leg never held a usable book inside its active window
+    ///   (`!ever_ready()`), and
+    /// * the leg was usable at some point but is not usable at the end of the
+    ///   window: the cache is no longer ready, or the book is
+    ///   `repair_required` and the executor refuses it.
+    ///
+    /// The second mode deliberately excludes a *closed* leg. A market that
+    /// resolved is no longer tradable by definition, so its final book state
+    /// says nothing about fidelity inside its active window; `ever_ready()`
+    /// already covers the closed case, including the strict
+    /// `ready_at < closed_at` comparison that keeps a post-close book event
+    /// from rescuing a leg that was never usable while active.
+    fn is_unusable(&self) -> bool {
+        if !self.ever_ready() {
+            return true;
+        }
+        if self.is_closed() {
+            return false;
+        }
+        !self.ready || self.repair_required
     }
 
     fn mark_gap(&mut self, now_ms: TimestampMs, reason: &str) {
+        if self.is_closed() {
+            self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+            return;
+        }
         self.settle_ready(now_ms);
         self.ready = false;
         if self.gap_start_ms.is_none() {
             self.gap_start_ms = Some(now_ms);
             self.gap_reason = Some(reason.to_string());
         }
-        self.last_accounted_ms = now_ms;
+        self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+    }
+
+    /// Close the leg, or tighten an existing close if the new evidence points
+    /// to an earlier one. Returns true only when the active window changed.
+    ///
+    /// A later close is deliberately never applied: the journal already
+    /// stopped crediting ready time at the earlier close, and extending the
+    /// active window without book evidence would only make the leg look less
+    /// replayable than the data supports.
+    fn close_at(&mut self, end_ms: TimestampMs) -> bool {
+        match self.active_end_ms {
+            None => {
+                self.close(end_ms);
+                true
+            }
+            Some(existing) if end_ms < existing => {
+                self.close(end_ms);
+                true
+            }
+            _ => false,
+        }
     }
 
     fn close(&mut self, now_ms: TimestampMs) {
         // `now_ms` may be an exchange-side close that is *earlier* than the
-        // last receive-time event already accounted for. `settle_ready` then
-        // credits ready time past the true close while `active_ms` stops at
-        // `now_ms`, so ready time can exceed active time and the ready fraction
-        // can exceed 1. Ready time is a subset of the active window by
-        // definition, so clamp it to that window.
+        // last receive-time event already accounted for. Bank the open spans
+        // first, then bound the active window and clip every recorded span to
+        // it. Ready, gap and repair time are subsets of the active window by
+        // definition, so this keeps all three inside it without discarding the
+        // real history before the close.
         self.settle_ready(now_ms);
+        self.close_open_gap(now_ms);
+        self.close_open_repair(now_ms);
         self.ready = false;
         self.active_end_ms = Some(now_ms);
-        let active = self.active_ms(now_ms);
-        if self.ready_ms > active {
-            self.ready_ms = active;
+        for interval in &mut self.ready_intervals {
+            if interval.1 > now_ms {
+                interval.1 = now_ms;
+            }
         }
+        self.ready_intervals.retain(|(start, end)| end > start);
+        for interval in &mut self.gap_intervals {
+            if interval.1 > now_ms {
+                interval.1 = now_ms;
+            }
+        }
+        self.gap_intervals.retain(|(start, end, _)| end > start);
+        for interval in &mut self.repair_intervals {
+            if interval.1 > now_ms {
+                interval.1 = now_ms;
+            }
+        }
+        self.repair_intervals.retain(|(start, end)| end > start);
     }
 
     fn update_repair(&mut self, repair_required: bool, now_ms: TimestampMs) {
+        self.repair_required = repair_required;
+        if self.is_closed() {
+            return;
+        }
         match (self.repair_start_ms, repair_required) {
             (None, true) => self.repair_start_ms = Some(now_ms),
             (Some(start), false) => {
-                self.repair_ms = self
-                    .repair_ms
-                    .saturating_add((now_ms - start).max(0) as u64);
+                if now_ms > start {
+                    self.repair_intervals.push((start, now_ms));
+                }
                 self.repair_start_ms = None;
             }
             _ => {}
         }
     }
 
+    fn close_open_repair(&mut self, now_ms: TimestampMs) {
+        if let Some(start) = self.repair_start_ms.take() {
+            if now_ms > start {
+                self.repair_intervals.push((start, now_ms));
+            }
+        }
+    }
+
+    #[cfg(test)]
+    fn gap_ms(&self) -> u64 {
+        self.gap_intervals
+            .iter()
+            .map(|(start, end, _)| (*end - *start).max(0) as u64)
+            .sum()
+    }
+
+    fn max_gap_ms(&self) -> u64 {
+        self.gap_intervals
+            .iter()
+            .map(|(start, end, _)| (*end - *start).max(0) as u64)
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn max_gap_reason(&self) -> Option<String> {
+        // Keep the first span on a tie, matching the old aggregate's
+        // strictly-greater comparison.
+        let mut best: Option<&(TimestampMs, TimestampMs, String)> = None;
+        for span in &self.gap_intervals {
+            let better = best.is_none_or(|current| (span.1 - span.0) > (current.1 - current.0));
+            if better {
+                best = Some(span);
+            }
+        }
+        best.map(|(_, _, reason)| reason.clone())
+    }
+
+    fn repair_ms(&self) -> u64 {
+        self.repair_intervals
+            .iter()
+            .map(|(start, end)| (*end - *start).max(0) as u64)
+            .sum()
+    }
+
+    /// Total ready time inside the active window.
+    fn ready_ms(&self) -> u64 {
+        self.ready_intervals
+            .iter()
+            .map(|(start, end)| (*end - *start).max(0) as u64)
+            .sum()
+    }
+
     fn finish(&mut self, end_ms: TimestampMs) {
         let stop = self.active_end_ms.unwrap_or(end_ms);
+        // `ready` is false once the leg is closed, so `settle_ready` cannot
+        // open a new interval here; this only closes out an interval that was
+        // legitimately open when the session ended.
         if stop > self.last_accounted_ms {
             self.settle_ready(stop);
         }
-        if let Some(gap_start) = self.gap_start_ms {
-            let gap_end = self.active_end_ms.unwrap_or(end_ms);
-            if gap_end > gap_start {
-                let gap = (gap_end - gap_start) as u64;
-                self.gap_ms += gap;
-                if gap > self.max_gap_ms {
-                    self.max_gap_ms = gap;
-                    self.max_gap_reason = self.gap_reason.take();
-                } else {
-                    self.gap_reason = None;
-                }
-            }
-        }
-        if let Some(repair_start) = self.repair_start_ms.take() {
-            let repair_end = self.active_end_ms.unwrap_or(end_ms);
-            if repair_end > repair_start {
-                self.repair_ms = self
-                    .repair_ms
-                    .saturating_add((repair_end - repair_start) as u64);
-            }
-        }
+        self.close_open_gap(stop);
+        self.close_open_repair(stop);
     }
 
     fn active_ms(&self, end_ms: TimestampMs) -> u64 {
@@ -375,8 +628,17 @@ where
     // fill). None of those repeats share a journal `sequence`, so the
     // sequence chain cannot catch them. Counting them would inflate
     // `public_trades` and therefore the self-derived trade denominator.
+    //
+    // Canonical rows dedupe on payload+id. Rows without a `trade_id` cannot
+    // do that: two genuinely distinct fills can share every payload field.
+    // The writer already assigns each ambiguous row an occurrence ordinal
+    // within its sweep and suppresses ordinals below a per-payload high-water
+    // mark, so the reader reconstructs the same accounting from journal
+    // order. A payload-only seen-set would silently collapse real fills.
     let mut duplicate_public_trades = 0u64;
-    let mut seen_public_trades: BTreeSet<String> = BTreeSet::new();
+    let mut seen_canonical_public_trades: BTreeSet<String> = BTreeSet::new();
+    let mut ambiguous_high_water: BTreeMap<String, u64> = BTreeMap::new();
+    let mut sweep_occurrences: BTreeMap<String, u64> = BTreeMap::new();
     // Only an exact public settlement event establishes a settled leg.
     // A closed lifecycle alone can be observed before UMA resolution.
     let mut settled_conditions = BTreeSet::new();
@@ -451,7 +713,15 @@ where
                     record.generation,
                 ) {
                     Ok(result) if result.applied && result.gap.is_none() => {
-                        coverage.mark_ready(record.received_at_ms);
+                        let repair_required = books
+                            .snapshot(&snapshot.token_id)
+                            .map(|view| view.repair_required)
+                            .unwrap_or(false);
+                        // Read `repair_required` *before* crediting ready time:
+                        // a book that just turned repair_required must close its
+                        // ready interval immediately, not after one more
+                        // credited event.
+                        coverage.mark_book_usable(true, repair_required, record.received_at_ms);
                     }
                     Ok(result) => {
                         let stale = matches!(
@@ -475,6 +745,9 @@ where
                         coverage.mark_gap(record.received_at_ms, "snapshot_error");
                     }
                 }
+                // `mark_book_usable` already observed the applied-snapshot case;
+                // this covers every other outcome so the repair interval and
+                // the `repair_required` flag stay current.
                 let repair_required = books
                     .snapshot(&snapshot.token_id)
                     .map(|view| view.repair_required)
@@ -504,7 +777,11 @@ where
                             // are still present. Execution refuses repair_required
                             // books, and the separate mismatch ratio gate remains.
                             if view.ready {
-                                coverage.mark_ready(record.received_at_ms);
+                                coverage.mark_book_usable(
+                                    true,
+                                    view.repair_required,
+                                    record.received_at_ms,
+                                );
                             } else {
                                 note_gap_reason(&mut gap_reason_counts, "delta_not_ready");
                                 coverage.mark_gap(record.received_at_ms, "delta_not_ready");
@@ -517,10 +794,20 @@ where
                             let reason = result.reason.as_deref().unwrap_or("delta_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
                             coverage.mark_gap(record.received_at_ms, reason);
+                        } else if let Some(view) = books.snapshot(&delta.token_id) {
+                            // Non-applied, no gap: stale, idempotent,
+                            // cross-shard duplicate, or a server-time
+                            // regression. The regression case flips
+                            // `repair_required`, so re-derive usability from
+                            // the cache instead of silently leaving the leg
+                            // credited as ready. Stale duplicates read back a
+                            // usable book and keep their existing interval.
+                            coverage.mark_book_usable(
+                                view.ready,
+                                view.repair_required,
+                                record.received_at_ms,
+                            );
                         }
-                        // Stale or idempotent public deltas do not invalidate
-                        // the existing full-depth book. They are retained in
-                        // BookCache stats but are not a readiness gap.
                     }
                     Err(_) => {
                         replay_ok = false;
@@ -536,22 +823,41 @@ where
             }
             EventPayload::PublicTrade(trade) => {
                 if trade.source == crate::model::PublicTradeSource::DataApi {
-                    if token_coverage.contains_key(&trade.token_id) {
-                        // Dedup by payload identity, not journal sequence: the
-                        // REST sweep overlaps its previous window by 120s and a
-                        // reconnect can replay frames, so the same fill arrives
-                        // under different sequences.
-                        if !seen_public_trades.insert(crate::model::trade_identity_key(trade)) {
+                    if !token_coverage.contains_key(&trade.token_id) {
+                        out_of_scope += 1;
+                        continue;
+                    }
+                    if trade.trade_id.is_some() {
+                        if !seen_canonical_public_trades
+                            .insert(crate::model::trade_identity_key(trade))
+                        {
                             duplicate_public_trades += 1;
                         } else {
                             trade_count += 1;
                         }
                     } else {
-                        out_of_scope += 1;
+                        let payload = crate::model::trade_payload_key(trade);
+                        let occurrence_index = {
+                            let next = sweep_occurrences.entry(payload.clone()).or_insert(0);
+                            let index = *next;
+                            *next = next.saturating_add(1);
+                            index
+                        };
+                        let high_water = ambiguous_high_water.entry(payload).or_insert(0);
+                        if occurrence_index < *high_water {
+                            duplicate_public_trades += 1;
+                        } else {
+                            *high_water = occurrence_index.saturating_add(1);
+                            trade_count += 1;
+                        }
                     }
                 }
             }
             EventPayload::TradeSweep(sweep) => {
+                // Trades are appended before the pass summary, so a summary
+                // closes one writer pass. Occurrence ordinals restart for the
+                // next pass, exactly as the writer's per-sweep map does.
+                sweep_occurrences.clear();
                 trade_sweeps_total += 1;
                 sweep_trades_written = sweep_trades_written.saturating_add(sweep.trades_written);
                 if sweep.complete && !sweep.truncated {
@@ -580,7 +886,7 @@ where
                         &markets_by_token,
                         &mut token_coverage,
                         &event.condition_id,
-                        record.received_at_ms,
+                        event.exchange_ts_ms,
                     );
                 }
                 LifecycleState::Closed | LifecycleState::Resolved => {
@@ -596,7 +902,7 @@ where
                         &markets_by_token,
                         &mut token_coverage,
                         &event.condition_id,
-                        record.received_at_ms,
+                        event.exchange_ts_ms,
                     );
                 }
             },
@@ -610,6 +916,20 @@ where
                         market.closed = true;
                     }
                 }
+                // An exact settlement terminates the condition exactly as a
+                // lifecycle close does, and a settlement is frequently the
+                // only terminal observation journalled for a condition. Bound
+                // each leg's active window here too, or `active_end_ms` stays
+                // unset and both active and ready leg time run to the end of
+                // the session, crediting a leg that stopped being tradable.
+                // `close_condition_coverage` no-ops once a leg is already
+                // closed, so a lifecycle close that arrived first still wins.
+                close_condition_coverage(
+                    &markets_by_token,
+                    &mut token_coverage,
+                    &event.condition_id,
+                    event.resolved_at_ms,
+                );
             }
             EventPayload::Gap(gap) => {
                 gaps += 1;
@@ -627,13 +947,39 @@ where
             EventPayload::Heartbeat(_) => {}
             EventPayload::SessionEnd(_) => {}
             EventPayload::TickSizeChange(change) => {
-                if token_coverage.contains_key(&change.token_id) {
-                    let _ = books.apply_tick_size_change(
+                if let Some(coverage) = token_coverage.get_mut(&change.token_id) {
+                    match books.apply_tick_size_change(
                         change,
                         record.received_at_ms,
                         record.shard.unwrap_or(0),
                         record.generation,
-                    );
+                    ) {
+                        Ok(result) if result.applied => {
+                            if let Some(view) = books.snapshot(&change.token_id) {
+                                // A tick change can make existing levels
+                                // unaligned. Execution refuses such a book,
+                                // so credit only the still-usable prefix.
+                                coverage.mark_book_usable(
+                                    view.ready,
+                                    view.repair_required,
+                                    record.received_at_ms,
+                                );
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(_) => {
+                            replay_ok = false;
+                            note_gap_reason(&mut gap_reason_counts, "tick_size_error");
+                            coverage.mark_gap(record.received_at_ms, "tick_size_error");
+                        }
+                    }
+                    let repair_required = books
+                        .snapshot(&change.token_id)
+                        .map(|view| view.repair_required)
+                        .unwrap_or(false);
+                    coverage.update_repair(repair_required, record.received_at_ms);
+                } else {
+                    out_of_scope += 1;
                 }
             }
         }
@@ -669,20 +1015,41 @@ where
             {
                 continue;
             }
-            if closed_conditions.insert(condition.condition_id.clone()) {
+            let newly_closed = closed_conditions.insert(condition.condition_id.clone());
+            if newly_closed {
                 inactive_conditions.remove(&condition.condition_id);
-                close_condition_coverage(
-                    &markets_by_token,
-                    &mut token_coverage,
-                    &condition.condition_id,
-                    closed_time_ms,
-                );
+            }
+            // Post-run Gamma evidence is more authoritative than a lifecycle
+            // observation and may tighten a close the journal already saw.
+            // Without this, a close first observed hours late could never be
+            // corrected back to its true exchange time.
+            let tightened = close_condition_coverage(
+                &markets_by_token,
+                &mut token_coverage,
+                &condition.condition_id,
+                closed_time_ms,
+            );
+            if newly_closed || tightened {
                 postrun_closes_applied += 1;
             }
             if condition.exact_settlement
                 && settled_conditions.insert(condition.condition_id.clone())
             {
                 postrun_settlements_applied += 1;
+            }
+        }
+    }
+
+    // A closed leg's book is not actionable at the end of the scan, even if
+    // the feed kept delivering snapshots for it. `TokenCoverage` already
+    // refuses post-close ready credit, but `books.stats().ready_tokens` reads
+    // the cache, so closed conditions must be invalidated there too.
+    let mut closed_scope: BTreeSet<String> = closed_conditions.clone();
+    closed_scope.extend(inactive_conditions.iter().cloned());
+    for condition_id in &closed_scope {
+        for (token, market) in &markets_by_token {
+            if market.condition_id == *condition_id {
+                let _ = books.invalidate(token, "condition_closed");
             }
         }
     }
@@ -699,37 +1066,46 @@ where
         .values()
         .map(|coverage| coverage.active_ms(ended_at_ms))
         .sum();
-    let leg_ready_ms = token_coverage
-        .values()
-        .map(|coverage| coverage.ready_ms)
-        .sum();
+    let leg_ready_ms = token_coverage.values().map(TokenCoverage::ready_ms).sum();
     let minimum_leg_ready_fraction = token_coverage
         .values()
         .filter_map(|coverage| {
             let active_ms = coverage.active_ms(ended_at_ms);
-            (active_ms > 0).then(|| Decimal::from(coverage.ready_ms) / Decimal::from(active_ms))
+            (active_ms > 0).then(|| Decimal::from(coverage.ready_ms()) / Decimal::from(active_ms))
         })
         .min()
         .unwrap_or(Decimal::ZERO);
+    // `never_ready_legs` answers one narrow question: did the leg *ever*
+    // hold a usable book inside its active window? A leg that was usable and
+    // then degraded is a different failure mode and is counted separately
+    // below; conflating the two made the field name a lie.
     let never_ready_legs = token_coverage
         .values()
-        .filter(|coverage| !coverage.ever_ready)
+        .filter(|coverage| !coverage.ever_ready())
+        .count() as u64;
+    let unready_at_end_legs = token_coverage
+        .values()
+        .filter(|coverage| coverage.is_unusable())
         .count() as u64;
     let leg_repair_required_ms = token_coverage
         .values()
-        .map(|coverage| coverage.repair_ms)
+        .map(|coverage| coverage.repair_ms())
         .sum();
     // Readiness is about the longest unresolved hole in any one leg, not the
     // sum of many short startup gaps across thousands of legs.
+    //
+    // Rounded *up*: a 300_999 ms hole is over a 300 s policy limit, and
+    // flooring would report it as 300 s and pass the gate. Whole-second holes
+    // are unaffected.
     let unresolved_gap_seconds = token_coverage
         .values()
-        .map(|coverage| coverage.max_gap_ms / 1_000)
+        .map(|coverage| coverage.max_gap_ms().div_ceil(1_000))
         .max()
         .unwrap_or(0);
     let (max_gap_token, max_gap_reason) = token_coverage
         .iter()
-        .max_by_key(|(_, coverage)| coverage.max_gap_ms)
-        .map(|(token, coverage)| (Some(token.clone()), coverage.max_gap_reason.clone()))
+        .max_by_key(|(_, coverage)| coverage.max_gap_ms())
+        .map(|(token, coverage)| (Some(token.clone()), coverage.max_gap_reason()))
         .unwrap_or((None, None));
     let active_event_clusters = markets_by_token
         .values()
@@ -768,7 +1144,7 @@ where
         .count() as u64;
     let unready_tokens = token_coverage
         .iter()
-        .filter(|(_, coverage)| !coverage.ever_ready)
+        .filter(|(_, coverage)| coverage.is_unusable())
         .map(|(token, _)| token.clone())
         .collect::<Vec<_>>();
     let replay = ReplaySummary {
@@ -801,6 +1177,7 @@ where
             leg_ready_ms,
             minimum_leg_ready_fraction,
             never_ready_legs,
+            unready_at_end_legs,
             out_of_scope_events: out_of_scope,
             unresolved_gap_seconds,
             book_delta_events,
@@ -853,6 +1230,7 @@ fn empty_coverage(
             leg_ready_ms: 0,
             minimum_leg_ready_fraction: Decimal::ZERO,
             never_ready_legs: 0,
+            unready_at_end_legs: 0,
             out_of_scope_events: 0,
             unresolved_gap_seconds: 0,
             book_delta_events: 0,
@@ -906,17 +1284,19 @@ fn close_condition_coverage(
     markets_by_token: &BTreeMap<String, MarketMetadata>,
     token_coverage: &mut BTreeMap<String, TokenCoverage>,
     condition_id: &str,
-    received_at_ms: TimestampMs,
-) {
+    end_ms: TimestampMs,
+) -> bool {
+    let mut changed = false;
     for (token, market) in markets_by_token {
         if market.condition_id == condition_id {
             if let Some(coverage) = token_coverage.get_mut(token) {
-                if coverage.active_end_ms.is_none() {
-                    coverage.close(received_at_ms);
+                if coverage.close_at(end_ms) {
+                    changed = true;
                 }
             }
         }
     }
+    changed
 }
 
 fn payload_kind(payload: &EventPayload) -> &'static str {
@@ -1067,5 +1447,101 @@ impl Write for CountingWriter {
 
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod coverage_window_tests {
+    use super::TokenCoverage;
+
+    fn leg() -> TokenCoverage {
+        TokenCoverage::new(0, true)
+    }
+
+    /// The journal has ~232M book events. A ready leg must not grow one
+    /// interval per event: consecutive ready time coalesces into one span.
+    #[test]
+    fn consecutive_ready_events_are_coalesced_into_one_interval() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        for tick in 101..=1_000 {
+            leg.mark_book_usable(true, false, tick);
+        }
+        leg.finish(1_000);
+        assert_eq!(leg.ready_ms(), 900);
+        assert_eq!(
+            leg.ready_intervals.len(),
+            1,
+            "ready intervals must coalesce instead of growing with the event count"
+        );
+        assert_eq!(leg.ready_intervals, vec![(100, 1_000)]);
+    }
+
+    /// A same-token event whose receive timestamp regresses must not move the
+    /// accounting clock backwards and re-credit time that was already banked.
+    #[test]
+    fn an_out_of_order_event_cannot_double_count_ready_time() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.mark_unusable(200);
+        // Out-of-order arrival: processed after the 200ms event but stamped
+        // earlier. `last_accounted_ms` must stay at 200.
+        leg.mark_ready(150);
+        leg.mark_ready(160);
+        leg.finish(200);
+        assert_eq!(
+            leg.ready_ms(),
+            100,
+            "ready time must not be credited twice across an inverted receive time"
+        );
+        assert_eq!(leg.ready_intervals, vec![(100, 200)]);
+    }
+
+    /// A book event that arrives after its condition's exchange-time close
+    /// must not close a gap past the close. `close_open_gap` used to run
+    /// before the closed-leg guard.
+    #[test]
+    fn a_post_close_book_event_cannot_extend_a_gap_past_the_close() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.mark_gap(200, "disconnected");
+        leg.close(300);
+        leg.mark_book_usable(true, false, 900);
+        leg.finish(1_000);
+        assert_eq!(
+            leg.max_gap_ms(),
+            100,
+            "the gap must stop at the exchange-time close, not the post-close receive time"
+        );
+    }
+
+    /// A lifecycle close can carry an exchange timestamp earlier than the
+    /// receive time of the book event that closed a gap. Aggregating first and
+    /// clipping later is impossible, so gaps are stored as spans.
+    #[test]
+    fn an_exchange_time_close_clips_a_banked_gap() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.mark_gap(200, "disconnected");
+        leg.mark_book_usable(true, false, 400);
+        leg.close(300);
+        leg.finish(1_000);
+        assert_eq!(leg.gap_ms(), 100);
+        assert_eq!(leg.ready_ms(), 100);
+    }
+
+    /// The same retroactive clipping must apply to repair time.
+    #[test]
+    fn an_exchange_time_close_clips_banked_repair_time() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.mark_book_usable(true, true, 250);
+        leg.update_repair(true, 250);
+        leg.mark_book_usable(true, false, 400);
+        leg.update_repair(false, 400);
+        leg.close(300);
+        leg.finish(1_000);
+        assert_eq!(leg.repair_ms(), 50);
+        assert_eq!(leg.ready_ms(), 150);
     }
 }

@@ -3,9 +3,9 @@ use crate::clob::{parse_market_frame, ParsedMarketEvent};
 use crate::journal::{EventPayload, JournalError, JournalWriter};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
-    trade_identity_key, BookSnapshot, Gap, Heartbeat, LifecycleEvent, LifecycleState,
-    MarketMetadata, PublicTrade, Reconnect, RestRepair, SettlementEvent, TimestampMs,
-    TradeSweepEvent,
+    trade_identity_key, trade_occurrence_key, trade_payload_key, BookSnapshot, Gap, Heartbeat,
+    LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, Reconnect, RestRepair,
+    SettlementEvent, TimestampMs, TradeSweepEvent,
 };
 use crate::public_api::{GammaMarketResolution, PublicApiError};
 use futures_util::{SinkExt, StreamExt};
@@ -100,8 +100,9 @@ struct ShardRuntime {
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
     append_errors: Arc<AtomicU64>,
+    parse_errors: Arc<AtomicU64>,
     ready_tokens: Arc<RwLock<BTreeSet<String>>>,
-    last_error: Arc<Mutex<Option<String>>>,
+    last_error: Arc<Mutex<LastErrorHistory>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -125,8 +126,8 @@ pub struct CollectorReport {
     pub production: String,
 }
 
-fn collector_status(ready_tokens: usize, append_errors: u64) -> &'static str {
-    if ready_tokens == 0 || append_errors > 0 {
+fn collector_status(ready_tokens: usize, append_errors: u64, parse_errors: u64) -> &'static str {
+    if ready_tokens == 0 || append_errors > 0 || parse_errors > 0 {
         "degraded"
     } else {
         "stopped"
@@ -361,9 +362,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let stop = Arc::new(AtomicBool::new(false));
     let event_count = Arc::new(AtomicU64::new(1));
     let append_errors = Arc::new(AtomicU64::new(0));
+    let parse_errors = Arc::new(AtomicU64::new(0));
     let ready_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
     let active_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
-    let last_error = Arc::new(Mutex::new(None::<String>));
+    let last_error = Arc::new(Mutex::new(VecDeque::new()));
 
     let initial_tokens = all_tokens(&initial_catalog.markets);
     active_tokens.write().await.extend(initial_tokens.clone());
@@ -386,6 +388,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         stop: Arc::clone(&stop),
         event_count: Arc::clone(&event_count),
         append_errors: Arc::clone(&append_errors),
+        parse_errors: Arc::clone(&parse_errors),
         ready_tokens: Arc::clone(&ready_tokens),
         last_error: Arc::clone(&last_error),
     };
@@ -489,9 +492,11 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 if let Some(free) = available_bytes(&session_dir) {
                     if disk_reserve_breached(free, reserve) {
                         final_reason = "disk_reserve".to_string();
-                        *last_error.lock().await = Some(format!(
-                            "free space {free} bytes is below disk reserve {reserve} bytes"
-                        ));
+                        record_last_error(
+                            &last_error,
+                            format!("free space {free} bytes is below disk reserve {reserve} bytes"),
+                        )
+                        .await;
                         stop.store(true, Ordering::SeqCst);
                         break;
                     }
@@ -502,11 +507,15 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 match client.fetch_catalog(&profile, requested_at).await {
                     Ok(mut page) => {
                         if !page.conflicting_conditions.is_empty() {
-                            *last_error.lock().await = Some(format!(
-                                "catalog poll quarantined {} conflicting condition(s): {}",
-                                page.conflicting_conditions.len(),
-                                page.conflicting_conditions.join(",")
-                            ));
+                            record_last_error(
+                                &last_error,
+                                format!(
+                                    "catalog poll quarantined {} conflicting condition(s): {}",
+                                    page.conflicting_conditions.len(),
+                                    page.conflicting_conditions.join(",")
+                                ),
+                            )
+                            .await;
                         }
                         if let Some(limit) = market_limit {
                             page.markets.truncate(limit);
@@ -574,7 +583,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         }
                     }
                     Err(error) => {
-                        *last_error.lock().await = Some(error.to_string());
+                        record_last_error(&last_error, error.to_string()).await;
                     }
                 }
             }
@@ -603,7 +612,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                     event_count.fetch_add(1, Ordering::SeqCst);
                 }
                 let append_error_count = append_errors.load(Ordering::SeqCst);
-                let running_status = if append_error_count == 0 {
+                let parse_error_count = parse_errors.load(Ordering::SeqCst);
+                let running_status = if append_error_count == 0 && parse_error_count == 0 {
                     "running"
                 } else {
                     "degraded"
@@ -615,8 +625,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                     registered,
                     ready,
                     running_status,
-                    last_error.lock().await.clone(),
+                    last_error_snapshot(&last_error).await,
                     append_error_count,
+                    parse_error_count,
                 )?;
             }
         }
@@ -696,7 +707,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     )
     .ok();
     let append_error_count = append_errors.load(Ordering::SeqCst);
-    let status = collector_status(ready_count, append_error_count);
+    let parse_error_count = parse_errors.load(Ordering::SeqCst);
+    let status = collector_status(ready_count, append_error_count, parse_error_count);
     let report = CollectorReport {
         schema: "polyweather.collector_report.v1".to_string(),
         session_id: session_id.clone(),
@@ -712,7 +724,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         ready_tokens: ready_count,
         status: status.to_string(),
         stop_reason: final_reason.clone(),
-        last_error: last_error.lock().await.clone(),
+        last_error: last_error_snapshot(&last_error).await,
         pnl_status: crate::PNL_STATUS.to_string(),
         production: crate::PRODUCTION_STATUS.to_string(),
     };
@@ -724,6 +736,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         "ended_at_ms": ended_at_ms,
         "journal_path": journal_path,
         "records": records_count,
+        "parse_errors": parse_error_count,
         "membership_epochs": membership.epochs().len(),
         "registered_tokens": report.registered_tokens,
         "ready_tokens": ready_count,
@@ -750,6 +763,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         report.status.as_str(),
         report.last_error.clone(),
         report.append_errors,
+        parse_error_count,
     )?;
     Ok(report)
 }
@@ -786,6 +800,36 @@ fn event_is_for_shard(event: &EventPayload, tokens: &HashSet<&str>) -> bool {
     event_token_id(event).is_none_or(|token| tokens.contains(token))
 }
 
+const LAST_ERROR_HISTORY_LIMIT: usize = 8;
+
+/// Bounded structured error history. Storing entries separately is
+/// load-bearing: `"; "` is the public report separator and also a legal
+/// substring of an individual error message, so joined text can never be
+/// parsed back into the entries that produced it.
+type LastErrorHistory = VecDeque<String>;
+
+fn last_error_report(history: &LastErrorHistory) -> Option<String> {
+    if history.is_empty() {
+        None
+    } else {
+        Some(history.iter().cloned().collect::<Vec<_>>().join("; "))
+    }
+}
+
+async fn last_error_snapshot(last_error: &Mutex<LastErrorHistory>) -> Option<String> {
+    last_error_report(&*last_error.lock().await)
+}
+
+async fn record_last_error(last_error: &Mutex<LastErrorHistory>, message: impl Into<String>) {
+    let message = message.into();
+    let mut history = last_error.lock().await;
+    history.retain(|entry| entry != &message);
+    history.push_back(message);
+    while history.len() > LAST_ERROR_HISTORY_LIMIT {
+        history.pop_front();
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn append_checked_locked(
     writer: &mut JournalWriter,
@@ -809,7 +853,7 @@ fn append_checked_locked(
 async fn append_checked(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     context: &str,
     payload: EventPayload,
     received_at_ms: TimestampMs,
@@ -832,7 +876,7 @@ async fn append_checked(
     match append_result {
         Ok(_) => Ok(()),
         Err(error) => {
-            *last_error.lock().await = Some(format!("{context}: {error}"));
+            record_last_error(last_error, format!("{context}: {error}")).await;
             Err(error)
         }
     }
@@ -870,7 +914,7 @@ async fn append_repair_snapshot(
     event_count: &Arc<AtomicU64>,
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     shard_id: u32,
     generation: u64,
     received_at_ms: TimestampMs,
@@ -895,9 +939,11 @@ async fn append_repair_snapshot(
             true
         }
         Err(error) => {
-            *last_error.lock().await = Some(format!(
-                "shard {shard_id} REST repair snapshot append: {error}"
-            ));
+            record_last_error(
+                last_error,
+                format!("shard {shard_id} REST repair snapshot append: {error}"),
+            )
+            .await;
             false
         }
     }
@@ -909,7 +955,7 @@ async fn append_market_event(
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
     event_count: &Arc<AtomicU64>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     shard_id: u32,
     generation: u64,
     received_at_ms: TimestampMs,
@@ -955,6 +1001,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         stop,
         event_count,
         append_errors,
+        parse_errors,
         ready_tokens,
         last_error,
     } = runtime;
@@ -983,7 +1030,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         let mut socket = match connection {
             Ok(value) => value,
             Err(error) => {
-                *last_error.lock().await = Some(format!("shard {shard_id} connect: {error}"));
+                record_last_error(&last_error, format!("shard {shard_id} connect: {error}")).await;
                 append_reconnect(
                     &writer,
                     &append_errors,
@@ -1025,7 +1072,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             .send(Message::Text(subscription.to_string().into()))
             .await
         {
-            *last_error.lock().await = Some(format!("shard {shard_id} subscribe: {error}"));
+            record_last_error(&last_error, format!("shard {shard_id} subscribe: {error}")).await;
             continue;
         }
         let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
@@ -1040,7 +1087,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             tokio::select! {
                 _ = heartbeat.tick() => {
                     if let Err(error) = socket.send(Message::Text("PING".into())).await {
-                        *last_error.lock().await = Some(format!("shard {shard_id} ping: {error}"));
+                        record_last_error(&last_error, format!("shard {shard_id} ping: {error}")).await;
                         break;
                     }
                 }
@@ -1051,7 +1098,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         std::future::pending::<()>().await;
                     }
                 } => {
-                    repair_tokens(
+                    repair_tokens_with_history(
                         &client,
                         &writer,
                         &event_count,
@@ -1071,8 +1118,16 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         Ok(Message::Text(text)) => {
                             let received = now_ms();
                             match parse_market_frame(text.as_str(), received) {
-                                Ok(events) => {
-                                    for event in events {
+                                Ok(frame) => {
+                                    for rejected in &frame.rejected {
+                                        parse_errors.fetch_add(1, Ordering::SeqCst);
+                                        record_last_error(
+                                            &last_error,
+                                            format!("shard {shard_id} parse: {rejected}"),
+                                        )
+                                        .await;
+                                    }
+                                    for event in frame.events {
                                         if !event_is_for_shard(&event.payload, &token_set) {
                                             continue;
                                         }
@@ -1093,7 +1148,12 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                                     }
                                 }
                                 Err(error) => {
-                                    *last_error.lock().await = Some(format!("shard {shard_id} parse: {error}"));
+                                    parse_errors.fetch_add(1, Ordering::SeqCst);
+                                    record_last_error(
+                                        &last_error,
+                                        format!("shard {shard_id} parse: {error}"),
+                                    )
+                                    .await;
                                 }
                             }
                         }
@@ -1101,8 +1161,16 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                             let received = now_ms();
                             let text = String::from_utf8_lossy(&bytes);
                             match parse_market_frame(&text, received) {
-                                Ok(events) => {
-                                    for event in events {
+                                Ok(frame) => {
+                                    for rejected in &frame.rejected {
+                                        parse_errors.fetch_add(1, Ordering::SeqCst);
+                                        record_last_error(
+                                            &last_error,
+                                            format!("shard {shard_id} parse: {rejected}"),
+                                        )
+                                        .await;
+                                    }
+                                    for event in frame.events {
                                         if !event_is_for_shard(&event.payload, &token_set) {
                                             continue;
                                         }
@@ -1123,7 +1191,12 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                                     }
                                 }
                                 Err(error) => {
-                                    *last_error.lock().await = Some(format!("shard {shard_id} parse: {error}"));
+                                    parse_errors.fetch_add(1, Ordering::SeqCst);
+                                    record_last_error(
+                                        &last_error,
+                                        format!("shard {shard_id} parse: {error}"),
+                                    )
+                                    .await;
                                 }
                             }
                         }
@@ -1131,7 +1204,8 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         Ok(Message::Pong(_)) | Ok(Message::Frame(_)) => {}
                         Ok(Message::Close(_)) => break,
                         Err(error) => {
-                            *last_error.lock().await = Some(format!("shard {shard_id} socket: {error}"));
+                            record_last_error(&last_error, format!("shard {shard_id} socket: {error}"))
+                                .await;
                             break;
                         }
                     }
@@ -1153,7 +1227,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
             &last_error,
         )
         .await;
-        repair_tokens(
+        repair_tokens_with_history(
             &client,
             &writer,
             &event_count,
@@ -1249,7 +1323,7 @@ async fn connect_market_socket(url: &str, proxy: Option<&str>) -> Result<MarketS
 async fn append_reconnect(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     shard_id: u32,
     generation: u64,
     reason: &str,
@@ -1288,7 +1362,7 @@ async fn append_gaps(
     event_count: &Arc<AtomicU64>,
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
 ) {
     let now = now_ms();
     let mut appended_tokens = BTreeSet::new();
@@ -1393,6 +1467,10 @@ fn apply_repair_books(
     }
 }
 
+/// Compatibility wrapper for callers that still hold the historical
+/// single-string error sink. The collector itself stores structured history;
+/// this wrapper joins it only at the public boundary and writes the result
+/// back to the caller's `Option<String>`.
 #[allow(clippy::too_many_arguments)]
 pub async fn repair_tokens(
     client: &PublicClient,
@@ -1400,6 +1478,42 @@ pub async fn repair_tokens(
     event_count: &Arc<AtomicU64>,
     ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
     last_error: &Arc<Mutex<Option<String>>>,
+    append_errors: &Arc<AtomicU64>,
+    shard_id: u32,
+    generation: u64,
+    tokens: &[String],
+    trigger: &str,
+) {
+    let history = Arc::new(Mutex::new(VecDeque::new()));
+    if let Some(previous) = last_error.lock().await.clone() {
+        if !previous.is_empty() {
+            history.lock().await.push_back(previous);
+        }
+    }
+    repair_tokens_with_history(
+        client,
+        writer,
+        event_count,
+        ready_tokens,
+        &history,
+        append_errors,
+        shard_id,
+        generation,
+        tokens,
+        trigger,
+    )
+    .await;
+    let report = last_error_snapshot(&history).await;
+    *last_error.lock().await = report;
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn repair_tokens_with_history(
+    client: &PublicClient,
+    writer: &Arc<Mutex<JournalWriter>>,
+    event_count: &Arc<AtomicU64>,
+    ready_tokens: &Arc<RwLock<BTreeSet<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     append_errors: &Arc<AtomicU64>,
     shard_id: u32,
     generation: u64,
@@ -1467,7 +1581,7 @@ pub async fn repair_tokens(
                         if !ok {
                             let message =
                                 format!("shard {shard_id} REST repair: {}", errors.join("; "));
-                            *last_error.lock().await = Some(message);
+                            record_last_error(last_error, message).await;
                         }
                     }
                     Err(error) => {
@@ -1476,8 +1590,11 @@ pub async fn repair_tokens(
                             message.push_str("; ");
                         }
                         message.push_str(&format!("REST repair append: {error}"));
-                        *last_error.lock().await =
-                            Some(format!("shard {shard_id} REST repair: {message}"));
+                        record_last_error(
+                            last_error,
+                            format!("shard {shard_id} REST repair: {message}"),
+                        )
+                        .await;
                     }
                 }
                 return;
@@ -1530,7 +1647,11 @@ pub async fn repair_tokens(
             final_error = format!("{final_error}; REST repair append: {append_error}");
         }
     }
-    *last_error.lock().await = Some(format!("shard {shard_id} REST repair: {final_error}"));
+    record_last_error(
+        last_error,
+        format!("shard {shard_id} REST repair: {final_error}"),
+    )
+    .await;
 }
 
 fn mark_settled(settled: &mut BTreeSet<String>, condition_id: &str) -> bool {
@@ -1603,7 +1724,7 @@ async fn resolution_loop(
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
     append_errors: Arc<AtomicU64>,
-    last_error: Arc<Mutex<Option<String>>>,
+    last_error: Arc<Mutex<LastErrorHistory>>,
     interval: Duration,
 ) {
     let mut lifecycle_emitted = BTreeSet::new();
@@ -1636,10 +1757,14 @@ async fn resolution_loop(
         match client.fetch_gamma_resolutions(&condition_ids).await {
             Ok(page) => {
                 if page.invalid_rows > 0 {
-                    *last_error.lock().await = Some(format!(
-                        "resolution poll: {} malformed Gamma rows",
-                        page.invalid_rows
-                    ));
+                    record_last_error(
+                        &last_error,
+                        format!(
+                            "resolution poll: {} malformed Gamma rows",
+                            page.invalid_rows
+                        ),
+                    )
+                    .await;
                 }
                 let by_condition = page
                     .rows
@@ -1651,9 +1776,11 @@ async fn resolution_loop(
                         continue;
                     };
                     if !resolution_matches_market(resolution, market) {
-                        *last_error.lock().await = Some(format!(
-                            "resolution poll: outcome tokens changed for {condition_id}"
-                        ));
+                        record_last_error(
+                            &last_error,
+                            format!("resolution poll: outcome tokens changed for {condition_id}"),
+                        )
+                        .await;
                         continue;
                     }
                     let observed = now_ms();
@@ -1723,7 +1850,7 @@ async fn resolution_loop(
                 }
             }
             Err(error) => {
-                *last_error.lock().await = Some(format!("resolution poll: {error}"));
+                record_last_error(&last_error, format!("resolution poll: {error}")).await;
             }
         }
         tokio::time::sleep(interval).await;
@@ -1786,6 +1913,12 @@ struct TradeSweepOptions {
     requests_per_second: u64,
 }
 
+/// Keep the diagnostic token sample small enough that one pathological page
+/// cannot bloat a sweep result or a status message. Eight distinct token IDs
+/// are enough to identify the offending feed without turning the sample into
+/// a second copy of the page.
+const OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT: usize = 8;
+
 struct TradeSweepResult {
     condition_id: String,
     trades: Vec<PublicTrade>,
@@ -1793,11 +1926,32 @@ struct TradeSweepResult {
     pages: usize,
     max_exchange_ts_ms: Option<TimestampMs>,
     truncated: bool,
+    /// True when the shutdown flag aborted this sweep before it reached the
+    /// checkpoint boundary. This is deliberately separate from `truncated`:
+    /// an operator shutdown loses nothing the API had already delivered, so
+    /// conflating it with a page-cap truncation would report a normal stop as
+    /// data loss and force a healthy sweep incomplete.
+    interrupted: bool,
     /// Trades returned by the API for an in-scope token whose exchange
     /// timestamp was older than this sweep's `since_ms` checkpoint. They are
     /// filtered out by design, but the count must be visible: a late-arriving
     /// trade below the overlap window would otherwise vanish silently.
     dropped_below_since_ms: u64,
+    /// Rows suppressed by the write-side deduplicator for this sweep. Filled
+    /// in by `trade_loop` after it applies the cross-sweep seen set and the
+    /// ambiguous-identity high-water marks.
+    dedup_suppressed: u64,
+    /// In-scope rows admitted into the dedup pipeline without a canonical
+    /// `trade_id`. They are counted in `sweep_condition_trades` because that
+    /// is where the raw page rows are still available.
+    ambiguous_identity_rows: u64,
+    /// Rows returned by this condition's page loop for tokens outside the
+    /// condition scope. Counted before the `oldest_ts` update so pagination is
+    /// unchanged.
+    out_of_scope_rows: u64,
+    /// Up to `OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT` distinct out-of-scope token IDs
+    /// for operator diagnostics.
+    out_of_scope_token_ids: Vec<String>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1808,7 +1962,7 @@ async fn trade_loop(
     stop: Arc<AtomicBool>,
     event_count: Arc<AtomicU64>,
     append_errors: Arc<AtomicU64>,
-    last_error: Arc<Mutex<Option<String>>>,
+    last_error: Arc<Mutex<LastErrorHistory>>,
     options: TradeSweepOptions,
     session_started_at_ms: TimestampMs,
 ) {
@@ -1821,6 +1975,12 @@ async fn trade_loop(
     let mut seen: HashSet<String> = HashSet::new();
     let mut seen_order: VecDeque<(TimestampMs, String)> = VecDeque::new();
     let mut last_seen: BTreeMap<String, TimestampMs> = BTreeMap::new();
+    // Per-payload high-water mark for rows that have no canonical `trade_id`.
+    // The value is `(latest_exchange_ts_ms, occurrence_count_seen)`. A sweep
+    // that re-observes a payload with N identical rows emits only ordinals
+    // >= the previous high-water mark, so overlap does not double count while
+    // a genuinely new occurrence appended to the window still gets emitted.
+    let mut ambiguous_high_water: BTreeMap<String, (TimestampMs, u64)> = BTreeMap::new();
 
     while !stop.load(Ordering::SeqCst) {
         let markets = {
@@ -1863,7 +2023,12 @@ async fn trade_loop(
         let mut pass_trades_written = 0u64;
         let mut pass_invalid_rows = 0u64;
         let mut pass_truncated = 0usize;
+        let mut pass_interrupted = 0usize;
         let mut pass_dropped_below_since_ms = 0u64;
+        let mut pass_dedup_suppressed = 0u64;
+        let mut pass_ambiguous_identity_rows = 0u64;
+        let mut pass_out_of_scope_rows = 0u64;
+        let mut pass_out_of_scope_token_ids: BTreeSet<String> = BTreeSet::new();
         let chunk_size = (workers * 4).max(1);
         for chunk in jobs.chunks(chunk_size) {
             if stop.load(Ordering::SeqCst) {
@@ -1893,11 +2058,11 @@ async fn trade_loop(
                 .collect::<Vec<_>>()
                 .await;
             for result in results {
-                let result = match result {
+                let mut result = match result {
                     Ok(result) => result,
                     Err(error) => {
                         pass_failed += 1;
-                        *last_error.lock().await = Some(format!("trade sweep: {error}"));
+                        record_last_error(&last_error, format!("trade sweep: {error}")).await;
                         continue;
                     }
                 };
@@ -1905,15 +2070,56 @@ async fn trade_loop(
                 pass_pages += result.pages as u64;
                 pass_invalid_rows += result.invalid_rows as u64;
                 pass_truncated += usize::from(result.truncated);
+                pass_interrupted += usize::from(result.interrupted);
                 pass_dropped_below_since_ms =
                     pass_dropped_below_since_ms.saturating_add(result.dropped_below_since_ms);
-                if result.invalid_rows > 0 {
-                    *last_error.lock().await = Some(format!(
-                        "trade sweep {}: {} malformed rows",
-                        result.condition_id, result.invalid_rows
-                    ));
+                pass_ambiguous_identity_rows =
+                    pass_ambiguous_identity_rows.saturating_add(result.ambiguous_identity_rows);
+                pass_out_of_scope_rows =
+                    pass_out_of_scope_rows.saturating_add(result.out_of_scope_rows);
+                for token_id in &result.out_of_scope_token_ids {
+                    if pass_out_of_scope_token_ids.len() < OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT
+                        && !pass_out_of_scope_token_ids.contains(token_id)
+                    {
+                        pass_out_of_scope_token_ids.insert(token_id.clone());
+                    }
                 }
-                for trade in result.trades {
+                if result.invalid_rows > 0 {
+                    record_last_error(
+                        &last_error,
+                        format!(
+                            "trade sweep {}: {} malformed rows",
+                            result.condition_id, result.invalid_rows
+                        ),
+                    )
+                    .await;
+                }
+                let mut sweep_occurrences: BTreeMap<String, u64> = BTreeMap::new();
+                let trades = std::mem::take(&mut result.trades);
+                for trade in trades {
+                    let has_canonical_id = trade.trade_id.is_some();
+                    let (identity_key, suppressed_by_high_water) = if has_canonical_id {
+                        (trade_identity_key(&trade), false)
+                    } else {
+                        let payload_key = trade_payload_key(&trade);
+                        let occurrence = sweep_occurrences.entry(payload_key.clone()).or_insert(0);
+                        let occurrence_index = *occurrence;
+                        *occurrence = occurrence.saturating_add(1);
+                        let high_water = ambiguous_high_water
+                            .entry(payload_key)
+                            .or_insert((trade.exchange_ts_ms, 0));
+                        high_water.0 = high_water.0.max(trade.exchange_ts_ms);
+                        if occurrence_index < high_water.1 {
+                            (String::new(), true)
+                        } else {
+                            high_water.1 = occurrence_index.saturating_add(1);
+                            (trade_occurrence_key(&trade, occurrence_index), false)
+                        }
+                    };
+                    if suppressed_by_high_water {
+                        result.dedup_suppressed = result.dedup_suppressed.saturating_add(1);
+                        continue;
+                    }
                     match append_trade_once(
                         &writer,
                         &append_errors,
@@ -1922,17 +2128,23 @@ async fn trade_loop(
                         &mut seen_order,
                         &event_count,
                         trade,
+                        identity_key,
+                        has_canonical_id,
                     )
                     .await
                     {
                         Ok(true) => pass_trades_written += 1,
-                        Ok(false) => {}
+                        Ok(false) => {
+                            result.dedup_suppressed = result.dedup_suppressed.saturating_add(1);
+                        }
                         Err(_) => {
                             stop.store(true, Ordering::SeqCst);
                             break;
                         }
                     }
                 }
+                pass_dedup_suppressed =
+                    pass_dedup_suppressed.saturating_add(result.dedup_suppressed);
                 if !result.truncated {
                     if let Some(max_exchange_ts_ms) = result.max_exchange_ts_ms {
                         last_seen
@@ -1959,10 +2171,41 @@ async fn trade_loop(
                 && pass_invalid_rows == 0
                 && pass_truncated == 0,
             truncated: pass_truncated > 0,
+            interrupted: pass_interrupted > 0,
+            dropped_below_since_ms: pass_dropped_below_since_ms,
+            dedup_suppressed: pass_dedup_suppressed,
+            ambiguous_identity_rows: pass_ambiguous_identity_rows,
+            out_of_scope_rows: pass_out_of_scope_rows,
         };
+        // Every condition of this pass contributes at most one note to
+        // `last_error`, appended rather than overwritten, so a later note can
+        // never erase an earlier one. A pass can legitimately produce both a
+        // page-cap truncation and a below-since drop, and losing either one
+        // would hide a real data-loss signal.
+        let mut pass_notes: Vec<String> = Vec::new();
         if pass_truncated > 0 {
-            *last_error.lock().await = Some(format!(
+            pass_notes.push(format!(
                 "trade sweep: {pass_truncated} condition(s) hit the per-sweep page cap"
+            ));
+        }
+        if pass_interrupted > 0 {
+            pass_notes.push(format!(
+                "trade sweep: {pass_interrupted} condition(s) were interrupted by shutdown before reaching the checkpoint boundary"
+            ));
+        }
+        if pass_out_of_scope_rows > 0 {
+            tracing::warn!(
+                rows = pass_out_of_scope_rows,
+                distinct_tokens = pass_out_of_scope_token_ids.len(),
+                "trade sweep skipped rows for tokens outside the condition scope"
+            );
+            let sample = pass_out_of_scope_token_ids
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(",");
+            pass_notes.push(format!(
+                "trade sweep: {pass_out_of_scope_rows} row(s) were for tokens outside the sweep scope (sample: {sample})"
             ));
         }
         if pass_dropped_below_since_ms > 0 {
@@ -1970,21 +2213,18 @@ async fn trade_loop(
                 dropped = pass_dropped_below_since_ms,
                 "trade sweep dropped trades below the since_ms checkpoint"
             );
-            // `TradeSweepEvent` is defined in model.rs, outside the write
-            // scope for this fix, so the durable journal record cannot carry
-            // the count. Surface it through the status/log channel instead of
-            // letting it vanish. `complete` keeps its original meaning: a
-            // nonzero count can also be normal boundary-page pagination, so
-            // forcing every such sweep incomplete would erase that signal.
-            let mut error = last_error.lock().await;
-            *error = Some(match error.take() {
-                Some(existing) => format!(
-                    "{existing}; trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
-                ),
-                None => format!(
-                    "trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
-                ),
-            });
+            // The durable journal record carries `dropped_below_since_ms` too.
+            // Surfacing it here keeps the operator status channel honest even
+            // when the journal is unavailable. `complete` keeps its original
+            // meaning: a nonzero count can also be normal boundary-page
+            // pagination, so forcing every such sweep incomplete would erase
+            // that signal.
+            pass_notes.push(format!(
+                "trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
+            ));
+        }
+        for note in pass_notes {
+            record_last_error(&last_error, note).await;
         }
         let append_result = append_checked(
             &writer,
@@ -2017,6 +2257,10 @@ async fn trade_loop(
                 seen.remove(&old_key);
             }
         }
+        // Bound the ambiguous-identity state with the same 24-hour horizon as
+        // the canonical seen set. Payload keys are only useful across
+        // overlapping repair windows, which are far shorter than a day.
+        ambiguous_high_water.retain(|_, (last_ts, _)| *last_ts >= cutoff);
         if !stop.load(Ordering::SeqCst) {
             tokio::time::sleep(options.pause).await;
         }
@@ -2040,9 +2284,14 @@ async fn sweep_condition_trades(
     let mut pages = 0usize;
     let mut max_exchange_ts_ms = None;
     let mut dropped_below_since_ms = 0u64;
+    let mut ambiguous_identity_rows = 0u64;
+    let mut out_of_scope_rows = 0u64;
+    let mut out_of_scope_token_ids: Vec<String> = Vec::new();
     let mut reached_boundary = false;
+    let mut interrupted = false;
     for _page in 0..max_pages.max(1) {
         if stop.load(Ordering::SeqCst) {
+            interrupted = true;
             break;
         }
         pacer.wait().await;
@@ -2055,6 +2304,16 @@ async fn sweep_condition_trades(
         let mut oldest_ts = None;
         for trade in page.rows {
             if !tokens.contains(&trade.token_id) {
+                out_of_scope_rows = out_of_scope_rows.saturating_add(1);
+                if out_of_scope_token_ids.len() < OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT
+                    && !out_of_scope_token_ids
+                        .iter()
+                        .any(|token_id| token_id == &trade.token_id)
+                {
+                    out_of_scope_token_ids.push(trade.token_id.clone());
+                }
+                // Deliberately do not feed out-of-scope rows into `oldest_ts`:
+                // pagination has always been driven by in-scope rows only.
                 continue;
             }
             oldest_ts = Some(
@@ -2068,6 +2327,9 @@ async fn sweep_condition_trades(
                 }),
             );
             if trade.exchange_ts_ms >= since_ms {
+                if trade.trade_id.is_none() {
+                    ambiguous_identity_rows = ambiguous_identity_rows.saturating_add(1);
+                }
                 trades.push(trade);
             } else {
                 dropped_below_since_ms = dropped_below_since_ms.saturating_add(1);
@@ -2089,8 +2351,13 @@ async fn sweep_condition_trades(
         invalid_rows,
         pages,
         max_exchange_ts_ms,
-        truncated: !reached_boundary,
+        truncated: !reached_boundary && !interrupted,
+        interrupted,
         dropped_below_since_ms,
+        dedup_suppressed: 0,
+        ambiguous_identity_rows,
+        out_of_scope_rows,
+        out_of_scope_token_ids,
     })
 }
 
@@ -2098,14 +2365,15 @@ async fn sweep_condition_trades(
 async fn append_trade_once(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     seen: &mut HashSet<String>,
     seen_order: &mut VecDeque<(TimestampMs, String)>,
     event_count: &Arc<AtomicU64>,
     trade: PublicTrade,
+    identity_key: String,
+    remember_in_seen: bool,
 ) -> Result<bool, JournalError> {
-    let key = trade_identity_key(&trade);
-    if seen.contains(&key) {
+    if remember_in_seen && seen.contains(&identity_key) {
         return Ok(false);
     }
     let exchange_ts_ms = trade.exchange_ts_ms;
@@ -2121,8 +2389,10 @@ async fn append_trade_once(
         0,
     )
     .await?;
-    seen.insert(key.clone());
-    seen_order.push_back((exchange_ts_ms, key));
+    if remember_in_seen {
+        seen.insert(identity_key.clone());
+        seen_order.push_back((exchange_ts_ms, identity_key));
+    }
     event_count.fetch_add(1, Ordering::SeqCst);
     Ok(true)
 }
@@ -2248,7 +2518,7 @@ fn reconcile_catalog(
 async fn commit_catalog_membership(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     event_count: &Arc<AtomicU64>,
     membership: &mut MembershipJournal,
     before: MembershipJournal,
@@ -2268,7 +2538,7 @@ async fn commit_catalog_membership(
         Ok(None) => return BTreeSet::new(),
         Err(error) => {
             *membership = before;
-            *last_error.lock().await = Some(error.to_string());
+            record_last_error(last_error, error.to_string()).await;
             return BTreeSet::new();
         }
     };
@@ -2308,7 +2578,7 @@ async fn commit_catalog_membership(
 async fn commit_catalog_reconciliation(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
-    last_error: &Arc<Mutex<Option<String>>>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
     latest_markets: &Arc<RwLock<BTreeMap<String, MarketMetadata>>>,
     page: &[MarketMetadata],
     reconciliation: &CatalogReconciliation,
@@ -2385,6 +2655,7 @@ fn write_status(
     status: &str,
     last_error: Option<String>,
     append_errors: u64,
+    parse_errors: u64,
 ) -> Result<(), CollectorError> {
     let value = serde_json::json!({
         "schema": "polyweather.collector_status.v1",
@@ -2394,6 +2665,7 @@ fn write_status(
         "registered_tokens": registered_tokens,
         "ready_tokens": ready_tokens,
         "append_errors": append_errors,
+        "parse_errors": parse_errors,
         "status": status,
         "last_error": last_error,
         "pnl_status": crate::PNL_STATUS,
@@ -2417,14 +2689,17 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 #[cfg(test)]
 mod tests {
     use super::{
-        event_is_for_shard, fill_missing_metadata_from_known, mark_settled,
+        event_is_for_shard, fill_missing_metadata_from_known, last_error_report, mark_settled,
         queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
-        resolution_matches_market, select_resolution_batch, sweep_condition_trades, trade_loop,
-        try_emit_lifecycle, ConnectGate, RequestPacer, TradeSweepOptions,
+        record_last_error, resolution_matches_market, select_resolution_batch, shard_loop,
+        sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer,
+        ShardRuntime, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
-    use crate::model::{BookDelta, BookSnapshot, Heartbeat, MarketMetadata, OutcomeLeg};
+    use crate::model::{
+        BookDelta, BookSnapshot, Heartbeat, MarketMetadata, OutcomeLeg, TradeSweepEvent,
+    };
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
     use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -2516,6 +2791,75 @@ mod tests {
     }
 
     impl TradePageFixture {
+        /// Serve `bodies[i]` for the i-th request and repeat the final body
+        /// forever. A deterministic sequence is what makes a page-cap
+        /// truncation reproducible without racing the shutdown flag.
+        fn start_scripted(bodies: Vec<serde_json::Value>) -> Self {
+            use std::io::{Read, Write};
+
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind fixture");
+            listener
+                .set_nonblocking(true)
+                .expect("fixture listener nonblocking");
+            let address = listener.local_addr().expect("fixture address");
+            let bodies = bodies
+                .into_iter()
+                .map(|body| serde_json::to_vec(&body).expect("fixture json"))
+                .collect::<Vec<_>>();
+            let served = Arc::new(AtomicUsize::new(0));
+            let thread_served = Arc::clone(&served);
+            let stop = Arc::new(AtomicBool::new(false));
+            let thread_stop = Arc::clone(&stop);
+            let handle = std::thread::spawn(move || {
+                while !thread_stop.load(AtomicOrdering::SeqCst) {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            stream
+                                .set_nonblocking(false)
+                                .expect("fixture stream blocking");
+                            stream
+                                .set_read_timeout(Some(Duration::from_secs(2)))
+                                .expect("fixture read timeout");
+                            let mut request = Vec::new();
+                            let mut buffer = [0u8; 4096];
+                            loop {
+                                match stream.read(&mut buffer) {
+                                    Ok(0) => break,
+                                    Ok(read) => {
+                                        request.extend_from_slice(&buffer[..read]);
+                                        if request.windows(4).any(|window| window == b"\r\n\r\n") {
+                                            break;
+                                        }
+                                    }
+                                    Err(_) => break,
+                                }
+                            }
+                            let index = thread_served.fetch_add(1, AtomicOrdering::SeqCst);
+                            let body = bodies
+                                .get(index)
+                                .unwrap_or_else(|| bodies.last().expect("scripted bodies"));
+                            let headers = format!(
+                                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                body.len()
+                            );
+                            let _ = stream.write_all(headers.as_bytes());
+                            let _ = stream.write_all(body);
+                            let _ = stream.flush();
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Self {
+                address,
+                stop,
+                handle: Some(handle),
+            }
+        }
+
         fn start(body: serde_json::Value) -> Self {
             use std::io::{Read, Write};
 
@@ -2620,7 +2964,7 @@ mod tests {
         let stop = Arc::new(AtomicBool::new(false));
         let event_count = Arc::new(AtomicU64::new(0));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(Mutex::new(None::<String>));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
         let handle = tokio::spawn(trade_loop(
             client,
             Arc::clone(&writer),
@@ -2644,10 +2988,7 @@ mod tests {
         stop.store(true, Ordering::SeqCst);
         handle.await.expect("trade loop");
 
-        let message = last_error
-            .lock()
-            .await
-            .clone()
+        let message = last_error_report(&*last_error.lock().await)
             .expect("a dropped below-since trade must be visible in last_error");
         assert!(
             message.contains("below the since_ms checkpoint"),
@@ -2684,6 +3025,405 @@ mod tests {
             sweeps.iter().any(|event| event.complete),
             "at least one complete sweep with a nonzero drop counter must stay complete"
         );
+    }
+
+    /// Two rows without a canonical `trade_id` can be two genuinely distinct
+    /// fills even when every payload field is identical. The first sweep must
+    /// journal both; a later overlapping sweep must suppress both repeats.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn identical_ambiguous_trades_are_both_journaled_and_overlap_is_suppressed() {
+        let timestamp = super::now_ms() - 1_000;
+        let fixture = TradePageFixture::start(serde_json::json!({
+            "data": [
+                {
+                    "asset": "token",
+                    "timestamp": timestamp,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY"
+                },
+                {
+                    "asset": "token",
+                    "timestamp": timestamp,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY"
+                }
+            ],
+            "pagination": {"has_more": false, "next_cursor": null}
+        }));
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "ambiguous-trades").expect("journal"),
+        ));
+        let market = test_market("condition-ambiguous");
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            market.condition_id.clone(),
+            market,
+        )])));
+        let stop = Arc::new(AtomicBool::new(false));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let handle = tokio::spawn(trade_loop(
+            client,
+            Arc::clone(&writer),
+            latest_markets,
+            Arc::clone(&stop),
+            event_count,
+            append_errors,
+            Arc::clone(&last_error),
+            TradeSweepOptions {
+                pause: Duration::from_millis(5),
+                workers: 1,
+                page_limit: 10,
+                max_pages: 5,
+                overlap: Duration::from_secs(120),
+                requests_per_second: 1_000,
+            },
+            10_000,
+        ));
+
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        stop.store(true, Ordering::SeqCst);
+        handle.await.expect("trade loop");
+
+        writer.lock().await.finish("test").expect("finish journal");
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let journaled = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::PublicTrade(trade) => Some(trade),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            journaled.len(),
+            2,
+            "two rows with an identical payload tuple and no trade_id are distinct fills and both must be journaled, got {}",
+            journaled.len()
+        );
+        assert!(
+            journaled.iter().all(|trade| trade.trade_id.is_none()),
+            "the fixture must exercise the ambiguous-identity path"
+        );
+        let sweeps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::TradeSweep(event) => Some(event),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            sweeps
+                .iter()
+                .any(|event| event.trades_written == 2 && event.ambiguous_identity_rows == 2),
+            "the first sweep must report both ambiguous rows as written: {:?}",
+            sweeps
+                .iter()
+                .map(|event| (
+                    event.trades_written,
+                    event.ambiguous_identity_rows,
+                    event.dedup_suppressed
+                ))
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            sweeps.iter().any(|event| {
+                event.trades_written == 0
+                    && event.dedup_suppressed == 2
+                    && event.ambiguous_identity_rows == 2
+            }),
+            "a re-swept overlapping window must report exactly two suppressed repeats: {:?}",
+            sweeps
+                .iter()
+                .map(|event| (
+                    event.trades_written,
+                    event.ambiguous_identity_rows,
+                    event.dedup_suppressed
+                ))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            sweeps.iter().map(|event| event.trades_written).sum::<u64>(),
+            2,
+            "the overlapping sweeps must not journal a third copy of either row"
+        );
+    }
+
+    /// A higher occurrence count in an overlapping window means a genuinely
+    /// new same-payload trade was appended. The high-water mark must admit
+    /// exactly that new occurrence once, not suppress it forever and not
+    /// re-journal it on every later sweep.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_new_occurrence_in_an_overlapping_window_is_journaled_once() {
+        let timestamp = super::now_ms() - 1_000;
+        let row = serde_json::json!({
+            "asset": "token",
+            "timestamp": timestamp,
+            "price": "0.5",
+            "size": "1",
+            "side": "BUY"
+        });
+        let fixture = TradePageFixture::start_scripted(vec![
+            serde_json::json!({
+                "data": [row.clone(), row.clone()],
+                "pagination": {"has_more": false, "next_cursor": null}
+            }),
+            serde_json::json!({
+                "data": [row.clone(), row.clone(), row],
+                "pagination": {"has_more": false, "next_cursor": null}
+            }),
+        ]);
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "ambiguous-growth").expect("journal"),
+        ));
+        let market = test_market("condition-growth");
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            market.condition_id.clone(),
+            market,
+        )])));
+        let stop = Arc::new(AtomicBool::new(false));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let handle = tokio::spawn(trade_loop(
+            client,
+            Arc::clone(&writer),
+            latest_markets,
+            Arc::clone(&stop),
+            event_count,
+            append_errors,
+            Arc::clone(&last_error),
+            TradeSweepOptions {
+                pause: Duration::from_millis(5),
+                workers: 1,
+                page_limit: 10,
+                max_pages: 5,
+                overlap: Duration::from_secs(120),
+                requests_per_second: 1_000,
+            },
+            10_000,
+        ));
+
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        stop.store(true, Ordering::SeqCst);
+        handle.await.expect("trade loop");
+
+        writer.lock().await.finish("test").expect("finish journal");
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let journaled = records
+            .iter()
+            .filter(|record| matches!(record.payload, EventPayload::PublicTrade(_)))
+            .count();
+        assert_eq!(
+            journaled, 3,
+            "two first-sweep occurrences plus one genuinely new third occurrence must be journaled exactly once"
+        );
+        let sweeps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::TradeSweep(event) => Some(event),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            sweeps.iter().any(|event| {
+                event.trades_written == 1
+                    && event.dedup_suppressed == 2
+                    && event.ambiguous_identity_rows == 3
+            }),
+            "the first growth sweep must write only occurrence #2 and suppress #0/#1: {:?}",
+            sweeps
+                .iter()
+                .map(|event| (
+                    event.trades_written,
+                    event.dedup_suppressed,
+                    event.ambiguous_identity_rows
+                ))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            sweeps.iter().map(|event| event.trades_written).sum::<u64>(),
+            3,
+            "later re-sweeps of the same three occurrences must not write another copy"
+        );
+    }
+
+    /// Out-of-scope rows are filtered before `oldest_ts`, but they still have
+    /// to be visible to the operator instead of vanishing silently.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn out_of_scope_trade_rows_are_surfaced_in_status() {
+        let timestamp = super::now_ms() - 1_000;
+        let fixture = TradePageFixture::start(serde_json::json!({
+            "data": [
+                {
+                    "asset": "outside-a",
+                    "timestamp": timestamp,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY"
+                },
+                {
+                    "asset": "outside-b",
+                    "timestamp": timestamp,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY"
+                },
+                {
+                    "asset": "token",
+                    "timestamp": timestamp,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY"
+                }
+            ],
+            "pagination": {"has_more": false, "next_cursor": null}
+        }));
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "out-of-scope-trades").expect("journal"),
+        ));
+        let market = test_market("condition-scope");
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            market.condition_id.clone(),
+            market,
+        )])));
+        let stop = Arc::new(AtomicBool::new(false));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let handle = tokio::spawn(trade_loop(
+            client,
+            Arc::clone(&writer),
+            latest_markets,
+            Arc::clone(&stop),
+            event_count,
+            append_errors,
+            Arc::clone(&last_error),
+            TradeSweepOptions {
+                pause: Duration::from_millis(5),
+                workers: 1,
+                page_limit: 10,
+                max_pages: 5,
+                overlap: Duration::ZERO,
+                requests_per_second: 1_000,
+            },
+            10_000,
+        ));
+
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        stop.store(true, Ordering::SeqCst);
+        handle.await.expect("trade loop");
+
+        let message = last_error_report(&*last_error.lock().await)
+            .expect("out-of-scope rows must leave a diagnostic");
+        assert!(
+            message.contains("outside the sweep scope"),
+            "the diagnostic must explain the out-of-scope rows, got: {message}"
+        );
+        assert!(
+            message.contains('2'),
+            "the diagnostic must carry the out-of-scope row count, got: {message}"
+        );
+
+        writer.lock().await.finish("test").expect("finish journal");
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let sweeps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::TradeSweep(event) => Some(event),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            sweeps.iter().any(|event| event.out_of_scope_rows == 2),
+            "the journaled sweep must aggregate the two out-of-scope rows: {:?}",
+            sweeps
+                .iter()
+                .map(|event| event.out_of_scope_rows)
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// Wire-format only: nonzero counters must survive and zero counters must
+    /// be absent so old journal record hashes do not change.
+    #[test]
+    fn trade_sweep_counters_round_trip_and_zero_values_are_omitted() {
+        let event: TradeSweepEvent = serde_json::from_value(serde_json::json!({
+            "started_at_ms": 100,
+            "ended_at_ms": 220,
+            "conditions": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "pages": 1,
+            "trades_written": 2,
+            "invalid_rows": 0,
+            "complete": true,
+            "dedup_suppressed": 3,
+            "ambiguous_identity_rows": 2,
+            "out_of_scope_rows": 4
+        }))
+        .expect("new counters deserialize");
+        let encoded = serde_json::to_value(&event).expect("serialize new counters");
+        assert_eq!(encoded["dedup_suppressed"], 3);
+        assert_eq!(encoded["ambiguous_identity_rows"], 2);
+        assert_eq!(encoded["out_of_scope_rows"], 4);
+
+        let zero: TradeSweepEvent = serde_json::from_value(serde_json::json!({
+            "started_at_ms": 100,
+            "ended_at_ms": 220,
+            "conditions": 1,
+            "succeeded": 1,
+            "failed": 0,
+            "pages": 1,
+            "trades_written": 2,
+            "invalid_rows": 0,
+            "complete": true
+        }))
+        .expect("legacy record deserializes");
+        let encoded = serde_json::to_value(&zero).expect("serialize legacy record");
+        assert_eq!(
+            serde_json::to_string(&zero).expect("canonical legacy bytes"),
+            r#"{"started_at_ms":100,"ended_at_ms":220,"conditions":1,"succeeded":1,"failed":0,"pages":1,"trades_written":2,"invalid_rows":0,"complete":true}"#,
+            "all omitted zero fields must leave the canonical legacy bytes unchanged"
+        );
+        for field in [
+            "dedup_suppressed",
+            "ambiguous_identity_rows",
+            "out_of_scope_rows",
+        ] {
+            assert!(
+                encoded.get(field).is_none(),
+                "zero counter {field} must be omitted to preserve old journal hashes, got: {encoded}"
+            );
+        }
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2752,7 +3492,187 @@ mod tests {
             result.dropped_below_since_ms, 1,
             "only the in-scope trade below since_ms counts as dropped"
         );
+        assert_eq!(
+            result.out_of_scope_rows, 1,
+            "the other-token row must be counted as out of scope"
+        );
+        assert_eq!(
+            result.out_of_scope_token_ids,
+            vec!["other-token".to_string()],
+            "the out-of-scope sample must name the skipped token"
+        );
         assert!(!result.truncated);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn sweep_condition_trades_bounds_the_out_of_scope_token_sample() {
+        let mut rows = Vec::new();
+        for index in 0..12 {
+            rows.push(serde_json::json!({
+                "asset": format!("outside-{index}"),
+                "timestamp": 20,
+                "price": "0.5",
+                "size": "1",
+                "side": "BUY",
+                "transactionHash": format!("outside-tx-{index}")
+            }));
+        }
+        rows.push(serde_json::json!({
+            "asset": "token",
+            "timestamp": 30,
+            "price": "0.5",
+            "size": "1",
+            "side": "BUY",
+            "transactionHash": "in-scope-tx"
+        }));
+        let fixture = TradePageFixture::start(serde_json::json!({
+            "data": rows,
+            "pagination": {"has_more": false, "next_cursor": null}
+        }));
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+
+        let result = sweep_condition_trades(
+            client,
+            Arc::new(RequestPacer::new(Duration::from_millis(1))),
+            Arc::new(AtomicBool::new(false)),
+            "condition-sample".to_string(),
+            BTreeSet::from(["token".to_string()]),
+            10_000,
+            20,
+            5,
+        )
+        .await
+        .expect("sweep");
+
+        assert_eq!(result.trades.len(), 1);
+        assert_eq!(result.out_of_scope_rows, 12);
+        assert_eq!(
+            result.out_of_scope_token_ids.len(),
+            OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+            "the distinct-token diagnostic sample must stay bounded"
+        );
+        assert!(result
+            .out_of_scope_token_ids
+            .iter()
+            .all(|token_id| token_id.starts_with("outside-")));
+    }
+
+    /// A later pass that hits the per-sweep page cap must not erase the
+    /// below-since drop evidence an earlier pass already recorded. This is
+    /// deterministic: pass 1 reaches its boundary and drops a late trade,
+    /// pass 2 is capped at one page while `has_more` is still true.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_page_capped_pass_does_not_erase_an_earlier_below_since_drop() {
+        let fixture = TradePageFixture::start_scripted(vec![
+            serde_json::json!({
+                "data": [{
+                    "asset": "token",
+                    "timestamp": 5,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY",
+                    "transactionHash": "late-trade"
+                }],
+                "pagination": {"has_more": false, "next_cursor": null}
+            }),
+            serde_json::json!({
+                "data": [{
+                    "asset": "token",
+                    "timestamp": 20,
+                    "price": "0.5",
+                    "size": "1",
+                    "side": "BUY",
+                    "transactionHash": "in-window-trade"
+                }],
+                "pagination": {"has_more": true, "next_cursor": "page-2"}
+            }),
+        ]);
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "page-cap-session").expect("journal"),
+        ));
+        let market = test_market("condition-drop");
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            market.condition_id.clone(),
+            market,
+        )])));
+        let stop = Arc::new(AtomicBool::new(false));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let handle = tokio::spawn(trade_loop(
+            client,
+            Arc::clone(&writer),
+            latest_markets,
+            Arc::clone(&stop),
+            event_count,
+            append_errors,
+            Arc::clone(&last_error),
+            TradeSweepOptions {
+                pause: Duration::from_millis(5),
+                workers: 1,
+                page_limit: 10,
+                // One page per sweep, so the second scripted body (has_more)
+                // deterministically hits the cap instead of the boundary.
+                max_pages: 1,
+                overlap: Duration::ZERO,
+                requests_per_second: 1_000,
+            },
+            10_000,
+        ));
+
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        stop.store(true, Ordering::SeqCst);
+        handle.await.expect("trade loop");
+
+        let message = last_error_report(&*last_error.lock().await)
+            .expect("the below-since drop must stay visible in last_error");
+        assert!(
+            message.contains("below the since_ms checkpoint"),
+            "a page-capped pass must not erase the below-since drop evidence, got: {message}"
+        );
+        assert!(
+            message.contains("trade(s)"),
+            "the status error must report a dropped-trade count, got: {message}"
+        );
+
+        writer.lock().await.finish("test").expect("finish journal");
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let sweeps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::TradeSweep(event) => Some(event),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            sweeps.iter().any(|event| event.truncated),
+            "the scripted second pass must actually hit the page cap"
+        );
+        // The status channel is not durable, so the same count must reach the
+        // journal. Pass 1 drops exactly one below-since trade.
+        assert!(
+            sweeps.iter().any(|event| event.dropped_below_since_ms == 1),
+            "the journaled sweep record must carry the real below-since drop count, got: {:?}",
+            sweeps
+                .iter()
+                .map(|event| event.dropped_below_since_ms)
+                .collect::<Vec<_>>()
+        );
     }
 
     fn test_market(condition_id: &str) -> MarketMetadata {
@@ -3061,7 +3981,7 @@ mod tests {
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::from([token.clone()])));
         let event_count = Arc::new(AtomicU64::new(0));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         append_gaps(
             &writer,
@@ -3097,7 +4017,7 @@ mod tests {
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::from([token])));
         let event_count = Arc::new(AtomicU64::new(0));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         append_gaps(
             &writer,
@@ -3118,9 +4038,7 @@ mod tests {
             "a failed gap append must increment the shared counter"
         );
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("gap append")),
             "a failed gap append must surface a useful last_error"
@@ -3147,7 +4065,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         commit_catalog_reconciliation(
             &writer,
@@ -3173,9 +4091,7 @@ mod tests {
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("metadata append")),
             "a failed metadata append must surface a useful last_error"
@@ -3199,7 +4115,7 @@ mod tests {
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
         let event_count = Arc::new(AtomicU64::new(0));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let appended = append_market_event(
             &writer,
@@ -3219,9 +4135,7 @@ mod tests {
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("append")),
             "a failed websocket append must surface a useful last_error"
@@ -3238,7 +4152,7 @@ mod tests {
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
         let event_count = Arc::new(AtomicU64::new(0));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let appended = append_market_event(
             &writer,
@@ -3257,7 +4171,7 @@ mod tests {
         assert!(ready_tokens.read().await.contains("token-snapshot"));
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
-        assert!(last_error.lock().await.is_none());
+        assert!(last_error_report(&*last_error.lock().await).is_none());
     }
 
     #[cfg(unix)]
@@ -3266,7 +4180,7 @@ mod tests {
         let (_dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let result = append_checked(
             &writer,
@@ -3288,9 +4202,7 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("heartbeat append")),
             "a checked append must surface its context and the journal error"
@@ -3304,7 +4216,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         append_reconnect(
             &writer,
@@ -3319,9 +4231,7 @@ mod tests {
 
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
-        assert!(last_error
-            .lock()
-            .await
+        assert!(last_error_report(&*last_error.lock().await)
             .as_deref()
             .is_some_and(|message| message.contains("reconnect append")));
     }
@@ -3334,7 +4244,7 @@ mod tests {
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let appended = append_repair_snapshot(
             &writer,
@@ -3353,9 +4263,7 @@ mod tests {
         assert!(ready_tokens.read().await.is_empty());
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
-        assert!(last_error
-            .lock()
-            .await
+        assert!(last_error_report(&*last_error.lock().await)
             .as_deref()
             .is_some_and(|message| message.contains("REST repair snapshot append")));
     }
@@ -3391,7 +4299,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
         let mut seen = HashSet::new();
         let mut seen_order = VecDeque::new();
         let trade = test_public_trade();
@@ -3405,6 +4313,8 @@ mod tests {
             &mut seen_order,
             &event_count,
             trade,
+            key.clone(),
+            true,
         )
         .await;
 
@@ -3424,9 +4334,7 @@ mod tests {
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("trade journal append")),
             "the failed trade append must surface a useful last_error"
@@ -3441,6 +4349,54 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
+    async fn distinct_canonical_trade_ids_with_identical_payloads_are_both_journaled() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let writer = JournalWriter::create(&path, "trade-canonical-ids").expect("writer");
+        let writer = Arc::new(tokio::sync::Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
+        let mut seen = HashSet::new();
+        let mut seen_order = VecDeque::new();
+        let first_trade = test_public_trade();
+        let mut second_trade = first_trade.clone();
+        second_trade.trade_id = Some("trade-2".to_string());
+        let first_key = trade_identity_key(&first_trade);
+        let second_key = trade_identity_key(&second_trade);
+        assert_ne!(first_key, second_key);
+
+        assert!(append_trade_once(
+            &writer,
+            &append_errors,
+            &last_error,
+            &mut seen,
+            &mut seen_order,
+            &event_count,
+            first_trade,
+            first_key,
+            true,
+        )
+        .await
+        .expect("first canonical trade"));
+        assert!(append_trade_once(
+            &writer,
+            &append_errors,
+            &last_error,
+            &mut seen,
+            &mut seen_order,
+            &event_count,
+            second_trade,
+            second_key,
+            true,
+        )
+        .await
+        .expect("second canonical trade"));
+        assert_eq!(event_count.load(AtomicOrdering::SeqCst), 2);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
     async fn successful_trade_append_marks_seen_once_and_suppresses_the_duplicate() {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("events.jsonl");
@@ -3448,7 +4404,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
         let mut seen = HashSet::new();
         let mut seen_order = VecDeque::new();
         let trade = test_public_trade();
@@ -3462,6 +4418,8 @@ mod tests {
             &mut seen_order,
             &event_count,
             trade.clone(),
+            key.clone(),
+            true,
         )
         .await;
         let duplicate = append_trade_once(
@@ -3472,6 +4430,8 @@ mod tests {
             &mut seen_order,
             &event_count,
             trade.clone(),
+            key.clone(),
+            true,
         )
         .await;
 
@@ -3486,7 +4446,7 @@ mod tests {
         );
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
-        assert!(last_error.lock().await.is_none());
+        assert!(last_error_report(&*last_error.lock().await).is_none());
         assert_eq!(writer.lock().await.acknowledged_records(), 1);
 
         let records = JournalReader::open(&path)
@@ -3535,7 +4495,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let new_tokens = commit_catalog_membership(
             &writer,
@@ -3571,9 +4531,7 @@ mod tests {
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 0);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 1);
         assert!(
-            last_error
-                .lock()
-                .await
+            last_error_report(&*last_error.lock().await)
                 .as_deref()
                 .is_some_and(|message| message.contains("catalog membership append")),
             "the failed membership append must surface a useful last_error"
@@ -3623,7 +4581,7 @@ mod tests {
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
-        let last_error = Arc::new(tokio::sync::Mutex::new(None));
+        let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
         let new_tokens = commit_catalog_membership(
             &writer,
@@ -3652,7 +4610,7 @@ mod tests {
         assert_eq!(membership.epochs()[1].markets, vec![new_market]);
         assert_eq!(event_count.load(AtomicOrdering::SeqCst), 1);
         assert_eq!(append_errors.load(AtomicOrdering::SeqCst), 0);
-        assert!(last_error.lock().await.is_none());
+        assert!(last_error_report(&*last_error.lock().await).is_none());
         assert_eq!(writer.lock().await.acknowledged_records(), 1);
 
         let records = JournalReader::open(&path)
@@ -3710,11 +4668,144 @@ mod tests {
         assert_eq!(pending.len(), 2);
     }
 
+    /// A frame that cannot be parsed at the top level is real data loss just
+    /// like a rejected item inside a parseable array. Both the Text and Binary
+    /// websocket arms must count exactly one parse error for it.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn whole_frame_parse_failures_count_once_for_text_and_binary() {
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind websocket fixture");
+        let address = listener.local_addr().expect("fixture address");
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("accept websocket client");
+            let mut socket = tokio_tungstenite::accept_async(stream)
+                .await
+                .expect("accept websocket");
+            let _subscription = socket
+                .next()
+                .await
+                .expect("subscription frame")
+                .expect("read subscription");
+            socket
+                .send(Message::Text("{this is not json".into()))
+                .await
+                .expect("send malformed text frame");
+            // Valid JSON but an invalid top-level market event: a second
+            // whole-frame parse error, this time through the Binary arm.
+            socket
+                .send(Message::Binary(br#"{"event_type":"book"}"#.to_vec().into()))
+                .await
+                .expect("send malformed binary frame");
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        });
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "parse-errors").expect("journal"),
+        ));
+        let stop = Arc::new(AtomicBool::new(false));
+        let parse_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let runtime = ShardRuntime {
+            ws_url: format!("ws://{address}"),
+            proxy: None,
+            ready_timeout: Duration::from_secs(2),
+            book_resync: None,
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma fixture"),
+                url::Url::parse("http://127.0.0.1:9/").expect("clob fixture"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data fixture"),
+            )
+            .expect("fixture client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::clone(&stop),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::clone(&parse_errors),
+            ready_tokens: Arc::new(RwLock::new(BTreeSet::new())),
+            last_error: Arc::clone(&last_error),
+        };
+        let handle = tokio::spawn(shard_loop(0, vec!["token-1".to_string()], runtime));
+
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let parse_messages = last_error_report(&*last_error.lock().await)
+                    .map(|history| history.matches("parse:").count())
+                    .unwrap_or(0);
+                if parse_messages >= 2 {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("both malformed frames must reach the parse error path");
+
+        let counted = parse_errors.load(Ordering::SeqCst);
+        stop.store(true, Ordering::SeqCst);
+        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        server.abort();
+        let history = last_error_report(&*last_error.lock().await).expect("last error");
+        assert_eq!(
+            counted, 2,
+            "each whole-frame parse failure must increment parse_errors exactly once; history: {history}"
+        );
+    }
+
+    /// `"; "` is the public report's join separator. It is also legal inside
+    /// an individual error message (for example a path or a nested context),
+    /// so the stored history must never be recovered by splitting that text.
+    #[tokio::test]
+    async fn last_error_history_does_not_split_a_message_on_its_own_separator() {
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        record_last_error(&last_error, "first error").await;
+        record_last_error(&last_error, "disk failure: open: /tmp/out; retry: 2").await;
+        record_last_error(&last_error, "third error").await;
+        // This is a suffix of the middle message, not a duplicate of it. The
+        // old implementation had already fragmented that message, so it
+        // incorrectly deduplicated this distinct message away.
+        record_last_error(&last_error, "retry: 2").await;
+
+        let report = last_error_report(&*last_error.lock().await).expect("last error");
+        assert_eq!(
+            report, "first error; disk failure: open: /tmp/out; retry: 2; third error; retry: 2",
+            "a message containing '; ' must stay one history entry"
+        );
+    }
+
+    #[tokio::test]
+    async fn last_error_history_preserves_earlier_messages_and_stays_bounded() {
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        record_last_error(&last_error, "first error").await;
+        record_last_error(&last_error, "second error").await;
+        assert_eq!(
+            last_error_report(&*last_error.lock().await).as_deref(),
+            Some("first error; second error")
+        );
+
+        for index in 0..10 {
+            record_last_error(&last_error, format!("error {index}")).await;
+        }
+        let history = last_error_report(&*last_error.lock().await).expect("last error");
+        let entries = history.split("; ").collect::<Vec<_>>();
+        assert_eq!(entries.len(), LAST_ERROR_HISTORY_LIMIT);
+        assert_eq!(entries.last().copied(), Some("error 9"));
+        assert!(!history.contains("first error"));
+    }
+
     #[test]
     fn append_errors_degrade_an_otherwise_clean_stop() {
-        assert_eq!(collector_status(1, 0), "stopped");
-        assert_eq!(collector_status(1, 1), "degraded");
-        assert_eq!(collector_status(0, 0), "degraded");
+        assert_eq!(collector_status(1, 0, 0), "stopped");
+        assert_eq!(collector_status(1, 1, 0), "degraded");
+        assert_eq!(collector_status(1, 0, 1), "degraded");
+        assert_eq!(collector_status(0, 0, 0), "degraded");
     }
 
     #[test]
@@ -3726,5 +4817,108 @@ mod tests {
         attach_append_errors(&mut manifest, 3);
         assert_eq!(manifest["append_errors"], 3);
         assert_eq!(manifest["status"], "degraded");
+    }
+
+    /// A shutdown that interrupts a sweep mid-pagination is NOT a page-cap
+    /// truncation. `reached_boundary` stays false when `stop` breaks the loop
+    /// early, so `truncated: !reached_boundary` used to report a normal
+    /// operator shutdown as data loss: it tripped the `last_error` page-cap
+    /// note, and it forced `complete = false` for a sweep that lost nothing.
+    /// The two signals must be distinct.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_interrupted_sweep_is_not_reported_as_page_cap_truncation() {
+        // `has_more` stays true forever, so the only reason to stop paging is
+        // the shutdown flag. The sweep is still on page 1 when stop is set.
+        let fixture = TradePageFixture::start_scripted(vec![serde_json::json!({
+            "data": [{
+                "asset": "token",
+                "timestamp": 20,
+                "price": "0.5",
+                "size": "1",
+                "side": "BUY",
+                "transactionHash": "in-window"
+            }],
+            "pagination": {"has_more": true, "next_cursor": "page-2"}
+        })]);
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+        let stop = Arc::new(AtomicBool::new(true));
+
+        let result = sweep_condition_trades(
+            client,
+            Arc::new(RequestPacer::new(Duration::from_millis(1))),
+            Arc::clone(&stop),
+            "condition".to_string(),
+            BTreeSet::from(["token".to_string()]),
+            10_000,
+            10,
+            5,
+        )
+        .await
+        .expect("sweep");
+
+        assert_eq!(result.pages, 0, "stop was set before the first page");
+        assert!(
+            result.interrupted,
+            "a sweep aborted by the stop flag must report interruption"
+        );
+        assert!(
+            !result.truncated,
+            "an interrupted sweep must not masquerade as a page-cap truncation"
+        );
+    }
+
+    /// The converse: a sweep that genuinely exhausts `max_pages` while the API
+    /// still has more rows must stay classified as truncated, and must not be
+    /// mislabelled as an operator interruption.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_page_capped_sweep_is_truncated_and_not_interrupted() {
+        let fixture = TradePageFixture::start_scripted(vec![serde_json::json!({
+            "data": [{
+                "asset": "token",
+                "timestamp": 20,
+                "price": "0.5",
+                "size": "1",
+                "side": "BUY",
+                "transactionHash": "in-window"
+            }],
+            "pagination": {"has_more": true, "next_cursor": "page-2"}
+        })]);
+
+        let client = crate::client::PublicClient::with_base_urls(
+            None,
+            fixture.url(),
+            fixture.url(),
+            fixture.url(),
+        )
+        .expect("fixture client");
+
+        let result = sweep_condition_trades(
+            client,
+            Arc::new(RequestPacer::new(Duration::from_millis(1))),
+            Arc::new(AtomicBool::new(false)),
+            "condition".to_string(),
+            BTreeSet::from(["token".to_string()]),
+            10_000,
+            10,
+            1,
+        )
+        .await
+        .expect("sweep");
+
+        assert_eq!(result.pages, 1, "the page cap must bound the sweep");
+        assert!(
+            result.truncated,
+            "exhausting max_pages with has_more still true is real truncation"
+        );
+        assert!(
+            !result.interrupted,
+            "a page-capped sweep was not interrupted by shutdown"
+        );
     }
 }

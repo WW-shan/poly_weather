@@ -155,6 +155,42 @@ pub struct TradeSweepEvent {
     /// Omitted while false so old journal records keep their canonical hash.
     #[serde(default, skip_serializing_if = "is_false")]
     pub truncated: bool,
+    /// True when at least one condition's sweep was aborted by the shutdown
+    /// flag before it reached the checkpoint boundary. An interrupted sweep is
+    /// not a truncation: nothing the API already delivered was lost, so this
+    /// must not be counted toward `truncated` or force `complete` false for
+    /// reasons unrelated to data loss. Omitted while false so old journal
+    /// records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub interrupted: bool,
+    /// Trades the API returned for an in-scope token whose exchange timestamp
+    /// was older than this sweep's `since_ms` checkpoint and were therefore
+    /// dropped. A nonzero count is not automatically a defect: boundary-page
+    /// pagination normally returns overlapping rows. It is journaled because a
+    /// late-arriving trade below the overlap window would otherwise vanish
+    /// without a trace, and the status channel alone does not survive a crash.
+    /// Omitted while zero so old journal records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dropped_below_since_ms: u64,
+    /// Trade rows suppressed by the write-side deduplicator because the same
+    /// canonical trade ID had already been journaled, or because a repeated
+    /// ambiguous-identity occurrence was already covered by an earlier sweep.
+    /// Omitted while zero so old journal records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub dedup_suppressed: u64,
+    /// In-scope trade rows that carried no canonical `trade_id`. Their
+    /// identities are necessarily inferred from the payload tuple plus a
+    /// per-sweep occurrence ordinal, so this count makes that ambiguity
+    /// visible instead of silently treating the rows as canonical.
+    /// Omitted while zero so old journal records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ambiguous_identity_rows: u64,
+    /// Rows returned by a condition-scoped trade sweep for tokens outside that
+    /// condition's token set. They are deliberately excluded from pagination
+    /// boundaries, but the count is journaled so the filtering is auditable.
+    /// Omitted while zero so old journal records keep their canonical hash.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub out_of_scope_rows: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,27 +251,56 @@ pub struct SettlementEvent {
     pub source: String,
 }
 
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+
 fn is_false(value: &bool) -> bool {
     !*value
 }
 
-/// Stable identity of one public trade, used for both write-side and read-side
-/// deduplication.
+/// Payload tuple that distinguishes an ambiguous trade row from other rows
+/// with a different token, timestamp, price, size, or side.
 ///
-/// A public trade can legitimately be observed more than once: the REST repair
-/// sweep overlaps its previous window by 120s, a reconnect can replay frames,
-/// and two journal shards can both carry the same fill. None of those repeats
-/// share a journal `sequence`, so the sequence chain cannot catch them. This
-/// key is derived from the trade payload itself, so a repeat of the same fill
-/// produces the same key while a genuinely different fill does not.
-pub fn trade_identity_key(trade: &PublicTrade) -> String {
+/// This tuple is deliberately **not** a complete trade identity: without a
+/// canonical `trade_id`, two genuinely distinct fills can share every field.
+/// A deduplicator must pair this key with [`trade_occurrence_key`] and a
+/// per-payload high-water mark across overlapping sweeps.
+pub fn trade_payload_key(trade: &PublicTrade) -> String {
     format!(
-        "{}|{}|{}|{}|{:?}|{}",
+        "{}|{}|{}|{}|{:?}",
         trade.token_id,
         trade.exchange_ts_ms,
         trade.price.normalize(),
         trade.size.normalize(),
-        trade.side,
-        trade.trade_id.as_deref().unwrap_or("")
+        trade.side
     )
+}
+
+/// Stable identity of one public trade when a canonical `trade_id` exists.
+///
+/// A public trade can legitimately be observed more than once: the REST repair
+/// sweep overlaps its previous window by 120s, a reconnect can replay frames,
+/// and two journal shards can both carry the same fill. None of those repeats
+/// share a journal `sequence`, so the sequence chain cannot catch them.
+///
+/// When `trade_id` is present this returns the payload tuple plus that
+/// canonical ID, so a repeat of the same fill produces the same key. When it
+/// is absent this returns only the non-unique payload tuple: callers must not
+/// put that value directly into a permanent seen-set. They must use
+/// [`trade_occurrence_key`] with the row's ordinal among identical payload
+/// rows in the same sweep and suppress ordinals below a per-key high-water
+/// mark. This keeps two distinct same-payload fills while still collapsing a
+/// re-swept overlapping window.
+pub fn trade_identity_key(trade: &PublicTrade) -> String {
+    match trade.trade_id.as_deref() {
+        Some(trade_id) => format!("{}|{trade_id}", trade_payload_key(trade)),
+        None => trade_payload_key(trade),
+    }
+}
+
+/// Identity for a row that has no canonical `trade_id`, using its ordinal
+/// among rows with the same payload tuple inside one sweep.
+pub fn trade_occurrence_key(trade: &PublicTrade, occurrence_index: u64) -> String {
+    format!("{}#{occurrence_index}", trade_payload_key(trade))
 }

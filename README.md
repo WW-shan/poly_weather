@@ -36,9 +36,10 @@ Polymarket 天气预测市场的量化研究。参考账户
 > 0 个低于 $500，0 个非目标市场族。低温、降水、雪和非天气市场均不采集。
 > 已过 `endDate` 但 Gamma 仍返回 `acceptingOrders=true` 的市场不会仅因日期
 > 被删除；它们必须由明确的 closed/inactive 状态才能退出。
-> 当前唯一长驻任务是
-> `com.polyweather.research-collector`（父进程 + recorder + sweeper + L2），
-> 没有旧 watchdog、实盘、钱包同步或天气概率任务。
+> 历史状态（已被通用 Rust 采集器取代）：当时唯一长驻任务是
+> `com.polyweather.research-collector`（父进程 + recorder + sweeper + L2）。
+> 该 Python 采集器现在保留为研究/对照代码，未安装、未运行；当前部署见
+> `rust/DEPLOY.md`。
 >
 > 当前 L2 使用 session-qualified 文件
 > `data/tape/l2/events_YYYYMMDD_<session_id>.jsonl`；旧 daily 文件只保留为

@@ -51,9 +51,12 @@ All of the following must hold on the completed journal:
 - Public trade coverage meets the profile threshold against the reported
   denominator; if an independent count is supplied, it takes precedence and
   the report says so.
-- Lifecycle closes observed by the public Gamma exact-resolution path have
-  coverage 1.0 against the observed-close denominator; no title/price/end-date
-  inference.
+- Lifecycle closes are measured against an **independently attested**
+  denominator recorded with `--denominators`. The journal's own observed
+  closes only produce a self-consistency denominator (basis
+  `derived_observed_lifecycle_closes`); coverage 1.0 against it is true by
+  construction and readiness rejects it. No title, price or end-date
+  inference is accepted.
 - At least 20 distinct event clusters, 500 public Data API trades, and 100
   exact-settled outcome legs (exact Gamma `closedTime` plus UMA resolved 0/1;
   a Closed lifecycle alone does not count).

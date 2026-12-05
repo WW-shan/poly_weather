@@ -96,7 +96,8 @@ this unit. Use a separate reviewed change for any additional source.
   --events data/rust/pilot/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
   --expected-trades <independent-public-trade-count> \
-  --lifecycle-expected <observed-close-denominator>
+  --lifecycle-expected <independent-lifecycle-close-count> \
+  --denominators data/research/rust_collector/attested-denominators.json
 
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
   --events data/rust/full/weather/<session>/events.jsonl.gz \
@@ -107,6 +108,24 @@ this unit. Use a separate reviewed change for any additional source.
   --events data/rust/full/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
   --resolutions data/rust/full/weather/<session>/postrun-resolutions.json
+```
+
+`--denominators` is mandatory whenever either expected count is supplied. The
+file must name an independent source and bind it by hash:
+
+```json
+{
+  "schema": "polyweather.attested_denominators.v1",
+  "source": "independent public trade/lifecycle export",
+  "source_sha256": "<sha256 of that export>",
+  "observed_at_ms": 1796370512824,
+  "expected_public_trades": 54562,
+  "lifecycle_closes": 1216
+}
+```
+
+Without an attested file both ratios are derived from the journal itself and
+readiness reports `DATA_INCOMPLETE` or `DATA_BLOCKED`.
 
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
   --events data/rust/full/weather/<session>/events.jsonl.gz \

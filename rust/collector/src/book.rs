@@ -156,15 +156,27 @@ impl BookCache {
                 fee_schedule.clone(),
             )
         });
-        // A ready book keeps the shard that established it. MarketMetadata
-        // records are journaled with shard=None, so reassigning here would
-        // move a live book to shard 0 and make every later snapshot and delta
-        // from the real owner look cross-shard, freezing the book while it is
-        // still reported ready.
-        if !state.ready {
+        // Registrations are not book authority. MarketMetadata / membership
+        // records are journaled with shard=None (mapped to shard 0) and
+        // generation 1, so assigning them here can move a live book to shard 0
+        // and make every later snapshot and delta from the real owner look
+        // cross-shard, freezing the book while it is still reported ready. The
+        // same hazard applies while a book is invalidated: lowering a real
+        // shard-0 book's generation high-water mark from 5 to 1 would let an
+        // old generation-2 snapshot be accepted as fresh. Never lower or move
+        // authority from a registration. Only a token that has never received
+        // a book event may adopt the registration's shard and generation.
+        if state.ready {
+            if state.shard == shard {
+                state.generation = state.generation.max(generation);
+            }
+        } else if state.shard == shard {
+            state.generation = state.generation.max(generation);
+        } else if state.version == 0 && state.exchange_ts_ms.is_none() {
+            // Never-seen token: no authority to defend yet.
             state.shard = shard;
+            state.generation = generation;
         }
-        state.generation = state.generation.max(generation);
         if tick_size.is_some() {
             state.tick_size = tick_size;
         }
@@ -201,7 +213,21 @@ impl BookCache {
                 reason: Some("cross_shard_snapshot".to_string()),
             });
         }
-        if generation < state.generation {
+        // `generation` is a per-shard reconnect counter, so it is only
+        // meaningful within one shard. Comparing it across shards wedged a
+        // book permanently: after an invalidation the stale owner is retained,
+        // and if the real owner is a different shard with an independent
+        // (numerically lower) counter, every repair snapshot was rejected here
+        // and the token could never become ready again. On the 24h pilot this
+        // rejected all 212 repair snapshots for one token and left it unready
+        // for 50,280 s while the journal carried continuous data for it.
+        //
+        // A lower generation from the *owning* shard is still refused: that is
+        // a genuinely older reconnect of the same connection. A different
+        // shard is a different authority with its own counter, so it skips
+        // this check and is judged by the cross-shard and stale-snapshot
+        // guards instead.
+        if shard == state.shard && generation < state.generation {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {
                 applied: false,
@@ -209,18 +235,20 @@ impl BookCache {
                 reason: Some("stale_generation_snapshot".to_string()),
             });
         }
-        // A repair must be demonstrably newer than the state it replaces.
-        // Skipping this guard while repair_required was true meant the one
-        // case that most needs a fresh snapshot accepted an older one,
-        // clearing the repair flag with stale data. A strictly higher exchange
-        // sequence is proof of freshness even when the timestamp is older; a
-        // snapshot with no sequence has only its timestamp to stand on.
+        // A repair must not be older than the state it replaces. Skipping
+        // this guard while repair_required was true meant the one case that
+        // most needs a fresh snapshot accepted an older one, clearing the
+        // repair flag with stale data. Freshness is judged by exchange
+        // timestamp (and sequence when present), not generation: generation
+        // is a per-shard reconnect counter and is not comparable across
+        // shards. An equal timestamp is accepted because a full-depth
+        // snapshot replaces the book wholesale and cannot be applied twice
+        // like a delta can.
         let provably_newer = match (state.exchange_sequence, snapshot.sequence) {
             (Some(last), Some(next)) => next > last,
             _ => false,
         };
-        if generation == state.generation
-            && !provably_newer
+        if !provably_newer
             && state
                 .exchange_ts_ms
                 .is_some_and(|last| snapshot.exchange_ts_ms < last)
@@ -248,6 +276,21 @@ impl BookCache {
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
         for pending_delta in pending {
+            if pending_delta.shard != shard {
+                // The snapshot established a different shard as authority.
+                // Replaying this queued delta would blend feeds or invalidate
+                // the fresh snapshot; count the drop, but do not turn it into
+                // a readiness gap.
+                self.stats.cross_shard_deltas += 1;
+                continue;
+            }
+            if pending_delta.generation != generation {
+                // Same shard, superseded reconnect. The fresh snapshot is
+                // newer authority; the old queued delta is stale, not
+                // cross-shard.
+                self.stats.stale_updates += 1;
+                continue;
+            }
             let delta = pending_delta.delta;
             let newer_ts = delta.exchange_ts_ms > snapshot.exchange_ts_ms;
             let newer_seq = match (delta.sequence, snapshot.sequence) {
@@ -287,21 +330,18 @@ impl BookCache {
             .get_mut(&delta.token_id)
             .ok_or_else(|| BookError::Unregistered(delta.token_id.clone()))?;
 
+        // `generation` is a per-shard websocket reconnect counter, so numbers
+        // from different shards are independent and are never compared. While
+        // a book is ready, only its owning shard may send deltas; a delta from
+        // any other shard is a duplicate public-feed delivery and must not
+        // take ownership.
         if state.ready && state.shard != shard {
-            if generation > state.generation {
-                // A shard with a newer generation is the legitimate authority.
-                // Adopt it and process this delta under the normal stale and
-                // sequencing rules rather than treating it as a duplicate.
-                state.shard = shard;
-                state.generation = generation;
-            } else {
-                self.stats.cross_shard_deltas += 1;
-                return Ok(ApplyResult {
-                    applied: false,
-                    gap: None,
-                    reason: Some("cross_shard_delta".to_string()),
-                });
-            }
+            self.stats.cross_shard_deltas += 1;
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("cross_shard_delta".to_string()),
+            });
         }
 
         if generation != state.generation {
@@ -473,7 +513,7 @@ impl BookCache {
         &mut self,
         change: &TickSizeChange,
         received_ts_ms: TimestampMs,
-        _shard: u32,
+        shard: u32,
         generation: u64,
     ) -> Result<ApplyResult, BookError> {
         if change.new_tick_size <= Decimal::ZERO || change.new_tick_size > Decimal::ONE {
@@ -485,6 +525,19 @@ impl BookCache {
             .states
             .get_mut(&change.token_id)
             .ok_or_else(|| BookError::Unregistered(change.token_id.clone()))?;
+        // Tick size is global market metadata, but only the owning shard may
+        // advance the book's exchange clock. Applying a non-owning shard's
+        // tick change would set `exchange_ts_ms` past deltas the real owner
+        // is still delivering, turning genuine owner updates into
+        // `stale_delta` drops. The owner receives the same global change, and
+        // a repair snapshot carries `tick_size` itself.
+        if state.shard != shard {
+            return Ok(ApplyResult {
+                applied: false,
+                gap: None,
+                reason: Some("cross_shard_tick_change".to_string()),
+            });
+        }
         if generation < state.generation
             || state
                 .exchange_ts_ms

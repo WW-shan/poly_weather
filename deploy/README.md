@@ -1,8 +1,13 @@
-# Deployment — lean V4 research collector
+# Deployment — historical lean V4 Python research collector
 
-The only long-running Poly Weather deployment in this repository is the public
-research collector. It must not submit orders, read credentials, or enable a
-legacy watchdog/live service.
+> **Status: historical / research reference.** The generic public Rust
+> collector in `rust/collector` is the current deployment; see
+> `rust/DEPLOY.md`. The Python collector and the launchd plist in this
+> directory are retained for provenance and differential comparison. Neither
+> is installed or running on the current host.
+>
+> This collector must never submit orders, read credentials, or enable a
+> legacy watchdog/live service.
 
 ## Host
 
@@ -19,9 +24,9 @@ sudo -u polyweather .venv/bin/pip install --upgrade pip
 sudo -u polyweather .venv/bin/pip install -r requirements.txt
 ```
 
-On macOS the current launchd job uses
-`deploy/com.polyweather.research-collector.plist`. On Linux run the same
-entrypoint under a systemd service:
+The historical macOS launchd job used
+`deploy/com.polyweather.research-collector.plist`; it is not loaded. The
+historical Linux systemd unit ran the same entrypoint:
 
 ```ini
 [Unit]
@@ -44,7 +49,7 @@ TimeoutStopSec=10
 WantedBy=multi-user.target
 ```
 
-`research_collector.py run` supervises exactly:
+`research_collector.py run` supervised exactly:
 
 - `recorder.py --no-extra` — REST touch books and real-time public prints;
 - `sweeper.py --reuse-universe` — authoritative condition-filtered print history;

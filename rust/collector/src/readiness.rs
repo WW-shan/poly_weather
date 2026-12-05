@@ -59,8 +59,14 @@ pub struct CoverageFacts {
     /// but it cannot satisfy this gate because a short or zero-duration leg
     /// could otherwise be diluted by thousands of healthy legs.
     pub minimum_leg_ready_fraction: Decimal,
-    /// Admitted legs that never held a usable full-depth book.
+    /// Admitted legs that never held a usable full-depth book inside their
+    /// active window.
     pub never_ready_legs: u64,
+    /// Admitted legs that cannot be replayed at the end of the window: either
+    /// they never became usable, or they were usable and ended `repair_required`
+    /// (or otherwise not ready) while still open. This is the count behind
+    /// `replay_fidelity_pass`.
+    pub unready_at_end_legs: u64,
     /// Feed events for tokens that were never admitted by membership.
     pub out_of_scope_events: u64,
     pub unresolved_gap_seconds: u64,
@@ -179,8 +185,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     }
     if !facts.replay_fidelity_pass {
         reasons.push(format!(
-            "replay fidelity failed: {} admitted leg(s) never held a usable book",
-            facts.never_ready_legs
+            "replay fidelity failed: {} admitted leg(s) cannot be replayed at the end of the window ({} never held a usable book while active)",
+            facts.unready_at_end_legs, facts.never_ready_legs
         ));
     }
     if duration_ms < pilot_min_ms {

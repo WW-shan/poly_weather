@@ -220,6 +220,14 @@ fn coverage_report_records_the_producing_binary() {
             .expect("coverage report must carry a provenance object"),
         "coverage report",
     );
+    assert_eq!(
+        report["facts"]["lifecycle_coverage_basis"], "missing",
+        "the coverage report must name where its lifecycle denominator came from"
+    );
+    assert_eq!(
+        report["facts"]["unready_at_end_legs"], 0,
+        "the coverage report must carry the replay-fidelity denominator"
+    );
 }
 
 #[test]

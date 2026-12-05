@@ -35,7 +35,15 @@ pub struct ReplayEngine {
     membership: MembershipJournal,
     books: BookCache,
     trades: Vec<PublicTrade>,
+    /// Canonical identities (payload + trade id) that have already been seen.
     public_trade_keys: HashSet<String>,
+    /// Highest occurrence ordinal journaled per ambiguous payload tuple. The
+    /// writer assigns ordinals within one sweep, so the reader must reset its
+    /// per-sweep counters at each `TradeSweep` summary and suppress ordinals
+    /// below this high-water mark. A payload-only seen-set would collapse two
+    /// genuinely distinct fills.
+    ambiguous_high_water: BTreeMap<String, u64>,
+    sweep_occurrences: BTreeMap<String, u64>,
     lifecycle: BTreeMap<String, LifecycleEvent>,
     settlements: Vec<SettlementEvent>,
     markets_by_token: BTreeMap<String, MarketMetadata>,
@@ -58,6 +66,8 @@ impl ReplayEngine {
             books: BookCache::new(10_000),
             trades: Vec::new(),
             public_trade_keys: HashSet::new(),
+            ambiguous_high_water: BTreeMap::new(),
+            sweep_occurrences: BTreeMap::new(),
             lifecycle: BTreeMap::new(),
             settlements: Vec::new(),
             markets_by_token: BTreeMap::new(),
@@ -170,12 +180,28 @@ impl ReplayEngine {
                 // per accepted trade bounds this set at roughly 20 MB. If trade
                 // volume grows to tens of millions, replace it with a Bloom or
                 // sharded deduplication structure.
-                if !self
-                    .public_trade_keys
-                    .insert(crate::model::trade_identity_key(trade))
-                {
-                    self.summary.duplicate_public_trades += 1;
-                    return Ok(());
+                if trade.trade_id.is_some() {
+                    if !self
+                        .public_trade_keys
+                        .insert(crate::model::trade_identity_key(trade))
+                    {
+                        self.summary.duplicate_public_trades += 1;
+                        return Ok(());
+                    }
+                } else {
+                    let payload = crate::model::trade_payload_key(trade);
+                    let occurrence_index = {
+                        let next = self.sweep_occurrences.entry(payload.clone()).or_insert(0);
+                        let index = *next;
+                        *next = next.saturating_add(1);
+                        index
+                    };
+                    let high_water = self.ambiguous_high_water.entry(payload).or_insert(0);
+                    if occurrence_index < *high_water {
+                        self.summary.duplicate_public_trades += 1;
+                        return Ok(());
+                    }
+                    *high_water = occurrence_index.saturating_add(1);
                 }
                 self.trades.push(trade.clone());
             }
@@ -207,7 +233,11 @@ impl ReplayEngine {
                         .collect::<Vec<_>>();
                     for token in tokens {
                         let _ = self.books.invalidate(&token, "lifecycle_closed");
+                        self.active_tokens.remove(&token);
                     }
+                    // A terminal transition invalidates any membership scope
+                    // cached for the exchange clock at the same timestamp.
+                    self.scope_cache = None;
                 }
             }
             EventPayload::Settlement(settlement) => {
@@ -220,6 +250,23 @@ impl ReplayEngine {
                     return Ok(());
                 }
                 self.settlements.push(settlement.clone());
+                // An exact settlement is terminal: the condition's legs stop
+                // being tradable and leave replay scope, exactly as they do on
+                // a lifecycle close. Without this a settled condition keeps
+                // replaying post-settlement book traffic as if it were
+                // actionable, and a strategy built on that replay would size
+                // inventory against a market that had already resolved.
+                let tokens = self
+                    .markets_by_token
+                    .iter()
+                    .filter(|(_, market)| market.condition_id == settlement.condition_id)
+                    .map(|(token, _)| token.clone())
+                    .collect::<Vec<_>>();
+                for token in tokens {
+                    let _ = self.books.invalidate(&token, "settlement");
+                    self.active_tokens.remove(&token);
+                }
+                self.scope_cache = None;
             }
             EventPayload::Gap(gap) => {
                 if self.in_scope(&gap.token_id, decision_time) {
@@ -231,7 +278,11 @@ impl ReplayEngine {
                 self.summary.reconnects += 1;
             }
             EventPayload::RestRepair(_) => {}
-            EventPayload::TradeSweep(_) => {}
+            EventPayload::TradeSweep(_) => {
+                // Trades are appended before the pass summary; the summary
+                // closes one writer pass and ordinals restart for the next.
+                self.sweep_occurrences.clear();
+            }
             EventPayload::Heartbeat(_) => {}
             EventPayload::SessionEnd(_) => {}
         }
@@ -298,10 +349,11 @@ impl ReplayEngine {
                     .as_ref()
                     .is_none_or(|(cached_at, _)| *cached_at != at_ms)
                 {
+                    let mut tokens = self.membership.tokens_at(at_ms);
+                    tokens.retain(|token| self.active_tokens.contains(token));
                     self.scope_cache = Some((
                         at_ms,
-                        self.membership
-                            .tokens_at(at_ms)
+                        tokens
                             .into_iter()
                             .collect::<std::collections::BTreeSet<_>>(),
                     ));

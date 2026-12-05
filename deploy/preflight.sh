@@ -2,6 +2,13 @@
 # Read-only VPS preflight for the lean public-data collector.
 set -euo pipefail
 
+if [ "${POLYWEATHER_LEGACY_PYTHON_PREFLIGHT:-0}" != "1" ]; then
+  echo "This preflight targets the historical Python research collector."
+  echo "It is not installed or running; the current collector is rust/collector."
+  echo "Set POLYWEATHER_LEGACY_PYTHON_PREFLIGHT=1 to run the legacy checks anyway."
+  exit 0
+fi
+
 ROOT="${1:-/opt/poly_weather}"
 ENV_FILE="${POLY_ENV_FILE:-/etc/poly-weather.env}"
 if [ -x "$ROOT/.venv/bin/python3" ]; then

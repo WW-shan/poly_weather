@@ -829,7 +829,14 @@ read-only and public; no credentials, signing, or private API is involved.
 
 ## ADR-035: A newer generation takes cross-shard book ownership; tick changes revalidate levels
 
-Status: accepted (2026-12-05)
+Status: **superseded by ADR-040 (2026-12-05)**. The tick-size revalidation
+decision remains in force; the delta-ownership rule does not.
+
+Why the delta rule was reversed: applying a delta from a non-owning shard to
+the owner's book can double-apply a duplicate public-feed delta. The same
+exchange delta is delivered to every shard subscribed to the asset; only a
+full-depth snapshot is idempotent because it replaces the book wholesale.
+`BookCache` therefore lets only a snapshot transfer authority. See ADR-040.
 
 Context: two offline book-reconstruction defects were confirmed by reading
 `src/book.rs`. `BookCache` is used only by the offline scanners
@@ -848,11 +855,10 @@ events and keeps no live `BookCache`.
 
 Decision:
 
-- `apply_delta`: when `state.ready && state.shard != shard` and
+- `apply_delta` (superseded): when `state.ready && state.shard != shard` and
   `generation > state.generation`, adopt the newer shard/generation and keep
-  processing the delta under the normal stale/sequence rules. Equal or lower
-  generation keeps the previous behaviour exactly, so the duplicate-feed
-  protections stay intact.
+  processing the delta under the normal stale/sequence rules. ADR-040 removes
+  this transfer: deltas can never establish authority.
 - `apply_tick_size_change`: after applying the new tick size, scan every price
   in `bids` and `asks`. Any price with `price % new_tick_size != 0` sets
   `repair_required = true` and returns reason `tick_size_unaligned_levels`.
@@ -1027,3 +1033,110 @@ rather than being treated as replay-complete evidence. Closing this fully would
 require either a per-token content-dedup keyed on the public feed's own
 `hash` field or a generation bump on shard reassignment; neither is implemented,
 and neither is required for the current verdict.
+
+## ADR-040: Coverage accounting is exchange-time, span-based, and never merges distinct fills
+
+Status: accepted (2026-12-05)
+
+Context: a code review of `coverage.rs`, `replay.rs` and `book.rs`, plus a
+232,452,444-record pass over the 24h pilot journal, found eight accounting
+defects that could over- or under-state replayability even though every
+existing test passed. They shared a pattern: an aggregate was corrected after
+the fact, or an ambiguous public row was treated as if it had a unique
+identity.
+
+1. **Ready intervals grew with the event count.** `settle_ready` pushed one
+   interval per event while a leg was ready. The 24h pilot would have produced
+   ~232M intervals (several GB) in a full scan. Consecutive ready time now
+   coalesces into the previous span; two spans are only adjacent when ready
+   time was continuous, so extending is exact.
+2. **`last_accounted_ms` could move backwards.** `mark_ready`,
+   `mark_unusable` and `mark_gap` assigned `now_ms` after `settle_ready` had
+   already advanced the clock with `max`. A same-token receive-time inversion
+   then re-credited already-banked ready time. All three now use `max`. The
+   pilot contained 10,301 same-token receive-time inversions (max 5.726 s).
+3. **Gap and repair time were aggregates.** A lifecycle close carries the
+   exchange close in `exchange_ts_ms`, often earlier than the receive time of
+   the book event that closed a gap or a repair window. An aggregate cannot be
+   clipped retroactively. Gaps now carry `(start, end, reason)` spans and
+   repair windows carry `(start, end)` spans; `close()` clips ready, gap and
+   repair spans to the exchange close and prunes empty ones.
+4. **Closes used receive time.** Lifecycle and settlement coverage now close
+   at `exchange_ts_ms` / `resolved_at_ms`. A book event received between the
+   true close and the late observation is clipped away instead of extending
+   the active/ready window. Post-run Gamma evidence may additionally *tighten*
+   an already-closed window to an earlier `closedTime`; it never extends one,
+   because extending would credit time without book evidence.
+5. **A post-close book event could bank a gap past the close.**
+   `mark_book_usable` called `close_open_gap` before the closed-leg guard.
+   It now returns before banking anything once `active_end_ms` is set.
+6. **Tick-size changes were invisible to coverage.** The coverage arm
+   discarded `apply_tick_size_change`'s result, so a tick change that made
+   existing levels unaligned set `repair_required` in the cache while coverage
+   kept crediting ready time. Coverage now re-derives ready/repair state on an
+   applied change, marks a data gap on an error, and measures the repair
+   window. A tick change from a non-owning shard is ignored: it is global
+   metadata, and advancing the owner's `exchange_ts_ms` would turn the owner's
+   next genuine delta into a `stale_delta` drop.
+7. **A delta could steal book ownership.** ADR-035 let a higher-generation
+   cross-shard delta transfer authority. The public feed delivers the same
+   delta to every subscribed shard, so re-applying it to the owner's book
+   double-counts the size change. Deltas now never transfer authority; only a
+   full-depth snapshot may. The per-shard generation fix from ADR-035's
+   investigation remains: a snapshot from a different shard is compared by
+   exchange timestamp, not by an incomparable per-shard generation counter.
+   That fix was measured over the full pilot: +14 tokens ready at end,
+   533,613.760 s of final-unready time eliminated, 0 tokens made worse.
+8. **Read-side trade dedup collapsed distinct fills.** The writer assigns
+   rows without a `trade_id` an occurrence ordinal within a sweep and
+   suppresses ordinals below a per-payload high-water mark. The readers put
+   the payload-only key into a permanent set, so two genuinely identical fills
+   became one. Both `coverage.rs` and `replay.rs` now reset per-sweep
+   occurrence counters at each `TradeSweep` summary and apply the same
+   high-water mark. Canonical rows still dedupe on payload + `trade_id`.
+
+A separate semantic fix: `never_ready_legs` counted `is_unusable()`, which
+also includes a leg that was usable earlier and ended the window unusable. The
+field now means what its name says (`!ever_ready()`), and the replay-fidelity
+denominator is reported separately as `unready_at_end_legs`. Readiness fails
+fidelity on the latter and names both counts.
+
+Evidence and validity:
+
+- The 24h pilot has 37 conditions with settlement records and all 37 also
+  carry a lifecycle close, so there are 0 settlement-only conditions.
+  Settlement closes still need their own arm because the full window may see
+  them.
+- `resolution-sweep` reporting `missing: 2473` is correct:
+  `fetch_gamma_resolutions` queries `closed=true`, so conditions still open at
+  the end of the window are expected to be absent, not silently settled.
+- All 230,241,556 book-delta and 2,016,843 book-snapshot `sequence` fields in
+  the pilot are `null`. Exchange timestamp is the only freshness evidence;
+  sequence comparisons are unavailable by construction.
+- Cross-shard same-generation reassignment still loses a measured 0.0099% of
+  distinct contents (370 of 3,750,198). That residual is why the 24h pilot
+  stays `DATA_INCOMPLETE`; closing it needs per-token content dedup on the
+  public `hash` or a generation bump on reassignment. Neither is implemented.
+- The coverage JSON now emits `lifecycle_coverage_basis` and
+  `unready_at_end_legs`. A lifecycle ratio of 1.0 against the journal's own
+  observed-close set is labelled `derived_observed_lifecycle_closes` and does
+  not satisfy readiness.
+- The historical Python collector and its launchd plist are retained as
+  research/reference code but are documented as historical; `deploy/preflight.sh`
+  is opt-in via `POLYWEATHER_LEGACY_PYTHON_PREFLIGHT=1`. No related service or
+  process is loaded on this host; the three disabled launchd override records
+  are tombstones, not running jobs.
+
+Verification: every fix above has a test that was confirmed failing before the
+implementation. The full suite (252 tests at the time of this ADR) passes,
+along with `cargo fmt --check` and `cargo clippy --all-targets -D warnings`.
+The 24h pilot scan is re-run after these fixes and stored as a new evidence
+file; the previous scan is retained as history because it was produced by the
+pre-fix binary.
+
+Consequences: coverage is conservative at the exchange-time boundary. Ready
+time can only shrink when a late close or repair signal arrives, never grow.
+A closed leg's book is invalidated before the end-of-scan summary, so
+`replay.ready_tokens` excludes settled books. The collector still may not
+claim `MM_BACKTEST_READY` for the 24h pilot: duration, both independent
+denominators, journal verification and the cross-shard residual remain open.

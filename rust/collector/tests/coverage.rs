@@ -6,7 +6,8 @@ use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
     BookSnapshot, FeeSchedule, Gap, Level, LifecycleEvent, LifecycleState, MarketMetadata,
-    OutcomeLeg, PublicTrade, PublicTradeSource, Side, TimestampMs, TradeSweepEvent,
+    OutcomeLeg, PublicTrade, PublicTradeSource, SettlementEvent, Side, TickSizeChange, TimestampMs,
+    TradeSweepEvent,
 };
 use polyweather_collector::postrun::{
     PostrunResolution, PostrunResolutionEvidence, PostrunResolutionStatus, POSTRUN_SCHEMA,
@@ -446,6 +447,11 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
                 invalid_rows: 0,
                 complete: true,
                 truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 0,
+                out_of_scope_rows: 0,
             }),
             220,
             220,
@@ -479,15 +485,109 @@ fn false_truncated_field_is_omitted_to_preserve_old_journal_hashes() {
         invalid_rows: 0,
         complete: true,
         truncated: false,
+        interrupted: false,
+        dropped_below_since_ms: 0,
+        dedup_suppressed: 0,
+        ambiguous_identity_rows: 0,
+        out_of_scope_rows: 0,
     };
     let encoded = serde_json::to_string(&event).expect("serialize");
     assert!(!encoded.contains("truncated"));
     let truncated = TradeSweepEvent {
         truncated: true,
+        interrupted: false,
         ..event
     };
     let encoded = serde_json::to_string(&truncated).expect("serialize truncated");
     assert!(encoded.contains("\"truncated\":true"));
+}
+
+#[test]
+fn zero_dropped_below_since_is_omitted_to_preserve_old_journal_hashes() {
+    let event = TradeSweepEvent {
+        started_at_ms: 100,
+        ended_at_ms: 220,
+        conditions: 1,
+        succeeded: 1,
+        failed: 0,
+        pages: 1,
+        trades_written: 2,
+        invalid_rows: 0,
+        complete: true,
+        truncated: false,
+        interrupted: false,
+        dropped_below_since_ms: 0,
+        dedup_suppressed: 0,
+        ambiguous_identity_rows: 0,
+        out_of_scope_rows: 0,
+    };
+    let encoded = serde_json::to_string(&event).expect("serialize");
+    assert!(
+        !encoded.contains("dropped_below_since_ms"),
+        "a zero drop count must not change the canonical encoding of an old record"
+    );
+    let dropped = TradeSweepEvent {
+        dropped_below_since_ms: 7,
+        ..event
+    };
+    let encoded = serde_json::to_string(&dropped).expect("serialize dropped");
+    assert!(encoded.contains("\"dropped_below_since_ms\":7"));
+    // A journal written before the field existed must still deserialize.
+    let legacy: TradeSweepEvent = serde_json::from_str(
+        r#"{"started_at_ms":100,"ended_at_ms":220,"conditions":1,"succeeded":1,"failed":0,"pages":1,"trades_written":2,"invalid_rows":0,"complete":true}"#,
+    )
+    .expect("legacy record without the new field must deserialize");
+    assert_eq!(legacy.dropped_below_since_ms, 0);
+    assert!(!legacy.truncated);
+}
+
+/// Wire-format only: this proves the field survives serialization. The
+/// production wiring that populates it is covered by
+/// `a_page_capped_pass_does_not_erase_an_earlier_below_since_drop`.
+#[test]
+fn a_recorded_below_since_drop_round_trips_through_the_journal() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("dropped-below-since.jsonl");
+    let mut writer = JournalWriter::create(&path, "dropped-below-since-session").expect("writer");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 100,
+                ended_at_ms: 220,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 3,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 4,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 0,
+                out_of_scope_rows: 0,
+            }),
+            220,
+            220,
+            None,
+            1,
+        )
+        .expect("sweep");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let recovered = records
+        .iter()
+        .filter_map(|record| match &record.payload {
+            EventPayload::TradeSweep(event) => Some(event.dropped_below_since_ms),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        recovered,
+        vec![4],
+        "the drop count must survive the journal round trip"
+    );
 }
 
 #[test]
@@ -515,6 +615,11 @@ fn truncated_trade_sweep_never_counts_as_complete() {
                 invalid_rows: 0,
                 complete: true,
                 truncated: true,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 0,
+                out_of_scope_rows: 0,
             }),
             220,
             220,
@@ -1328,9 +1433,35 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 1);
-    assert_eq!(scan.facts.leg_ready_ms, 40_000);
-    assert_eq!(scan.leg_repair_required_ms, 5_000);
-    assert!(scan.unready_tokens.is_empty());
+    // token-1 is ready [110_000, 120_000] = 10s and [125_000, 130_000] = 5s,
+    // because the delta at 120_000 left the book `repair_required` and
+    // `ExecutionSimulator::submit_order` refuses such a book outright. That
+    // 5s window must NOT be credited as ready time, so token-1 contributes
+    // 15s, not 20s. token-2 is never repair_required: [110_000, 130_000] = 20s.
+    //
+    // This used to assert 40_000, which credited the repair-required window as
+    // ready. That was an over-credit of exactly `leg_repair_required_ms`:
+    // pooled ready time is now 35_000 = 40_000 - 5_000.
+    assert_eq!(
+        scan.facts.leg_ready_ms, 35_000,
+        "repair-required time must not be credited as ready: token-1 is 15s and token-2 is 20s"
+    );
+    assert_eq!(
+        scan.leg_repair_required_ms, 5_000,
+        "the repair window itself must still be measured separately"
+    );
+    // The repair snapshot at 125_000 cleared `repair_required`, so token-1 ends
+    // the window usable and must not appear in `unready_tokens`.
+    assert!(
+        scan.unready_tokens.is_empty(),
+        "a leg whose repair flag was cleared by a snapshot is usable at the end"
+    );
+    // The touch mismatch is a repair signal, not a data hole: the full-depth
+    // book and every delta are present throughout.
+    assert!(
+        scan.gap_reason_counts.is_empty(),
+        "a repair-required book is not a missing-data gap"
+    );
 }
 
 #[test]
@@ -1570,6 +1701,7 @@ fn a_closed_leg_that_never_became_ready_fails_fidelity_and_worst_leg_fraction() 
     assert_eq!(scan.facts.leg_active_ms, 2_001_000);
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ZERO);
     assert_eq!(scan.facts.never_ready_legs, 1);
+    assert_eq!(scan.facts.unready_at_end_legs, 1);
     assert_eq!(scan.unready_tokens, vec!["token-3"]);
     assert!(!scan.facts.replay_fidelity_pass);
 }
@@ -1839,6 +1971,12 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
     // caps active time at `closed_time_ms` (an earlier exchange-time stamp),
     // so ready time accrued after the true close was credited while the
     // matching active time was not.
+    //
+    // The fixture deliberately has TWO ready intervals separated by a real gap
+    // *inside* the active window, plus an over-extended final interval. A
+    // single-interval fixture cannot distinguish the correct retroactive clip
+    // from a wrong aggregate clamp, because clamping the whole leg to the full
+    // active window produces the same number as clipping the one interval.
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("postrun-early-close.jsonl");
     let mut writer = JournalWriter::create(&path, "early-close-session").expect("writer");
@@ -1849,6 +1987,13 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
     writer
         .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
         .expect("membership");
+
+    // Receive-time timeline per leg (both legs see the same shape):
+    //   2_000  snapshot  -> ready
+    //   3_000  gap       -> not ready
+    //   4_000  snapshot  -> ready
+    //   9_000  snapshot  -> post-close, must be ignored entirely
+    // True exchange-side close is 5_000.
     for token in ["token-1", "token-2"] {
         writer
             .append(
@@ -1858,7 +2003,37 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
                 Some(0),
                 1,
             )
-            .expect("snapshot");
+            .expect("first snapshot");
+    }
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::Gap(Gap {
+                    token_id: token.to_string(),
+                    shard: 0,
+                    generation: 1,
+                    reason: "sequence_gap".to_string(),
+                    exchange_ts_ms: 3_000,
+                    expected_sequence: None,
+                    observed_sequence: None,
+                }),
+                3_000,
+                3_000,
+                Some(0),
+                1,
+            )
+            .expect("mid-window gap");
+    }
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 4_000)),
+                4_000,
+                4_000,
+                Some(0),
+                1,
+            )
+            .expect("second snapshot");
     }
     // A book event arrives at receive time 9_000, well after the condition's
     // true exchange-side close at 5_000. This is the normal shape of the real
@@ -1906,19 +2081,1214 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
     assert_eq!(scan.postrun_closes_applied, 1);
     assert_eq!(scan.postrun_settlements_applied, 1);
 
-    // Ready time is a subset of active time by construction. If it is not, the
-    // accounting is wrong and the ready fraction is meaningless.
+    // Ready time is a subset of active time by construction, and here it is
+    // pinned to exact numbers so a wrong clamp cannot hide behind a `<=`.
+    //
+    // Each leg is active from the membership epoch (1_000) to the true
+    // exchange-side close (5_000) = 4_000 ms, so pooled active = 8_000.
+    //
+    // Each leg held a usable book for [2_000, 3_000] = 1_000 ms and
+    // [4_000, 5_000] = 1_000 ms, so 2_000 ms per leg and 4_000 ms pooled. The
+    // tail interval opens at 4_000 and the next event is the post-close
+    // snapshot at 9_000, so an unclipped implementation credits 5_000 ms for
+    // that interval instead of 1_000.
+    assert_eq!(
+        scan.facts.leg_active_ms, 8_000,
+        "pooled active leg time must stop at the true close for both legs"
+    );
+    assert_eq!(
+        scan.facts.leg_ready_ms, 4_000,
+        "pooled ready leg time must stop at the true close, not the last receive time"
+    );
+    // 2_000 / 4_000 = 0.5 exactly. This is the gate that decides readiness, so
+    // an inflated value would silently pass `min_leg_ready_fraction`.
+    assert_eq!(
+        scan.facts.minimum_leg_ready_fraction,
+        d("0.5"),
+        "minimum leg ready fraction must reflect the true ready/active window"
+    );
+    // The 1_000 ms mid-window gap is a real, in-window hole and must be
+    // reported. The post-close event must not register as a second gap.
+    assert_eq!(
+        scan.facts.unresolved_gap_seconds, 1,
+        "only the in-window gap may count; a post-close book event is not a hole"
+    );
+    assert_eq!(scan.facts.never_ready_legs, 0);
+}
+
+#[test]
+fn a_post_close_book_event_cannot_rescue_a_leg_that_was_never_ready() {
+    // A leg that never held a usable book while it was active must stay in
+    // `never_ready_legs`. The public feed keeps delivering book events after a
+    // condition closes, so a post-close snapshot would otherwise flip
+    // `ever_ready` and silently drop the leg out of the replay-fidelity gate.
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-never-ready.jsonl");
+    let mut writer = JournalWriter::create(&path, "never-ready-session").expect("writer");
+    let epoch = MembershipJournal::new("never-ready-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    // No book event at all while the leg is active: only a post-close one.
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 9_000)),
+                9_000,
+                9_000,
+                Some(0),
+                1,
+            )
+            .expect("post-close snapshot");
+    }
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "never-ready-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: Some("weather-market".to_string()),
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Settled,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: Some("resolved".to_string()),
+            exact_settlement: true,
+            winning_token_id: Some("token-1".to_string()),
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(scan.postrun_closes_applied, 1);
+    assert_eq!(
+        scan.facts.never_ready_legs, 2,
+        "a post-close book event must not make a never-usable leg count as ready"
+    );
+    assert_eq!(scan.facts.unready_at_end_legs, 2);
+    assert_eq!(
+        scan.facts.leg_ready_ms, 0,
+        "no ready time may be credited outside the active window"
+    );
+    assert_eq!(scan.facts.leg_active_ms, 8_000);
+}
+
+/// A condition can be closed by an exact settlement observation alone: the
+/// journal carries only 106 lifecycle records against 7439 settlement records
+/// in the 24h pilot, so settlement-only closes are the common case, not an
+/// edge case. Such a condition must stop accruing active and ready leg time at
+/// the settlement observation. Before the fix the settlement arm only updated
+/// the condition bookkeeping sets and left every leg's `active_end_ms` unset,
+/// so both `leg_active_ms` and `leg_ready_ms` ran to the end of the session and
+/// a leg that was never tradable after settlement was credited as if it were.
+#[test]
+fn a_settlement_alone_closes_coverage_for_its_condition() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("settlement-only-close.jsonl");
+    let mut writer = JournalWriter::create(&path, "settlement-only-session").expect("writer");
+    let epoch = MembershipJournal::new("settlement-only-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot before settlement");
+    // The exact settlement is the only terminal observation for this
+    // condition. There is deliberately no lifecycle close.
+    writer
+        .append(
+            EventPayload::Settlement(polyweather_collector::model::SettlementEvent {
+                condition_id: "condition-1".to_string(),
+                winning_token_id: "token-1".to_string(),
+                resolved_at_ms: 150_000,
+                source: "test".to_string(),
+            }),
+            150_000,
+            150_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    // A post-settlement snapshot arrives while the leg still looks open. It
+    // must not be credited with ready time, and it must not rescue the leg's
+    // readiness after the close.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 190_000)),
+            190_000,
+            190_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot after settlement");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.admitted_legs, 1);
+    // Active window is [100_000, 150_000]: the settlement ends it.
+    assert_eq!(
+        scan.facts.leg_active_ms, 50_000,
+        "a settlement-only close must bound the active window at the settlement"
+    );
+    // Ready time is [110_000, 150_000]: the post-settlement snapshot is outside
+    // the active window and must contribute nothing.
+    assert_eq!(
+        scan.facts.leg_ready_ms, 40_000,
+        "no ready time may be credited after a settlement close"
+    );
+    assert_eq!(scan.facts.never_ready_legs, 0);
+    assert_eq!(scan.facts.unready_at_end_legs, 0);
+    assert_eq!(scan.facts.unresolved_gap_seconds, 0);
+    assert_eq!(scan.facts.settled_legs, 1);
+    assert_eq!(scan.facts.active_event_clusters, 0);
     assert!(
         scan.facts.leg_ready_ms <= scan.facts.leg_active_ms,
         "ready leg time {} must never exceed active leg time {}",
         scan.facts.leg_ready_ms,
         scan.facts.leg_active_ms
     );
-    // The worst single leg must also stay inside [0, 1]. This is the gate that
-    // actually decides readiness, so a leg above 1 would silently pass it.
-    assert!(
-        scan.facts.minimum_leg_ready_fraction <= Decimal::ONE,
-        "minimum leg ready fraction {} must not exceed 1",
-        scan.facts.minimum_leg_ready_fraction
+}
+
+// ---------------------------------------------------------------------------
+// A book that execution refuses (`repair_required`) must not be credited as
+// ready time. `ExecutionSimulator::submit_order` rejects such a book outright,
+// and the fill loop skips it, so ready time that includes it is not replayable
+// for MM execution. The mismatch ratio gate is a separate, weaker signal.
+// ---------------------------------------------------------------------------
+
+/// A touch mismatch sets `repair_required` while the book stays `ready`. The
+/// leg must stop accruing ready time at that moment and only resume after a
+/// fresh full-depth snapshot clears the repair flag.
+#[test]
+fn a_repair_required_book_stops_crediting_ready_time_until_a_snapshot_clears_it() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("repair-required.jsonl");
+    let mut writer = JournalWriter::create(&path, "repair-required-session").expect("writer");
+    let epoch = MembershipJournal::new("repair-required-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-2", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // Ready from 110_000. This delta's declared best bid (0.50) disagrees with
+    // the book it produces (0.40), so the book becomes repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("mismatch".to_string()),
+                // The book produced by `changes` keeps its best bid at 0.40
+                // (the snapshot level), but the delta declares 0.50. That
+                // disagreement is what sets repair_required. Adding a 0.50
+                // level here would make the book agree and never mismatch.
+                best_bid: Some(d("0.50")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.39"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("delta");
+    // A fresh full-depth snapshot clears the repair flag at 130_000.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 130_000)),
+            130_000,
+            130_000,
+            Some(0),
+            1,
+        )
+        .expect("repair snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 140_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            140_000,
+            140_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+
+    // token-1: ready 110_000..120_000 (10s) + 130_000..140_000 (10s) = 20s.
+    // token-2: ready 110_000..140_000 = 30s. The 120_000..130_000 window where
+    // token-1 was repair_required must NOT be credited.
+    assert_eq!(
+        scan.facts.touch_mismatch_events, 1,
+        "the fixture must actually trigger one touch mismatch"
     );
+    assert_eq!(
+        scan.facts.leg_ready_ms, 50_000,
+        "repair-required time must not be credited as ready: token-1 is 20s and token-2 is 30s"
+    );
+    assert_eq!(
+        scan.leg_repair_required_ms, 10_000,
+        "the repair window itself must still be measured"
+    );
+}
+
+/// `unready_tokens` / `never_ready_legs` / `replay_fidelity_pass` must reflect
+/// a leg that is unusable at the end of the window, not merely one that was
+/// never ready at all. A leg that became ready and then degraded into
+/// `repair_required` and stayed there cannot be replayed for execution.
+#[test]
+fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("ends-unusable.jsonl");
+    let mut writer = JournalWriter::create(&path, "ends-unusable-session").expect("writer");
+    let epoch = MembershipJournal::new("ends-unusable-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-2", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // token-1 degrades into repair_required at 120_000 and never recovers.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("mismatch".to_string()),
+                // The book produced by `changes` keeps its best bid at 0.40
+                // (the snapshot level), but the delta declares 0.50. That
+                // disagreement is what sets repair_required. Adding a 0.50
+                // level here would make the book agree and never mismatch.
+                best_bid: Some(d("0.50")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.39"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 140_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            140_000,
+            140_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+
+    assert_eq!(
+        scan.unready_tokens,
+        vec!["token-1".to_string()],
+        "a leg whose book is unusable at the end of the window must be reported unready"
+    );
+    assert_eq!(
+        scan.facts.never_ready_legs, 0,
+        "token-1 was usable earlier, so it never became the never-ready count"
+    );
+    assert_eq!(
+        scan.facts.unready_at_end_legs, 1,
+        "token-1 is unusable at the end of the window and must fail fidelity"
+    );
+    assert!(
+        !scan.facts.replay_fidelity_pass,
+        "replay fidelity must fail when an admitted leg ends the window without a usable book"
+    );
+}
+
+/// `unresolved_gap_seconds` must round UP. Flooring lets a 300_999 ms gap
+/// report as 300 s and pass a 300 s policy limit.
+#[test]
+fn unresolved_gap_seconds_rounds_up_so_a_sub_second_overshoot_cannot_pass() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("gap-ceil.jsonl");
+    let mut writer = JournalWriter::create(&path, "gap-ceil-session").expect("writer");
+    let epoch = MembershipJournal::new("gap-ceil-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-2", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // Gap opens at 120_000 and never resolves, so it runs to the session end at
+    // 420_999. That is 300_999 ms: 300 whole seconds plus 999 ms.
+    writer
+        .append(
+            EventPayload::Gap(Gap {
+                token_id: "token-1".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "sequence_gap".to_string(),
+                exchange_ts_ms: 120_000,
+                expected_sequence: None,
+                observed_sequence: None,
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("gap");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 420_999,
+                registered_tokens: 2,
+                ready_tokens: 1,
+            }),
+            420_999,
+            420_999,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+
+    assert_eq!(
+        scan.facts.unresolved_gap_seconds, 301,
+        "a 300_999 ms gap must report 301 s, not 300 s, so it cannot pass a 300 s limit"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Exchange-time coverage accounting.
+//
+// Ready time is only replayable *inside* the window in which the leg could
+// actually be traded. A lifecycle/settlement observation routinely arrives
+// after the exchange timestamp it reports, and a book event received in that
+// gap must not keep crediting ready time past the true close. The same rule
+// applies to `repair_required` windows and unresolved gaps.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_tick_size_change_to_an_unaligned_tick_stops_crediting_ready_time() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("tick-size-repair.jsonl");
+    let mut writer = JournalWriter::create(&path, "tick-size-repair-session").expect("writer");
+    let epoch = MembershipJournal::new("tick-size-repair-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // 0.40 and 0.45 are not multiples of 0.03, so the existing levels become
+    // unaligned and the executor must refuse the book until a fresh snapshot.
+    writer
+        .append(
+            EventPayload::TickSizeChange(TickSizeChange {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.03"),
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("tick change");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 200_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            200_000,
+            200_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(
+        scan.facts.leg_ready_ms, 10_000,
+        "ready time must stop at the tick-size change that makes the book unusable"
+    );
+    assert_eq!(
+        scan.leg_repair_required_ms, 80_000,
+        "the unaligned-tick window must be measured as repair-required time"
+    );
+}
+
+#[test]
+fn a_server_time_regression_delta_stops_crediting_ready_time() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("server-time-regression.jsonl");
+    let mut writer =
+        JournalWriter::create(&path, "server-time-regression-session").expect("writer");
+    let epoch = MembershipJournal::new("server-time-regression-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // Exchange timestamp regresses by 10s, far beyond the 1s causal window.
+    // The change is not idempotent, so BookCache returns applied=false with
+    // gap=None and reason=server_time_regression, setting repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 100_000,
+                sequence: None,
+                hash: Some("regression".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.39"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            100_000,
+            Some(0),
+            1,
+        )
+        .expect("regression delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 200_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            200_000,
+            200_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.server_time_regressions, 1);
+    assert_eq!(
+        scan.facts.leg_ready_ms, 10_000,
+        "a server-time regression must close the ready interval immediately"
+    );
+    assert_eq!(scan.leg_repair_required_ms, 80_000);
+    assert_eq!(
+        scan.facts.unresolved_gap_seconds, 0,
+        "a repair signal is not a data hole"
+    );
+}
+
+#[test]
+fn a_lifecycle_close_bounds_coverage_at_its_exchange_time_not_its_receive_time() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("close-exchange-time.jsonl");
+    let mut writer = JournalWriter::create(&path, "close-exchange-time-session").expect("writer");
+    let epoch = MembershipJournal::new("close-exchange-time-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // This book event is received before the close record but is stamped after
+    // the exchange-side close. It must be clipped away retroactively.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 116_000)),
+            116_000,
+            116_000,
+            Some(0),
+            1,
+        )
+        .expect("late-ish snapshot");
+    // Close happened on the exchange at 115_000 but is only observed at
+    // 120_000.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 115_000,
+                source: "gamma".to_string(),
+            }),
+            120_000,
+            115_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 1,
+                ready_tokens: 0,
+            }),
+            130_000,
+            130_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(
+        scan.facts.leg_active_ms, 15_000,
+        "the active window must end at the exchange close, not the observation time"
+    );
+    assert_eq!(
+        scan.facts.leg_ready_ms, 5_000,
+        "book events received before a late close observation are clipped to the close time"
+    );
+}
+
+#[test]
+fn a_settlement_bounds_coverage_at_its_resolution_time_not_its_receive_time() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("settlement-exchange-time.jsonl");
+    let mut writer =
+        JournalWriter::create(&path, "settlement-exchange-time-session").expect("writer");
+    let epoch = MembershipJournal::new("settlement-exchange-time-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 116_000)),
+            116_000,
+            116_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot after true resolution");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition-1".to_string(),
+                winning_token_id: "token-1".to_string(),
+                resolved_at_ms: 115_000,
+                source: "gamma".to_string(),
+            }),
+            120_000,
+            115_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 1,
+                ready_tokens: 0,
+            }),
+            130_000,
+            130_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.leg_active_ms, 15_000);
+    assert_eq!(scan.facts.leg_ready_ms, 5_000);
+    assert_eq!(scan.facts.settled_legs, 1);
+}
+
+#[test]
+fn postrun_close_tightens_an_event_time_close_that_was_observed_late() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-tighten.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-tighten-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-tighten-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 105_000)),
+                105_000,
+                105_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 120_000,
+                source: "gamma".to_string(),
+            }),
+            130_000,
+            120_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 140_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            140_000,
+            140_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 200_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-tighten-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: Some("weather-market".to_string()),
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(110_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 200_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    // Two legs: 2 x (100_000 -> 110_000) and 2 x (105_000 -> 110_000).
+    assert_eq!(
+        scan.facts.leg_active_ms, 20_000,
+        "post-run evidence must tighten an already-closed leg to the earlier true close"
+    );
+    assert_eq!(scan.facts.leg_ready_ms, 10_000);
+    assert_eq!(scan.postrun_closes_applied, 1);
+    assert_eq!(scan.facts.lifecycle_closes_observed, 1);
+}
+
+#[test]
+fn postrun_close_removes_closed_books_from_the_ready_count() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-ready-count.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-ready-count-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-ready-count-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 110_000)),
+                110_000,
+                110_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 140_000,
+                registered_tokens: 2,
+                ready_tokens: 2,
+            }),
+            140_000,
+            140_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 200_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-ready-count-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: Some("weather-market".to_string()),
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Settled,
+            closed: true,
+            closed_time_ms: Some(120_000),
+            uma_resolution_status: Some("resolved".to_string()),
+            exact_settlement: true,
+            winning_token_id: Some("token-1".to_string()),
+            observed_at_ms: 200_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    assert_eq!(
+        scan.replay.ready_tokens, 0,
+        "a condition resolved mid-window must not leave its books counted ready at the end"
+    );
+    // Two legs, each ready from 110_000 until the 120_000 close.
+    assert_eq!(scan.facts.leg_ready_ms, 20_000);
+    assert_eq!(scan.facts.settled_legs, 2);
+}
+
+// ---------------------------------------------------------------------------
+// Public-trade identity.
+//
+// `trade_identity_key` is payload+id when a canonical id exists, but only the
+// payload tuple when it does not. Two genuinely distinct fills can share every
+// payload field, so the read side must mirror the writer's occurrence
+// accounting instead of putting the payload-only key into a permanent set.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn identical_public_trades_without_ids_are_counted_separately() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("ambiguous-trades.jsonl");
+    let mut writer = JournalWriter::create(&path, "ambiguous-trades-session").expect("writer");
+    let epoch = MembershipJournal::new("ambiguous-trades-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    let first = PublicTrade {
+        token_id: "token-1".to_string(),
+        exchange_ts_ms: 2_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: None,
+        source: PublicTradeSource::DataApi,
+    };
+    writer
+        .append(
+            EventPayload::PublicTrade(first.clone()),
+            2_000,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("first occurrence");
+    writer
+        .append(
+            EventPayload::PublicTrade(first.clone()),
+            2_001,
+            2_000,
+            Some(0),
+            1,
+        )
+        .expect("second occurrence");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 1_900,
+                ended_at_ms: 2_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            2_100,
+            2_100,
+            None,
+            1,
+        )
+        .expect("first sweep");
+    let mut third = first.clone();
+    third.price = d("0.41");
+    writer
+        .append(EventPayload::PublicTrade(third), 2_200, 2_000, Some(0), 1)
+        .expect("third trade");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 2_150,
+                ended_at_ms: 2_300,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 1,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 1,
+                out_of_scope_rows: 0,
+            }),
+            2_300,
+            2_300,
+            None,
+            1,
+        )
+        .expect("second sweep");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(
+        scan.facts.public_trades, 3,
+        "two same-payload fills without a trade id are two fills, not one"
+    );
+    assert_eq!(scan.replay.duplicate_public_trades, 0);
+    assert_eq!(scan.facts.expected_public_trades, 3);
+    assert_eq!(scan.facts.trade_coverage(), Decimal::ONE);
+}
+
+#[test]
+fn a_repeated_ambiguous_trade_in_an_overlapping_sweep_is_suppressed() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("ambiguous-overlap.jsonl");
+    let mut writer = JournalWriter::create(&path, "ambiguous-overlap-session").expect("writer");
+    let epoch = MembershipJournal::new("ambiguous-overlap-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    let trade = PublicTrade {
+        token_id: "token-1".to_string(),
+        exchange_ts_ms: 2_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: None,
+        source: PublicTradeSource::DataApi,
+    };
+    for received_at in [2_000, 2_001] {
+        writer
+            .append(
+                EventPayload::PublicTrade(trade.clone()),
+                received_at,
+                2_000,
+                Some(0),
+                1,
+            )
+            .expect("sweep one row");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 1_900,
+                ended_at_ms: 2_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            2_100,
+            2_100,
+            None,
+            1,
+        )
+        .expect("first sweep");
+    // A synthetic overlapping sweep re-delivers the same two rows. A real
+    // writer would have suppressed them, but the read side must be safe if it
+    // ever reads a journal from a writer that did not.
+    for received_at in [2_200, 2_201] {
+        writer
+            .append(
+                EventPayload::PublicTrade(trade.clone()),
+                received_at,
+                2_000,
+                Some(0),
+                1,
+            )
+            .expect("overlap row");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 2_150,
+                ended_at_ms: 2_300,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 0,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 2,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            2_300,
+            2_300,
+            None,
+            1,
+        )
+        .expect("second sweep");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(
+        scan.facts.public_trades, 2,
+        "an overlapping sweep must not re-count rows already recorded"
+    );
+    assert_eq!(scan.replay.duplicate_public_trades, 2);
 }

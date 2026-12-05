@@ -11,7 +11,7 @@ use polyweather_collector::journal::{
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
     BookDelta, BookSnapshot, FeeSchedule, Level, LifecycleEvent, LifecycleState, MarketMetadata,
-    OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange,
+    OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange, TradeSweepEvent,
 };
 use polyweather_collector::readiness::{
     evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, StorageMetrics,
@@ -416,38 +416,389 @@ fn duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap() {
     assert_eq!(cache.stats().cross_shard_snapshots, 1);
 }
 
+// ---------------------------------------------------------------------------
+// `generation` is a PER-SHARD websocket reconnect counter (`collector.rs`
+// increments it inside each shard's own `while !stop` loop), so two shards'
+// generation numbers are independent and not comparable. Comparing them
+// across shards permanently wedges a book: once a book is invalidated, its
+// stale owner is retained, and every repair snapshot from the real owner is
+// rejected as `stale_generation_snapshot` forever.
+//
+// Measured on the 24h pilot journal (232,452,444 records): this rejected all
+// 212 repair snapshots for one token whose real owner was shard 2 generation
+// 2-3 while the stale owner was shard 40 generation 4, leaving it unready for
+// 50,280 s while the journal carried continuous book data for it. Fixing it
+// recovers 14 tokens and eliminates 533,614 s of final-unready time with zero
+// regressions.
+// ---------------------------------------------------------------------------
+
 #[test]
-fn higher_generation_delta_from_a_new_shard_takes_ownership_and_applies() {
+fn a_lower_generation_snapshot_from_a_different_shard_repairs_an_invalidated_book() {
+    let mut cache = BookCache::new(8);
+    cache.register("wedge-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+
+    // Shard 40 establishes the book at generation 4.
+    cache
+        .apply_snapshot(&snapshot("wedge-token", 1_000, Some(10)), 1_000, 40, 4)
+        .expect("owner snapshot");
+    assert!(cache.snapshot("wedge-token").expect("view").ready);
+
+    // A generation bump on the owning shard invalidates it. Ownership is
+    // retained at shard 40 / generation 4.
+    let bumped = delta("wedge-token", 1_100, Some(11));
+    let result = cache
+        .apply_delta(&bumped, 1_100, 40, 5)
+        .expect("generation change");
+    assert!(
+        result.gap.is_some(),
+        "a generation change must invalidate the book and report a gap"
+    );
+    assert!(!cache.snapshot("wedge-token").expect("view").ready);
+
+    // The real owner is shard 2, whose own reconnect counter is only at 2.
+    // Its generation is numerically lower but NOT older: the two counters are
+    // independent, so this snapshot is the legitimate repair and must apply.
+    let repair = snapshot("wedge-token", 2_000, Some(20));
+    let result = cache
+        .apply_snapshot(&repair, 2_000, 2, 2)
+        .expect("cross-shard repair");
+    assert!(
+        result.applied,
+        "a lower-generation snapshot from a different shard must be able to \
+         repair an invalidated book: generation counters are per-shard and \
+         not comparable across shards (got reason {:?})",
+        result.reason
+    );
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason, None);
+
+    let view = cache.snapshot("wedge-token").expect("view");
+    assert!(view.ready, "the book must be usable after the repair");
+    assert_eq!(view.shard, 2, "ownership must move to the repairing shard");
+    assert_eq!(view.generation, 2);
+    assert_eq!(view.exchange_sequence, Some(20));
+    assert_eq!(cache.stats().stale_updates, 0);
+}
+
+#[test]
+fn a_lower_generation_snapshot_from_the_owning_shard_is_still_rejected() {
+    let mut cache = BookCache::new(8);
+    cache.register("own-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+
+    cache
+        .apply_snapshot(&snapshot("own-token", 1_000, Some(10)), 1_000, 40, 4)
+        .expect("owner snapshot");
+    let bumped = delta("own-token", 1_100, Some(11));
+    cache
+        .apply_delta(&bumped, 1_100, 40, 5)
+        .expect("generation change");
+    assert!(!cache.snapshot("own-token").expect("view").ready);
+
+    // Same shard, lower generation: that IS a genuinely older reconnect of the
+    // same connection, and it must still be refused. The cross-shard fix must
+    // not weaken same-shard monotonicity.
+    let older = snapshot("own-token", 2_000, Some(20));
+    let result = cache
+        .apply_snapshot(&older, 2_000, 40, 2)
+        .expect("stale same-shard snapshot");
+    assert!(!result.applied);
+    assert_eq!(result.reason.as_deref(), Some("stale_generation_snapshot"));
+    assert!(
+        !cache.snapshot("own-token").expect("view").ready,
+        "a stale same-shard snapshot must not restore readiness"
+    );
+    assert_eq!(cache.stats().stale_updates, 1);
+}
+
+#[test]
+fn register_does_not_raise_a_ready_books_generation_from_a_different_shard() {
+    let mut cache = BookCache::new(8);
+    cache.register("reg-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("reg-token", 1_000, Some(10)), 1_000, 2, 2)
+        .expect("owner snapshot");
+
+    // A market-metadata record for the same token arrives, journaled with the
+    // shard of a different connection whose counter is already at 9. It must
+    // not raise this book's generation, or every later snapshot from its real
+    // owner (shard 2, generation 2) would be rejected as stale.
+    cache.register("reg-token", 40, 9, Some(d("0.01")), Some(d("5")), None);
+
+    let view = cache.snapshot("reg-token").expect("view");
+    assert_eq!(view.shard, 2, "a ready book must keep its owning shard");
+    assert_eq!(
+        view.generation, 2,
+        "a ready book's generation must not be raised by a different shard"
+    );
+}
+
+#[test]
+fn a_delta_from_a_different_shard_never_takes_ownership_of_a_ready_book() {
     let mut cache = BookCache::new(8);
     cache.register("takeover-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
     cache
         .apply_snapshot(&snapshot("takeover-token", 1_000, Some(10)), 1_000, 44, 1)
         .expect("initial owner snapshot");
 
-    let mut upgrade = delta("takeover-token", 1_100, Some(11));
-    upgrade.changes[0].price = d("0.45");
-    upgrade.changes[0].size = d("3");
+    let mut duplicate = delta("takeover-token", 1_100, Some(11));
+    duplicate.changes[0].price = d("0.45");
+    duplicate.changes[0].size = d("3");
     let result = cache
-        .apply_delta(&upgrade, 1_101, 8, 2)
-        .expect("newer generation delta");
-    assert!(result.applied);
+        .apply_delta(&duplicate, 1_101, 8, 2)
+        .expect("cross-shard delta");
+    assert!(!result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason, None);
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
 
     let view = cache.snapshot("takeover-token").expect("view");
     assert!(view.ready);
-    assert_eq!(view.shard, 8);
-    assert_eq!(view.generation, 2);
-    assert_eq!(view.exchange_sequence, Some(11));
+    assert_eq!(view.shard, 44, "the owning shard must not change");
+    assert_eq!(view.generation, 1, "the owner generation must not change");
+    assert_eq!(view.exchange_sequence, Some(10));
     assert_eq!(
         view.asks
             .iter()
             .find(|level| level.price == d("0.45"))
             .map(|level| level.size),
-        Some(d("3"))
+        Some(d("8"))
     );
     assert!(!view.repair_required);
-    assert_eq!(cache.stats().cross_shard_deltas, 0);
+    assert_eq!(cache.stats().cross_shard_deltas, 1);
+}
+
+#[test]
+fn a_stale_delta_from_a_different_shard_does_not_steal_book_ownership() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "stale-cross-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("stale-cross-token", 1_000, Some(10)),
+            1_000,
+            40,
+            4,
+        )
+        .expect("owner snapshot");
+
+    let stale_copy = delta("stale-cross-token", 900, None);
+    let result = cache
+        .apply_delta(&stale_copy, 1_000, 8, 5)
+        .expect("stale cross-shard delta");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
+    let view = cache.snapshot("stale-cross-token").expect("view");
+    assert!(view.ready);
+    assert_eq!(view.shard, 40);
+    assert_eq!(view.generation, 4);
+    assert_eq!(cache.stats().cross_shard_deltas, 1);
+
+    let legitimate = snapshot("stale-cross-token", 2_000, Some(11));
+    let result = cache
+        .apply_snapshot(&legitimate, 2_000, 40, 4)
+        .expect("legitimate owner snapshot");
+    assert!(
+        result.applied,
+        "ownership must remain with the original shard, got {:?}",
+        result.reason
+    );
+    assert!(result.gap.is_none());
+    let view = cache.snapshot("stale-cross-token").expect("view");
+    assert!(view.ready);
+    assert_eq!(view.shard, 40);
+    assert_eq!(view.exchange_sequence, Some(11));
+}
+
+#[test]
+fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register("blend-token", 8, 5, Some(d("0.01")), Some(d("5")), None);
+    let queued = delta("blend-token", 1_100, Some(11));
+    let result = cache
+        .apply_delta(&queued, 1_100, 8, 5)
+        .expect("queued delta");
+    assert_eq!(result.reason.as_deref(), Some("delta_before_snapshot"));
+    assert_eq!(cache.stats().gaps, 1);
+
+    let result = cache
+        .apply_snapshot(&snapshot("blend-token", 1_000, Some(10)), 1_000, 40, 4)
+        .expect("fresh snapshot");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
+
+    let view = cache.snapshot("blend-token").expect("view");
+    assert!(view.ready);
+    assert_eq!(view.shard, 40);
+    assert_eq!(view.generation, 4);
+    assert_eq!(view.exchange_sequence, Some(10));
+    assert_eq!(
+        view.bids,
+        vec![
+            Level {
+                price: d("0.40"),
+                size: d("5"),
+            },
+            Level {
+                price: d("0.39"),
+                size: d("7"),
+            },
+        ]
+    );
+    assert_eq!(
+        view.asks,
+        vec![
+            Level {
+                price: d("0.45"),
+                size: d("8"),
+            },
+            Level {
+                price: d("0.46"),
+                size: d("9"),
+            },
+        ],
+        "the shard-B delta must not be blended into the snapshot"
+    );
+    assert_eq!(
+        cache.stats().gaps,
+        1,
+        "dropping the queued cross-shard delta must not create a gap"
+    );
+    assert_eq!(cache.stats().cross_shard_deltas, 1);
+}
+
+#[test]
+fn a_queued_delta_from_a_superseded_generation_cannot_invalidate_a_fresh_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "superseded-token",
+        8,
+        5,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    let queued = delta("superseded-token", 1_100, Some(11));
+    let result = cache
+        .apply_delta(&queued, 1_100, 8, 5)
+        .expect("queued delta");
+    assert_eq!(result.reason.as_deref(), Some("delta_before_snapshot"));
+    assert_eq!(cache.stats().gaps, 1);
+
+    let result = cache
+        .apply_snapshot(&snapshot("superseded-token", 1_000, Some(10)), 1_000, 8, 6)
+        .expect("fresh snapshot");
+    assert!(
+        result.applied,
+        "a pending delta from a superseded generation must be discarded, got {:?}",
+        result.reason
+    );
+    assert!(result.gap.is_none());
+    let view = cache.snapshot("superseded-token").expect("view");
+    assert!(view.ready);
+    assert_eq!(view.generation, 6);
+    assert_eq!(cache.stats().gaps, 1);
+    assert_eq!(
+        cache.stats().cross_shard_deltas,
+        0,
+        "a same-shard superseded generation is stale, not cross-shard"
+    );
+    assert_eq!(cache.stats().stale_updates, 1);
+}
+
+#[test]
+fn a_stale_snapshot_from_a_different_shard_cannot_re_ready_an_invalidated_book() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "cross-stale-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("cross-stale-token", 1_000, Some(30)),
+            1_000,
+            40,
+            4,
+        )
+        .expect("owner snapshot");
+
+    let bumped = delta("cross-stale-token", 1_100, Some(31));
+    let result = cache
+        .apply_delta(&bumped, 1_100, 40, 5)
+        .expect("generation change");
+    assert_eq!(result.reason.as_deref(), Some("generation_change"));
+    assert!(result.gap.is_some());
+    assert!(!cache.snapshot("cross-stale-token").expect("view").ready);
+
+    let stale = snapshot("cross-stale-token", 900, Some(20));
+    let result = cache
+        .apply_snapshot(&stale, 900, 2, 2)
+        .expect("stale cross-shard snapshot");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("stale_snapshot"));
+    let view = cache.snapshot("cross-stale-token").expect("view");
+    assert!(!view.ready, "a stale snapshot must not restore readiness");
+    assert_eq!(view.shard, 40);
+    assert_eq!(view.generation, 4);
+}
+
+#[test]
+fn register_does_not_lower_an_unready_books_generation_high_water_mark() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "register-hwm-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("register-hwm-token", 1_000, Some(30)),
+            1_000,
+            0,
+            5,
+        )
+        .expect("owner snapshot");
+
+    let bumped = delta("register-hwm-token", 1_100, Some(31));
+    let result = cache
+        .apply_delta(&bumped, 1_100, 0, 6)
+        .expect("generation change");
+    assert_eq!(result.reason.as_deref(), Some("generation_change"));
+    assert!(!cache.snapshot("register-hwm-token").expect("view").ready);
+
+    cache.register(
+        "register-hwm-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    let view = cache.snapshot("register-hwm-token").expect("view");
+    assert_eq!(
+        view.generation, 5,
+        "an unready book must retain its generation high-water mark"
+    );
+
+    let old = snapshot("register-hwm-token", 900, Some(40));
+    let result = cache.apply_snapshot(&old, 900, 0, 2).expect("old snapshot");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("stale_generation_snapshot"));
+    assert!(!cache.snapshot("register-hwm-token").expect("view").ready);
 }
 
 #[test]
@@ -753,6 +1104,46 @@ fn tick_size_change_flags_unaligned_levels_without_dropping_them() {
             .collect::<Vec<_>>(),
         vec![(d("0.45"), d("8")), (d("0.46"), d("9"))]
     );
+}
+
+#[test]
+fn a_tick_size_change_from_a_non_owning_shard_cannot_advance_the_book_clock() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "tick-owner-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(&snapshot("tick-owner-token", 1_000, Some(1)), 1_000, 40, 4)
+        .expect("owner snapshot");
+    // Shard 2 also sees the global tick change and carries a numerically
+    // higher generation. It must not advance the owner's book clock: the
+    // owner's next delta at 1_005 would otherwise look stale.
+    let result = cache
+        .apply_tick_size_change(
+            &TickSizeChange {
+                token_id: "tick-owner-token".to_string(),
+                exchange_ts_ms: 1_010,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.001"),
+            },
+            1_011,
+            2,
+            9,
+        )
+        .expect("cross-shard tick change");
+    assert!(!result.applied);
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_tick_change"));
+    let view = cache.snapshot("tick-owner-token").expect("view");
+    assert_eq!(view.shard, 40);
+    assert_eq!(view.generation, 4);
+    assert_eq!(view.tick_size, Some(d("0.01")));
+    assert_eq!(view.exchange_ts_ms, Some(1_000));
+    assert_eq!(view.received_ts_ms, Some(1_000));
 }
 
 #[test]
@@ -1171,6 +1562,194 @@ fn a_public_trade_with_different_price_is_not_a_duplicate() {
 }
 
 #[test]
+fn indistinguishable_public_trades_without_ids_are_both_replayed() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("ambiguous-public-trades.jsonl");
+    let mut writer = JournalWriter::create(&path, "ambiguous-public-trades").expect("writer");
+    let epoch = MembershipJournal::new("ambiguous-public-trades", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-ambiguous", "ambiguous-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    let trade = PublicTrade {
+        token_id: "ambiguous-token".to_string(),
+        exchange_ts_ms: 1_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: None,
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    for received_at in [1_000, 1_001] {
+        writer
+            .append(
+                EventPayload::PublicTrade(trade.clone()),
+                received_at,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("trade");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 900,
+                ended_at_ms: 1_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            1_100,
+            1_100,
+            None,
+            1,
+        )
+        .expect("sweep");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert_eq!(
+        replay.trades().len(),
+        2,
+        "two identical rows without a trade id are two fills, not one"
+    );
+    assert_eq!(replay.summary().duplicate_public_trades, 0);
+}
+
+#[test]
+fn an_overlapping_sweep_does_not_replay_ambiguous_trades_twice() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("overlapping-ambiguous-trades.jsonl");
+    let mut writer = JournalWriter::create(&path, "overlapping-ambiguous-trades").expect("writer");
+    let epoch = MembershipJournal::new("overlapping-ambiguous-trades", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-overlap", "overlap-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    let trade = PublicTrade {
+        token_id: "overlap-token".to_string(),
+        exchange_ts_ms: 1_000,
+        price: d("0.40"),
+        size: d("10"),
+        side: Side::Buy,
+        trade_id: None,
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    for received_at in [1_000, 1_001] {
+        writer
+            .append(
+                EventPayload::PublicTrade(trade.clone()),
+                received_at,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("first sweep trade");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 900,
+                ended_at_ms: 1_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            1_100,
+            1_100,
+            None,
+            1,
+        )
+        .expect("first sweep");
+    for received_at in [1_200, 1_201] {
+        writer
+            .append(
+                EventPayload::PublicTrade(trade.clone()),
+                received_at,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("overlap trade");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 1_150,
+                ended_at_ms: 1_300,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 0,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 2,
+                ambiguous_identity_rows: 2,
+                out_of_scope_rows: 0,
+            }),
+            1_300,
+            1_300,
+            None,
+            1,
+        )
+        .expect("second sweep");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut replay = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        replay.process(record).expect("replay record");
+    }
+    assert_eq!(replay.trades().len(), 2);
+    assert_eq!(replay.summary().duplicate_public_trades, 2);
+}
+
+#[test]
 fn disk_reserve_gate_stops_before_exhausting_the_filesystem() {
     assert!(polyweather_collector::collector::disk_reserve_breached(
         10_000, 20_000
@@ -1224,6 +1803,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
         minimum_leg_ready_fraction: d("1"),
         never_ready_legs: 0,
+        unready_at_end_legs: 0,
         out_of_scope_events: 0,
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
@@ -2238,6 +2818,7 @@ fn denominator_facts() -> CoverageFacts {
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
         minimum_leg_ready_fraction: d("1"),
         never_ready_legs: 0,
+        unready_at_end_legs: 0,
         out_of_scope_events: 0,
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
@@ -2860,4 +3441,465 @@ fn replace_preserves_filled_quantity_and_cannot_resurrect_a_filled_order() {
         "replace must not resurrect already-filled size"
     );
     assert_eq!(sim.inventory("yes-token"), d("10"));
+}
+
+/// An exact settlement terminates the condition just as a lifecycle close
+/// does. Once it has been observed, the condition's books are no longer
+/// tradable and its legs leave replay scope, so later book traffic for them
+/// must be counted out of scope rather than silently replayed. Before the
+/// fix the settlement arm applied only the point-in-time guard and pushed the
+/// settlement, leaving every book ready and every token in scope for the rest
+/// of the session.
+#[test]
+fn a_settlement_invalidates_its_condition_books_and_drops_replay_scope() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("settlement-invalidate.jsonl");
+    let mut writer = JournalWriter::create(&path, "settlement-invalidate-session").expect("writer");
+    let epoch = MembershipJournal::new("settlement-invalidate-session", 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c-settle", "settle-token")],
+        )
+        .expect("epoch")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    for token in ["settle-token", "settle-token-no"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 1_000)),
+                1_000,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    // Observed at the same instant it resolved, so the point-in-time guard
+    // does not short-circuit it under either clock.
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "c-settle".to_string(),
+                winning_token_id: "settle-token".to_string(),
+                resolved_at_ms: 2_000,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    // Post-settlement book traffic must land outside replay scope.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("settle-token", 3_000)),
+            3_000,
+            3_000,
+            Some(0),
+            1,
+        )
+        .expect("post-settlement snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(delta("settle-token", 3_100, Some(3_100))),
+            3_100,
+            3_100,
+            Some(0),
+            1,
+        )
+        .expect("post-settlement delta");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert_eq!(engine.settlements().len(), 1);
+    // `ReplayEngine::snapshot` only surfaces ready books, so an invalidated
+    // book is observable as `None`. Asserting `!view.ready` on an
+    // `expect`-ed view is unsatisfiable by construction.
+    for token in ["settle-token", "settle-token-no"] {
+        assert!(
+            engine.snapshot(token).is_none(),
+            "a settlement must invalidate the book for {token}; a ready book would still be visible"
+        );
+    }
+    assert_eq!(
+        engine.summary().ready_tokens,
+        0,
+        "no settled leg may remain ready after its condition settles"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        2,
+        "post-settlement snapshot and delta must both be out of scope"
+    );
+}
+
+fn append_replay_membership(
+    writer: &mut JournalWriter,
+    session_id: &str,
+    condition_id: &str,
+    token_id: &str,
+) {
+    let epoch = MembershipJournal::new(session_id, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market(condition_id, token_id)],
+        )
+        .expect("membership epoch")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+}
+
+#[test]
+fn a_lifecycle_close_removes_all_condition_tokens_from_receive_scope() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("lifecycle-close-receive-scope.jsonl");
+    let session = "lifecycle-close-receive-scope";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-close", "close-token");
+
+    for token in ["close-token", "close-token-no"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 1_000)),
+                1_000,
+                1_000,
+                Some(0),
+                1,
+            )
+            .expect("initial snapshot");
+    }
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-close".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 2_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    for token in ["close-token", "close-token-no"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 3_000)),
+                3_000,
+                3_000,
+                Some(0),
+                1,
+            )
+            .expect("post-close snapshot");
+    }
+    writer
+        .append(
+            EventPayload::BookDelta(delta("close-token", 3_100, Some(3_001))),
+            3_100,
+            3_100,
+            Some(0),
+            1,
+        )
+        .expect("post-close delta");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert_eq!(
+        engine.lifecycle().get("c-close").map(|event| event.state),
+        Some(LifecycleState::Closed)
+    );
+    for token in ["close-token", "close-token-no"] {
+        assert!(
+            engine.snapshot(token).is_none(),
+            "a lifecycle close must keep {token} out of replay scope so post-close book traffic cannot re-ready it"
+        );
+    }
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        3,
+        "both post-close snapshots and the post-close delta must be out of scope"
+    );
+}
+
+#[test]
+fn exchange_clock_rejects_post_close_book_events_for_terminal_tokens() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("lifecycle-close-exchange-scope.jsonl");
+    let session = "lifecycle-close-exchange-scope";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-exchange", "exchange-token");
+
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("exchange-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-exchange".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 2_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("exchange-token", 3_000)),
+            3_000,
+            3_000,
+            Some(0),
+            1,
+        )
+        .expect("post-close snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(delta("exchange-token", 3_100, Some(3_001))),
+            3_100,
+            3_100,
+            Some(0),
+            1,
+        )
+        .expect("post-close delta");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert!(
+        engine.snapshot("exchange-token").is_none(),
+        "exchange replay must reject post-close book traffic for a terminal condition"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        2,
+        "post-close snapshot and delta must both be out of exchange scope"
+    );
+}
+
+#[test]
+fn a_lifecycle_close_invalidates_the_same_timestamp_exchange_scope_cache() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("lifecycle-cache-exchange-scope.jsonl");
+    let session = "lifecycle-cache-exchange-scope";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-cache", "cache-token");
+
+    // Warm the exchange scope cache at 1_000 before the terminal transition.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("cache-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-cache".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("lifecycle close");
+    // Same exchange-ms key as the warmed cache, but a newer sequence that
+    // would repair the invalidated book if the stale cached token set admitted
+    // it.
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("cache-token", 1_000, Some(1_001))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("post-close snapshot");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert!(
+        engine.snapshot("cache-token").is_none(),
+        "a lifecycle close must invalidate the same-timestamp exchange scope cache"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        1,
+        "the stale cache must not admit a post-close snapshot at the terminal timestamp"
+    );
+}
+
+#[test]
+fn a_settlement_invalidates_the_same_timestamp_exchange_scope_cache() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("settlement-cache-exchange-scope.jsonl");
+    let session = "settlement-cache-exchange-scope";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-settle-cache", "settle-cache-token");
+
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("settle-cache-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "c-settle-cache".to_string(),
+                winning_token_id: "settle-cache-token".to_string(),
+                resolved_at_ms: 1_000,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("settle-cache-token", 1_000, Some(1_001))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("post-settlement snapshot");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert_eq!(engine.settlements().len(), 1);
+    assert!(
+        engine.snapshot("settle-cache-token").is_none(),
+        "a settlement must invalidate the same-timestamp exchange scope cache"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        1,
+        "the stale cache must not admit a post-settlement snapshot at the terminal timestamp"
+    );
+}
+
+#[test]
+fn point_in_time_guard_keeps_a_late_observed_close_out_of_earlier_exchange_scope() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("late-close-exchange-scope.jsonl");
+    let session = "late-close-exchange-scope";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-guard", "guard-token");
+
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("guard-token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    // The exchange timestamp says 1_000, but the collector did not observe the
+    // close until 2_000. A decision at exchange time 1_000 must not know it.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-guard".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            2_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("late lifecycle close");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("guard-token", 1_000, Some(1_001))),
+            2_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("book at the earlier exchange time");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert_eq!(
+        engine.summary().future_observed_events,
+        1,
+        "the late-observed close must be counted and skipped"
+    );
+    assert!(
+        !engine.lifecycle().contains_key("c-guard"),
+        "a close observed after the decision time must not be applied retroactively"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        0,
+        "the token must remain in scope for decisions before the close was observed"
+    );
+    assert!(
+        engine.snapshot("guard-token").is_some(),
+        "a late-observed close must not invalidate the book at the earlier exchange time"
+    );
 }

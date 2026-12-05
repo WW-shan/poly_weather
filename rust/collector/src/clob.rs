@@ -13,6 +13,12 @@ pub struct ParsedMarketEvent {
     pub payload: EventPayload,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ParsedMarketFrame {
+    pub events: Vec<ParsedMarketEvent>,
+    pub rejected: Vec<String>,
+}
+
 #[derive(Debug, Error)]
 pub enum ClobParseError {
     #[error("clob json error: {0}")]
@@ -24,27 +30,30 @@ pub enum ClobParseError {
 pub fn parse_market_frame(
     raw: &str,
     received_at_ms: TimestampMs,
-) -> Result<Vec<ParsedMarketEvent>, ClobParseError> {
+) -> Result<ParsedMarketFrame, ClobParseError> {
     let _ = received_at_ms;
     let trimmed = raw.trim();
     if trimmed.is_empty()
         || trimmed.eq_ignore_ascii_case("PING")
         || trimmed.eq_ignore_ascii_case("PONG")
     {
-        return Ok(Vec::new());
+        return Ok(ParsedMarketFrame::default());
     }
     let value: Value =
         serde_json::from_str(trimmed).map_err(|error| ClobParseError::Json(error.to_string()))?;
-    let mut out = Vec::new();
+    let mut frame = ParsedMarketFrame::default();
     match value {
         Value::Array(items) => {
-            for item in items {
-                out.extend(parse_market_value(&item)?);
+            for (index, item) in items.into_iter().enumerate() {
+                match parse_market_value(&item) {
+                    Ok(events) => frame.events.extend(events),
+                    Err(error) => frame.rejected.push(format!("item {index}: {error}")),
+                }
             }
         }
-        _ => out.extend(parse_market_value(&value)?),
+        _ => frame.events.extend(parse_market_value(&value)?),
     }
-    Ok(out)
+    Ok(frame)
 }
 
 fn parse_market_value(value: &Value) -> Result<Vec<ParsedMarketEvent>, ClobParseError> {

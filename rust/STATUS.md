@@ -97,20 +97,33 @@ Status date: 2026-12-05.
   is passed; and `run_collector` takes an exclusive non-blocking `flock` on
   `output_root/<profile>/collector.lock` before the first network call, so a
   duplicate collector fails fast and a crashed one cannot wedge the next run.
-- Book reconstruction (ADR-035): a delta from a non-owning shard carrying a
-  strictly higher `generation` now takes ownership instead of being discarded,
-  and a tick-size change revalidates existing levels and raises
-  `repair_required` with reason `tick_size_unaligned_levels` when any price is
-  off the new grid. Levels are retained as evidence, never rewritten.
+- Book reconstruction (ADR-035, corrected by ADR-040): a delta from a
+  non-owning shard **never** takes ownership, because the same public-feed
+  delta is delivered to every shard and re-applying it would double-count the
+  size change. Only a full-depth snapshot may transfer authority. A tick-size
+  change revalidates existing levels and raises `repair_required` with reason
+  `tick_size_unaligned_levels` when any price is off the new grid; a tick
+  change from a non-owning shard is ignored so it cannot advance the owner's
+  book clock. Levels are retained as evidence, never rewritten.
 - Trade sweeps (ADR-037): trades filtered below the `since_ms` checkpoint are
-  counted in `TradeSweepResult::dropped_below_since_ms` and surfaced via
-  `tracing::warn!` and `last_error` instead of vanishing silently. `complete`
-  is unchanged by design. A journaled `dropped_below_since_ms` on
-  `TradeSweepEvent` remains an open follow-up.
-- 198 Rust tests across core, transport, public API, post-run resolution,
-  coverage, replay, launch, and provenance (plus the Python `BookCache`
-  oracle). `cargo fmt --check` and `cargo clippy --all-targets -- -D warnings`
-  are both clean.
+  counted in `TradeSweepResult::dropped_below_since_ms`, journaled on
+  `TradeSweepEvent`, and surfaced via `tracing::warn!` and `last_error` instead
+  of vanishing silently. `complete` is unchanged by design.
+- Coverage accounting (ADR-040): ready time coalesces into spans instead of
+  one interval per event; ready/gap/repair windows are clipped at the
+  exchange-time close; lifecycle and settlement closes use their exchange
+  timestamps; post-run evidence may tighten an already-closed window; a
+  post-close book event cannot bank a gap past the close; applied tick-size
+  changes re-derive ready/repair state; and closed books are invalidated before
+  the end-of-scan summary. `never_ready_legs` now means never-ready, with
+  `unready_at_end_legs` as the replay-fidelity denominator.
+- Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
+  writer's per-sweep occurrence ordinal and per-payload high-water mark on the
+  read side, so two genuinely identical fills are not collapsed into one.
+- 252 Rust tests across core, transport, public API, post-run resolution,
+  coverage, replay, launch, provenance, and WAL durability (plus the Python
+  `BookCache` oracle). `cargo fmt --check` and
+  `cargo clippy --all-targets -- -D warnings` are both clean.
 
 ## Five-minute post-fix canary
 
