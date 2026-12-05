@@ -90,9 +90,11 @@ drain (one 5-second `book_resync_seconds` cycle + 30 s), 15 successful
 `periodic_resync` repairs, a terminal `SessionEnd`, and a scan that reads
 without `--allow-unverified-journal` (`journal_verified=true`). All 6 admitted
 legs were ready at the end (`unready_at_end_legs=0`, `replay_fidelity_pass=true`,
-`unresolved_gap_seconds=0`). It is `DATA_INCOMPLETE` only on the obvious
-duration/cluster/trade/settled-leg and independent-denominator gates; it is not
-a 24-hour pilot or MM-readiness claim.
+`unresolved_gap_seconds=0`). It remains `DATA_INCOMPLETE`: duration, active
+event clusters, public trades, and settled legs are far below the full-window
+thresholds; the minimum leg-ready fraction is `0.9789` (<0.995); the lifecycle
+denominator is missing and the public-trade denominator is self-derived. It is
+not a 24-hour pilot or MM-readiness claim.
 
 `2026-12-05_pilot_24h_adr040_debounce_coverage.json` is the first
 post-debounce rescan of the same 24h journal and post-run evidence, produced by
