@@ -726,6 +726,11 @@ async fn main() -> Result<()> {
                         .to_string()
                     },
                     "leg_repair_required_ms": scan.leg_repair_required_ms,
+                    "worst_leg": scan.worst_leg_token.as_ref().map(|token| json!({
+                        "token_id": token,
+                        "active_ms": scan.worst_leg_active_ms,
+                        "ready_ms": scan.worst_leg_ready_ms,
+                    })),
                     "public_trades": scan.facts.public_trades,
                     "expected_public_trades": scan.facts.expected_public_trades,
                     "trade_coverage": scan.facts.trade_coverage().to_string(),

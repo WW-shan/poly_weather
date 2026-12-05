@@ -3292,3 +3292,74 @@ fn a_repeated_ambiguous_trade_in_an_overlapping_sweep_is_suppressed() {
     );
     assert_eq!(scan.replay.duplicate_public_trades, 2);
 }
+
+#[test]
+fn worst_leg_diagnostic_names_the_lowest_fraction_leg() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("worst-leg.jsonl");
+    let mut writer = JournalWriter::create(&path, "worst-leg-session").expect("writer");
+    let epoch = MembershipJournal::new("worst-leg-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![
+                market(),
+                one_leg_market("condition-2", "second-event", "token-3"),
+            ],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    for token in ["token-1", "token-2", "token-3"] {
+        writer
+            .append(
+                EventPayload::BookSnapshot(book(token, 100_000)),
+                100_000,
+                100_000,
+                Some(0),
+                1,
+            )
+            .expect("snapshot");
+    }
+    writer
+        .append(
+            EventPayload::Gap(Gap {
+                token_id: "token-3".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "disconnected".to_string(),
+                exchange_ts_ms: 110_000,
+                expected_sequence: None,
+                observed_sequence: None,
+            }),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("gap");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 200_000,
+                registered_tokens: 3,
+                ready_tokens: 2,
+            }),
+            200_000,
+            200_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.minimum_leg_ready_fraction, d("0.1"));
+    assert_eq!(scan.worst_leg_token, Some("token-3".to_string()));
+    assert_eq!(scan.worst_leg_active_ms, 100_000);
+    assert_eq!(scan.worst_leg_ready_ms, 10_000);
+}

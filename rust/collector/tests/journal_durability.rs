@@ -305,3 +305,26 @@ fn ordered_reader_refuses_a_reordering_wider_than_its_buffer() {
         }
     }
 }
+
+#[test]
+fn a_finished_journal_records_the_pre_finish_buffer_and_is_still_complete() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("events.jsonl.gz");
+    let mut writer = JournalWriter::create_compressed(&path, "session-1").expect("create");
+    append_many(&mut writer, 8);
+    // Small records stay under the gzip flush threshold, so finish() starts
+    // with eight buffered records. It appends the marker into the same buffer
+    // and then syncs everything; the marker value is diagnostic, not loss.
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("a finished journal must read back");
+    assert_eq!(records.len(), 9);
+    match &records.last().expect("session end").payload {
+        EventPayload::SessionEnd(end) => {
+            assert_eq!(end.reason, "test");
+            assert_eq!(end.acknowledged_records, 8);
+            assert_eq!(end.unflushed_records, 8);
+        }
+        other => panic!("expected SessionEnd, got {other:?}"),
+    }
+}

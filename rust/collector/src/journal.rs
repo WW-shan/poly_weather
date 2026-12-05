@@ -42,7 +42,14 @@ pub enum EventPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionEnd {
     pub reason: String,
+    /// Records acknowledged before this marker (the marker itself is not
+    /// included).
     pub acknowledged_records: u64,
+    /// Gzip-buffer depth at the moment `finish()` began. Those records are
+    /// flushed by the same `finish()` call that writes this marker; the value
+    /// is diagnostic, not a count of lost records. A journal is complete only
+    /// because this marker exists and the hash chain verifies, not because
+    /// this number is zero.
     pub unflushed_records: u64,
 }
 

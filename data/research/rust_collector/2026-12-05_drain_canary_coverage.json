@@ -1,0 +1,120 @@
+{
+  "diagnostics": {
+    "cross_shard_deltas": 0,
+    "cross_shard_snapshots": 0,
+    "gap_reason_counts": {},
+    "postrun_closes_applied": 0,
+    "postrun_settlements_applied": 0,
+    "server_time_regressions": 0,
+    "unready_tokens": []
+  },
+  "event_types": {
+    "book_delta": 8,
+    "book_snapshot": 96,
+    "heartbeat": 5,
+    "membership": 1,
+    "public_trade": 2,
+    "rest_repair": 15,
+    "session_end": 1,
+    "trade_sweep": 14
+  },
+  "facts": {
+    "active_event_clusters": 1,
+    "admitted_legs": 6,
+    "book_delta_events": 8,
+    "expected_public_trades": 2,
+    "leg_active_ms": 510186,
+    "leg_ready_fraction": "0.9788665310298596982277051899",
+    "leg_ready_ms": 499404,
+    "leg_repair_required_ms": 0,
+    "lifecycle_closes_expected": 0,
+    "lifecycle_closes_observed": 0,
+    "lifecycle_coverage_basis": "missing",
+    "membership_monotonic": true,
+    "metadata_complete_legs": 6,
+    "minimum_leg_ready_fraction": "0.9788665310298596982277051899",
+    "never_ready_legs": 0,
+    "out_of_scope_events": 0,
+    "public_trades": 2,
+    "replay_fidelity_pass": true,
+    "replay_pass": true,
+    "session_ended_at_ms": 1796439305134,
+    "session_started_at_ms": 1796439220103,
+    "settled_legs": 0,
+    "storage": {
+      "bytes_per_event": "1059.774647887323943661971831",
+      "compressed_bytes": 11642,
+      "events": 142,
+      "growth_bytes_per_day": 11829436,
+      "logical_bytes": 150488,
+      "projected_14d_bytes": 165612104,
+      "projected_7d_bytes": 82806052
+    },
+    "touch_mismatch_events": 0,
+    "touch_mismatch_fraction": "0",
+    "trade_coverage": "1",
+    "trade_coverage_basis": "derived_observed_public_trades",
+    "trade_sweeps_complete": 14,
+    "trade_sweeps_total": 14,
+    "unready_at_end_legs": 0,
+    "unresolved_gap_seconds": 0
+  },
+  "journal_verification_note": null,
+  "journal_verified": true,
+  "max_gap": {
+    "reason": null,
+    "seconds": 0,
+    "token_id": "478993726288017686156600937971726668852502315619309293559264278669118406657"
+  },
+  "membership_epochs": 1,
+  "pnl_status": "PNL_PENDING",
+  "policy": {
+    "full_min_active_events": 20,
+    "full_min_days": 7,
+    "full_min_public_trades": 500,
+    "full_min_settled_legs": 100,
+    "max_touch_mismatch_fraction": "0.005",
+    "max_unresolved_gap_seconds": 300,
+    "min_leg_ready_fraction": "0.995",
+    "min_trade_coverage": "0.95",
+    "pilot_min_hours": 24,
+    "queue_model": "public_l2_touch_conservative_v1"
+  },
+  "postrun_resolution_evidence": {
+    "applied": false,
+    "path": null
+  },
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "provenance": {
+    "binary_version": "0.1.0",
+    "git_sha": "74484edc82089ff4d465d85d4ed50a03c7adb115",
+    "journal_bytes": 11642
+  },
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "pilot duration 85031ms is below 24h",
+      "minimum leg ready fraction 0.9788665310298596982277051899 is below 0.995",
+      "public trade coverage needs an independent denominator; the journal cannot audit itself",
+      "lifecycle close denominator is missing",
+      "full duration 85031ms is below 7d",
+      "active event clusters 1 are below 20",
+      "public trades 2 are below 500",
+      "settled legs 0 are below 100"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "replay": {
+    "gaps": 0,
+    "out_of_scope_events": 0,
+    "ready_tokens": 6,
+    "reconnects": 0,
+    "records": 142,
+    "touch_mismatches": 0
+  },
+  "schema": "polyweather.coverage_report.v1",
+  "session_id": "f7ce2794dffc403d9ca422c30b8a65b2",
+  "session_id_note": null
+}

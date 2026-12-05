@@ -80,3 +80,14 @@ invalidated before the summary. Verdict: **DATA_BLOCKED**. The 68 unready legs
 are open at the end of a journal that was killed without a `SessionEnd`; both
 trade and lifecycle denominators remain self-derived. Raw journal and the
 post-run Gamma evidence remain under `data/rust/` and are not committed.
+
+`2026-12-05_drain_canary_coverage.json` is a real 3-market / 30-second public
+canary produced by the release binary at `git_sha=74484ed`. It proves the
+planned-stop path end to end: `stop_reason=duration_complete`, a 35-second
+drain (one 5-second `book_resync_seconds` cycle + 30 s), 15 successful
+`periodic_resync` repairs, a terminal `SessionEnd`, and a scan that reads
+without `--allow-unverified-journal` (`journal_verified=true`). All 6 admitted
+legs were ready at the end (`unready_at_end_legs=0`, `replay_fidelity_pass=true`,
+`unresolved_gap_seconds=0`). It is `DATA_INCOMPLETE` only on the obvious
+duration/cluster/trade/settled-leg and independent-denominator gates; it is not
+a 24-hour pilot or MM-readiness claim.

@@ -74,6 +74,12 @@ pub struct CoverageScan {
     pub cross_shard_deltas: u64,
     pub cross_shard_snapshots: u64,
     pub leg_repair_required_ms: u64,
+    /// The leg with the lowest ready-time fraction (positive active time).
+    /// Reported so a failed readiness gate names the actual market rather
+    /// than only a decimal.
+    pub worst_leg_token: Option<String>,
+    pub worst_leg_active_ms: u64,
+    pub worst_leg_ready_ms: u64,
     pub postrun_closes_applied: usize,
     pub postrun_settlements_applied: usize,
 }
@@ -1067,14 +1073,25 @@ where
         .map(|coverage| coverage.active_ms(ended_at_ms))
         .sum();
     let leg_ready_ms = token_coverage.values().map(TokenCoverage::ready_ms).sum();
-    let minimum_leg_ready_fraction = token_coverage
-        .values()
-        .filter_map(|coverage| {
-            let active_ms = coverage.active_ms(ended_at_ms);
-            (active_ms > 0).then(|| Decimal::from(coverage.ready_ms()) / Decimal::from(active_ms))
-        })
-        .min()
+    let mut worst_leg: Option<(&String, u64, u64, Decimal)> = None;
+    for (token, coverage) in &token_coverage {
+        let active_ms = coverage.active_ms(ended_at_ms);
+        if active_ms == 0 {
+            continue;
+        }
+        let ready_ms = coverage.ready_ms();
+        let fraction = Decimal::from(ready_ms) / Decimal::from(active_ms);
+        if worst_leg.is_none_or(|(_, _, _, current)| fraction < current) {
+            worst_leg = Some((token, active_ms, ready_ms, fraction));
+        }
+    }
+    let minimum_leg_ready_fraction = worst_leg
+        .map(|(_, _, _, fraction)| fraction)
         .unwrap_or(Decimal::ZERO);
+    let (worst_leg_token, worst_leg_active_ms, worst_leg_ready_ms) = match worst_leg {
+        Some((token, active_ms, ready_ms, _)) => (Some(token.clone()), active_ms, ready_ms),
+        None => (None, 0, 0),
+    };
     // `never_ready_legs` answers one narrow question: did the leg *ever*
     // hold a usable book inside its active window? A leg that was usable and
     // then degraded is a different failure mode and is counted separately
@@ -1210,6 +1227,9 @@ where
         cross_shard_deltas: books.stats().cross_shard_deltas,
         cross_shard_snapshots: books.stats().cross_shard_snapshots,
         leg_repair_required_ms,
+        worst_leg_token,
+        worst_leg_active_ms,
+        worst_leg_ready_ms,
         postrun_closes_applied,
         postrun_settlements_applied,
     })
@@ -1275,6 +1295,9 @@ fn empty_coverage(
         cross_shard_deltas: 0,
         cross_shard_snapshots: 0,
         leg_repair_required_ms: 0,
+        worst_leg_token: None,
+        worst_leg_active_ms: 0,
+        worst_leg_ready_ms: 0,
         postrun_closes_applied: 0,
         postrun_settlements_applied: 0,
     }
