@@ -91,3 +91,16 @@ legs were ready at the end (`unready_at_end_legs=0`, `replay_fidelity_pass=true`
 `unresolved_gap_seconds=0`). It is `DATA_INCOMPLETE` only on the obvious
 duration/cluster/trade/settled-leg and independent-denominator gates; it is not
 a 24-hour pilot or MM-readiness claim.
+
+`2026-12-05_pilot_24h_adr040_debounce_coverage.json` supersedes the earlier
+ADR-040 rescan for readiness purposes. It is the same 24h journal and
+post-run evidence, scanned by the release binary at `git_sha=3d285b9` with
+the 250ms touch-mismatch debounce. The debounce fixes the dominant false
+repair signal: `leg_repair_required_ms` fell from 11.9B to 2.20B,
+`leg_ready_ms` rose from 443.6B to 453.3B, the worst per-leg ready fraction
+rose from 0.0932 to 0.8447, and `unready_at_end_legs` fell from 68 to 0
+(`replay_fidelity_pass=true`). The verdict is now `DATA_INCOMPLETE` rather
+than `DATA_BLOCKED`. Remaining pilot defects are a 9,418s `disconnected` gap
+(Denver market), the 0.8447 worst-leg fraction (a short-window Wellington
+market), both self-derived denominators, and 24h < 7d. No MM-readiness or PnL
+claim is made.

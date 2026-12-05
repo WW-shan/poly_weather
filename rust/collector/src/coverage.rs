@@ -942,6 +942,11 @@ where
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
                     note_gap_reason(&mut gap_reason_counts, &gap.reason);
                     coverage.mark_gap(record.received_at_ms, &gap.reason);
+                    // The cache must reflect the gap too. Leaving it `ready`
+                    // meant a later delta could re-credit ready time without a
+                    // snapshot, and a repair snapshot with a small timestamp
+                    // lag was judged against a still-ready book.
+                    let _ = books.invalidate(&gap.token_id, &gap.reason);
                 } else {
                     out_of_scope += 1;
                 }
