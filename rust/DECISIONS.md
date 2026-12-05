@@ -1518,34 +1518,48 @@ but it cannot be `MM_BACKTEST_READY` unless the execution-eligibility and all
 other gates also pass. This change does not weaken the gap, trade, settlement,
 or startup gates.
 
-## ADR-049: Merge new cross-shard delta content; accept newer snapshots as authority
+## ADR-049: Buffer cross-shard deltas for reorder; accept newer snapshots as authority
 
 Status: accepted (2026-12-05)
 
-Context: ADR-043 measured the residual cost of the first-come shard ownership
-rule on the 24h pilot: 370 of 3,750,198 distinct delta contents (0.0099%) were
-delivered only by a non-owning shard and silently discarded, across 63 tokens.
-The rule was correct for the overwhelmingly common duplicate delivery, but it
-had no path for a same-generation shard reassignment or for content that only
-one connection observed.
+Context: ADR-043 measured a residual first-come shard rule cost: 370 of
+3,750,198 distinct delta contents (0.0099%) appeared only on a non-owning
+shard. A first implementation then tried to merge every non-owning delta with
+new content directly into the owner book. A full 24h preview scan rejected
+that approach: 6,051,125 cross-shard deltas were merged, server-time
+regressions rose from 0 to 84,711, the maximum gap rose from 61 s to 240 s,
+and two legs ended unusable. The two shard streams are duplicate broadcasts
+whose copies are interleaved, not a partition that can be merged in arrival
+order.
 
-Decision: every applied delta records a bounded, per-token content key derived
-from the public `hash` when present and otherwise from all payload fields that
-can alter or validate the book. A non-owning delta with a known key is a
-duplicate and is dropped; a non-owning delta with new, newer content is merged
-into the owning book without changing the snapshot owner. A full-depth
-snapshot from another shard is accepted when its sequence or exchange
-timestamp is provably newer; equal/older cross-shard snapshots remain
-duplicates. A lower generation from the same shard is classified as stale,
-while a higher generation invalidates once and adopts the new generation
-high-water mark so later frames do not produce repeated generation gaps.
+A direct measurement over the first 4,000,001 journal records found 208,530
+cross-shard deltas; their matching owner copy was within -218..+217 owner
+deltas, and only 7 had no exact owner copy in the whole sample. That is a
+reorder-buffer problem, not a merge problem.
 
-Consequences: the measured content-loss residual has a deterministic path
-into the book, while duplicate public-feed deliveries still cannot
-double-count. Ownership moves only on a complete snapshot, never on a delta.
-The diagnostics expose `cross_shard_duplicate_deltas` and
-`cross_shard_merged_deltas`. A 24h rescan and the full 7-day run must confirm
-the rates and the final fidelity gates before this is claimed as complete.
+Decision: every applied owner delta records a bounded per-token content key
+derived from the public `hash` when present and otherwise from all payload
+fields that can alter or validate the book. A cross-shard delta is never
+applied on arrival:
+- if its key matches an already-applied owner delta, it is a duplicate;
+- otherwise it enters a per-token five-second reorder buffer;
+- an owner delta with a matching key removes the buffered copy as a duplicate
+  before applying the authoritative owner update;
+- a buffered copy that survives the window without an owner match is counted
+  as `cross_shard_unmatched_deltas` and sets `repair_required`, forcing a fresh
+  full-depth snapshot rather than applying out-of-order content.
+
+A full-depth snapshot from another shard is accepted when its sequence or
+exchange timestamp is provably newer; equal/older cross-shard snapshots remain
+duplicates. A lower generation from the same shard is stale, while a higher
+generation is adopted once so later frames do not repeat the gap.
+
+Consequences: duplicate public-feed deliveries cannot double-count or corrupt
+the owner book, and the small number of genuinely missing cross-shard contents
+becomes visible and repair-eligible instead of silently changing state.
+Diagnostics expose `cross_shard_duplicate_deltas`,
+`cross_shard_deferred_deltas`, and `cross_shard_unmatched_deltas`. The 24h and
+seven-day rescans must show the actual rates before any completeness claim.
 
 ## ADR-050: Independent denominators are a typed, journal-scoped input
 

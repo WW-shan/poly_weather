@@ -32,7 +32,15 @@ const MAX_REPAIR_TIMESTAMP_LAG_MS: TimestampMs = 500;
 /// genuinely new delta that only the non-owning connection saw, without
 /// retaining full delta payloads. A duplicate arrives within a few frames of
 /// its original, so a bounded ring is sufficient.
-const MAX_APPLIED_DELTA_KEYS: usize = 256;
+const MAX_APPLIED_DELTA_KEYS: usize = 1024;
+
+/// Cross-shard copies can arrive before their owning-shard originals. The
+/// measured owner-delta distance on the 24h journal is -218..+217 records, so
+/// a five-second reorder window is ample. A buffered cross-shard delta is
+/// removed when the owner delivers the same content; only content that never
+/// arrives on the owner stream expires as unmatched and forces repair.
+const CROSS_SHARD_REORDER_MS: TimestampMs = 5_000;
+const MAX_CROSS_SHARD_BUFFER: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookView {
@@ -77,8 +85,11 @@ pub struct BookStats {
     pub cross_shard_deltas: u64,
     /// Cross-shard deltas whose content key matched an already-applied delta.
     pub cross_shard_duplicate_deltas: u64,
-    /// Cross-shard deltas with new content merged into the owning book.
-    pub cross_shard_merged_deltas: u64,
+    /// Cross-shard deltas buffered awaiting their owning-shard duplicate.
+    pub cross_shard_deferred_deltas: u64,
+    /// Buffered cross-shard deltas that never appeared on the owner stream
+    /// inside the reorder window. These force a full-depth repair.
+    pub cross_shard_unmatched_deltas: u64,
     /// Snapshots received from a non-owning shard while the book is ready.
     pub cross_shard_snapshots: u64,
     /// Deltas whose exchange timestamp regressed beyond the causal window.
@@ -118,6 +129,8 @@ struct BookState {
     /// Content keys of the most recent deltas applied to this book. Used only
     /// to suppress duplicate public-feed deliveries from non-owning shards.
     applied_delta_keys: VecDeque<u64>,
+    /// Cross-shard deltas waiting briefly for their owner duplicate.
+    cross_shard_pending: VecDeque<BufferedCrossShardDelta>,
     version: u64,
     bids: BTreeMap<Decimal, Decimal>,
     asks: BTreeMap<Decimal, Decimal>,
@@ -147,6 +160,7 @@ impl BookState {
             pending_mismatch: None,
             last_update_from_snapshot: false,
             applied_delta_keys: VecDeque::new(),
+            cross_shard_pending: VecDeque::new(),
             version: 0,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
@@ -158,6 +172,12 @@ impl BookState {
             fee_schedule,
         }
     }
+}
+
+#[derive(Debug, Clone)]
+struct BufferedCrossShardDelta {
+    delta: BookDelta,
+    received_ts_ms: TimestampMs,
 }
 
 #[derive(Debug, Clone)]
@@ -312,6 +332,7 @@ impl BookCache {
         state.shard = shard;
         state.generation = generation;
         state.applied_delta_keys.clear();
+        state.cross_shard_pending.clear();
         state.bids = levels_to_map(&snapshot.bids, Side::Buy)?;
         state.asks = levels_to_map(&snapshot.asks, Side::Sell)?;
         state.exchange_sequence = snapshot.sequence;
@@ -373,6 +394,26 @@ impl BookCache {
         })
     }
 
+    /// Expire buffered cross-shard deltas whose owner copy did not arrive
+    /// inside the reorder window. They indicate content missing from the
+    /// owning stream; keep the existing full-depth state as data-readable but
+    /// mark it `repair_required` so execution refuses it until a fresh
+    /// full-depth snapshot arrives.
+    fn expire_cross_shard_for_token(&mut self, token_id: &str, now_ms: TimestampMs) {
+        let Some(state) = self.states.get_mut(token_id) else {
+            return;
+        };
+        while let Some(front) = state.cross_shard_pending.front() {
+            let expires_at = front.received_ts_ms.saturating_add(CROSS_SHARD_REORDER_MS);
+            if now_ms < expires_at {
+                break;
+            }
+            state.cross_shard_pending.pop_front();
+            self.stats.cross_shard_unmatched_deltas += 1;
+            state.repair_required = true;
+        }
+    }
+
     pub fn apply_delta(
         &mut self,
         delta: &BookDelta,
@@ -380,6 +421,7 @@ impl BookCache {
         shard: u32,
         generation: u64,
     ) -> Result<ApplyResult, BookError> {
+        self.expire_cross_shard_for_token(&delta.token_id, received_ts_ms);
         let state = self
             .states
             .get_mut(&delta.token_id)
@@ -388,12 +430,13 @@ impl BookCache {
         // `generation` is a per-shard websocket reconnect counter, so numbers
         // from different shards are independent and are never compared.
         //
-        // The public feed mostly duplicates the same asset across connections,
-        // but a measured residual contains content only the non-owning
-        // connection received. A content key distinguishes those cases:
-        // duplicates are dropped; new content is merged into the owning book
-        // without transferring ownership. Ownership only moves on a full-depth
-        // snapshot, which is a complete state and cannot double-count.
+        // The public feed duplicates the same asset across connections. The
+        // non-owning copy can arrive before or after the owner copy (measured
+        // owner-delta distance -218..+217), so it is never applied directly.
+        // A short reorder buffer holds it until the owner copy proves it a
+        // duplicate; only content the owner never delivers expires as
+        // unmatched and forces a full-depth repair. Applying interleaved
+        // shard streams directly corrupted books and is expressly rejected.
         let cross_shard = state.shard != shard;
         let content_key = delta_content_key(delta);
         if cross_shard {
@@ -404,6 +447,51 @@ impl BookCache {
                     applied: false,
                     gap: None,
                     reason: Some("cross_shard_duplicate".to_string()),
+                });
+            }
+            if state.ready
+                && state
+                    .exchange_ts_ms
+                    .is_some_and(|last| delta.exchange_ts_ms < last)
+            {
+                // A delayed cross-shard copy older than the owner's accepted
+                // state is stale, not new content to buffer.
+                self.stats.stale_updates += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("stale_delta".to_string()),
+                });
+            }
+            if state
+                .cross_shard_pending
+                .iter()
+                .any(|pending| delta_content_key(&pending.delta) == content_key)
+            {
+                self.stats.cross_shard_duplicate_deltas += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("cross_shard_duplicate".to_string()),
+                });
+            }
+            if state.ready {
+                if state.cross_shard_pending.len() >= MAX_CROSS_SHARD_BUFFER {
+                    state.cross_shard_pending.pop_front();
+                    self.stats.cross_shard_unmatched_deltas += 1;
+                    state.repair_required = true;
+                }
+                state
+                    .cross_shard_pending
+                    .push_back(BufferedCrossShardDelta {
+                        delta: delta.clone(),
+                        received_ts_ms,
+                    });
+                self.stats.cross_shard_deferred_deltas += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("cross_shard_deferred".to_string()),
                 });
             }
         } else if generation < state.generation {
@@ -436,6 +524,19 @@ impl BookCache {
                 gap: Some(gap),
                 reason: Some("generation_change".to_string()),
             });
+        }
+
+        if !cross_shard {
+            // The owner copy proves every matching buffered cross-shard copy
+            // is a duplicate. Remove it before applying the owner delta.
+            if let Some(index) = state
+                .cross_shard_pending
+                .iter()
+                .position(|pending| delta_content_key(&pending.delta) == content_key)
+            {
+                state.cross_shard_pending.remove(index);
+                self.stats.cross_shard_duplicate_deltas += 1;
+            }
         }
 
         if !state.ready {
@@ -594,9 +695,6 @@ impl BookCache {
         while state.applied_delta_keys.len() > MAX_APPLIED_DELTA_KEYS {
             state.applied_delta_keys.pop_front();
         }
-        if cross_shard {
-            self.stats.cross_shard_merged_deltas += 1;
-        }
         Ok(ApplyResult {
             applied: true,
             gap: None,
@@ -679,6 +777,23 @@ impl BookCache {
     pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) -> Vec<(String, TimestampMs)> {
         let mut promoted = Vec::new();
         for state in self.states.values_mut() {
+            let mut earliest_cross_expiry = None;
+            while let Some(front) = state.cross_shard_pending.front() {
+                let expires_at = front.received_ts_ms.saturating_add(CROSS_SHARD_REORDER_MS);
+                if now_ms < expires_at {
+                    break;
+                }
+                state.cross_shard_pending.pop_front();
+                self.stats.cross_shard_unmatched_deltas += 1;
+                state.repair_required = true;
+                earliest_cross_expiry = Some(
+                    earliest_cross_expiry
+                        .map_or(expires_at, |earliest: TimestampMs| earliest.min(expires_at)),
+                );
+            }
+            if let Some(expires_at) = earliest_cross_expiry {
+                promoted.push((state.token_id.clone(), expires_at));
+            }
             if let Some(pending) = &state.pending_mismatch {
                 let promoted_at = pending.since_ms.saturating_add(MISMATCH_DEBOUNCE_MS);
                 if now_ms >= promoted_at {

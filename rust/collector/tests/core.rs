@@ -405,7 +405,7 @@ fn duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap() {
     assert_eq!(result.reason.as_deref(), Some("stale_delta"));
     assert!(cache.snapshot("dup-token").expect("view").ready);
     assert_eq!(cache.stats().cross_shard_deltas, 1);
-    assert_eq!(cache.stats().cross_shard_merged_deltas, 0);
+    assert_eq!(cache.stats().cross_shard_deferred_deltas, 0);
 
     let duplicate_snapshot = snapshot("dup-token", 1_000, Some(10));
     let result = cache
@@ -534,34 +534,46 @@ fn register_does_not_raise_a_ready_books_generation_from_a_different_shard() {
 }
 
 #[test]
-fn a_new_cross_shard_delta_is_merged_without_taking_ownership() {
+fn a_cross_shard_delta_arriving_before_the_owner_copy_is_buffered_not_merged() {
     let mut cache = BookCache::new(8);
     cache.register("takeover-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
     cache
         .apply_snapshot(&snapshot("takeover-token", 1_000, Some(10)), 1_000, 44, 1)
         .expect("initial owner snapshot");
 
-    // A delta seen only on the non-owning connection is real content, not a
-    // duplicate. It must update the book while the original shard remains the
-    // snapshot authority.
     let mut fresh = delta("takeover-token", 1_100, Some(11));
     fresh.changes[0].price = d("0.45");
     fresh.changes[0].size = d("3");
     let result = cache
         .apply_delta(&fresh, 1_101, 8, 2)
         .expect("cross-shard delta");
-    assert!(result.applied);
+    assert!(!result.applied);
     assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_deferred"));
 
     let view = cache.snapshot("takeover-token").expect("view");
     assert!(view.ready);
-    assert_eq!(view.shard, 44, "the owning shard must not change");
-    assert_eq!(view.generation, 1, "the owner generation must not change");
     assert_eq!(
-        view.exchange_sequence,
-        Some(10),
-        "a supplemental shard's sequence is not comparable and must not replace the owner high-water mark"
+        view.asks
+            .iter()
+            .find(|level| level.price == d("0.45"))
+            .map(|level| level.size),
+        Some(d("8")),
+        "a cross-shard copy must not be applied before the owner copy"
     );
+    assert_eq!(cache.stats().cross_shard_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_deferred_deltas, 1);
+
+    // The owner copy arrives and is authoritative. The buffered cross-shard
+    // copy is then removed as a duplicate, not applied a second time.
+    let result = cache
+        .apply_delta(&fresh, 1_102, 44, 1)
+        .expect("owner delta");
+    assert!(result.applied);
+    let view = cache.snapshot("takeover-token").expect("view");
+    assert_eq!(view.shard, 44);
+    assert_eq!(view.generation, 1);
+    assert_eq!(view.exchange_sequence, Some(11));
     assert_eq!(
         view.asks
             .iter()
@@ -569,10 +581,35 @@ fn a_new_cross_shard_delta_is_merged_without_taking_ownership() {
             .map(|level| level.size),
         Some(d("3"))
     );
-    assert!(!view.repair_required);
-    assert_eq!(cache.stats().cross_shard_deltas, 1);
-    assert_eq!(cache.stats().cross_shard_merged_deltas, 1);
-    assert_eq!(cache.stats().cross_shard_duplicate_deltas, 0);
+    assert_eq!(cache.stats().cross_shard_duplicate_deltas, 1);
+}
+
+#[test]
+fn a_cross_shard_delta_without_an_owner_copy_expires_to_repair_required() {
+    let mut cache = BookCache::new(8);
+    cache.register("orphan-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("orphan-token", 1_000, Some(10)), 1_000, 44, 1)
+        .expect("owner snapshot");
+
+    let mut orphan = delta("orphan-token", 1_100, Some(11));
+    orphan.changes[0].size = d("3");
+    let result = cache
+        .apply_delta(&orphan, 1_100, 8, 2)
+        .expect("cross-shard delta");
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_deferred"));
+
+    // A later owner delta advances the reorder clock past the five-second
+    // window. The buffered copy never appeared on the owner stream and must
+    // force a full-depth repair instead of being applied out of order.
+    let result = cache
+        .apply_delta(&delta("orphan-token", 7_000, Some(11)), 7_000, 44, 1)
+        .expect("owner delta");
+    assert!(result.applied);
+    let view = cache.snapshot("orphan-token").expect("view");
+    assert!(view.ready);
+    assert!(view.repair_required);
+    assert_eq!(cache.stats().cross_shard_unmatched_deltas, 1);
 }
 
 #[test]
@@ -599,7 +636,7 @@ fn an_identical_cross_shard_delta_is_dropped_by_content_key() {
     assert!(duplicate.gap.is_none());
     assert_eq!(duplicate.reason.as_deref(), Some("cross_shard_duplicate"));
     assert_eq!(cache.stats().cross_shard_duplicate_deltas, 1);
-    assert_eq!(cache.stats().cross_shard_merged_deltas, 0);
+    assert_eq!(cache.stats().cross_shard_deferred_deltas, 0);
 }
 
 #[test]
@@ -713,11 +750,7 @@ fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
     assert!(view.ready);
     assert_eq!(view.shard, 40);
     assert_eq!(view.generation, 4);
-    assert_eq!(
-        view.exchange_sequence,
-        Some(10),
-        "the snapshot owner's sequence remains authoritative"
-    );
+    assert_eq!(view.exchange_sequence, Some(10));
     assert_eq!(
         view.bids,
         vec![
@@ -736,14 +769,14 @@ fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
         vec![
             Level {
                 price: d("0.45"),
-                size: d("3"),
+                size: d("8"),
             },
             Level {
                 price: d("0.46"),
                 size: d("9"),
             },
         ],
-        "a queued delta newer than the snapshot is genuine content and must be merged"
+        "a queued cross-shard delta must not be blended into the snapshot"
     );
     assert_eq!(
         cache.stats().gaps,
@@ -751,7 +784,7 @@ fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
         "the pre-snapshot delta gap remains the only gap"
     );
     assert_eq!(cache.stats().cross_shard_deltas, 1);
-    assert_eq!(cache.stats().cross_shard_merged_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_deferred_deltas, 1);
 }
 
 #[test]

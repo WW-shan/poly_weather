@@ -103,16 +103,17 @@ Status date: 2026-12-05.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- Cross-shard book handling (ADR-049): every applied delta records a bounded
-  per-token content key; non-owning duplicate deliveries are dropped, new
-  non-owning content is merged into the owning book, and a provably newer
-  cross-shard full-depth snapshot may take ownership. This closes the measured
-  370/3,750,198 (0.0099%) same-generation content-loss residual without
-  double-counting duplicate public-feed updates. A lower-generation delta from
-  the owning shard is stale, not a false gap; a higher generation is adopted
-  once so later frames do not repeat the gap. Diagnostics expose
-  `cross_shard_duplicate_deltas` and `cross_shard_merged_deltas`. Historical
-  duplicate-delivery/scans remain as history, not as the current algorithm.
+- Cross-shard book handling (ADR-049): every applied owner delta records a
+  bounded per-token content key; non-owning deltas are held in a five-second
+  per-token reorder buffer. An owner copy with the same key removes the
+  buffered copy; a buffered copy that never appears on the owner stream is
+  counted as `cross_shard_unmatched_deltas` and forces `repair_required`
+  instead of being applied out of order. A provably newer cross-shard
+  full-depth snapshot may take ownership; equal/older copies are duplicates.
+  A lower-generation delta from the owning shard is stale, not a false gap.
+  Directly merging the interleaved streams was measured and rejected: it
+  produced 6,051,125 merged deltas, 84,711 server-time regressions, a
+  240-second maximum gap, and two unusable legs on the 24h preview.
 - Resolution polling now rotates through the pending set with a lexicographic
   cursor instead of re-reading the first 20 unresolved condition IDs forever.
   The weather profile polls every 10 seconds. This prevents a closed-but-

@@ -63,10 +63,13 @@ proof, an `MM_BACKTEST_READY` claim, or a PnL claim. The v4 launch decision is
 
 The code in the working tree (and the 24h rescan binary) adds:
 
-- Cross-shard content dedup with a bounded per-token delta fingerprint; new
-  non-owning content is merged, duplicates are dropped, and a provably newer
-  cross-shard full-depth snapshot may take ownership. This closes the measured
-  370/3,750,198 (0.0099%) same-generation content-loss residual.
+- Cross-shard content dedup with a bounded per-token delta fingerprint and a
+  five-second reorder buffer. Cross-shard copies are never applied directly:
+  the owner copy removes them as duplicates; content that never appears on the
+  owner stream is counted as unmatched and forces `repair_required`. A
+  provably newer cross-shard full-depth snapshot may take ownership. A direct
+  merge was measured on a 24h preview and rejected because the interleaved
+  streams corrupted books (6.05M merged deltas, two unusable legs).
 - A lower-generation delta from the owning shard is stale, not a false gap;
   a higher generation is adopted once so later frames do not repeat the gap.
 - `scan_journal*` takes a typed `IndependentDenominators` (source, SHA-256,
