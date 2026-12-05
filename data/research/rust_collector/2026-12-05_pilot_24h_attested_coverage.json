@@ -1,0 +1,129 @@
+{
+  "diagnostics": {
+    "cross_shard_deltas": 12123868,
+    "cross_shard_snapshots": 0,
+    "gap_reason_counts": {
+      "delta_before_snapshot": 441,
+      "disconnected": 12440,
+      "generation_change": 555
+    },
+    "postrun_closes_applied": 781,
+    "postrun_settlements_applied": 49,
+    "public_trades_before_window": 2595,
+    "server_time_regressions": 941522,
+    "unready_tokens": []
+  },
+  "event_types": {
+    "book_delta": 230241556,
+    "book_snapshot": 2016843,
+    "gap": 12440,
+    "heartbeat": 39197,
+    "lifecycle": 106,
+    "market_metadata": 1026,
+    "membership": 9,
+    "public_trade": 106725,
+    "reconnect": 158,
+    "rest_repair": 22683,
+    "settlement": 7439,
+    "tick_size_change": 4088,
+    "trade_sweep": 174
+  },
+  "facts": {
+    "active_event_clusters": 378,
+    "admitted_legs": 7378,
+    "book_delta_events": 217056050,
+    "expected_public_trades": 52243,
+    "leg_active_ms": 455845166252,
+    "leg_ready_fraction": "0.9945156163779129878340443498",
+    "leg_ready_ms": 453345136488,
+    "leg_repair_required_ms": 2171737984,
+    "lifecycle_closes_expected": 887,
+    "lifecycle_closes_observed": 887,
+    "lifecycle_coverage_basis": "independent_operator_supplied",
+    "membership_monotonic": true,
+    "metadata_complete_legs": 7378,
+    "minimum_leg_ready_fraction": "0.8446791031301012838929046428",
+    "never_ready_legs": 0,
+    "out_of_scope_events": 0,
+    "public_trades": 51967,
+    "replay_fidelity_pass": true,
+    "replay_pass": true,
+    "session_ended_at_ms": 1796370512824,
+    "session_started_at_ms": 1796284037821,
+    "settled_legs": 172,
+    "storage": {
+      "bytes_per_event": "688.1966770028883843441112626",
+      "compressed_bytes": 24708357982,
+      "events": 232452444,
+      "growth_bytes_per_day": 24686927500,
+      "logical_bytes": 159972999522,
+      "projected_14d_bytes": 345616985000,
+      "projected_7d_bytes": 172808492500
+    },
+    "touch_mismatch_events": 233875,
+    "touch_mismatch_fraction": "0.0010774866676141945824592312",
+    "trade_coverage": "0.9947169955783549949275501024",
+    "trade_coverage_basis": "independent_operator_supplied",
+    "trade_sweeps_complete": 160,
+    "trade_sweeps_total": 174,
+    "unready_at_end_legs": 0,
+    "unresolved_gap_seconds": 61,
+    "worst_leg": {
+      "active_ms": 9298517,
+      "ready_ms": 7854263,
+      "token_id": "1090618228269857021172416313220612254759997884849509567316331793300768950272"
+    }
+  },
+  "journal_verification_note": "read with --allow-unverified-journal: the journal has no SessionEnd marker, so it may be truncated and these figures are unverified",
+  "journal_verified": false,
+  "max_gap": {
+    "reason": "disconnected",
+    "seconds": 61,
+    "token_id": "1003619828053818808216399419594866036840953731246607331970836552265668494337"
+  },
+  "membership_epochs": 9,
+  "pnl_status": "PNL_PENDING",
+  "policy": {
+    "full_min_active_events": 20,
+    "full_min_days": 7,
+    "full_min_public_trades": 500,
+    "full_min_settled_legs": 100,
+    "max_touch_mismatch_fraction": "0.005",
+    "max_unresolved_gap_seconds": 300,
+    "min_leg_ready_fraction": "0.995",
+    "min_trade_coverage": "0.95",
+    "pilot_min_hours": 24,
+    "queue_model": "public_l2_touch_conservative_v1"
+  },
+  "postrun_resolution_evidence": {
+    "applied": true,
+    "path": "data/rust/pilot-snapshots/postrun-resolution-24h.json"
+  },
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "provenance": {
+    "binary_version": "0.1.0",
+    "git_sha": "0d7cb0847d1f78c130568450f2c9624e5e63a2f0",
+    "journal_bytes": 24708357982
+  },
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "minimum leg ready fraction 0.8446791031301012838929046428 is below 0.995",
+      "full duration 86475003ms is below 7d"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "replay": {
+    "gaps": 13436,
+    "out_of_scope_events": 0,
+    "ready_tokens": 5604,
+    "reconnects": 158,
+    "records": 232452444,
+    "touch_mismatches": 233875
+  },
+  "schema": "polyweather.coverage_report.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "session_id_note": null
+}

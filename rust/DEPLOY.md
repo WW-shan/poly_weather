@@ -92,12 +92,28 @@ this unit. Use a separate reviewed change for any additional source.
 ## Post-run evidence
 
 ```bash
+# First scan without denominators: this only supplies the session window.
 ./rust/collector/target/release/polyweather-collector coverage \
   --events data/rust/pilot/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
-  --expected-trades <independent-public-trade-count> \
-  --lifecycle-expected <independent-lifecycle-close-count> \
-  --denominators data/research/rust_collector/attested-denominators.json
+  --allow-unverified-journal \
+  > data/rust/pilot-snapshots/window-scope.json
+
+# Re-sweep public Data API trades and Gamma post-run evidence independently
+# of the journal's own TradeSweep/trade rows.
+./rust/collector/target/release/polyweather-collector denominator-sweep \
+  --events data/rust/pilot/weather/<session>/events.jsonl.gz \
+  --coverage data/rust/pilot-snapshots/window-scope.json \
+  --postrun data/rust/pilot/weather/<session>/postrun-resolutions.json \
+  --out-export data/rust/pilot-snapshots/denominator-trade-export.json \
+  --out-attested data/research/rust_collector/attested-denominators.json \
+  --proxy socks5h://127.0.0.1:10808
+
+./rust/collector/target/release/polyweather-collector coverage \
+  --events data/rust/pilot/weather/<session>/events.jsonl.gz \
+  --profile rust/profiles/weather.toml \
+  --denominators data/research/rust_collector/attested-denominators.json \
+  --resolutions data/rust/pilot/weather/<session>/postrun-resolutions.json
 
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
   --events data/rust/full/weather/<session>/events.jsonl.gz \

@@ -27,15 +27,22 @@ differential reference only. `deploy/preflight.sh` is opt-in via
   marker; `journal_verified=false`. The final scan is point-in-time evidence,
   not a completeness proof.
 - Final tracked coverage evidence:
-  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_final_coverage.json`
-  (binary `git_sha=95f1d9d`; SHA-256
-  `90adb8a61819a6780be30bc03928e6f844c3d95e3627fac8b247398c4d6264e4`).
-  The raw local copy is
-  `data/rust/pilot-snapshots/final-coverage-24h-postrun-adr040-final.json`
-  (179,847,816-byte peak RSS).
-- Superseded evidence: `final-coverage-24h-postrun.json` (pre-ADR-040) and
-  `2026-12-05_pilot_24h_adr040_debounce_coverage.json`. Keep them as history;
-  do not cite their ready/fidelity numbers as the final result.
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_coverage.json`
+  (binary `git_sha=0d7cb08`; SHA-256
+  `fe736d2d157d995dd8b58a0750c14c4912260c9337c562e6ee8de717eb057f72`).
+- Tracked independent denominator evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`
+  (SHA-256 `ecb8bf729b183bc73cb540127b874545fc85fe12ff633f51447dbd6de1c13ecf`).
+  The raw 21 MB trade export is
+  `data/rust/pilot-snapshots/denominator-24h-trade-export.json`
+  (SHA-256 `bc69cc4fc2427f74f91fc341d319d6e8f91cbb43226604600f4a620e96c185c4`).
+- Superseded coverage evidence: the pre-ADR-040 scan, the debounce scan, and
+  `2026-12-05_pilot_24h_adr040_final_coverage.json`. Keep them as history; do
+  not cite their self-derived denominator counts as the final result.
+- Tracked launch decision:
+  `data/research/rust_collector/2026-12-05_pilot_24h_launch_decision.json`
+  (SHA-256 `6af22882758c94cb623a58b9863ba7b09eb2ce56dc0b9434b0326eb0856fccd7`);
+  it is `BLOCKED_PILOT_GATE` without an explicit operator exception.
 - Post-run resolution evidence:
   `data/rust/pilot-snapshots/postrun-resolution-24h.json` (2.1 MB, applied:
   781 closes, 49 settlements).
@@ -48,14 +55,23 @@ Key final numbers: `leg_active_ms=455,845,166,252`;
 `minimum_leg_ready_fraction=0.8446791031`;
 `unresolved_gap_seconds=61`; `max_gap.reason=disconnected`;
 `never_ready_legs=0`; `unready_at_end_legs=0`;
-`replay_fidelity_pass=true`; 13,436 gaps; 54,562 public trades;
-160/174 complete trade sweeps; 887/887 observed lifecycle closes; 172
+`replay_fidelity_pass=true`; 13,436 gaps; 160/174 complete trade sweeps; 172
 exact-settled legs; 5,604 books ready at the end.
 
-The remaining readiness reasons are exactly four: the 0.8447 minimum per-leg
-ready fraction (a short-window Wellington market), both public trade and
-lifecycle denominators being self-derived, and 24h < 7d. The unresolved-gap
-gate (61 s <= 300 s) and replay-fidelity gate now pass.
+Independent denominators are now in place for the 24h evidence:
+
+- public trade re-sweep expected 52,243 in-window trades; the journal observed
+  51,967, coverage `0.9947169956` against the independent denominator;
+- 2,595 Data API rows from the collector's initial 120-second overlap predate
+  the session window and are excluded from the numerator;
+- 276 expected trades were not observed in the journal; this 0.53% shortfall is
+  below the 0.95 gate but retained as evidence;
+- Gamma post-run lifecycle evidence gives 887/887 closes, basis
+  `independent_operator_supplied`.
+
+The remaining readiness reasons are exactly two: the 0.8447 minimum per-leg
+ready fraction (a short-window Wellington market), and 24h < 7d. The gap,
+trade-coverage, lifecycle-coverage, and replay-fidelity gates pass.
 
 The worst leg has 9,298,517 ms active and 7,854,263 ms ready (0.8447). It was
 admitted late with a 2.58-hour active window, received its first book after
@@ -64,7 +80,7 @@ denominator / repair-churn evidence, not a missing-book hole. ADR-040 records
 two possible policy changes, neither implemented, so the strict definition
 remains.
 
-## Fixes in ADR-040
+## Fixes in ADR-040 and ADR-041
 
 - Ready intervals coalesce; the accounting clock is monotonic.
 - Gap and repair windows are spans, clipped at the exchange-time close.
@@ -85,39 +101,53 @@ remains.
   remain rejected.
 - A coverage `Gap` invalidates the book cache so a subsequent REST snapshot can
   actually repair the book.
+- `denominator-sweep` re-queries every admitted condition, exports canonical
+  trade identities, and hashes the export plus separate post-run evidence into
+  `polyweather.attested_denominators.v1`.
+- Coverage excludes Data API rows from the initial overlap that predate the
+  journal's first observed session record.
 - `never_ready_legs` is the true never-ready count; `unready_at_end_legs` is the
   replay-fidelity denominator.
 - The coverage JSON emits `lifecycle_coverage_basis`,
-  `unready_at_end_legs`, and the worst leg.
+  `public_trades_before_window`, `unready_at_end_legs`, and the worst leg.
+- The launch exception prefix now matches the current evaluator's
+  `minimum leg ready fraction ...` reason; explicit `--allow-exception` is
+  still required.
 - A planned `duration_complete` stop drains one full REST resync cycle plus
   30 s before writing the final heartbeat and `SessionEnd`; the real drain
   canary proves the path.
 
-Verification: 259 Rust tests pass, and `cargo fmt --check` plus
+Verification: 265 Rust tests pass, and `cargo fmt --check` plus
 `cargo clippy --all-targets -- -D warnings` are clean.
 
 ## Open blockers
 
-1. **Independent denominators.** Public trade and lifecycle coverage are both
-   derived from the journal itself. The seven-day launch gate requires an
-   independently attested denominator file
-   (`polyweather.attested_denominators.v1`) passed with `--denominators`.
-   Without it, `launch-decision` is `BLOCKED_PILOT_GATE`.
-2. **Full 7-day window.** Not started; blocked by (1). Use the release binary
-   and the planned-stop drain once (1) is resolved.
-3. **Cross-shard residual.** Same-generation reassignment still loses a
+1. **7-day denominator attestation.** The 24h evidence now has independent
+   denominators, but a future 7-day run must generate its own
+   `denominator-sweep` export and attested file. Without it, the launch gate
+   remains blocked.
+2. **Short-window ready fraction.** The strict per-leg 0.995 gate rejects the
+   active Wellington leg at 0.8447. The two defensible policy changes are in
+   ADR-040 and are intentionally not applied.
+3. **Full 7-day window.** Not started. Without an operator exception the
+   current launch decision is `BLOCKED_PILOT_GATE`; any exception and the
+   supervised planned-stop run remain separate operator decisions.
+4. **Trade shortfall.** The independent denominator is 52,243 versus 51,967
+   observed in-window journal rows. The 0.53% difference is below the gate but
+   must be re-measured on the full 7-day run.
+5. **Cross-shard residual.** Same-generation reassignment still loses a
    measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
    tokens). Needs per-token content dedup on the public `hash` or a generation
    bump on reassignment.
-4. **Historical journal verification.** The 24h journal has no terminal
+6. **Historical journal verification.** The 24h journal has no terminal
    `SessionEnd`, so its final scan cannot support a completeness claim. Future
    runs must close the writer explicitly; the old journal remains readable only
    with `--allow-unverified-journal`.
-5. **Private data.** Exact own queue, private order lifecycle, cancel/replace
+7. **Private data.** Exact own queue, private order lifecycle, cancel/replace
    confirmations, private fee receipts, and PnL remain `DATA_BLOCKED`,
    `PNL_PENDING`, and `NO-GO`.
 
-## Starting a future 7-day run (after the denominators are attested)
+## Starting a future 7-day run (after the pilot policy decision)
 
 ```bash
 cargo build --release --manifest-path rust/collector/Cargo.toml

@@ -1211,8 +1211,10 @@ Measured effect on the same 232,452,444-record journal:
 | `replay_fidelity_pass` | false | true | **true** |
 | status | DATA_BLOCKED | DATA_INCOMPLETE | **DATA_INCOMPLETE** |
 
-The final pilot has only four readiness reasons: the 0.8447 minimum per-leg
-ready fraction, both self-derived denominators, and 24h < 7d. The gap gate
+At the ADR-040 stage the pilot had four readiness reasons: the 0.8447 minimum
+per-leg ready fraction, both self-derived denominators, and 24h < 7d. ADR-041
+later supplies independent denominators and removes the denominator reasons.
+The gap gate
 (61 s <= 300 s) and fidelity gate now pass. The final evidence is
 `data/research/rust_collector/2026-12-05_pilot_24h_adr040_final_coverage.json`
 (binary `git_sha=95f1d9d`).
@@ -1232,6 +1234,79 @@ the current strict definition remains, so the pilot is honestly incomplete.
 Consequences: coverage is conservative at the exchange-time boundary. Ready
 time can only shrink when a late close or repair signal arrives, never grow.
 A closed leg's book is invalidated before the end-of-scan summary, so
-`replay.ready_tokens` excludes settled books. The collector still may not
-claim `MM_BACKTEST_READY` for the 24h pilot: duration, both independent
-denominators, journal verification and the cross-shard residual remain open.
+`replay.ready_tokens` excludes settled books. After ADR-041 the collector still
+may not claim `MM_BACKTEST_READY` for the 24h pilot: the 0.8447 short-window
+ready fraction, duration below 7d, journal verification, and the cross-shard
+residual remain open.
+
+## ADR-041: Independent denominator re-sweep and session-window trade scoping
+
+Status: accepted (2026-12-05)
+
+Context: after the ADR-040 rescan, the only remaining denominator reasons were
+that both public-trade and lifecycle coverage were derived from the journal
+itself. The 24h journal recorded 54,562 Data API trade rows, but the initial
+trade sweep intentionally starts with the profile's 120-second overlap. Those
+pre-window rows are useful for recovery, yet they made the journal-derived
+numerator larger than the actual session-window count. The journal also had no
+independent lifecycle denominator separate from its own `Lifecycle` rows.
+
+Decision: add `denominator-sweep`, a public, read-only command that:
+
+1. reads the session window and session id from a reviewed coverage report;
+2. re-queries every admitted condition through the public Data API
+   `condition`-scoped trade endpoint, paginates to the window boundary, and
+   deduplicates rows with the same canonical identity key used by the journal;
+3. reads separate `postrun=true` Gamma resolution evidence and counts exact
+   `closedTime` values inside the same window;
+4. writes a deterministic trade export, hashes it, and writes an
+   `polyweather.attested_denominators.v1` file binding the trade export and the
+   post-run evidence through SHA-256; and
+5. refuses to attest if any condition is incomplete, if the export has zero
+   trades, or if the post-run lifecycle count is zero.
+
+`count_window_trades` also records the ambiguity boundary: canonical IDs are
+deduplicated; rows without an ID retain per-payload occurrence ordinals. This
+is an independent re-read of the public source, not an external vendor oracle,
+and the export says so explicitly.
+
+Coverage now ignores Data API trade rows whose exchange timestamp predates the
+journal's first observed session record. The 24h pilot contains 2,595 such
+overlap rows. The independent re-sweep expected 52,243 in-window trades; the
+journal observed 51,967, giving coverage `0.9947169956` (0.53% shortfall, above
+the 0.95 threshold). The independent Gamma post-run count is 887 lifecycle
+closes, exactly matching the journal's observed close count, but it now has
+basis `independent_operator_supplied` rather than self-derived.
+
+Result on the existing 24h pilot: the two denominator reasons disappear. The
+remaining readiness reasons are only (a) the short-window Wellington leg's
+0.8447 minimum ready fraction and (b) the 24h duration being below 7d. The
+journal still lacks a `SessionEnd`, so `journal_verified=false` remains an
+evidence limitation. The trade shortfall is below the coverage threshold but
+is retained as evidence rather than rounded to 100%.
+
+Consequences: a 7-day run can now produce a checkable independent denominator
+file with the same command, instead of asking the journal to audit itself. The
+command still uses the same upstream public Data API for trades and Gamma for
+lifecycle closes; it does not claim external truth or exact private fills.
+
+## ADR-042: Align the launch exception prefix with the evaluator reason
+
+Status: accepted (2026-12-05)
+
+Context: `readiness.rs` emits `minimum leg ready fraction ...` for a per-leg
+ready-time failure, but `launch.rs` recognized only the older prefix
+`ready leg fraction`. The mismatch made a documented operator exception
+impossible to apply to the exact reason produced by the current evaluator; the
+launch was blocked even after the independent denominators passed. The test
+suite used the older wording, so it did not catch the integration mismatch.
+
+Decision: add `minimum leg ready fraction` to the pilot-defect prefixes while
+keeping the older prefix for compatibility. The explicit `--allow-exception`
+opt-in is still required; the change does not authorize an automatic launch.
+`tests/launch.rs` now uses the exact current evaluator reason.
+
+Consequences: a 24h pilot with only the short-window ready-fraction defect can
+be evaluated for a documented exception, while a short or broken pilot still
+cannot. The 7-day run was not started by this change and must remain a separate
+supervised operator action.

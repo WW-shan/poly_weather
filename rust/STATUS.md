@@ -56,6 +56,15 @@ Status date: 2026-12-05.
 - Coverage/readiness evaluator and gzip/storage-growth report. Readiness uses
   maximum unresolved gap per leg, complete trade-sweep evidence, and exact
   lifecycle/settlement denominators rather than a summed startup gap.
+- Launch decision exception matching (ADR-042): the current evaluator reason
+  `minimum leg ready fraction ...` is eligible for an explicit documented
+  operator exception; it is not eligible automatically.
+- Independent denominator re-sweep (ADR-041): `denominator-sweep` re-queries
+  every admitted condition through the public Data API, filters to the session
+  exchange-time window, exports canonical trade identities, and hashes the
+  export plus separate Gamma post-run evidence. Coverage ignores Data API rows
+  from the collector's pre-session overlap so the numerator and denominator
+  describe the same window.
 - O(1) session finalization using the writer's successful-append count and
   incremental logical-byte counter; startup and periodic disk-reserve guard
   (`--min-free-gib`). Trade sweeps mark page-cap truncation and cannot report
@@ -121,7 +130,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 259 Rust tests across core, transport, public API, post-run resolution,
+- 265 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -265,62 +274,80 @@ point-in-time evidence record, not a completeness proof.
   logical bytes; 688.20 logical bytes/event.
 - Measured growth 24,686,927,500 bytes/day; 172.8 GB projected for 7 days and
   345.6 GB for 14 days.
-- Tracked final evidence:
-  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_final_coverage.json`.
-  The raw local copy is
-  `data/rust/pilot-snapshots/final-coverage-24h-postrun-adr040-final.json`
-  (binary `git_sha=95f1d9d`, 179,847,816 bytes peak RSS; SHA-256
-  `90adb8a61819a6780be30bc03928e6f844c3d95e3627fac8b247398c4d6264e4`).
-- Final ADR-040 rescan: `leg_active_ms=455,845,166,252`;
+- Tracked final coverage evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_coverage.json`
+  (binary `git_sha=0d7cb08`; SHA-256
+  `fe736d2d157d995dd8b58a0750c14c4912260c9337c562e6ee8de717eb057f72`).
+- Tracked denominator evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`
+  (SHA-256 `ecb8bf729b183bc73cb540127b874545fc85fe12ff633f51447dbd6de1c13ecf`).
+  The raw 21 MB trade export is
+  `data/rust/pilot-snapshots/denominator-24h-trade-export.json`; its hash is
+  `bc69cc4fc2427f74f91fc341d319d6e8f91cbb43226604600f4a620e96c185c4`.
+- Final ADR-040/041 rescan: `leg_active_ms=455,845,166,252`;
   `leg_ready_ms=453,345,136,488` (99.45% pooled);
   `leg_repair_required_ms=2,171,737,984`;
   `minimum_leg_ready_fraction=0.8446791031`;
   `unresolved_gap_seconds=61`; `never_ready_legs=0`;
   `unready_at_end_legs=0`; `replay_fidelity_pass=true`.
+- Independent public trade re-sweep: 52,243 expected in-window trades;
+  journal observed 51,967, coverage `0.9947169956` against the independent
+  denominator. The scan excluded 2,595 Data API rows from the initial
+  120-second overlap that predate the session window; 276 expected rows were
+  not observed by the journal. This is a 0.53% shortfall, still above the 0.95
+  coverage gate.
+- Independent lifecycle evidence: 887/887 closes, basis
+  `independent_operator_supplied` (from the separate post-run Gamma evidence).
 - 13,436 gaps (441 `delta_before_snapshot`, 12,440 `disconnected`, 555
   `generation_change`); 12,123,868 cross-shard deltas rejected; 941,522
   server-time regressions recorded as repair signals, not gaps.
-- 54,562 public trades; 160/174 complete trade sweeps; 887/887 observed
-  lifecycle closes; 172 exact-settled legs; 5,604 books ready at the end;
-  the final replay has no unready admitted leg at the end of the scan.
-- Readiness reasons: minimum leg ready fraction 0.8447 < 0.995; both public
-  trade and lifecycle denominators are self-derived; duration 86,475,003 ms
-  < 7 days. The gap gate (61 s <= 300 s) and the fidelity gate now pass.
-- The remaining worst leg is the short-window Wellington market
-  `highest-temperature-in-wellington-on-december-6-2026-24c`:
-  `1090618228269857021172416313220612254759997884849509567316331793300768950272`.
-  It had 9,298,517 ms active and 7,854,263 ms ready (0.8447), began after
-  10.6 s without a book, had no collector-emitted gap, and ended usable. This
-  is a short-window denominator / repair-churn issue, not a missing-book hole.
-  Two policy options are recorded in ADR-040; neither is implemented, so the
-  strict definition remains.
-- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`) and the debounce
-  scan (`2026-12-05_pilot_24h_adr040_debounce_coverage.json`) are superseded
-  and retained as history. The final scan fixes the rejected repair snapshot
-  and invalidates the book cache on a coverage gap.
+- 160/174 complete trade sweeps; 172 exact-settled legs; 5,604 books ready at
+  the end; the final replay has no unready admitted leg at the end of the scan.
+- Readiness reasons now exactly two: the short-window Wellington leg's
+  `0.8447` ready fraction is below `0.995`, and the 24h duration is below 7d.
+  The gap gate (61 s <= 300 s), trade coverage, lifecycle coverage, and replay
+  fidelity pass.
+- The worst leg is `highest-temperature-in-wellington-on-december-6-2026-24c`
+  (`1090618228269857021172416313220612254759997884849509567316331793300768950272`):
+  it had 9,298,517 ms active and 7,854,263 ms ready (0.8447), began after 10.6 s
+  without a book, had no collector-emitted gap, and ended usable. Two policy
+  options are recorded in ADR-040; neither is implemented, so the strict
+  definition remains.
+- Launch decision without an operator exception:
+  `data/research/rust_collector/2026-12-05_pilot_24h_launch_decision.json`
+  (SHA-256 `6af22882758c94cb623a58b9863ba7b09eb2ce56dc0b9434b0326eb0856fccd7`).
+  It is `BLOCKED_PILOT_GATE`: `--allow-exception` was not passed, so the
+  `DATA_INCOMPLETE` pilot cannot start 7d merely by having denominators.
+- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`), the ADR-040 final
+  scan, and the debounce scan are retained as history. Their self-derived
+  denominator counts are superseded by the attested evidence above.
 
 ## Deliberately still open
 
-- **Independent denominators.** Public trade coverage and lifecycle close
-  coverage are both derived from the same journal. The readiness gate and the
-  seven-day launch decision require an independently attested denominator
-  (`--denominators`, schema `polyweather.attested_denominators.v1`). Without
-  it, a 7-day launch is `BLOCKED_PILOT_GATE` regardless of the other gates.
-- **Full 7-day window.** No 7-day run has been started. It is blocked by the
-  denominator requirement. A planned-stop REST drain is implemented but has
-  not yet been exercised on a 7-day session.
+- **7-day denominator attestation.** The 24h evidence now has independent
+  trade and lifecycle denominators, but a future 7-day run must generate its
+  own `denominator-sweep` export and attested file. Without that, the launch
+  decision remains `BLOCKED_PILOT_GATE`.
+- **Full 7-day window.** No 7-day run has been started. The operator-exception
+  flag was not supplied, so the current launch decision is
+  `BLOCKED_PILOT_GATE`. A planned-stop REST drain is implemented and exercised
+  by the 30-second canary, but not yet on a 7-day session.
 - **Journal verification.** The 24h journal has no `SessionEnd` marker
   (`journal_verified=false`). Future runs close the writer explicitly; the
   pre-marker journal remains readable only with `--allow-unverified-journal`.
+- **Short-window ready fraction.** The strict per-leg 0.995 gate rejects the
+  active Wellington leg at 0.8447. The two possible policies are documented in
+  ADR-040 and intentionally not applied.
 - **Cross-shard residual.** Same-generation reassignment still loses a
   measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
   tokens). Closing it needs per-token content dedup on the public `hash` or a
   generation bump on reassignment.
 - **Historical 24h journal only.** The killed journal has no terminal
   `SessionEnd`; the final scan therefore cannot be cited as completeness
-  evidence. Future runs use the planned-stop REST drain, which was exercised by
-  the 30-second drain canary but not yet on a 7-day session. REST-unrepairable
-  legs will still fail fidelity honestly.
+  evidence. REST-unrepairable legs will still fail fidelity honestly.
+- **Trade shortfall.** The independent denominator is 52,243 versus 51,967
+  observed in-window journal rows. The 0.53% difference is below the gate but
+  must be re-measured on the full 7-day run rather than assumed away.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
   `NO-GO`.
@@ -367,9 +394,9 @@ Still open and material to any MM backtest claim:
   scanned without the explicit unverified flag, so its numbers are not
   completeness evidence.
 - The pre-ADR-040 old-binary pilot snapshot reported 94.85% ready leg-time
-  and a 41,655-second maximum gap at 22h. The corrected final ADR-040 scan is
+  and a 41,655-second maximum gap at 22h. The corrected ADR-040/041 scan is
   the authoritative 24h evidence: 99.45% pooled ready time, 61-second maximum
-  gap, zero unready legs at the end, and the four readiness reasons above.
+  gap, zero unready legs at the end, and the two readiness reasons above.
   The historical coverage hole was real and was caused by the old non-rotating
   resolver; it is not evidence that the current collector is complete.
 - Public L2 cannot supply private order IDs, exact own-queue position, or exact

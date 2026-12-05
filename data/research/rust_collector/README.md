@@ -105,16 +105,35 @@ ready fraction rose from 0.0932 to 0.8447, and `unready_at_end_legs` fell from
 68 to 0 (`replay_fidelity_pass=true`). It still recorded the 9,418-second
 `disconnected` gap and is superseded by the final scan below.
 
-`2026-12-05_pilot_24h_adr040_final_coverage.json` is the final ADR-040 scan of
+`2026-12-05_pilot_24h_adr040_final_coverage.json` is the ADR-040 final scan of
 the same 232,452,444-record journal, produced by the release binary at
 `git_sha=95f1d9d`. It adds the owning-shard repair-snapshot timestamp allowance
-and invalidates the book cache when coverage observes a gap. Final numbers:
-`leg_ready_ms=453,345,136,488` (99.45% pooled),
-`leg_repair_required_ms=2,171,737,984`, `minimum_leg_ready_fraction=0.8447`,
-`unresolved_gap_seconds=61`, `unready_at_end_legs=0`,
-`replay_fidelity_pass=true`, 13,436 gaps, 54,562 public trades, 160/174
-complete sweeps, and 887/887 observed lifecycle closes. Status is
-`DATA_INCOMPLETE` with four reasons: the short-window worst leg, both
-self-derived denominators, and 24h < 7d. The journal has no `SessionEnd`, so
-`journal_verified=false`; this file is not a completeness proof or an
-MM-readiness claim. No PnL claim is made.
+and invalidates the book cache when coverage observes a gap. It remains useful
+as repair/coverage history, but its 54,562 public-trade numerator still
+included Data API rows from the collector's initial 120-second overlap and both
+denominators were self-derived. Do not use it for the final denominator verdict.
+
+`2026-12-05_pilot_24h_attested_denominators.json` is the hash-bound
+`polyweather.attested_denominators.v1` evidence produced by the release binary
+at `git_sha=0d7cb08` (SHA-256
+`ecb8bf729b183bc73cb540127b874545fc85fe12ff633f51447dbd6de1c13ecf`). It
+binds a 52,243-row public Data API re-sweep export and the separate 887-close
+Gamma post-run evidence. The raw 21 MB export remains under `data/rust/` and is
+not committed.
+
+`2026-12-05_pilot_24h_attested_coverage.json` is the final 24h coverage report
+using that attestation (SHA-256
+`fe736d2d157d995dd8b58a0750c14c4912260c9337c562e6ee8de717eb057f72`). It
+excludes 2,595 pre-session Data API overlap rows, observes 51,967 in-window
+trades against the independent 52,243 denominator (`0.9947169956`, above the
+0.95 threshold), and records 887/887 independent lifecycle closes. Remaining
+readiness reasons are exactly two: the short-window Wellington leg's 0.8447
+ready fraction and 24h < 7d. The journal still has no `SessionEnd`, so
+`journal_verified=false`; this is not a completeness proof, an MM-readiness
+claim, or a PnL claim.
+
+`2026-12-05_pilot_24h_launch_decision.json` records the pre-launch gate on the
+attested 24h report. It is `BLOCKED_PILOT_GATE` because the explicit
+`--allow-exception` flag was not supplied; the current defects are the
+short-window Wellington ready fraction and the full-window duration gate. This
+is not an authorization to launch the 7-day collector.

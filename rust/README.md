@@ -27,6 +27,7 @@ collect       run a profile collector and append to a compressed session journal
 catalog       fetch one public catalog snapshot
 resolution    inspect exact public Gamma settlement resolution
 resolution-sweep  fetch post-run Gamma evidence for every admitted condition
+denominator-sweep  re-sweep public trades and Gamma post-run evidence into an attested denominator
 replay        event-time replay for one or more outcome legs
 coverage      evaluate the MM backtest data-readiness policy
 simulate      replay public events with the explicit queue model
