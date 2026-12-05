@@ -40,9 +40,10 @@ All of the following must hold on the completed journal:
 - Membership epochs are monotonic and append-only; new listings are admitted
   only after catalog fetch/enrichment observation.
 - Every admitted leg receives its first usable full-depth snapshot within
-  90 seconds of membership observation, and from that first usable book
-  reaches at least 99.5% ready time until its active close or session end.
-  A leg that never becomes usable fails replay fidelity.
+  90 seconds of membership observation. For legs with at least four hours of
+  post-first-book active time, at least 99.5% of that remaining window must be
+  ready; legs shorter than four hours must have at most 300 seconds of total
+  unready time. A leg that never becomes usable fails replay fidelity.
 - No unresolved gap segment exceeds 300 seconds.
 - Public touch mismatch ratio is at most 0.5% of book-delta events.
 - `server_time_regression` and touch mismatch are repair signals, not

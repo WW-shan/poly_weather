@@ -2298,16 +2298,13 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
         scan.facts.leg_ready_ms, 4_000,
         "pooled ready leg time must stop at the true close, not the last receive time"
     );
-    // After the first usable book at 2_000, each leg's effective active
-    // denominator runs to the true close at 5_000 (3_000 ms). It held usable
-    // 2_000 ms inside that interval, so the post-first-book fraction is
-    // 2_000 / 3_000, not the old 2_000 / 4_000. The startup latency itself is
-    // 1_000 ms.
-    assert_eq!(
-        scan.facts.minimum_leg_ready_fraction,
-        d("0.6666666666666666666666666667"),
-        "minimum leg ready fraction must reflect the post-first-book window"
-    );
+    // These legs are shorter than the four-hour fraction denominator, so
+    // their percentage field is neutral and the absolute short-leg unready
+    // bound carries the verdict. Each leg is unready for 2_000 ms
+    // (membership 1_000 -> first book 2_000 plus the 1_000 ms mid-window gap),
+    // with a 1_000 ms startup latency.
+    assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
+    assert_eq!(scan.facts.max_short_leg_unready_ms, 2_000);
     assert_eq!(scan.facts.max_startup_latency_ms, 1_000);
     // The 1_000 ms mid-window gap is a real, in-window hole and must be
     // reported. The post-close event must not register as a second gap.
@@ -3704,7 +3701,8 @@ fn worst_leg_diagnostic_names_the_lowest_fraction_leg() {
     writer.finish("test").expect("finish");
 
     let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
-    assert_eq!(scan.facts.minimum_leg_ready_fraction, d("0.1"));
+    assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
+    assert_eq!(scan.facts.max_short_leg_unready_ms, 90_000);
     assert_eq!(scan.worst_leg_token, Some("token-3".to_string()));
     assert_eq!(scan.worst_leg_active_ms, 100_000);
     assert_eq!(scan.worst_leg_ready_ms, 10_000);

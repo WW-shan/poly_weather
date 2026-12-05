@@ -15,6 +15,11 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use thiserror::Error;
 
+/// Legs shorter than this are evaluated with an absolute unready bound rather
+/// than a percentage. A single 240-second repair cycle cannot be amortized
+/// over a short listing; see ADR-047.
+const LEG_READY_FRACTION_MIN_ACTIVE_MS: u64 = 4 * 60 * 60 * 1_000;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TradeDenominatorBasis {
     Missing,
@@ -1127,6 +1132,9 @@ where
         .sum();
     let leg_ready_ms = token_coverage.values().map(TokenCoverage::ready_ms).sum();
     let mut max_startup_latency_ms = 0u64;
+    let mut max_short_leg_unready_ms = 0u64;
+    let mut long_legs = 0u64;
+    let mut has_never_ready = false;
     let mut worst_leg: Option<(&String, u64, u64, Decimal, Option<u64>)> = None;
     for (token, coverage) in &token_coverage {
         let active_ms = coverage.active_ms(ended_at_ms);
@@ -1137,31 +1145,61 @@ where
         if let Some(latency) = coverage.startup_latency_ms() {
             max_startup_latency_ms = max_startup_latency_ms.max(latency);
         }
-        let fraction = if !coverage.ever_ready() {
-            // A never-ready leg must fail the fraction gate as well as the
-            // replay-fidelity gate; it has no post-first-book denominator.
+        let effective_active_ms = coverage.post_first_ready_active_ms(ended_at_ms);
+        let short_unready_ms = active_ms.saturating_sub(ready_ms);
+        if effective_active_ms >= LEG_READY_FRACTION_MIN_ACTIVE_MS {
+            long_legs += 1;
+        } else {
+            max_short_leg_unready_ms = max_short_leg_unready_ms.max(short_unready_ms);
+        }
+        if !coverage.ever_ready() {
+            has_never_ready = true;
+        }
+        // The diagnostic names the leg with the lowest raw ready/active
+        // fraction, including short legs; the policy gate above deliberately
+        // treats short legs via the absolute bound.
+        let raw_fraction = if active_ms == 0 {
             Decimal::ZERO
         } else {
-            let effective_active_ms = coverage.post_first_ready_active_ms(ended_at_ms);
-            if effective_active_ms == 0 {
-                Decimal::ZERO
-            } else {
-                Decimal::from(ready_ms) / Decimal::from(effective_active_ms)
-            }
+            Decimal::from(ready_ms) / Decimal::from(active_ms)
         };
-        if worst_leg.is_none_or(|(_, _, _, current, _)| fraction < current) {
+        if worst_leg.is_none_or(|(_, _, _, current, _)| raw_fraction < current) {
             worst_leg = Some((
                 token,
                 active_ms,
                 ready_ms,
-                fraction,
+                raw_fraction,
                 coverage.startup_latency_ms(),
             ));
         }
     }
-    let minimum_leg_ready_fraction = worst_leg
-        .map(|(_, _, _, fraction, _)| fraction)
-        .unwrap_or(Decimal::ZERO);
+    let minimum_leg_ready_fraction = if token_coverage.is_empty() || has_never_ready {
+        Decimal::ZERO
+    } else if long_legs == 0 {
+        // All legs are short; the absolute short-leg unready gate is the
+        // denominator, so the percentage field is neutral.
+        Decimal::ONE
+    } else {
+        // Recompute the long-leg minimum here; worst_leg is a raw diagnostic
+        // and may name a short leg with a lower raw fraction.
+        token_coverage
+            .values()
+            .filter(|coverage| {
+                coverage.ever_ready()
+                    && coverage.post_first_ready_active_ms(ended_at_ms)
+                        >= LEG_READY_FRACTION_MIN_ACTIVE_MS
+            })
+            .map(|coverage| {
+                let active = coverage.post_first_ready_active_ms(ended_at_ms);
+                if active == 0 {
+                    Decimal::ZERO
+                } else {
+                    Decimal::from(coverage.ready_ms()) / Decimal::from(active)
+                }
+            })
+            .min()
+            .unwrap_or(Decimal::ZERO)
+    };
     let (worst_leg_token, worst_leg_active_ms, worst_leg_ready_ms, worst_leg_startup_latency_ms) =
         match worst_leg {
             Some((token, active_ms, ready_ms, _, startup_latency_ms)) => {
@@ -1270,6 +1308,7 @@ where
             leg_active_ms,
             leg_ready_ms,
             minimum_leg_ready_fraction,
+            max_short_leg_unready_ms,
             max_startup_latency_ms,
             never_ready_legs,
             unready_at_end_legs,
@@ -1329,6 +1368,7 @@ fn empty_coverage(
             leg_active_ms: 0,
             leg_ready_ms: 0,
             minimum_leg_ready_fraction: Decimal::ZERO,
+            max_short_leg_unready_ms: 0,
             max_startup_latency_ms: 0,
             never_ready_legs: 0,
             unready_at_end_legs: 0,

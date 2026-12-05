@@ -898,6 +898,7 @@ async fn main() -> Result<()> {
                         .to_string()
                     },
                     "minimum_leg_ready_fraction": scan.facts.minimum_leg_ready_fraction.to_string(),
+                    "max_short_leg_unready_ms": scan.facts.max_short_leg_unready_ms,
                     "max_startup_latency_ms": scan.facts.max_startup_latency_ms,
                     "never_ready_legs": scan.facts.never_ready_legs,
                     "unready_at_end_legs": scan.facts.unready_at_end_legs,

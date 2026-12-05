@@ -1457,3 +1457,32 @@ window still has to pass the 0.995 post-first-book fraction, the 90-second
 startup gate, the 300-second maximum gap, replay fidelity, and all other
 gates. This is a pre-registered policy change for the full-window run, not a
 retroactive claim that the historical 24h journal is complete.
+
+## ADR-047: Bound short-leg unready time absolutely, not by a percentage
+
+Status: accepted (2026-12-05)
+
+Context: ADR-046 separated startup latency from the post-first-book ready
+fraction, but the remaining 24h worst leg was still a 2.5-hour Helsinki
+listing with 118.5 seconds unready. A 99.5% percentage over a 2.5-hour active
+window allows only 45 seconds; one allowed 240-second repair cycle, or two
+short disconnects, can never fit. Applying the percentage to every short
+listing would make a full-weather 7-day pass depend on the absence of normal
+short-lived markets near the window boundary, while the contract already
+allows an individual unresolved gap of up to 300 seconds. The two gates were
+inconsistent.
+
+Decision: the 99.5% per-leg ready fraction applies to legs with at least four
+hours of post-first-book active time. Legs shorter than four hours are gated
+by an absolute maximum of 300 seconds of total unready time (including
+startup), in addition to the first-book latency, max unresolved gap, and
+replay-fidelity gates. The coverage report exposes
+`max_short_leg_unready_ms`; the policy exposes the four-hour and 300-second
+thresholds. A dataset with no long leg has a neutral percentage field but
+still must satisfy the short-leg and fidelity gates.
+
+Consequences: short-lived weather listings are not silently discarded; their
+missing time is bounded and visible, while long-lived legs continue to require
+99.5% post-first-book coverage. The thresholds are part of the pre-registered
+seven-day contract and must be re-evaluated only as an explicit policy change,
+not tuned after seeing a seven-day result.

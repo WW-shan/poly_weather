@@ -12,11 +12,20 @@ pub struct ReadinessPolicy {
     pub full_min_public_trades: u64,
     pub full_min_settled_legs: u64,
     pub min_leg_ready_fraction: Decimal,
+    /// The per-leg 0.995 fraction applies only to legs with at least this
+    /// much post-first-book active time. Shorter legs are governed by the
+    /// absolute short-leg unready bound below; a single 240-second repair
+    /// cycle cannot be amortized over a 25-minute listing.
+    pub min_leg_ready_active_seconds: u64,
     /// Maximum allowed delay from membership observation to the first usable
     /// full-depth book. This is a startup-latency gate, separate from the
     /// post-first-book ready fraction.
     pub max_startup_latency_seconds: u64,
     pub max_unresolved_gap_seconds: u64,
+    /// Maximum total unready time for a leg shorter than the fraction
+    /// denominator. This is an absolute bound, not a percentage that a
+    /// short-lived leg can never satisfy.
+    pub max_short_leg_unready_seconds: u64,
     pub min_trade_coverage: Decimal,
     pub max_touch_mismatch_fraction: Decimal,
     pub queue_model: String,
@@ -31,8 +40,10 @@ impl ReadinessPolicy {
             full_min_public_trades: profile.full_min_public_trades,
             full_min_settled_legs: profile.full_min_settled_legs,
             min_leg_ready_fraction: profile.min_leg_ready_fraction,
+            min_leg_ready_active_seconds: 4 * 60 * 60,
             max_startup_latency_seconds: profile.ready_timeout_seconds,
             max_unresolved_gap_seconds: profile.max_unresolved_gap_seconds,
+            max_short_leg_unready_seconds: 300,
             min_trade_coverage: profile.min_trade_coverage,
             max_touch_mismatch_fraction: profile.max_touch_mismatch_fraction,
             queue_model: profile.queue_model.clone(),
@@ -66,6 +77,10 @@ pub struct CoverageFacts {
     /// arrived 37 seconds after admission. The pooled
     /// `leg_ready_ms / leg_active_ms` ratio is reported separately.
     pub minimum_leg_ready_fraction: Decimal,
+    /// Largest total unready time among legs shorter than the fraction
+    /// denominator. Shorter legs are gated by an absolute bound because a
+    /// single repair cycle can be a large fraction of a short listing.
+    pub max_short_leg_unready_ms: u64,
     /// Largest delay from membership observation to the first usable
     /// full-depth book. A never-ready leg is handled by replay fidelity.
     pub max_startup_latency_ms: u64,
@@ -215,6 +230,12 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         reasons.push(format!(
             "maximum startup latency {}ms exceeds {}s",
             facts.max_startup_latency_ms, policy.max_startup_latency_seconds
+        ));
+    }
+    if facts.max_short_leg_unready_ms > policy.max_short_leg_unready_seconds.saturating_mul(1_000) {
+        reasons.push(format!(
+            "maximum short-leg unready time {}ms exceeds {}s",
+            facts.max_short_leg_unready_ms, policy.max_short_leg_unready_seconds
         ));
     }
     if facts.unresolved_gap_seconds > policy.max_unresolved_gap_seconds {
