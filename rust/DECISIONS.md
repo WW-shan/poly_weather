@@ -1486,3 +1486,34 @@ missing time is bounded and visible, while long-lived legs continue to require
 99.5% post-first-book coverage. The thresholds are part of the pre-registered
 seven-day contract and must be re-evaluated only as an explicit policy change,
 not tuned after seeing a seven-day result.
+
+## ADR-048: Restore data-ready semantics for repair-required books
+
+Status: accepted (2026-12-05)
+
+Context: ADR-017 and ADR-020 intentionally separate data readiness from
+execution eligibility: a full-depth book with all deltas is data-ready even
+when a touch mismatch or timestamp regression sets `repair_required`; the
+execution simulator refuses that book until a fresh snapshot clears it. ADR-040
+then made `mark_book_usable` credit ready time only when the book was
+simultaneously execution-usable, so a 2.5-hour leg with a 118.5-second repair
+window was reported as a 98.85% coverage failure even though the full-depth
+data was present for the whole interval. That contradicted both the documented
+readiness policy and the separate `leg_repair_required_ms` diagnostic.
+
+Decision: `mark_book_usable` credits ready time whenever the cache holds a
+full-depth book, including while `repair_required` is set. Repair intervals
+remain separately measured and reported as `leg_repair_required_ms`; execution
+and the replay simulator still refuse `repair_required` books, and a leg that
+ends the window with an unresolved repair flag still fails replay fidelity.
+True data holes (`delta_before_snapshot`, sequence/generation gaps,
+disconnects) remain readiness gaps. Tests now assert that a repair-required
+book keeps data-ready time while the repair interval is reported, and that a
+book ending repair-required still fails execution/replay fidelity.
+
+Consequences: readiness measures whether the data needed for a conservative
+MM replay exists, while the execution layer remains explicitly stricter. A
+7-day report can therefore be data-complete even if some repair windows exist,
+but it cannot be `MM_BACKTEST_READY` unless the execution-eligibility and all
+other gates also pass. This change does not weaken the gap, trade, settlement,
+or startup gates.

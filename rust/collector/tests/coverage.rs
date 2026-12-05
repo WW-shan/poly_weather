@@ -1560,20 +1560,14 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 2);
-    // token-1 is ready [110_000, 120_000] = 10s and [125_000, 130_000] = 5s,
-    // because the delta at 120_000 left the book `repair_required` and
-    // `ExecutionSimulator::submit_order` refuses such a book outright. That
-    // 5s window must NOT be credited as ready time, so token-1 contributes
-    // 15s, not 20s. token-2 is never repair_required: [110_000, 130_000] = 20s.
-    //
-    // This used to assert 40_000, which credited the repair-required window as
-    // ready. That was an over-credit of exactly `leg_repair_required_ms`:
-    // pooled ready time is now 35_000 = 40_000 - 5_000.
-    // The 250 ms debounce window (120_000..120_250) is still credited: the
-    // book was not yet known to be persistently divergent.
+    // token-1 has full-depth data [110_000, 130_000] = 20s and token-2 has
+    // [110_000, 130_000] = 20s. The 120_250..125_000 `repair_required` span is
+    // execution-unusable but not missing data; it is reported separately as
+    // `leg_repair_required_ms`. The 250 ms debounce window remains part of
+    // data-ready time because the persistent divergence was not known yet.
     assert_eq!(
-        scan.facts.leg_ready_ms, 35_250,
-        "repair-required time must not be credited after the debounce promotes it"
+        scan.facts.leg_ready_ms, 40_000,
+        "full-depth data remains ready while repair_required is set"
     );
     assert_eq!(
         scan.leg_repair_required_ms, 4_750,
@@ -2487,7 +2481,7 @@ fn a_settlement_alone_closes_coverage_for_its_condition() {
 /// leg must stop accruing ready time at that moment and only resume after a
 /// fresh full-depth snapshot clears the repair flag.
 #[test]
-fn a_repair_required_book_stops_crediting_ready_time_until_a_snapshot_clears_it() {
+fn a_repair_required_book_keeps_data_ready_and_reports_repair_time() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("repair-required.jsonl");
     let mut writer = JournalWriter::create(&path, "repair-required-session").expect("writer");
@@ -2599,17 +2593,16 @@ fn a_repair_required_book_stops_crediting_ready_time_until_a_snapshot_clears_it(
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
 
-    // token-1: ready 110_000..120_000 (10s) + 130_000..140_000 (10s) = 20s.
-    // token-2: ready 110_000..140_000 = 30s. The 120_000..130_000 window where
-    // token-1 was repair_required must NOT be credited.
+    // token-1: full-depth data is present 110_000..140_000 (30s), even while
+    // its touch mismatch makes execution refuse the book. token-2 is ready
+    // for 30s. The repair interval is reported separately below.
     assert_eq!(
         scan.facts.touch_mismatch_events, 2,
         "the fixture must trigger two mismatching frames"
     );
-    // token-1: 10s + 250ms debounce + 10s = 20.25s; token-2: 30s.
     assert_eq!(
-        scan.facts.leg_ready_ms, 50_250,
-        "repair-required time must not be credited after the debounce promotes it"
+        scan.facts.leg_ready_ms, 60_000,
+        "full-depth data remains ready while repair_required is set"
     );
     assert_eq!(
         scan.leg_repair_required_ms, 9_750,
@@ -2833,7 +2826,7 @@ fn unresolved_gap_seconds_rounds_up_so_a_sub_second_overshoot_cannot_pass() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn a_tick_size_change_to_an_unaligned_tick_stops_crediting_ready_time() {
+fn a_tick_size_change_to_an_unaligned_tick_keeps_data_ready() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("tick-size-repair.jsonl");
     let mut writer = JournalWriter::create(&path, "tick-size-repair-session").expect("writer");
@@ -2892,8 +2885,8 @@ fn a_tick_size_change_to_an_unaligned_tick_stops_crediting_ready_time() {
 
     let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
     assert_eq!(
-        scan.facts.leg_ready_ms, 10_000,
-        "ready time must stop at the tick-size change that makes the book unusable"
+        scan.facts.leg_ready_ms, 90_000,
+        "the full-depth book remains data-ready after an unaligned tick change; execution is separate"
     );
     assert_eq!(
         scan.leg_repair_required_ms, 80_000,
@@ -2902,7 +2895,7 @@ fn a_tick_size_change_to_an_unaligned_tick_stops_crediting_ready_time() {
 }
 
 #[test]
-fn a_server_time_regression_delta_stops_crediting_ready_time() {
+fn a_server_time_regression_delta_keeps_data_ready() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("server-time-regression.jsonl");
     let mut writer =
@@ -2993,8 +2986,8 @@ fn a_server_time_regression_delta_stops_crediting_ready_time() {
     let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
     assert_eq!(scan.server_time_regressions, 1);
     assert_eq!(
-        scan.facts.leg_ready_ms, 10_000,
-        "a server-time regression must close the ready interval immediately"
+        scan.facts.leg_ready_ms, 90_000,
+        "a server-time regression keeps the full-depth data ready; execution is reported separately"
     );
     assert_eq!(scan.leg_repair_required_ms, 80_000);
     assert_eq!(

@@ -260,14 +260,14 @@ impl TokenCoverage {
         self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
     }
 
-    /// Credit or refuse ready time for a book event the cache accepted.
+    /// Credit data-ready time for a book event the cache accepted.
     ///
-    /// Ready time is credited only when the cache holds a full-depth book
-    /// *and* the book is not `repair_required`.
-    /// `ExecutionSimulator::submit_order` rejects a `repair_required` book
-    /// outright and the fill loop skips it, so crediting that window would
-    /// report replayability the executor cannot deliver. The touch-mismatch
-    /// ratio gate remains as a separate, weaker signal.
+    /// Data readiness measures full-depth book presence, not execution
+    /// eligibility (ADR-017/ADR-020). A `repair_required` book still has the
+    /// complete snapshot plus every observed delta, so it remains data-ready;
+    /// execution separately refuses it until a fresh snapshot clears the flag.
+    /// The repair interval is measured separately by `update_repair` and is
+    /// reported as `leg_repair_required_ms`.
     fn mark_book_usable(&mut self, book_ready: bool, repair_required: bool, now_ms: TimestampMs) {
         self.repair_required = repair_required;
         if self.is_closed() {
@@ -280,8 +280,6 @@ impl TokenCoverage {
         if book_ready {
             // The data hole is resolved even if execution will refuse the book.
             self.close_open_gap(now_ms);
-        }
-        if book_ready && !repair_required {
             self.mark_ready(now_ms);
         } else {
             self.mark_unusable(now_ms);
@@ -1698,6 +1696,10 @@ mod coverage_window_tests {
         leg.close(300);
         leg.finish(1_000);
         assert_eq!(leg.repair_ms(), 50);
-        assert_eq!(leg.ready_ms(), 150);
+        assert_eq!(
+            leg.ready_ms(),
+            200,
+            "full-depth data is ready while execution repair is separately clipped"
+        );
     }
 }
