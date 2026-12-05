@@ -1720,3 +1720,22 @@ Consequences: the diagnostic does not falsely look like a 35% data hole. A
 new coverage test covers a two-row sweep with one pre-window and one in-window
 trade; the denominator is one, not two. Independent `denominator-sweep`
 evidence remains mandatory for readiness.
+
+## ADR-057: Finalization defaults to a verified completed journal
+
+Status: accepted (2026-12-06)
+
+Context: `finalize_full_window.sh` passed `--allow-unverified-journal` to
+coverage, replay, and portfolio unconditionally. A completed seven-day journal
+must end in `SessionEnd`; forcing the unverified flag would stamp its evidence
+`journal_verified=false` and erase the distinction between a completed window
+and an interrupted pilot.
+
+Decision: the finalizer passes the flag only when `PM_ALLOW_UNVERIFIED=1`.
+The default path reads a completed journal normally and records
+`journal_verified=true`; the explicit environment flag is reserved for an
+interrupted or pre-SessionEnd pilot and propagates to every read-side stage.
+The fake-binary argument probe confirms both paths.
+
+Consequences: the final seven-day scan cannot silently downgrade itself, while
+interrupted-run evidence remains readable and correctly labelled.

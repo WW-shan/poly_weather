@@ -27,6 +27,7 @@ ORDER_A=${4:?first maker order}
 ORDER_B=${5:?second maker order}
 RESOLUTIONS=${6:-}
 PROXY=${PM_PROXY:-}
+ALLOW_UNVERIFIED=${PM_ALLOW_UNVERIFIED:-0}
 REPLAY_TOKEN=${ORDER_A%%:*}
 
 EXIT_PREFLIGHT=11
@@ -45,20 +46,25 @@ cd "$ROOT"
 export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 cargo build --release --manifest-path rust/collector/Cargo.toml >> "$OUT_DIR/finalize.log" 2>&1
 
-# A pilot or interrupted window has no SessionEnd marker, so every read-side
-# producer would refuse it with JournalError::Incomplete and this script would
-# write no evidence at all. The flag is opt-in and global; `main.rs` derives
-# `journal_verified` from it and stamps the unverified note into the coverage
-# report, so the evidence stays labelled rather than silently upgraded.
-COVERAGE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" --allow-unverified-journal)
-REPLAY_ARGS=(replay --events "$JOURNAL" --token "$REPLAY_TOKEN" --clock receive --allow-unverified-journal)
+# A completed seven-day journal ends in SessionEnd and must be read with
+# `journal_verified=true`. Do not force the unverified flag on the normal path:
+# doing so would stamp a completed window as truncated. For an interrupted or
+# pre-SessionEnd pilot, set PM_ALLOW_UNVERIFIED=1 explicitly; the flag is then
+# passed to every read-side producer and the coverage report keeps its
+# unverified label.
+UNVERIFIED_FLAG=()
+if [[ "$ALLOW_UNVERIFIED" == "1" ]]; then
+  UNVERIFIED_FLAG=(--allow-unverified-journal)
+fi
+COVERAGE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFIED_FLAG[@]}")
+REPLAY_ARGS=(replay --events "$JOURNAL" --token "$REPLAY_TOKEN" --clock receive "${UNVERIFIED_FLAG[@]}")
 PORTFOLIO_ARGS=(simulate-portfolio --events "$JOURNAL" \
   --order "$ORDER_A" --order "$ORDER_B" \
-  --participation 1 --latency-ms 0 --allow-unverified-journal)
+  --participation 1 --latency-ms 0 "${UNVERIFIED_FLAG[@]}")
 SWEEP_ARGS=()
 if [[ -n "$RESOLUTIONS" ]]; then
   if [[ ! -f "$RESOLUTIONS" ]]; then
-    SWEEP_ARGS=(resolution-sweep --events "$JOURNAL" --out "$RESOLUTIONS" --allow-unverified-journal)
+    SWEEP_ARGS=(resolution-sweep --events "$JOURNAL" --out "$RESOLUTIONS" "${UNVERIFIED_FLAG[@]}")
     if [[ -n "$PROXY" ]]; then
       SWEEP_ARGS+=(--proxy "$PROXY")
     fi

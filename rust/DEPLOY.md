@@ -193,6 +193,11 @@ of aborting the whole report. `final-report.json` is written with
 `FINAL_SCAN_AWAITING_REVIEW`; its readiness field comes from the Rust
 evaluator. Only a reviewed report whose readiness is `MM_BACKTEST_READY` may be
 used for that claim.
+The finalizer reads a completed journal with its `SessionEnd` intact
+(`journal_verified=true`). Set `PM_ALLOW_UNVERIFIED=1` only when deliberately
+finalizing an interrupted or pre-SessionEnd pilot; that flag propagates to
+coverage, replay, portfolio, and any resolution sweep and labels the evidence
+unverified.
 
 ## Automatic pilot-to-7-day transition
 
