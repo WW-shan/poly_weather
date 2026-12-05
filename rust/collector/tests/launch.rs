@@ -52,6 +52,21 @@ fn data_defect_with_full_window_reasons_allows_the_exception() {
 }
 
 #[test]
+fn evaluator_minimum_leg_ready_reason_is_exception_eligible() {
+    // Keep this string aligned with readiness.rs. A mismatch here made the
+    // documented operator exception impossible to use for the actual
+    // evaluator reason.
+    let defect = reasons(&[
+        "minimum leg ready fraction 0.8446791031 is below 0.995",
+        "full duration 86475003ms is below 7d",
+    ]);
+    assert_eq!(
+        decide_launch(false, &defect, true),
+        LaunchDecision::StartFullWithPilotException
+    );
+}
+
+#[test]
 fn unrelated_failure_blocks_the_launch() {
     let broken = reasons(&["replay gate failed"]);
     assert_eq!(

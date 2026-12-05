@@ -15,7 +15,11 @@ const FULL_WINDOW_ONLY_PREFIXES: [&str; 4] = [
 
 /// Reasons that describe a real pilot-window data defect. These are the only
 /// reasons an operator-requested exception may cover.
-const PILOT_DATA_DEFECT_PREFIXES: [&str; 2] = ["ready leg fraction", "unresolved gap"];
+const PILOT_DATA_DEFECT_PREFIXES: [&str; 3] = [
+    "minimum leg ready fraction",
+    "ready leg fraction",
+    "unresolved gap",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaunchDecision {
