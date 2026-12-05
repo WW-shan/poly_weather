@@ -204,3 +204,30 @@ coverage `0.6489450471` uses a self-audit denominator, not the independent
 `denominator-sweep` required for the final gate. Storage growth measured about
 22.7 GB/day compressed (7-day projection about 159 GB). This evidence is not a
 completed-window or `MM_BACKTEST_READY` claim.
+
+`2026-12-06_full_7d_2h45_snapshot.json` is the second live point-in-time
+snapshot, captured at 2026-12-06 01:40 CST from a 2,592,398,561-byte APFS
+clone after ADR-056 (SHA-256
+`98f55c493b31b4729070ec63a53c31dc3438332f928f3b503453cde4ba9157e4`). It is
+`IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted/metadata-complete legs, 229 observed
+condition closes, `never_ready_legs=0`, `unready_at_end_legs=4` (the four Hong
+Kong 26°C legs, all active and `repair_required` at that instant), leg-ready
+fraction `0.9980721822`, no gap events, zero unresolved gap seconds, replay
+pass true, and replay fidelity false solely due to those four transient
+states. The self-audit trade denominator now excludes the 3,168 pre-window
+overlap rows and yields `1.0` by construction; it is explicitly not an
+independent trade-coverage claim. The earlier 2h24 entry's `0.648945` figure
+predates ADR-056 and is retained only as a historical denominator artifact,
+not as evidence that 35% of trades were missing.
+
+`2026-12-06_full_7d_catalog_reconciliation.json` reconciles the live active
+Gamma catalog with the journal's append-only membership (SHA-256
+`a65684d45f57c0d3ee55853ec16d5b8b9b76dc3fe046180cd1c26e9601017a13`). The
+catalog snapshot at `observed_at_ms=1796492461619` has 2,691 active conditions
+and 5,382 legs. The journal has 2,920 conditions / 5,840 legs across two
+membership epochs; all 2,691 current catalog conditions and all 5,382 current
+catalog legs are present in membership (zero missing). The 229 membership
+conditions and 458 legs absent from the active catalog are the closed/removed
+history recorded by 229 journal lifecycle closes: `2,920 - 229 = 2,691` and
+`5,840 - 458 = 5,382`. This is an in-progress universe-coverage check, not a
+completed-window readiness verdict.

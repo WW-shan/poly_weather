@@ -1697,3 +1697,26 @@ required book is missing. Tests cover both the ready-preservation and
 unready-failure paths. The already-running collector uses the old binary; its
 status counter remains diagnostic only and the final coverage scan is the
 authoritative readiness input.
+
+## ADR-056: Pre-window trade overlap is excluded from the self-audit denominator
+
+Status: accepted (2026-12-06)
+
+Context: the collector intentionally starts each condition's trade sweep with
+a 120-second overlap before the session boundary. Those rows are appended as
+evidence and counted by `TradeSweepEvent.trades_written`, but coverage excludes
+them from `public_trades` because they are outside the session window. The
+self-audit denominator used `sweep_trades_written.max(trade_count)` without
+removing the overlap, so the 2026-12-06 live scan reported `0.648945` even
+though the missing 3,168 rows were pre-window evidence, not missing in-window
+trades.
+
+Decision: subtract `public_trades_before_window` from `sweep_trades_written`
+before taking the self-audit maximum. The resulting denominator remains
+`derived_observed` and is still rejected by the readiness gate; it is not an
+independent coverage claim.
+
+Consequences: the diagnostic does not falsely look like a 35% data hole. A
+new coverage test covers a two-row sweep with one pre-window and one in-window
+trade; the denominator is one, not two. Independent `denominator-sweep`
+evidence remains mandatory for readiness.

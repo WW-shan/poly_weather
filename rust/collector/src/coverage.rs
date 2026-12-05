@@ -1383,7 +1383,16 @@ where
         .map(|value| value.expected_public_trades)
         .unwrap_or_else(|| {
             if trade_sweeps_complete > 0 {
-                sweep_trades_written.max(trade_count)
+                // A sweep starts with an overlap before the session boundary.
+                // Those rows are appended to the journal and included in
+                // `sweep_trades_written`, but `public_trades` excludes them
+                // because they are outside the session window. Leaving them
+                // in the self-audit denominator makes a healthy journal look
+                // badly under-covered (the 2026-12-06 live scan showed 64.9%
+                // solely because 3,168 pre-window rows were counted).
+                let sweep_trades_in_window =
+                    sweep_trades_written.saturating_sub(public_trades_before_window);
+                sweep_trades_in_window.max(trade_count)
             } else {
                 0
             }

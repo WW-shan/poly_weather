@@ -1,0 +1,165 @@
+{
+  "captured_at_local": "2026-12-06T01:40:08+0800",
+  "evidence_note": "In-progress point-in-time scan after ADR-056; status IN_PROGRESS_NOT_COMPLETE. The self-audit trade ratio is 1.0 by construction and is not an independent coverage claim.",
+  "label": "manual-check-2026-12-06T0139",
+  "performance": {
+    "peak_rss_bytes": 221511680,
+    "wall_seconds": 110.84
+  },
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "scan": {
+    "diagnostics": {
+      "cross_shard_deferred_deltas": 0,
+      "cross_shard_deltas": 0,
+      "cross_shard_duplicate_deltas": 0,
+      "cross_shard_snapshots": 0,
+      "cross_shard_unmatched_deltas": 0,
+      "gap_reason_counts": {},
+      "late_gaps_after_close": 0,
+      "postrun_closes_applied": 0,
+      "postrun_settlements_applied": 0,
+      "public_trades_before_window": 3168,
+      "server_time_regressions": 0,
+      "unready_tokens": [
+        "925382245732280808462629393640477301320225788152659480872854689791178966528",
+        "925382245732280808462629393640477301320225788152659480872854689791178966529",
+        "925382245732280808462629393640477301320225788152659480872854689791178966784",
+        "925382245732280808462629393640477301320225788152659480872854689791178966785"
+      ]
+    },
+    "event_types": {
+      "book_delta": 24280690,
+      "book_snapshot": 201834,
+      "heartbeat": 180,
+      "lifecycle": 229,
+      "market_metadata": 82,
+      "membership": 2,
+      "public_trade": 15564,
+      "reconnect": 1,
+      "rest_repair": 2391,
+      "tick_size_change": 332,
+      "trade_sweep": 17
+    },
+    "facts": {
+      "active_event_clusters": 292,
+      "admitted_legs": 5840,
+      "book_delta_events": 24071672,
+      "denominator_source": null,
+      "denominator_source_sha256": null,
+      "expected_public_trades": 6140,
+      "leg_active_ms": 55251641578,
+      "leg_ready_fraction": "0.9980721822382484289705061983",
+      "leg_ready_ms": 55145126482,
+      "leg_repair_required_ms": 40819218,
+      "lifecycle_closes_expected": 229,
+      "lifecycle_closes_observed": 229,
+      "lifecycle_coverage_basis": "derived_observed_lifecycle_closes",
+      "max_short_leg_unready_ms": 32833,
+      "max_startup_latency_ms": 32833,
+      "membership_monotonic": true,
+      "metadata_complete_legs": 5840,
+      "minimum_leg_ready_fraction": "1",
+      "never_ready_legs": 0,
+      "out_of_scope_events": 0,
+      "public_trades": 6140,
+      "replay_fidelity_pass": false,
+      "replay_pass": true,
+      "session_ended_at_ms": 1796492408024,
+      "session_started_at_ms": 1796482574355,
+      "settled_legs": 0,
+      "storage": {
+        "bytes_per_event": "690.23055127392717829674660004",
+        "compressed_bytes": 2592398561,
+        "events": 24501322,
+        "growth_bytes_per_day": 22777178657,
+        "logical_bytes": 16911560991,
+        "projected_14d_bytes": 318880501198,
+        "projected_7d_bytes": 159440250599
+      },
+      "touch_mismatch_events": 41687,
+      "touch_mismatch_fraction": "0.0017317866411606140196659376",
+      "trade_coverage": "1",
+      "trade_coverage_basis": "derived_observed_public_trades",
+      "trade_sweeps_complete": 17,
+      "trade_sweeps_total": 17,
+      "unready_at_end_legs": 4,
+      "unresolved_gap_seconds": 0,
+      "worst_leg": {
+        "active_ms": 2127272,
+        "ready_ms": 2100264,
+        "startup_latency_ms": 27008,
+        "token_id": "933400148227821392500988499640920139907297052818212569858389876169630548224"
+      }
+    },
+    "journal_verification_note": "read with --allow-unverified-journal: the journal has no SessionEnd marker, so it may be truncated and these figures are unverified",
+    "journal_verified": false,
+    "max_gap": {
+      "reason": null,
+      "seconds": 0,
+      "token_id": "999502052121356153212553489821778140918103485037564961814302481642652961281"
+    },
+    "membership_epochs": 2,
+    "pnl_status": "PNL_PENDING",
+    "policy": {
+      "full_min_active_events": 20,
+      "full_min_days": 7,
+      "full_min_public_trades": 500,
+      "full_min_settled_legs": 100,
+      "max_short_leg_unready_seconds": 300,
+      "max_startup_latency_seconds": 90,
+      "max_touch_mismatch_fraction": "0.005",
+      "max_unresolved_gap_seconds": 300,
+      "min_leg_ready_active_seconds": 14400,
+      "min_leg_ready_fraction": "0.995",
+      "min_trade_coverage": "0.95",
+      "pilot_min_hours": 24,
+      "queue_model": "public_l2_touch_conservative_v1"
+    },
+    "postrun_resolution_evidence": {
+      "applied": false,
+      "path": null
+    },
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "provenance": {
+      "binary_version": "0.1.0",
+      "git_sha": "unknown",
+      "journal_bytes": 2592398561
+    },
+    "readiness": {
+      "mm_pass": false,
+      "pilot_pass": false,
+      "reasons": [
+        "replay fidelity failed: 4 admitted leg(s) cannot be replayed at the end of the window (0 never held a usable book while active)",
+        "pilot duration 9833669ms is below 24h",
+        "public trade coverage needs an independent denominator; the journal cannot audit itself",
+        "lifecycle close coverage needs an independent denominator; the journal cannot audit itself",
+        "full duration 9833669ms is below 7d",
+        "settled legs 0 are below 100"
+      ],
+      "status": "DATA_BLOCKED"
+    },
+    "replay": {
+      "gaps": 0,
+      "out_of_scope_events": 0,
+      "ready_tokens": 5382,
+      "reconnects": 1,
+      "records": 24501322,
+      "touch_mismatches": 41687
+    },
+    "schema": "polyweather.coverage_report.v1",
+    "session_id": "6932bf6122014a95992324a1f452120d",
+    "session_id_note": null
+  },
+  "schema": "polyweather.window_snapshot.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source": {
+    "bytes": 2592398561,
+    "kind": "point_in_time_apfs_clone_of_live_journal",
+    "note": "The source journal continued growing after this immutable clone.",
+    "sha256": "86946fccb18c13ea1666062a44d13964b36743563dcbe80ff821476813c3e986"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

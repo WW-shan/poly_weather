@@ -41,17 +41,24 @@ cannot contain `SessionEnd`, so the monitor would have failed at its first
 snapshot. The script now always labels these point-in-time scans
 `IN_PROGRESS_NOT_COMPLETE` and passes the unverified flag. A 2,000-record
 fixture reproduced the old failure and passes after the fix.
-A first live point-in-time scan at 2026-12-06 01:22 CST
-(`data/rust/full-snapshots/manual-2026-12-06T0122.json`) read a 2.30 GB APFS
-clone (21.76M records, 99.5 s, 211 MB peak RSS): 5,840 admitted legs, 229
-observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=6`,
-leg-ready fraction `0.9978505`, replay pass true and replay fidelity false
-only because those six active legs were `repair_required` at that instant.
-There were no gap events and zero unresolved gap seconds. The trade coverage
-figure (`0.6489450`) is a self-audit denominator; it is not the independent
+The latest live point-in-time scan at 2026-12-06 01:40 CST
+(`data/rust/full-snapshots/manual-2026-12-06T0139.json`) read a 2.59 GB APFS
+clone (110.8 s, 222 MB peak RSS): 5,840 admitted legs, 229 observed condition
+closes, `never_ready_legs=0`, `unready_at_end_legs=4` (all four active Hong
+Kong 26°C legs in `repair_required` at the instant), leg-ready fraction
+`0.9980721822`, replay pass true and replay fidelity false solely because of
+those four transient states. There were no gap events and zero unresolved gap
+seconds. The self-audit trade ratio is `1.0` after ADR-056 removes 3,168
+pre-window overlap rows; it remains a derived basis, not the independent
 denominator needed for the final gate. Storage growth is ~22.7 GB/day
 compressed (7-day projection ~159 GB). This snapshot is
 `IN_PROGRESS_NOT_COMPLETE` and is not a readiness claim.
+
+A same-day catalog reconciliation found the live active Gamma catalog has
+2,691 conditions / 5,382 legs, all of which are present in the journal's
+append-only membership; the 229 membership conditions / 458 legs absent from
+the active catalog are exactly the 229 lifecycle closes. Evidence:
+`data/research/rust_collector/2026-12-06_full_7d_catalog_reconciliation.json`.
 
 The status counter bug behind the apparent 5,840/3,258 gap is also fixed for
 future collector starts: `apply_repair_books` used to clear every requested

@@ -3839,6 +3839,73 @@ fn public_trades_before_the_session_window_do_not_inflate_the_numerator() {
 }
 
 #[test]
+fn pre_window_sweep_rows_do_not_inflate_the_self_audit_trade_denominator() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("pre-window-sweep.jsonl");
+    let mut writer = JournalWriter::create(&path, "pre-window-sweep-session").expect("writer");
+    let epoch = MembershipJournal::new("pre-window-sweep-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    for (trade_id, exchange_ts_ms) in [("before", 500), ("inside", 1_200)] {
+        writer
+            .append(
+                EventPayload::PublicTrade(PublicTrade {
+                    token_id: "token-1".to_string(),
+                    exchange_ts_ms,
+                    price: d("0.40"),
+                    size: d("10"),
+                    side: Side::Buy,
+                    trade_id: Some(trade_id.to_string()),
+                    source: PublicTradeSource::DataApi,
+                }),
+                exchange_ts_ms.max(1_000),
+                exchange_ts_ms,
+                Some(0),
+                1,
+            )
+            .expect("trade");
+    }
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 1_000,
+                ended_at_ms: 1_300,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 2,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 0,
+                out_of_scope_rows: 0,
+            }),
+            1_300,
+            1_300,
+            None,
+            1,
+        )
+        .expect("sweep");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    assert_eq!(scan.facts.public_trades, 1);
+    assert_eq!(scan.public_trades_before_window, 1);
+    assert_eq!(
+        scan.facts.expected_public_trades, 1,
+        "the self-audit denominator must exclude the pre-window overlap row"
+    );
+}
+
+#[test]
 fn a_final_pending_touch_mismatch_invalidates_replay_fidelity() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("final-mismatch.jsonl");

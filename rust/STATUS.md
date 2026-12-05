@@ -33,16 +33,20 @@ Status date: 2026-12-06.
   is under review, not yet a readiness result. The run must still produce a
   terminal `SessionEnd`, an independent `denominator-sweep`, a final coverage
   scan, and a launch decision before the full window is evaluated.
-  The first live point-in-time scan (2026-12-06 01:22 CST, 2.30 GB
-  clone, 21.76M records) is explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840
-  admitted legs, 229 observed condition closes, `never_ready_legs=0`,
-  `unready_at_end_legs=6`, leg-ready fraction `0.9978505`, replay pass true,
-  replay fidelity false only because those six active legs were in a
-  `repair_required` state at the scan instant, no gap events and zero
-  unresolved gap seconds. Trade coverage was `0.6489450` against a
-  self-audit denominator (not independent); the final `denominator-sweep` is
-  still required. Storage growth measured ~22.7 GB/day compressed, with a
-  7-day projection of ~159 GB.
+  The latest live point-in-time scan (2026-12-06 01:40 CST, 2.59 GB
+  clone) is explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 229
+  observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=4`
+  (all four active Hong Kong 26°C legs in `repair_required` at the instant),
+  leg-ready fraction `0.9980721822`, replay pass true, replay fidelity false
+  solely because of those four transient states, no gap events and zero
+  unresolved gap seconds. Trade coverage is `1.0` against a self-audit
+  denominator after excluding 3,168 pre-window overlap rows; that basis is
+  derived, not independent, so `denominator-sweep` remains required. Storage
+  growth measured ~22.7 GB/day compressed, with a 7-day projection ~159 GB.
+  A live catalog reconciliation found all 2,691 current active conditions and
+  5,382 legs in append-only membership (zero missing); the 229 closed
+  conditions / 458 legs left the active catalog and are recorded by lifecycle
+  closes.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 
@@ -174,7 +178,7 @@ Status date: 2026-12-06.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 286 Rust tests across core, transport, public API, post-run resolution,
+- 287 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.

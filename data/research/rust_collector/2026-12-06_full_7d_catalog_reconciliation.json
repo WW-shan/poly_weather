@@ -1,0 +1,37 @@
+{
+  "catalog": {
+    "artifact_bytes": 3095622,
+    "artifact_sha256": "5a68058c3530afdc53fbbc6123642f265d1122ffe76a5d1766b8e5ab6a893f1f",
+    "leg_count": 5382,
+    "market_count": 2691,
+    "schema": "polyweather.catalog_page.v1",
+    "source_sha256": "4000a7fe60ec452919ad60735a349796ad4994f6e4afe637981446b1f740f049"
+  },
+  "membership": {
+    "basis": "append-only startup plus catalog_new membership epochs from the live journal",
+    "epochs": 2,
+    "union_conditions": 2920,
+    "union_legs": 5840
+  },
+  "note": "In-progress coverage reconciliation, not a completed-window or MM-readiness claim.",
+  "observed_at_ms": 1796492461619,
+  "pnl_status": "PNL_PENDING",
+  "point_in_time_scan": {
+    "admitted_legs": 5840,
+    "observed_condition_closes": 229,
+    "replay_ready_tokens": 5382,
+    "snapshot": "2026-12-06_full_7d_2h45_snapshot.json"
+  },
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "reconciliation": {
+    "catalog_conditions_not_in_membership": 0,
+    "catalog_legs_not_in_membership": 0,
+    "explanation": "The current catalog is active-only; the 229 absent conditions and their 458 legs left the active catalog but remain in append-only session membership. 2920 - 229 = 2691 conditions and 5840 - 458 = 5382 legs exactly match the catalog snapshot.",
+    "membership_conditions_not_in_current_catalog": 229,
+    "membership_legs_not_in_current_catalog": 458
+  },
+  "schema": "polyweather.catalog_membership_reconciliation.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}
