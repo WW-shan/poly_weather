@@ -8,6 +8,15 @@ use thiserror::Error;
 
 const MAX_CAUSAL_SERVER_REGRESSION_MS: i64 = 1_000;
 
+/// A public `price_change` update can be split across several websocket
+/// frames. Each frame carries the final touch, so the intermediate frames
+/// legitimately disagree with the reconstructed book for a few milliseconds.
+/// The 24h pilot's worst leg resolved 97.7% of its touch mismatches within
+/// 500 ms (p99 = 42 ms); promoting only mismatches that persist for 250 ms
+/// keeps the real divergence signal without turning every burst into a
+/// 240-second `repair_required` window.
+const MISMATCH_DEBOUNCE_MS: TimestampMs = 250;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookView {
     pub token_id: String,
@@ -67,12 +76,18 @@ pub enum BookError {
 }
 
 #[derive(Debug, Clone)]
+struct PendingMismatch {
+    since_ms: TimestampMs,
+}
+
+#[derive(Debug, Clone)]
 struct BookState {
     token_id: String,
     shard: u32,
     generation: u64,
     ready: bool,
     repair_required: bool,
+    pending_mismatch: Option<PendingMismatch>,
     version: u64,
     bids: BTreeMap<Decimal, Decimal>,
     asks: BTreeMap<Decimal, Decimal>,
@@ -99,6 +114,7 @@ impl BookState {
             generation,
             ready: false,
             repair_required: false,
+            pending_mismatch: None,
             version: 0,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
@@ -272,6 +288,7 @@ impl BookCache {
         state.min_order_size = snapshot.min_order_size.or(state.min_order_size);
         state.ready = true;
         state.repair_required = false;
+        state.pending_mismatch = None;
         state.version += 1;
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
@@ -478,25 +495,26 @@ impl BookCache {
         if delta.best_ask == Some(Decimal::ONE) {
             state.asks.clear();
         }
-        if let Some(expected) = normalize_best_bid(delta.best_bid) {
-            let actual = state.bids.keys().next_back().copied();
-            if actual != Some(expected) {
-                state.repair_required = true;
-                self.stats.touch_mismatches += 1;
-            }
-        } else if delta.best_bid == Some(Decimal::ZERO) && !state.bids.is_empty() {
-            state.repair_required = true;
+        let mismatch = !touch_matches(state, delta.best_bid, delta.best_ask);
+        if mismatch {
+            // Count every mismatching delta for the diagnostic ratio, but do
+            // not promote it to `repair_required` until it has survived the
+            // debounce window. A single frame is not proof of divergence.
             self.stats.touch_mismatches += 1;
-        }
-        if let Some(expected) = normalize_best_ask(delta.best_ask) {
-            let actual = state.asks.keys().next().copied();
-            if actual != Some(expected) {
-                state.repair_required = true;
-                self.stats.touch_mismatches += 1;
+            if let Some(pending) = &state.pending_mismatch {
+                if received_ts_ms.saturating_sub(pending.since_ms) >= MISMATCH_DEBOUNCE_MS {
+                    state.repair_required = true;
+                }
+            } else {
+                state.pending_mismatch = Some(PendingMismatch {
+                    since_ms: received_ts_ms,
+                });
             }
-        } else if delta.best_ask == Some(Decimal::ONE) && !state.asks.is_empty() {
-            state.repair_required = true;
-            self.stats.touch_mismatches += 1;
+        } else {
+            // The reconstructed touch agrees with the exchange again. Any
+            // pending transient mismatch is resolved; a promoted repair still
+            // requires a fresh full-depth snapshot.
+            state.pending_mismatch = None;
         }
         state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
         state.exchange_ts_ms = Some(delta.exchange_ts_ms);
@@ -505,7 +523,11 @@ impl BookCache {
         Ok(ApplyResult {
             applied: true,
             gap: None,
-            reason: state.repair_required.then(|| "touch_mismatch".to_string()),
+            reason: if mismatch {
+                Some("touch_mismatch".to_string())
+            } else {
+                state.repair_required.then(|| "touch_mismatch".to_string())
+            },
         })
     }
 
@@ -567,6 +589,22 @@ impl BookCache {
             gap: None,
             reason: unaligned_levels.then(|| "tick_size_unaligned_levels".to_string()),
         })
+    }
+
+    /// Promote any touch mismatch that has survived the debounce window.
+    ///
+    /// Called once at the end of a replay/coverage scan so a mismatch on a
+    /// token that never receives another delta cannot remain a silent pending
+    /// state forever. A fresh snapshot still clears both the pending flag and
+    /// `repair_required`.
+    pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) {
+        for state in self.states.values_mut() {
+            if let Some(pending) = &state.pending_mismatch {
+                if now_ms.saturating_sub(pending.since_ms) >= MISMATCH_DEBOUNCE_MS {
+                    state.repair_required = true;
+                }
+            }
+        }
     }
 
     pub fn invalidate(&mut self, token_id: &str, reason: &str) -> Result<(), BookError> {
@@ -651,6 +689,18 @@ impl BookCache {
     }
 }
 
+fn touch_matches(state: &BookState, best_bid: Option<Decimal>, best_ask: Option<Decimal>) -> bool {
+    let bid_ok = match normalize_best_bid(best_bid) {
+        Some(expected) => state.bids.keys().next_back().copied() == Some(expected),
+        None => !(best_bid == Some(Decimal::ZERO) && !state.bids.is_empty()),
+    };
+    let ask_ok = match normalize_best_ask(best_ask) {
+        Some(expected) => state.asks.keys().next().copied() == Some(expected),
+        None => !(best_ask == Some(Decimal::ONE) && !state.asks.is_empty()),
+    };
+    bid_ok && ask_ok
+}
+
 #[allow(clippy::too_many_arguments)]
 fn invalidate_state(
     stats: &mut BookStats,
@@ -664,6 +714,7 @@ fn invalidate_state(
 ) -> Gap {
     state.ready = false;
     state.repair_required = true;
+    state.pending_mismatch = None;
     state.version += 1;
     stats.gaps += 1;
     Gap {

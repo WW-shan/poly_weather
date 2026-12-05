@@ -1046,6 +1046,10 @@ where
         }
     }
 
+    // Promote any touch mismatch that survived the debounce window before
+    // reading the final book state.
+    books.flush_pending_mismatches(ended_at_ms);
+
     // A closed leg's book is not actionable at the end of the scan, even if
     // the feed kept delivering snapshots for it. `TokenCoverage` already
     // refuses post-close ready credit, but `books.stats().ready_tokens` reads

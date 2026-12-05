@@ -831,10 +831,117 @@ fn delta_bbo_must_match_the_reconstructed_touch() {
     assert!(result.applied);
     assert!(result.gap.is_none());
     assert_eq!(result.reason.as_deref(), Some("touch_mismatch"));
+    // A single frame only opens the debounce window; a mismatch that persists
+    // for 250 ms is promoted to repair_required.
+    assert!(
+        !cache.snapshot("bbo-token").expect("view").repair_required,
+        "one frame is not proof of a persistent divergence"
+    );
+    let mut persistent = delta("bbo-token", 1_300, None);
+    persistent.changes[0].price = d("0.45");
+    persistent.changes[0].size = d("12");
+    persistent.best_bid = Some(d("0.40"));
+    persistent.best_ask = Some(d("0.44"));
+    let result = cache
+        .apply_delta(&persistent, 1_300, 0, 1)
+        .expect("persistent mismatch");
+    assert!(result.applied);
+    assert_eq!(result.reason.as_deref(), Some("touch_mismatch"));
     let view = cache.snapshot("bbo-token").expect("view");
     assert!(view.ready);
     assert!(view.repair_required);
+    assert_eq!(cache.stats().touch_mismatches, 2);
+}
+
+#[test]
+fn a_transient_touch_mismatch_is_debounced() {
+    let mut cache = BookCache::new(8);
+    cache.register("debounce-token", 0, 1, Some(d("0.001")), Some(d("5")), None);
+    let mut initial = snapshot("debounce-token", 1_000, Some(1));
+    initial.bids = vec![
+        Level {
+            price: d("0.187"),
+            size: d("40"),
+        },
+        Level {
+            price: d("0.186"),
+            size: d("40"),
+        },
+        Level {
+            price: d("0.183"),
+            size: d("8"),
+        },
+    ];
+    initial.asks = vec![Level {
+        price: d("0.908"),
+        size: d("40"),
+    }];
+    cache
+        .apply_snapshot(&initial, 1_000, 0, 1)
+        .expect("snapshot");
+
+    // Frame 1 removes 0.186 but already declares the final best bid 0.183.
+    let mut first = delta("debounce-token", 1_010, None);
+    first.changes = vec![polyweather_collector::model::LevelChange {
+        price: d("0.186"),
+        size: Decimal::ZERO,
+        side: Side::Buy,
+    }];
+    first.best_bid = Some(d("0.183"));
+    first.best_ask = Some(d("0.908"));
+    cache.apply_delta(&first, 1_010, 0, 1).expect("first frame");
+    assert!(
+        !cache
+            .snapshot("debounce-token")
+            .expect("view")
+            .repair_required
+    );
+
+    // Frame 2 removes 0.187 and the reconstructed touch now matches the
+    // declared final BBO, so the pending mismatch is cancelled.
+    let mut second = delta("debounce-token", 1_020, None);
+    second.changes = vec![polyweather_collector::model::LevelChange {
+        price: d("0.187"),
+        size: Decimal::ZERO,
+        side: Side::Buy,
+    }];
+    second.best_bid = Some(d("0.183"));
+    second.best_ask = Some(d("0.908"));
+    cache
+        .apply_delta(&second, 1_020, 0, 1)
+        .expect("second frame");
+    let view = cache.snapshot("debounce-token").expect("view");
+    assert!(view.ready);
+    assert!(
+        !view.repair_required,
+        "a mismatch resolved within the debounce window must not require a repair"
+    );
     assert_eq!(cache.stats().touch_mismatches, 1);
+}
+
+#[test]
+fn a_fresh_snapshot_clears_a_pending_touch_mismatch() {
+    let mut cache = BookCache::new(8);
+    cache.register("pending-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("pending-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("snapshot");
+    let mut mismatched = delta("pending-token", 1_010, None);
+    mismatched.changes[0].price = d("0.45");
+    mismatched.changes[0].size = d("11");
+    mismatched.best_bid = Some(d("0.40"));
+    mismatched.best_ask = Some(d("0.44"));
+    cache
+        .apply_delta(&mismatched, 1_010, 0, 1)
+        .expect("mismatch");
+    // A fresh snapshot arrives before the debounce expires and proves the
+    // current full-depth book; the pending mismatch must not survive it.
+    cache
+        .apply_snapshot(&snapshot("pending-token", 1_050, Some(2)), 1_050, 0, 1)
+        .expect("fresh snapshot");
+    cache.flush_pending_mismatches(2_000);
+    let view = cache.snapshot("pending-token").expect("view");
+    assert!(!view.repair_required);
 }
 
 #[test]
@@ -931,6 +1038,21 @@ fn repair_snapshot_can_replace_a_diverged_book_even_with_an_older_exchange_times
         .apply_delta(&divergent, 2_000, 0, 1)
         .expect("divergent delta");
     assert!(result.gap.is_none());
+    assert!(
+        !cache
+            .snapshot("repair-token")
+            .expect("view")
+            .repair_required,
+        "one divergent frame only opens the debounce window"
+    );
+    let mut persistent = delta("repair-token", 2_100, None);
+    persistent.changes[0].price = d("0.44");
+    persistent.changes[0].size = d("1");
+    persistent.best_bid = Some(d("0.40"));
+    persistent.best_ask = Some(d("0.46"));
+    cache
+        .apply_delta(&persistent, 2_300, 0, 1)
+        .expect("persistent divergence");
     assert!(
         cache
             .snapshot("repair-token")

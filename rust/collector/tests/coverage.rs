@@ -1407,6 +1407,29 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
             1,
         )
         .expect("delta");
+    // A single frame only opens the debounce window. The same mismatch
+    // persisting for 250 ms promotes it to repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_250,
+                sequence: None,
+                hash: Some("mismatch-2".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.50"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_250,
+            120_250,
+            Some(0),
+            1,
+        )
+        .expect("second delta");
     writer
         .append(
             EventPayload::BookSnapshot(book("token-1", 125_000)),
@@ -1432,7 +1455,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, 0, 0, None).expect("scan");
-    assert_eq!(scan.facts.touch_mismatch_events, 1);
+    assert_eq!(scan.facts.touch_mismatch_events, 2);
     // token-1 is ready [110_000, 120_000] = 10s and [125_000, 130_000] = 5s,
     // because the delta at 120_000 left the book `repair_required` and
     // `ExecutionSimulator::submit_order` refuses such a book outright. That
@@ -1442,13 +1465,15 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
     // This used to assert 40_000, which credited the repair-required window as
     // ready. That was an over-credit of exactly `leg_repair_required_ms`:
     // pooled ready time is now 35_000 = 40_000 - 5_000.
+    // The 250 ms debounce window (120_000..120_250) is still credited: the
+    // book was not yet known to be persistently divergent.
     assert_eq!(
-        scan.facts.leg_ready_ms, 35_000,
-        "repair-required time must not be credited as ready: token-1 is 15s and token-2 is 20s"
+        scan.facts.leg_ready_ms, 35_250,
+        "repair-required time must not be credited after the debounce promotes it"
     );
     assert_eq!(
-        scan.leg_repair_required_ms, 5_000,
-        "the repair window itself must still be measured separately"
+        scan.leg_repair_required_ms, 4_750,
+        "the repair window starts when the debounce promotes the persistent mismatch"
     );
     // The repair snapshot at 125_000 cleared `repair_required`, so token-1 ends
     // the window usable and must not appear in `unready_tokens`.
@@ -2350,6 +2375,29 @@ fn a_repair_required_book_stops_crediting_ready_time_until_a_snapshot_clears_it(
             1,
         )
         .expect("delta");
+    // A single frame only opens the debounce window. The same mismatch
+    // persisting for 250 ms promotes it to repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_250,
+                sequence: None,
+                hash: Some("mismatch-2".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.50"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_250,
+            120_250,
+            Some(0),
+            1,
+        )
+        .expect("second delta");
     // A fresh full-depth snapshot clears the repair flag at 130_000.
     writer
         .append(
@@ -2381,16 +2429,17 @@ fn a_repair_required_book_stops_crediting_ready_time_until_a_snapshot_clears_it(
     // token-2: ready 110_000..140_000 = 30s. The 120_000..130_000 window where
     // token-1 was repair_required must NOT be credited.
     assert_eq!(
-        scan.facts.touch_mismatch_events, 1,
-        "the fixture must actually trigger one touch mismatch"
+        scan.facts.touch_mismatch_events, 2,
+        "the fixture must trigger two mismatching frames"
+    );
+    // token-1: 10s + 250ms debounce + 10s = 20.25s; token-2: 30s.
+    assert_eq!(
+        scan.facts.leg_ready_ms, 50_250,
+        "repair-required time must not be credited after the debounce promotes it"
     );
     assert_eq!(
-        scan.facts.leg_ready_ms, 50_000,
-        "repair-required time must not be credited as ready: token-1 is 20s and token-2 is 30s"
-    );
-    assert_eq!(
-        scan.leg_repair_required_ms, 10_000,
-        "the repair window itself must still be measured"
+        scan.leg_repair_required_ms, 9_750,
+        "the repair window starts when the debounce promotes the persistent mismatch"
     );
 }
 
@@ -2460,6 +2509,29 @@ fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
             1,
         )
         .expect("delta");
+    // A single frame only opens the debounce window. The same mismatch
+    // persisting for 250 ms promotes it to repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_250,
+                sequence: None,
+                hash: Some("mismatch-2".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.50"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_250,
+            120_250,
+            Some(0),
+            1,
+        )
+        .expect("second delta");
     writer
         .append(
             EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {

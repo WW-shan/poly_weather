@@ -293,6 +293,13 @@ impl ReplayEngine {
         self.books.snapshot(token_id).filter(|view| view.ready)
     }
 
+    /// Promote touch mismatches that survived the debounce window before the
+    /// final snapshot is read. Without this a token whose last delta was a
+    /// mismatch would remain a silent pending state.
+    pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) {
+        self.books.flush_pending_mismatches(now_ms);
+    }
+
     pub fn summary(&self) -> ReplaySummary {
         let mut summary = self.summary.clone();
         summary.ready_tokens = self.books.stats().ready_tokens;
@@ -385,9 +392,11 @@ pub fn replay_journal_path_for_tokens(
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
     let mut total_records = 0u64;
+    let mut last_received_at_ms = 0;
     for item in reader {
         let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
         total_records += 1;
+        last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         let keep = match &record.payload {
             EventPayload::Membership(epoch) => {
                 for market in &epoch.markets {
@@ -428,6 +437,7 @@ pub fn replay_journal_path_for_tokens(
             engine.process(&record)?;
         }
     }
+    engine.flush_pending_mismatches(last_received_at_ms);
     Ok((engine, total_records))
 }
 
@@ -443,10 +453,13 @@ pub fn replay_journal_path(
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
+    let mut last_received_at_ms = 0;
     for item in reader {
         let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
+        last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         engine.process(&record)?;
     }
+    engine.flush_pending_mismatches(last_received_at_ms);
     Ok(engine)
 }
 
@@ -465,9 +478,12 @@ pub fn replay_records(
             record.sequence,
         )
     });
+    let mut last_received_at_ms = 0;
     for record in &ordered {
+        last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         engine.process(record)?;
     }
+    engine.flush_pending_mismatches(last_received_at_ms);
     Ok(engine)
 }
 
