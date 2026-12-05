@@ -160,6 +160,19 @@ impl From<JournalError> for CollectorError {
     }
 }
 
+/// Grace period before a planned stop so every shard can complete one full
+/// REST resync cycle. A deadline can land in the middle of a transient
+/// `repair_required` window; without this, the end-of-window fidelity gate
+/// would fail on timing rather than on a real hole. `book_resync_seconds` is
+/// the phase-independent upper bound: every shard's next tick is at most one
+/// interval away, and the extra 30 s lets the HTTP request and its retries
+/// finish before the shard tasks are aborted.
+fn end_of_window_drain(resync: Option<Duration>) -> Option<Duration> {
+    resync
+        .filter(|interval| !interval.is_zero())
+        .map(|interval| interval + Duration::from_secs(30))
+}
+
 pub fn disk_reserve_breached(free_bytes: u64, reserve_bytes: u64) -> bool {
     free_bytes < reserve_bytes
 }
@@ -484,6 +497,18 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 }
             } => {
                 final_reason = "duration_complete".to_string();
+                if let Some(drain) = end_of_window_drain(shard_runtime.book_resync) {
+                    tracing::info!(
+                        drain_seconds = drain.as_secs(),
+                        "planned stop: draining one full REST resync cycle before closing the journal"
+                    );
+                    tokio::select! {
+                        _ = tokio::time::sleep(drain) => {}
+                        _ = tokio::signal::ctrl_c() => {
+                            final_reason = "interrupted".to_string();
+                        }
+                    }
+                }
                 stop.store(true, Ordering::SeqCst);
                 break;
             }
@@ -2689,11 +2714,12 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 #[cfg(test)]
 mod tests {
     use super::{
-        event_is_for_shard, fill_missing_metadata_from_known, last_error_report, mark_settled,
-        queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
-        record_last_error, resolution_matches_market, select_resolution_batch, shard_loop,
-        sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer,
-        ShardRuntime, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+        end_of_window_drain, event_is_for_shard, fill_missing_metadata_from_known,
+        last_error_report, mark_settled, queue_catalog_resolution_candidates,
+        queue_resolution_candidate, reconcile_catalog, record_last_error,
+        resolution_matches_market, select_resolution_batch, shard_loop, sweep_condition_trades,
+        trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer, ShardRuntime, TradeSweepOptions,
+        LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -2722,6 +2748,16 @@ mod tests {
     use crate::model::{PublicTrade, PublicTradeSource, Side};
     #[cfg(unix)]
     use std::collections::VecDeque;
+
+    #[test]
+    fn a_planned_stop_drains_one_full_resync_cycle() {
+        assert_eq!(end_of_window_drain(None), None);
+        assert_eq!(end_of_window_drain(Some(Duration::ZERO)), None);
+        assert_eq!(
+            end_of_window_drain(Some(Duration::from_secs(240))),
+            Some(Duration::from_secs(270))
+        );
+    }
 
     #[cfg(unix)]
     use super::append_checked;

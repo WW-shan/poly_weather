@@ -1128,11 +1128,48 @@ Evidence and validity:
   are tombstones, not running jobs.
 
 Verification: every fix above has a test that was confirmed failing before the
-implementation. The full suite (252 tests at the time of this ADR) passes,
+implementation. The full suite (253 tests at the time of this ADR) passes,
 along with `cargo fmt --check` and `cargo clippy --all-targets -D warnings`.
 The 24h pilot scan is re-run after these fixes and stored as a new evidence
 file; the previous scan is retained as history because it was produced by the
 pre-fix binary.
+
+### 24h pilot rescan (binary git_sha 694f8fd)
+
+The same 232,452,444-record journal was rescanned after ADR-040. The scan took
+about 19 minutes and peaked at 197,067,400 bytes RSS; interval coalescing kept
+memory flat instead of growing with the event count.
+
+- `leg_active_ms` 455,845,166,252 (was 455,872,978,882)
+- `leg_ready_ms` 443,585,360,126 (was 454,023,264,769); pooled 97.31%
+- `leg_repair_required_ms` 11,906,870,864 (was 13,784,054,223)
+- `unresolved_gap_seconds` 9,418 (was 50,280); `max_gap` reason `disconnected`
+- `gaps` 14,687 (was 287,747); `generation_change` 1,586 (was 273,051)
+- `never_ready_legs` 0; `unready_at_end_legs` 68; `replay_fidelity_pass`
+  **false**; `minimum_leg_ready_fraction` 0.0932 (was 0.4169)
+- readiness **DATA_BLOCKED**, with the two independent-denominator reasons,
+  the 24h < 7d reason, the fidelity failure, the ready-fraction and gap gates
+
+The lower minimum fraction is not a regression: the pre-fix scan credited
+`repair_required` time as ready and never re-derived usability after a
+non-applied delta or a tick change, so its weakest leg was overstated. The 68
+legs are **open at the end of the window** and transiently unusable; they are
+not closed legs whose final book state is irrelevant.
+
+The journal predates the terminal `SessionEnd` marker (it was killed outside a
+graceful stop), so `journal_verified` is false. The post-run resolution
+evidence is valid and applied (781 closes, 49 settlements).
+
+### Planned-stop drain
+
+A fixed deadline can land inside a transient `repair_required` window. Without
+a drain, a 7-day run could fail the end-of-window fidelity gate on timing
+rather than on a real data hole. On `duration_complete`, the collector now
+waits one full `book_resync_seconds` interval plus 30 seconds before closing
+the journal. Each shard's own resync timer fires inside that window and
+repairs its tokens from the owning shard/generation; Ctrl-C interrupts the
+drain. The pure duration helper is unit-tested. This cannot retroactively
+repair the killed 24h journal, so its 68 unready legs remain honest evidence.
 
 Consequences: coverage is conservative at the exchange-time boundary. Ready
 time can only shrink when a late close or repair signal arrives, never grow.

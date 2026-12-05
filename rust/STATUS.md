@@ -120,7 +120,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 252 Rust tests across core, transport, public API, post-run resolution,
+- 253 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -253,47 +253,62 @@ python3 rust/oracle/book_cache_oracle.py
 cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
-## Active pilot
+## 24h pilot verdict (session df16ff5b45364a08b6af073ca71beab4)
 
-The first 24-hour attempt (session `b0c5af35d49b4be7a6511594058611a9`) was
-terminated by its launching shell after about 16 minutes and is retained only
-as historical operational evidence. It is not a completed pilot. A fresh
-24-hour pilot is running under tmux session `polyweather-pilot-24h`, session
-`df16ff5b45364a08b6af073ca71beab4`, started `2026-12-03T15:47:17+08:00`,
-expected end `2026-12-04T15:47:17+08:00`. Initial catalog registered 5,618
-legs; all 5,618 were ready at the first healthy sample. This is in progress,
-not completed pilot evidence. The saved one-hour checkpoint
-(`data/research/rust_collector/2026-12-03_pilot2_hour1.json`) observed
-12.68M records, 7 complete trade sweeps, 20 lifecycle closes, 40 legs by the
-historical closed-condition proxy,
-a 239-second longest gap, 0.955 ready fraction during warm-up, and about
-31.3 GB/day projected growth; it is `DATA_INCOMPLETE`.
+**Status: DATA_BLOCKED. Not `MM_BACKTEST_READY`.** The session ran
+86,475,003 ms (24h) and was killed outside a graceful stop, so the journal has
+no `SessionEnd` marker and `journal_verified` is false.
 
-Latest stable-snapshot scan at `2026-12-03T17:20+08:00` (latest release binary,
-1h33m into the session): 19,136,919 records; 2.06 GB compressed / 13.10 GB
-logical; 5,618 admitted and metadata-complete legs; 36 lifecycle closes and 72
-legs by the historical closed-condition proxy; 11/11 complete trade sweeps;
-7,810 Data API trades; 0.161%
-touch-mismatch ratio; 239-second longest gap; 159 MB peak scan RSS in 97 s.
-Projected 7-day storage is 223.6 GB, leaving usable headroom on the current
-317 GB free volume.
-
-The running process was launched before ADR-014's O(1) finalization fix. It may
-be killed by the host during finalization because the old binary re-reads the
-whole journal into memory. Its last synced heartbeat and all preceding journal
-records remain valid; the completed window must be scanned and replayed with
-the fixed streaming binary. The 7-day run will use the fixed release and will
-not have this failure mode.
+- 232,452,444 records; 24,708,357,982 compressed bytes; 159,972,999,522
+  logical bytes; 688.20 logical bytes/event.
+- Measured growth 24,686,927,500 bytes/day; 172.8 GB projected for 7 days and
+  345.6 GB for 14 days.
+- Tracked evidence copy:
+  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_coverage.json`
+  (raw local copy under `data/rust/pilot-snapshots/`, gitignored).
+- ADR-040 rescan (binary `git_sha=694f8fd`, ~19 min, 197 MB peak RSS):
+  `leg_active_ms=455,845,166,252`; `leg_ready_ms=443,585,360,126` (97.31%
+  pooled); `leg_repair_required_ms=11,906,870,864`;
+  `minimum_leg_ready_fraction=0.0932`; `unresolved_gap_seconds=9,418`;
+  `never_ready_legs=0`; `unready_at_end_legs=68`;
+  `replay_fidelity_pass=false`.
+- 14,687 gaps (1,586 `generation_change`, 12,440 `disconnected`, 661
+  `delta_before_snapshot`); 12,124,391 cross-shard deltas rejected; 941,522
+  server-time regressions recorded as repair signals, not gaps.
+- 54,562 Data API public trades; 160/174 complete trade sweeps; 887/887
+  observed lifecycle closes; 172 exact-settled legs; 5,604 books ready at the
+  end (the closed-condition books are invalidated before the summary).
+- Readiness reasons: 68 admitted legs cannot be replayed at the end of the
+  window; minimum leg ready fraction 0.0932 < 0.995; unresolved gap 9,418 s >
+  300 s; both trade and lifecycle denominators are self-derived; duration
+  86,475,003 ms < 7 days.
+- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`) is superseded and
+  retained only as history: it credited `repair_required` time as ready and
+  did not re-derive usability after a non-applied delta or a tick change.
+- The 68 unready legs are open at the end and transiently unusable. The killed
+  journal cannot be repaired retroactively; a planned-stop drain (one full
+  `book_resync_seconds` cycle + 30 s) is now implemented for future runs.
 
 ## Deliberately still open
 
-- The 24-hour pilot is running and has not completed. It must collect all
-  active legs continuously, complete repeated trade sweeps, observe real
-  lifecycle closes, and produce measured storage growth.
-- A 7-day full-MM window has not been run. The post-fix 5-minute canary
-  projects about 210 GB at final gzip level 9, within the host's roughly
-  320 GB free space; the 419 GB 14-day figure is diagnostic only.
-- No settled legs exist in the canary. The 100-settled-leg gate is unmet.
+- **Independent denominators.** Public trade coverage and lifecycle close
+  coverage are both derived from the same journal. The readiness gate and the
+  seven-day launch decision require an independently attested denominator
+  (`--denominators`, schema `polyweather.attested_denominators.v1`). Without
+  it, a 7-day launch is `BLOCKED_PILOT_GATE` regardless of the other gates.
+- **Full 7-day window.** No 7-day run has been started. It is blocked by the
+  denominator requirement. A planned-stop REST drain is implemented but has
+  not yet been exercised on a 7-day session.
+- **Journal verification.** The 24h journal has no `SessionEnd` marker
+  (`journal_verified=false`). Future runs close the writer explicitly; the
+  pre-marker journal remains readable only with `--allow-unverified-journal`.
+- **Cross-shard residual.** Same-generation reassignment still loses a
+  measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
+  tokens). Closing it needs per-token content dedup on the public `hash` or a
+  generation bump on reassignment.
+- **Transient end-state repair.** The killed 24h journal ends with 68 open
+  legs transiently unusable. The planned-stop drain reduces this for future
+  runs; REST-unrepairable legs will still fail fidelity honestly.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
   `NO-GO`.

@@ -69,3 +69,14 @@ resolution smoke test through the configured proxy. It validates a compressed
 membership journal, exact `closedTime` + UMA 0/1 settlement, `postrun=true`
 evidence, and a separate 20-condition batch probe. It is a single-condition
 smoke test, not a full-window coverage scan or MM-readiness claim.
+
+`2026-12-05_pilot_24h_adr040_coverage.json` is the ADR-040 rescan of the
+completed 24-hour pilot (`df16ff5b45364a08b6af073ca71beab4`, 232,452,444
+records), produced by the release binary at `git_sha=694f8fd`. It supersedes
+`final-coverage-24h-postrun.json`: ready intervals coalesce, gap/repair spans
+are clipped at the exchange-time close, `repair_required` and non-applied
+delta/tick-change windows are no longer credited as ready, and closed books are
+invalidated before the summary. Verdict: **DATA_BLOCKED**. The 68 unready legs
+are open at the end of a journal that was killed without a `SessionEnd`; both
+trade and lifecycle denominators remain self-derived. Raw journal and the
+post-run Gamma evidence remain under `data/rust/` and are not committed.

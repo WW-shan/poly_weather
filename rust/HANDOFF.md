@@ -1,165 +1,127 @@
 # Handoff
 
-Current state: generic public Rust collector, deterministic replay/book core,
-condition-scoped public trade sweeps, exact Gamma settlement polling, compressed
-streaming WAL, coverage/readiness evaluator, streaming single-leg and multi-leg
-execution replay, and append-only membership are implemented and verified. The
-old Python collector has not been restarted.
+Status date: 2026-12-05.
 
-The first 24-hour attempt (`b0c5af35...`) was killed by its launching shell
-after about 16 minutes and is historical evidence only.
+## Current state
 
-## Live 24-hour pilot
+The generic public Rust collector is implemented: profile-driven Gamma catalog,
+append-only membership, full-depth public CLOB books, REST `/books` repair,
+condition-scoped public trade sweeps, exact Gamma settlement polling, durable
+compressed WAL with a hash chain and `SessionEnd`, streaming ordered replay,
+single-leg and multi-leg execution simulation, and a coverage/readiness
+evaluator.
 
-- tmux: `polyweather-pilot-24h`
-- PID: `7008`
-- session: `df16ff5b45364a08b6af073ca71beab4`
-- started: `2026-12-03T15:47:17+08:00`
-- expected end: `2026-12-04T15:47:17+08:00`
-- journal: `data/rust/pilot/weather/df16ff5b45364a08b6af073ca71beab4/events.jsonl.gz`
+No collector process is running and no collector service is loaded. The
+historical Python collector (`scripts/research_collector.py` and
+`deploy/com.polyweather.research-collector.plist`) is retained as research /
+differential reference only. `deploy/preflight.sh` is opt-in via
+`POLYWEATHER_LEGACY_PYTHON_PREFLIGHT=1`.
 
-At `2026-12-03T18:20:29+08:00`: 30,139,081 events, 5,926 registered/ready
-tokens (new listings were appended after the initial 5,618), 3.1 GB compressed,
-PID RSS about 177 MB, `last_error: null`. A stable-clone scan at 17:20 observed
-19.1M records, 36 lifecycle closes, 72 legs by the historical closed-condition proxy, 11/11 complete trade
-sweeps, 7,810 Data API trades, 0.161% touch-mismatch ratio, a 239-second
-longest gap, 159 MB peak scan RSS in 97 s, and a 7-day projection of 223.6 GB.
+## 24h pilot (completed, DATA_BLOCKED)
 
-The pilot process was launched before ADR-014. It may die during finalization
-because the old binary re-reads the whole journal into memory. Its last synced
-heartbeat and all prior records remain valid; evaluate the completed window
-with the fixed streaming release binary. Do not restart or stop the process
-before its deadline.
+- Session: `df16ff5b45364a08b6af073ca71beab4`
+- Journal: `data/rust/pilot/weather/<session>/events.jsonl.gz`
+- Duration: 86,475,003 ms; 232,452,444 records; 24,708,357,982 compressed bytes;
+  159,972,999,522 logical bytes.
+- The journal was killed outside a graceful stop, so it has no `SessionEnd`
+  marker; `journal_verified=false`.
+- Corrected coverage evidence (tracked):
+  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_coverage.json`.
+  The raw local copy is
+  `data/rust/pilot-snapshots/final-coverage-24h-postrun-adr040.json`
+  (binary `git_sha=694f8fd`, ~19 min, 197 MB peak RSS).
+- Superseded evidence: `final-coverage-24h-postrun.json` (pre-ADR-040). Keep it
+  as history; do not cite its ready/fidelity numbers.
+- Post-run resolution evidence:
+  `data/rust/pilot-snapshots/postrun-resolution-24h.json` (2.1 MB, applied:
+  781 closes, 49 settlements).
 
-## Late 2026-12-03 implementation checkpoint
+Verdict: **DATA_BLOCKED**, not `MM_BACKTEST_READY`.
 
-- Session finalization is O(1): record count comes from the writer sequence and
-  logical bytes from an incremental counter; it no longer re-reads or
-  decompresses the multi-day journal.
-- `simulate` and `simulate-portfolio` stream journals with bounded memory. A
-  real point-in-time clone of the live pilot produced two-leg fills with
-  partial-fill aggregation and `own_fill_exact=false`; see
-  `data/research/rust_collector/2026-12-03_portfolio_replay_checkpoint.json`.
-- The new `truncated` trade-sweep flag is omitted while false so old journal
-  record hashes remain valid; a page-cap-truncated pass can never count as a
-  complete audit sweep.
-- Readiness duration gates use exact milliseconds, avoiding a 7-day boundary
-  off-by-one.
-- `collect --min-free-gib N` stops cleanly with `stop_reason=disk_reserve`
-  before the output volume is exhausted.
-- Verification: `cargo fmt --check`, clippy `-D warnings`, all 85 Rust tests,
-  and the Python `BookCache` oracle pass.
+Key numbers: `leg_active_ms=455,845,166,252`;
+`leg_ready_ms=443,585,360,126` (97.31% pooled);
+`leg_repair_required_ms=11,906,870,864`;
+`minimum_leg_ready_fraction=0.0932`; `unresolved_gap_seconds=9,418`;
+`never_ready_legs=0`; `unready_at_end_legs=68`;
+`replay_fidelity_pass=false`; 14,687 gaps; 54,562 public trades;
+160/174 complete trade sweeps; 887/887 observed lifecycle closes; 172
+exact-settled legs.
 
-## Late cross-shard and repair-signal fixes
+The 68 unready legs are open at the end of the window and transiently
+unusable. The journal cannot be repaired retroactively.
 
-The 6h checkpoint (21:47) initially showed 98.75% ready and a 479-second gap.
-Event-level inspection found the public market channel delivering the same
-token on two shards: 564 of 5,438 sampled tokens had multi-shard deltas. The
-collector now filters parsed events to each shard's assigned token set, and
-replay ignores non-owning-shard deltas/snapshots. A second issue was
-single-shard out-of-order exchange timestamps: they now set
-`repair_required` rather than erasing data readiness, while execution still
-refuses them. `/books` repair retries three times with short delays.
+## Fixes in ADR-040
 
-A point-in-time 6h44m rescan (69.97M records, 7.51GB, SHA-256
-`7b233c89...da53c`) now reports 99.879% ready leg-time, a 14-second maximum
-gap, zero boundary-unready tokens, a 3.79% repair-required leg-time
-fraction, 46/46 complete trade sweeps, 17,981 Data API trades, 56/56 lifecycle
-closes, 72 exact-settled legs, and 0.1227% touch mismatches. It remains `IN_PROGRESS_NOT_COMPLETE`; the 24h and 7-day gates are
-still open. Compact evidence:
-`data/research/rust_collector/2026-12-03_pilot2_6h44_shard_repair_diag.json`.
+- Ready intervals coalesce; the accounting clock is monotonic.
+- Gap and repair windows are spans, clipped at the exchange-time close.
+- Lifecycle/settlement coverage closes at the exchange timestamp; post-run
+  evidence may tighten an earlier close.
+- A post-close book event cannot bank a gap past the close.
+- Tick-size changes re-derive ready/repair state; a non-owning shard cannot
+  advance the book clock.
+- A cross-shard delta never transfers book ownership; only a full snapshot
+  can. ADR-035's delta-takeover rule is superseded.
+- Ambiguous public trades use the writer's per-sweep occurrence ordinal and
+  per-payload high-water mark on the read side.
+- `never_ready_legs` is the true never-ready count; `unready_at_end_legs` is the
+  replay-fidelity denominator.
+- The coverage JSON emits `lifecycle_coverage_basis` and
+  `unready_at_end_legs`.
+- A planned `duration_complete` stop drains one full REST resync cycle plus
+  30 s before writing the final heartbeat and `SessionEnd`.
 
-## Resolution starvation fix
+Verification: 253 Rust tests, `cargo fmt --check`, and
+`cargo clippy --all-targets -- -D warnings` pass.
 
-The 24-hour pilot used a non-rotating resolution worker that always took the
-first 20 catalog-absent condition IDs. Closed conditions that Gamma kept
-unresolved could starve later lifecycle/settlement candidates. The fixed
-worker rotates with a lexicographic cursor and the weather profile polls every
-10 seconds. The old pilot's final scan may therefore be lifecycle-incomplete;
-the 7-day run must use the fixed binary. This is recorded in ADR-021 and is
-not a reason to relax the 7-day lifecycle gate.
+## Open blockers
 
-## Pre-24h pilot scan and launch exception
+1. **Independent denominators.** Public trade and lifecycle coverage are both
+   derived from the journal itself. The seven-day launch gate requires an
+   independently attested denominator file
+   (`polyweather.attested_denominators.v1`) passed with `--denominators`.
+   Without it, `launch-decision` is `BLOCKED_PILOT_GATE`.
+2. **Full 7-day window.** Not started; blocked by (1). Use the release binary
+   and the planned-stop drain once (1) is resolved.
+3. **Cross-shard residual.** Same-generation reassignment still loses a
+   measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
+   tokens). Needs per-token content dedup on the public `hash` or a generation
+   bump on reassignment.
+4. **Private data.** Exact own queue, private order lifecycle, cancel/replace
+   confirmations, private fee receipts, and PnL remain `DATA_BLOCKED`,
+   `PNL_PENDING`, and `NO-GO`.
 
-At 18.1 hours, a point-in-time scan (`pre24h.json`, 810.5 s, 151 MB peak RSS)
-found 95.7% ready leg-time, a 29,385-second maximum gap, 564 boundary-unready
-tokens, 96/96 observed lifecycle closes, and 72 exact-settled legs. The sampled
-unready tokens were closed December 3 weather markets with public Gamma
-`closedTime`, starved by the old non-rotating resolver. The rotating resolver
-is fixed and tested; the transition watcher is configured with the explicit
-`old_non_rotating_resolution_worker` exception. The pilot remains
-`DATA_INCOMPLETE`; the 7-day gates are unchanged.
-
-## Operational commands for the handoff
-
-The 24-hour pilot is still PID `7008` and must not be restarted. The
-`polyweather-transition-7d` tmux watcher is now waiting for it, for the final
-coverage scan, and for either `pilot_pass=true` or the explicitly recorded
-`old_non_rotating_resolution_worker` exception before launching the 7-day
-collector. The watcher
-`data/rust/pilot-snapshots/finalize-pilot-24h.sh` waits for it and rebuilds the
-latest release before running coverage, arbitrary-leg replay, and portfolio
-simulation. The live `ready_tokens` field includes ever-admitted, now-closed
-tokens; it is not the coverage denominator.
-
-Do not start the 7-day run before the 24-hour process has ended and the
-finalizer has rebuilt the release. The checked-in scripts provide the
-reproducible path:
+## Starting a future 7-day run (after the denominators are attested)
 
 ```bash
-# launch (new random session directory under data/rust/full/weather)
-mkdir -p data/rust/full
-tmux new-session -d -s polyweather-full-7d \
-  "cd /Users/ww/Project/poly_weather && \
-   caffeinate -i ./rust/collector/target/release/polyweather-collector collect \
-     --profile rust/profiles/weather.toml --out data/rust/full \
-     --duration 7d --min-free-gib 40 --proxy socks5://127.0.0.1:10808 \
-     > data/rust/full/collector.log 2>&1 & \
-   echo \$! > data/rust/full/collector.pid; wait"
+cargo build --release --manifest-path rust/collector/Cargo.toml
 
-# daily snapshots (after filling in the actual session, PID, and start epoch)
-tmux new-session -d -s polyweather-monitor-7d \
-  "rust/collector/scripts/monitor_full_7d.sh \
-     data/rust/full/weather/<session>/events.jsonl.gz \
-     <session> data/rust/full-snapshots <pid> <start-epoch>"
-
-# after the 7-day process ends at/after the deadline
-rust/collector/scripts/finalize_full_window.sh \
-  data/rust/full/weather/<session>/events.jsonl.gz \
-  <session> data/rust/full-snapshots \
-  '<token-a>:buy:<maker-price>:<size>' \
-  '<token-b>:sell:<maker-price>:<size>' \
-  data/rust/full/weather/<session>/postrun-resolutions.json
+./rust/collector/target/release/polyweather-collector collect \
+  --profile rust/profiles/weather.toml \
+  --out data/rust/full \
+  --duration 7d \
+  --min-free-gib 40 \
+  --proxy socks5://127.0.0.1:10808
 ```
 
-The final script writes `FINAL_SCAN_AWAITING_REVIEW`; only the Rust evaluator's
-`MM_BACKTEST_READY` and a reviewed evidence file may support that claim.
-The optional sixth path triggers a public Gamma `resolution-sweep` when absent
-and passes `--resolutions` into coverage. That evidence is marked
-`postrun=true` and is never backdated into event-time replay.
+Run it under a supervised service (launchd/systemd) so it survives the shell.
+The collector writes `manifest.json`, `status.json`, and a terminal
+`SessionEnd`. On `duration_complete` it waits one `book_resync_seconds` cycle
+plus 30 s before closing the journal.
 
-`rust/collector/scripts/coverage_with_postrun.sh` provides the same post-run
-sweep/coverage path as a standalone command for a stopped journal.
+After the run:
 
-## Next checkpoints
+```bash
+./rust/collector/target/release/polyweather-collector coverage \
+  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --profile rust/profiles/weather.toml \
+  --denominators data/research/rust_collector/attested-denominators.json \
+  --resolutions data/rust/full/weather/<session>/postrun-resolutions.json
 
-1. Keep fmt/clippy/test green.
-2. Let the confirmed live pilot reach `2026-12-04T15:47:17+08:00`; then run
-   `coverage`, arbitrary-leg `replay`, and hash-bound `simulate-portfolio`
-   against the completed journal with the latest release binary.
-3. Measure final compressed growth, coverage, trade sweeps, lifecycle closes,
-   settled legs, trade coverage, touch mismatch, longest gap, and retention
-   headroom. Save a compact reviewed report under
-   `data/research/rust_collector/`.
-4. Decide retention explicitly. The 7-day window projects about 224 GB; current
-   free space is about 315 GB, and the 24-hour raw journal plus existing data
-   consume about 45 GB. If headroom is tight, preserve compact evidence and a
-   hash-bound replay sample before deleting a raw journal; never prune silently.
-5. Rebuild the release binary from the latest source, then start the real 7-day
-   full-MM window with `--duration 7d --min-free-gib 40` (see `rust/DEPLOY.md`).
-6. Only a completed 7-day window that satisfies every readiness gate may be
-   called `MM_BACKTEST_READY`. The current status remains `DATA_INCOMPLETE`.
-7. Never claim MM readiness from old d40/b272 manifests alone.
+./rust/collector/target/release/polyweather-collector launch-decision \
+  --coverage <coverage.json> --out <launch-decision.json>
+```
 
-Public-only boundaries remain: private lifecycle/queue/fee evidence is
-`DATA_BLOCKED`, PnL is `PNL_PENDING`, production is `NO-GO`.
+`MM_BACKTEST_READY` requires every full-window gate to pass, including both
+independent denominators, 7 days of duration, 100 exact-settled legs, and an
+end-of-window usable book for every admitted leg. Until then the correct badges
+are `DATA_BLOCKED` / `PNL_PENDING` / `NO-GO`.
