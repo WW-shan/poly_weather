@@ -2,6 +2,29 @@
 
 Status date: 2026-12-05.
 
+## Current verdict
+
+- **24h pilot:** `df16ff5b45364a08b6af073ca71beab4` scanned by v4 at
+  `git_sha=47b2ec2` -> `DATA_COMPLETE`, `pilot_pass=true`, `mm_pass=false`.
+  The only readiness reason is `full duration 86475003ms is below 7d`. Key
+  facts: 7,378 admitted/metadata-complete legs;
+  `minimum_leg_ready_fraction=0.9989574188`; `max_short_leg_unready_ms=37,115`;
+  `max_startup_latency_ms=37,545`; `unresolved_gap_seconds=61`;
+  `touch_mismatch_fraction=0.0010774224`; `trade_coverage=0.9947169956`;
+  lifecycle 887/887; `settled_legs=172`; `replay_pass=true`;
+  `replay_fidelity_pass=true`. The journal has no `SessionEnd`, so
+  `journal_verified=false`; this is pilot data-threshold evidence, not a
+  completeness proof or MM-backtest claim.
+- **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
+  (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
+  expected end 2026-12-12 22:55 CST. Initial 51-minute health check:
+  `append_errors=0`, `parse_errors=0`, 6.86M events, 694 MB gzip, 5,840
+  registered / 5,344 ready tokens, 289 GiB free. The run must still produce
+  a terminal `SessionEnd`, an independent `denominator-sweep`, a final
+  coverage scan, and a launch decision before the full window is evaluated.
+- **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
+  `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
+
 ## Completed layers
 
 - Generic profile config under `rust/profiles/`; the core does not hardcode
@@ -80,17 +103,16 @@ Status date: 2026-12-05.
   accepts repeated `<token>:<buy|sell>:<price>:<size>` orders and clears
   multi-leg inventory only on exact public settlement.
 - Python `BookCache` differential oracle fixture.
-- Duplicate cross-shard public-feed deliveries are suppressed at ingestion
-  (the shard filters parsed events against its assigned token set) and ignored
-  by replay when a non-owning connection repeats them. A live 6h44m rescan
-  (69.97M records, 7.51GB) reduced the ready-fraction gap from 98.64% to
-  99.879%, removed the 479-second false gap (max gap 14 seconds), and left
-  zero unready tokens at the snapshot boundary. The repair-required
-  fraction is 3.79% of leg-time, so execution eligibility is explicit. The
-  remaining 846,697
-  `server_time_regression` events are repair signals, not data-readiness
-  gaps; execution refuses those books until a fresh snapshot clears
-  `repair_required`.
+- Cross-shard book handling (ADR-049): every applied delta records a bounded
+  per-token content key; non-owning duplicate deliveries are dropped, new
+  non-owning content is merged into the owning book, and a provably newer
+  cross-shard full-depth snapshot may take ownership. This closes the measured
+  370/3,750,198 (0.0099%) same-generation content-loss residual without
+  double-counting duplicate public-feed updates. A lower-generation delta from
+  the owning shard is stale, not a false gap; a higher generation is adopted
+  once so later frames do not repeat the gap. Diagnostics expose
+  `cross_shard_duplicate_deltas` and `cross_shard_merged_deltas`. Historical
+  duplicate-delivery/scans remain as history, not as the current algorithm.
 - Resolution polling now rotates through the pending set with a lexicographic
   cursor instead of re-reading the first 20 unresolved condition IDs forever.
   The weather profile polls every 10 seconds. This prevents a closed-but-
@@ -130,7 +152,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 265 Rust tests across core, transport, public API, post-run resolution,
+- 282 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -265,89 +287,74 @@ cargo test --manifest-path rust/collector/Cargo.toml --test differential
 
 ## 24h pilot verdict (session df16ff5b45364a08b6af073ca71beab4)
 
-**Status: DATA_INCOMPLETE. Not `MM_BACKTEST_READY`.** The session ran
-86,475,003 ms (24h) and was killed outside a graceful stop, so the journal has
-no `SessionEnd` marker and `journal_verified` is false. The final scan is a
-point-in-time evidence record, not a completeness proof.
+**Status: `DATA_COMPLETE` for the pilot threshold; `pilot_pass=true`,
+`mm_pass=false`. Not `MM_BACKTEST_READY`.** The session ran 86,475,003 ms
+(24h) and was killed outside a graceful stop, so the journal has no
+`SessionEnd` marker and `journal_verified` is false. The v4 scan is
+point-in-time evidence, not a completeness proof.
 
 - 232,452,444 records; 24,708,357,982 compressed bytes; 159,972,999,522
   logical bytes; 688.20 logical bytes/event.
 - Measured growth 24,686,927,500 bytes/day; 172.8 GB projected for 7 days and
   345.6 GB for 14 days.
-- Tracked final coverage evidence:
-  `data/research/rust_collector/2026-12-05_pilot_24h_attested_coverage.json`
-  (binary `git_sha=0d7cb08`; SHA-256
-  `fe736d2d157d995dd8b58a0750c14c4912260c9337c562e6ee8de717eb057f72`).
+- Authoritative v4 coverage evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_v4_coverage.json`
+  (binary `git_sha=47b2ec2`; SHA-256
+  `67e9f5a3dc6abbf819457634d6fac1de2eea77959d7b3c2b133b1c6ffb0e6200`).
 - Tracked denominator evidence:
   `data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`
   (SHA-256 `ecb8bf729b183bc73cb540127b874545fc85fe12ff633f51447dbd6de1c13ecf`).
   The raw 21 MB trade export is
   `data/rust/pilot-snapshots/denominator-24h-trade-export.json`; its hash is
   `bc69cc4fc2427f74f91fc341d319d6e8f91cbb43226604600f4a620e96c185c4`.
-- Final ADR-040/041 rescan: `leg_active_ms=455,845,166,252`;
-  `leg_ready_ms=453,345,136,488` (99.45% pooled);
-  `leg_repair_required_ms=2,171,737,984`;
-  `minimum_leg_ready_fraction=0.8446791031`;
+- v4 facts: `leg_active_ms=455,845,166,252`;
+  `leg_ready_ms=455,516,478,358` (99.93% pooled);
+  `leg_repair_required_ms=18,756,165`;
+  `minimum_leg_ready_fraction=0.9989574188`;
+  `max_short_leg_unready_ms=37,115`; `max_startup_latency_ms=37,545`;
   `unresolved_gap_seconds=61`; `never_ready_legs=0`;
   `unready_at_end_legs=0`; `replay_fidelity_pass=true`.
 - Independent public trade re-sweep: 52,243 expected in-window trades;
   journal observed 51,967, coverage `0.9947169956` against the independent
   denominator. The scan excluded 2,595 Data API rows from the initial
-  120-second overlap that predate the session window; 276 expected rows were
-  not observed by the journal. This is a 0.53% shortfall, still above the 0.95
-  coverage gate.
+  overlap that predate the session window; 276 expected rows were not
+  observed by the journal. The 0.53% shortfall is above the 0.95 gate.
 - Independent lifecycle evidence: 887/887 closes, basis
   `independent_operator_supplied` (from the separate post-run Gamma evidence).
 - 13,436 gaps (441 `delta_before_snapshot`, 12,440 `disconnected`, 555
-  `generation_change`); 12,123,868 cross-shard deltas rejected; 941,522
-  server-time regressions recorded as repair signals, not gaps.
+  `generation_change`); 12,123,868 cross-shard delta deliveries were classified
+  by content dedup; 233,861 touch mismatches were kept as repair signals, not
+  gaps.
 - 160/174 complete trade sweeps; 172 exact-settled legs; 5,604 books ready at
-  the end; the final replay has no unready admitted leg at the end of the scan.
-- Readiness reasons now exactly two: the short-window Wellington leg's
-  `0.8447` ready fraction is below `0.995`, and the 24h duration is below 7d.
-  The gap gate (61 s <= 300 s), trade coverage, lifecycle coverage, and replay
-  fidelity pass.
-- The worst leg is `highest-temperature-in-wellington-on-december-6-2026-24c`
-  (`1090618228269857021172416313220612254759997884849509567316331793300768950272`):
-  it had 9,298,517 ms active and 7,854,263 ms ready (0.8447), began after 10.6 s
-  without a book, had no collector-emitted gap, and ended usable. Two policy
-  options are recorded in ADR-040; neither is implemented, so the strict
-  definition remains.
-- Launch decision without an operator exception:
-  `data/research/rust_collector/2026-12-05_pilot_24h_launch_decision.json`
-  (SHA-256 `6af22882758c94cb623a58b9863ba7b09eb2ce56dc0b9434b0326eb0856fccd7`).
-  It is `BLOCKED_PILOT_GATE`: `--allow-exception` was not passed, so the
-  `DATA_INCOMPLETE` pilot cannot start 7d merely by having denominators.
-- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`), the ADR-040 final
-  scan, and the debounce scan are retained as history. Their self-derived
-  denominator counts are superseded by the attested evidence above.
+  the end; `replay_pass=true`.
+- The only readiness reason is `full duration 86475003ms is below 7d`.
+- Typed launch decision:
+  `data/research/rust_collector/2026-12-05_pilot_24h_v4_launch_decision.json`
+  (SHA-256 `a4eb2601a38a458a26e982ff23f7cf0c428f9399e1b8b9501388a957e315d75f`):
+  `START_7D`, `pilot_status=DATA_COMPLETE`, `allow_exception=false`,
+  `pnl_status=PNL_PENDING`, `production=NO-GO`.
+- The pre-ADR-040 scan, the ADR-040/041 intermediate scans, the old
+  `2026-12-05_pilot_24h_attested_coverage.json`, and the old
+  `2026-12-05_pilot_24h_launch_decision.json` are retained as history. Their
+  `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts and 0.8447 worst-leg figures
+  are superseded and must not be cited as current.
 
 ## Deliberately still open
 
-- **7-day denominator attestation.** The 24h evidence now has independent
-  trade and lifecycle denominators, but a future 7-day run must generate its
-  own `denominator-sweep` export and attested file. Without that, the launch
-  decision remains `BLOCKED_PILOT_GATE`.
-- **Full 7-day window.** No 7-day run has been started. The operator-exception
-  flag was not supplied, so the current launch decision is
-  `BLOCKED_PILOT_GATE`. A planned-stop REST drain is implemented and exercised
-  by the 30-second canary, but not yet on a 7-day session.
-- **Journal verification.** The 24h journal has no `SessionEnd` marker
-  (`journal_verified=false`). Future runs close the writer explicitly; the
-  pre-marker journal remains readable only with `--allow-unverified-journal`.
-- **Short-window ready fraction.** The strict per-leg 0.995 gate rejects the
-  active Wellington leg at 0.8447. The two possible policies are documented in
-  ADR-040 and intentionally not applied.
-- **Cross-shard residual.** Same-generation reassignment still loses a
-  measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
-  tokens). Closing it needs per-token content dedup on the public `hash` or a
-  generation bump on reassignment.
-- **Historical 24h journal only.** The killed journal has no terminal
-  `SessionEnd`; the final scan therefore cannot be cited as completeness
-  evidence. REST-unrepairable legs will still fail fidelity honestly.
-- **Trade shortfall.** The independent denominator is 52,243 versus 51,967
-  observed in-window journal rows. The 0.53% difference is below the gate but
-  must be re-measured on the full 7-day run rather than assumed away.
+- **Seven-day completion and attestation.** The run above is in progress. It
+  must finish with a terminal `SessionEnd`, then generate its own
+  `denominator-sweep` export and attested file, coverage report, and launch
+  decision. Until then the full window is unverified and
+  `MM_BACKTEST_READY` is not claimed.
+- **Historical 24h journal.** The killed journal has no terminal `SessionEnd`;
+  its v4/v5 scans are point-in-time evidence, not completeness proofs.
+- **Late-arriving closed-leg gaps.** Coverage intervals are receive-order based
+  and closed at exchange time. A gap observed after a close but with an
+  exchange timestamp inside the window cannot be back-applied; it is counted
+  in `diagnostics.late_gaps_after_close` rather than silently passing.
+- **Trade shortfall.** The v4 independent denominator is 52,243 versus 51,967
+  observed in-window journal rows (0.9947169956, above the 0.95 gate). The
+  shortfall must be re-measured on the full seven-day run.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
   `NO-GO`.

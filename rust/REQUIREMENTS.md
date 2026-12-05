@@ -19,36 +19,55 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses | readiness unit tests; coverage reports | implemented; 24h is `DATA_INCOMPLETE` with two reasons |
-| Independent denominators | `denominator-sweep`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence | implemented; 24h trade/lifecycle gates pass |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses | readiness unit tests; coverage reports | implemented; 24h v4 is `DATA_COMPLETE`; 7d run in progress |
+| Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
 | Post-run boundary resolutions | `resolution-sweep`, separate `postrun=true` evidence, session-bound coverage merge | postrun unit tests and public smoke evidence | implemented; never backdated into replay |
 | Rust migration state | `MIGRATION_ANALYZE.json`, `MAP.md`, `DESIGN.md` | rust-anything map; Python collector kept as differential oracle | new-app path accepted; whole-app port rejected |
 
+## Readiness milestones
+
+- 24h pilot (`df16ff5b45364a08b6af073ca71beab4`): v4 release at
+  `git_sha=47b2ec2` returns `DATA_COMPLETE` / `pilot_pass=true`, with the only
+  reason `full duration 86475003ms is below 7d`. `mm_pass=false`,
+  `pnl_status=PNL_PENDING`, `production=NO-GO`.
+- 7d full window: session `6932bf6122014a95992324a1f452120d` is running
+  (PID 3145, expected end 2026-12-12 22:55 CST). Until it closes with a
+  `SessionEnd`, a fresh denominator-sweep, coverage, and launch decision, the
+  full window remains not evaluated.
+- Post-v4 fixes (ADR-049..053): cross-shard content merge/snapshot handoff,
+  typed denominators, replay admission/deferred ordering, final-mismatch
+  fidelity, and catalog admission failure isolation. A v5 scan of the same
+  24h journal is the next evidence gate.
+
 ## Current evidence
 
-- The 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` is completed and killed
-  outside a graceful stop. Its journal has no `SessionEnd`, so
-  `journal_verified=false`; the scan is point-in-time, not completeness,
-  evidence.
-- Final attested coverage:
-  `data/research/rust_collector/2026-12-05_pilot_24h_attested_coverage.json`.
-  It reports 51,967 in-window public trades against an independent 52,243
-  denominator (`0.9947169956`), 887/887 independent lifecycle closes, 61-second
-  maximum gap, zero unready legs at the end, and replay fidelity true.
-- The remaining readiness reasons are the short-window Wellington leg's 0.8447
-  minimum ready fraction and 24h < 7d. The independent denominator file is
-  `data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`.
-- The launch decision without an explicit operator exception is
-  `data/research/rust_collector/2026-12-05_pilot_24h_launch_decision.json`:
-  `BLOCKED_PILOT_GATE`. No 7-day run has been started.
-- The 6h44 stable-clone diagnostics remain historical evidence: 99.879% ready
-  leg-time, a 14-second maximum gap, 46/46 complete trade sweeps, 56/56
-  lifecycle closes, 72 exact-settled legs, and a 0.1227% touch-mismatch ratio.
-  They are not a pass for the 24-hour or full window.
-- The public Gamma post-run smoke evidence is
-  `data/research/rust_collector/2026-12-04_postrun_resolution_smoke.json`.
-- The full-window contract is `rust/FULL_WINDOW.md`; `MM_BACKTEST_READY` is
-  reserved for a completed seven-day journal that passes every gate.
+- The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
+  readable only with `--allow-unverified-journal` because it has no
+  `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,
+  not a completeness proof.
+- Authoritative v4 pilot evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_v4_coverage.json`
+  (SHA-256 `67e9f5a3dc6abbf819457634d6fac1de2eea77959d7b3c2b133b1c6ffb0e6200`).
+  It reports 7,378 admitted/metadata-complete legs, 51,967 in-window public
+  trades against an independent 52,243 denominator (`0.9947169956`), 887/887
+  independent lifecycle closes, 61-second maximum gap, zero unready legs at
+  the end, `minimum_leg_ready_fraction=0.9989574188`, and replay fidelity true.
+  Its only readiness reason is 24h < 7d; consequently `status=DATA_COMPLETE`,
+  `pilot_pass=true`, `mm_pass=false`.
+- Typed launch evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_v4_launch_decision.json`
+  is `START_7D` with `pnl_status=PNL_PENDING` and `production=NO-GO`.
+- Independent denominator file:
+  `data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`
+  (52,243 trades; 887 closes; session and window bound).
+- The 6h44 stable-clone diagnostics remain historical evidence and are not a
+  pass for the 24-hour or full window. The old `DATA_INCOMPLETE`, 0.8447 and
+  `BLOCKED_PILOT_GATE` documents are retained only as history; do not cite
+  them as the current verdict.
+- The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
+  running seven-day session `6932bf6122014a95992324a1f452120d`.
+  `MM_BACKTEST_READY` remains reserved for a completed seven-day journal that
+  passes every gate.
 
 ## Blocked boundaries
 

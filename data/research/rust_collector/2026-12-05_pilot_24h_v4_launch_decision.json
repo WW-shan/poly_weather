@@ -1,0 +1,14 @@
+{
+  "allow_exception": false,
+  "decision": "START_7D",
+  "pilot_coverage": "data/research/rust_collector/2026-12-05_pilot_24h_attested_v4_coverage.json",
+  "pilot_exception": null,
+  "pilot_pass": true,
+  "pilot_reasons": [
+    "full duration 86475003ms is below 7d"
+  ],
+  "pilot_status": "DATA_COMPLETE",
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "schema": "polyweather.full_launch_decision.v1"
+}

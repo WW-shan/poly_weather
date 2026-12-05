@@ -1,8 +1,12 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: draft contract, to be activated only after the 24-hour pilot is scanned
-with the latest release binary. This is a data-readiness contract, not a PnL or
-production claim. Amended before activation (2026-12-03): settled legs require
+Status: **active**. The 24-hour pilot was scanned by the v4 release binary at
+`git_sha=47b2ec2` and returned `DATA_COMPLETE` for the pilot threshold; its
+only readiness reason was that 86,475,003 ms is below the full 7-day window.
+The supervised seven-day run started on 2026-12-05 22:55 CST in session
+`6932bf6122014a95992324a1f452120d` (expected end 2026-12-12 22:55 CST, PID
+3145). The contract below is frozen for that run. This is a data-readiness
+contract, not a PnL or production claim. Amended before activation (2026-12-03): settled legs require
 exact settlement evidence, and trade-coverage reports must state whether their
 denominator is independent or a self-audit estimate. A 24-hour pilot may be
 scanned as `DATA_INCOMPLETE` because it was collected by the old non-rotating

@@ -9,11 +9,12 @@ canary adds bounded-connection, compressed-WAL, trade-sweep, exact-resolution,
 and arbitrary-leg replay evidence, but is still far below the required 24-hour
 pilot and 7-day full-MM window. It cannot support a PnL claim.
 
-`2026-12-03_post_fix_canary.json` is the current implementation evidence. It
-records the 5-minute full-universe post-fix run, including full BBO fields,
-periodic REST reconciliation, touch-mismatch accounting, arbitrary-leg replay,
-and the measured storage growth. It remains `DATA_INCOMPLETE`; the 24-hour
-pilot and the 7-day MM window are not yet complete.
+`2026-12-03_post_fix_canary.json` is historical canary evidence. It records
+the 5-minute full-universe post-fix run, including full BBO fields, periodic
+REST reconciliation, touch-mismatch accounting, arbitrary-leg replay, and the
+measured storage growth. It is `DATA_INCOMPLETE` because it predates the
+24-hour pilot and seven-day window; use the v4 24h evidence below for the
+current pilot verdict.
 
 `2026-12-03_pilot2_hour1.json` is an in-progress checkpoint for the live
 session. It is intentionally labelled `IN_PROGRESS_NOT_COMPLETE` and must not
@@ -137,3 +138,37 @@ attested 24h report. It is `BLOCKED_PILOT_GATE` because the explicit
 `--allow-exception` flag was not supplied; the current defects are the
 short-window Wellington ready fraction and the full-window duration gate. This
 is not an authorization to launch the 7-day collector.
+
+`2026-12-05_pilot_24h_attested_v4_coverage.json` is the authoritative 24-hour
+pilot rescan after ADR-043..048, produced by the release binary at
+`git_sha=47b2ec2` (SHA-256
+`67e9f5a3dc6abbf819457634d6fac1de2eea77959d7b3c2b133b1c6ffb0e6200`). It uses
+the independently attested 52,243-trade / 887-close denominator file and
+reports `status=DATA_COMPLETE`, `pilot_pass=true`, `mm_pass=false`, with the
+single readiness reason `full duration 86475003ms is below 7d`. Key facts:
+7,378 admitted/metadata-complete legs; `leg_active_ms=455,845,166,252`;
+`leg_ready_ms=455,516,478,358`; `minimum_leg_ready_fraction=0.9989574188`;
+`max_short_leg_unready_ms=37,115`; `max_startup_latency_ms=37,545`;
+`unresolved_gap_seconds=61`; `touch_mismatch_fraction=0.0010774224`;
+`trade_coverage=0.9947169956`; `settled_legs=172`; `active_event_clusters=378`;
+`replay_pass=true`; `replay_fidelity_pass=true`. The historical journal still
+has no `SessionEnd`, so `journal_verified=false`. This is a pilot data-threshold
+verdict, not a completeness proof or an `MM_BACKTEST_READY` claim.
+
+`2026-12-05_pilot_24h_v4_launch_decision.json` is the matching typed launch
+decision at SHA-256
+`a4eb2601a38a458a26e982ff23f7cf0c428f9399e1b8b9501388a957e315d75f`:
+`decision=START_7D`, `pilot_status=DATA_COMPLETE`, `pilot_pass=true`,
+`allow_exception=false`, `pnl_status=PNL_PENDING`, `production=NO-GO`.
+
+The older `2026-12-05_pilot_24h_attested_coverage.json`,
+`2026-12-05_pilot_24h_launch_decision.json`, ADR-040/041 intermediate scans,
+and their `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts are retained only as
+history. Do not cite them as the current pilot verdict.
+
+After the v4 evidence, ADR-049..053 added cross-shard content dedup/snapshot
+handoff, typed library denominators, replay admission/deferred-terminal
+ordering, final-mismatch fidelity, and catalog admission-failure isolation. A
+v5 rescan of the same historical 24h journal is the next compact evidence file;
+the seven-day run `6932bf6122014a95992324a1f452120d` is still in progress and
+has no full-window evidence yet.
