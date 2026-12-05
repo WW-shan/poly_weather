@@ -172,3 +172,20 @@ ordering, final-mismatch fidelity, and catalog admission-failure isolation. A
 v5 rescan of the same historical 24h journal is the next compact evidence file;
 the seven-day run `6932bf6122014a95992324a1f452120d` is still in progress and
 has no full-window evidence yet.
+
+`2026-12-06_pilot_24h_strict_cross_shard_coverage.json` is the strict ADR-049
+audit of the same historical 24h journal, produced by the release binary at
+`git_sha=57c43f2` (SHA-256
+`4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`). It
+reports `DATA_BLOCKED`: `cross_shard_deltas=12,125,419`,
+`cross_shard_duplicate_deltas=12,049,805`,
+`cross_shard_deferred_deltas=6,051,184`,
+`cross_shard_unmatched_deltas=21,457`, and one active admitted leg ending
+`repair_required` (`unready_at_end_legs=1`, `replay_fidelity_pass=false`). The
+core data gates otherwise match v4: `minimum_leg_ready_fraction=0.9989574188`,
+`unresolved_gap_seconds=61`, `trade_coverage=0.9947169956`, 887/887 lifecycle
+closes, 172 settled legs, and 378 active event clusters. The 21,457 unmatched
+contents are the old binary's same-generation dual-subscription residual, not a
+failure of the running 7-day collector's single-assignment token sets. The
+historical journal is therefore **not** claimed replay-complete; the v4 pilot
+launch decision remains historical evidence for the already-started 7-day run.

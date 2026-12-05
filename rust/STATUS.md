@@ -4,24 +4,34 @@ Status date: 2026-12-05.
 
 ## Current verdict
 
-- **24h pilot:** `df16ff5b45364a08b6af073ca71beab4` scanned by v4 at
-  `git_sha=47b2ec2` -> `DATA_COMPLETE`, `pilot_pass=true`, `mm_pass=false`.
-  The only readiness reason is `full duration 86475003ms is below 7d`. Key
-  facts: 7,378 admitted/metadata-complete legs;
-  `minimum_leg_ready_fraction=0.9989574188`; `max_short_leg_unready_ms=37,115`;
-  `max_startup_latency_ms=37,545`; `unresolved_gap_seconds=61`;
-  `touch_mismatch_fraction=0.0010774224`; `trade_coverage=0.9947169956`;
-  lifecycle 887/887; `settled_legs=172`; `replay_pass=true`;
-  `replay_fidelity_pass=true`. The journal has no `SessionEnd`, so
-  `journal_verified=false`; this is pilot data-threshold evidence, not a
-  completeness proof or MM-backtest claim.
+- **24h pilot policy gate (v4):** `df16ff5b45364a08b6af073ca71beab4` scanned
+  by v4 at `git_sha=47b2ec2` -> `DATA_COMPLETE`, `pilot_pass=true`,
+  `mm_pass=false`. The only readiness reason is
+  `full duration 86475003ms is below 7d`. Key facts: 7,378
+  admitted/metadata-complete legs; `minimum_leg_ready_fraction=0.9989574188`;
+  `max_short_leg_unready_ms=37,115`; `max_startup_latency_ms=37,545`;
+  `unresolved_gap_seconds=61`; `touch_mismatch_fraction=0.0010774224`;
+  `trade_coverage=0.9947169956`; lifecycle 887/887; `settled_legs=172`;
+  `replay_pass=true`; `replay_fidelity_pass=true`. The journal has no
+  `SessionEnd`, so `journal_verified=false`; this is the pilot gate used for
+  the 7-day launch, not a completeness proof.
+- **Strict cross-shard audit (v5, binary `git_sha=57c43f2`):**
+  the same historical journal, with the ADR-049 reorder buffer, reports
+  `DATA_BLOCKED`: 21,457 cross-shard delta contents never found on the owning
+  stream (the old binary's dual-subscription residual), leaving **1 active
+  admitted leg** ending `repair_required`. This is the honest residual in the
+  historical journal; it does not change the already-issued v4 launch
+  decision, but it means the 24h journal is not perfectly replay-complete.
+  Evidence: `data/research/rust_collector/2026-12-06_pilot_24h_strict_cross_shard_coverage.json`
+  (SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
 - **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
   (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
-  expected end 2026-12-12 22:55 CST. Initial 51-minute health check:
-  `append_errors=0`, `parse_errors=0`, 6.86M events, 694 MB gzip, 5,840
-  registered / 5,344 ready tokens, 289 GiB free. The run must still produce
-  a terminal `SessionEnd`, an independent `denominator-sweep`, a final
-  coverage scan, and a launch decision before the full window is evaluated.
+  expected end 2026-12-12 22:55 CST. Latest health check: `append_errors=0`,
+  `parse_errors=0`, 18.2M events, 1.82 GiB gzip, 5,840 registered tokens,
+  3,298 ready tokens (closed/illiquid legs remain registered), 288 GiB free.
+  The run must still produce a terminal `SessionEnd`, an independent
+  `denominator-sweep`, a final coverage scan, and a launch decision before
+  the full window is evaluated.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 
@@ -347,6 +357,12 @@ point-in-time evidence, not a completeness proof.
   `denominator-sweep` export and attested file, coverage report, and launch
   decision. Until then the full window is unverified and
   `MM_BACKTEST_READY` is not claimed.
+- **Strict cross-shard residual.** The historical 24h journal contains
+  21,457 cross-shard delta contents that never appear on the owning stream;
+  one active leg ends `repair_required`. The v5 strict audit therefore
+  returns `DATA_BLOCKED`. The running 7-day collector does not spawn duplicate
+  per-token shard subscriptions, so its own final scan is the relevant test;
+  do not assume the historical residual away.
 - **Historical 24h journal.** The killed journal has no terminal `SessionEnd`;
   its v4/v5 scans are point-in-time evidence, not completeness proofs.
 - **Late-arriving closed-leg gaps.** Coverage intervals are receive-order based

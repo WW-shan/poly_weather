@@ -59,6 +59,16 @@ The historical journal has no `SessionEnd` marker, so `journal_verified=false`.
 proof, an `MM_BACKTEST_READY` claim, or a PnL claim. The v4 launch decision is
 `START_7D`, `pnl_status=PNL_PENDING`, `production=NO-GO`.
 
+A stricter v5 audit of the same journal with the ADR-049 reorder buffer
+(`git_sha=57c43f2`) reports `DATA_BLOCKED`: 21,457 cross-shard delta contents
+never appear on the owning stream, and one active leg ends `repair_required`.
+Evidence:
+`data/research/rust_collector/2026-12-06_pilot_24h_strict_cross_shard_coverage.json`
+(SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
+This is the old binary's dual-subscription residual. It does not retcon the
+v4 launch decision, but the historical 24h journal is not perfectly
+replay-complete, and the seven-day run must prove its own cross-shard count.
+
 ## Fixes after the v4 scan (ADR-049..053)
 
 The code in the working tree (and the 24h rescan binary) adds:

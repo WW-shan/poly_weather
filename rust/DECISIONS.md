@@ -1555,11 +1555,16 @@ duplicates. A lower generation from the same shard is stale, while a higher
 generation is adopted once so later frames do not repeat the gap.
 
 Consequences: duplicate public-feed deliveries cannot double-count or corrupt
-the owner book, and the small number of genuinely missing cross-shard contents
-becomes visible and repair-eligible instead of silently changing state.
-Diagnostics expose `cross_shard_duplicate_deltas`,
-`cross_shard_deferred_deltas`, and `cross_shard_unmatched_deltas`. The 24h and
-seven-day rescans must show the actual rates before any completeness claim.
+the owner book, and genuinely missing cross-shard contents become visible and
+repair-eligible instead of silently changing state. The v5 24h scan measured
+12,125,419 cross-shard deliveries: 12,049,805 matched owner duplicates,
+6,051,184 were deferred at least briefly, and 21,457 never found an owner copy
+(the old binary's dual-subscription residual). One active leg ended
+`repair_required`, so the historical journal is `DATA_BLOCKED` under the strict
+audit. Diagnostics expose `cross_shard_duplicate_deltas`,
+`cross_shard_deferred_deltas`, and `cross_shard_unmatched_deltas`. The running
+seven-day collector uses single-assignment token sets, so its own scan must
+show a zero or explicitly bounded residual before any completeness claim.
 
 ## ADR-050: Independent denominators are a typed, journal-scoped input
 

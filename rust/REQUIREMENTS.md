@@ -64,6 +64,13 @@ coverage evaluator against a completed window.
   pass for the 24-hour or full window. The old `DATA_INCOMPLETE`, 0.8447 and
   `BLOCKED_PILOT_GATE` documents are retained only as history; do not cite
   them as the current verdict.
+- Strict cross-shard audit (`2026-12-06_pilot_24h_strict_cross_shard_coverage.json`,
+  SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`)
+  re-scans the same historical 24h journal with the ADR-049 reorder buffer and
+  reports `DATA_BLOCKED`: 21,457 cross-shard delta contents never appear on the
+  owning stream, leaving one active leg `repair_required`. This is the old
+  binary's dual-subscription residual; it does not retcon the v4 launch
+  decision, but the historical journal is not claimed replay-complete.
 - The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
   running seven-day session `6932bf6122014a95992324a1f452120d`.
   `MM_BACKTEST_READY` remains reserved for a completed seven-day journal that
