@@ -99,11 +99,13 @@ Raw journals remain under ignored `data/rust/` and are never committed.
 
 ## Retention
 
-The projected 7-day compressed size is about 210-224 GB on the current
-full-weather universe. Keep the raw 24-hour pilot and 7-day journal only if
-they fit with the configured 40 GiB reserve. Otherwise preserve the compact
-coverage/replay evidence and a hash-bound sample, document the deletion, and
-never prune silently.
+The pre-registered conservative envelope was 210-224 GB for seven days. The
+2026-12-06 01:40 point-in-time scan measured about 22.7 GB/day compressed, a
+current 7-day projection of about 159 GB; this is a running estimate and may
+change with market activity. Keep the raw 24-hour pilot and seven-day journal
+only if they fit with the configured 40 GiB reserve. Otherwise preserve the
+compact coverage/replay evidence and a hash-bound sample, document the
+deletion, and never prune silently.
 
 ## Retention decision (pre-registered)
 
@@ -113,10 +115,13 @@ volume has about 299 GB free. The expected 24-hour + seven-day raw total is
 about 210-225 GB, leaving more than the 40 GiB reserve.
 
 Decision: keep both raw journals if the post-window free space is at least
-40 GiB. If it is below that reserve, preserve the compact coverage/replay
-evidence and a hash-bound sample first, then remove the older 24-hour raw
-journal before touching the seven-day journal. Never prune silently and never
-delete the research/execution/settlement code or reports.
+40 GiB. At the current measured growth the 7-day journal plus the 24-hour raw
+journal should be roughly 183 GB, leaving comfortable headroom on the current
+~287 GiB free volume; this remains a projection, not a promise. If free space
+is below the 40 GiB reserve, preserve the compact coverage/replay evidence and
+a hash-bound sample first, then remove the older 24-hour raw journal before
+touching the seven-day journal. Never prune silently and never delete the
+research/execution/settlement code or reports.
 
 ## Blocked and pending facts
 
