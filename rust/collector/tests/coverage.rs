@@ -2755,9 +2755,31 @@ fn a_server_time_regression_delta_stops_crediting_ready_time() {
             1,
         )
         .expect("snapshot");
-    // Exchange timestamp regresses by 10s, far beyond the 1s causal window.
-    // The change is not idempotent, so BookCache returns applied=false with
-    // gap=None and reason=server_time_regression, setting repair_required.
+    // A live delta first advances the exchange clock. The next delta then
+    // regresses by 20s, far beyond the 1s causal window. The change is not
+    // idempotent, so BookCache returns applied=false with gap=None and
+    // reason=server_time_regression, setting repair_required.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("live".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.40"),
+                    size: d("2"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("live delta");
     writer
         .append(
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
@@ -2805,6 +2827,81 @@ fn a_server_time_regression_delta_stops_crediting_ready_time() {
         scan.facts.unresolved_gap_seconds, 0,
         "a repair signal is not a data hole"
     );
+}
+
+#[test]
+fn a_delta_older_than_a_fresh_snapshot_does_not_close_the_ready_interval() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("stale-after-snapshot.jsonl");
+    let mut writer = JournalWriter::create(&path, "stale-after-snapshot-session").expect("writer");
+    let epoch = MembershipJournal::new("stale-after-snapshot-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    // This late delta is older than the full-depth snapshot, so the snapshot
+    // already contains its state. It is a stale duplicate, not a fresh feed
+    // regression; it must not close ready time or open a repair window.
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 100_000,
+                sequence: None,
+                hash: Some("late-copy".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.39"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            100_000,
+            Some(0),
+            1,
+        )
+        .expect("stale delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 200_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            200_000,
+            200_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.server_time_regressions, 0);
+    assert_eq!(
+        scan.facts.leg_ready_ms, 90_000,
+        "a stale delta after a snapshot must not stop ready credit"
+    );
+    assert_eq!(scan.leg_repair_required_ms, 0);
 }
 
 #[test]

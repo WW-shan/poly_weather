@@ -95,6 +95,11 @@ struct BookState {
     ready: bool,
     repair_required: bool,
     pending_mismatch: Option<PendingMismatch>,
+    /// True when the last accepted book state came from a full-depth
+    /// snapshot. A delta older than that snapshot is a stale duplicate, not a
+    /// live server-time regression: the snapshot already proves the complete
+    /// newer state.
+    last_update_from_snapshot: bool,
     version: u64,
     bids: BTreeMap<Decimal, Decimal>,
     asks: BTreeMap<Decimal, Decimal>,
@@ -122,6 +127,7 @@ impl BookState {
             ready: false,
             repair_required: false,
             pending_mismatch: None,
+            last_update_from_snapshot: false,
             version: 0,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
@@ -298,6 +304,7 @@ impl BookCache {
         state.ready = true;
         state.repair_required = false;
         state.pending_mismatch = None;
+        state.last_update_from_snapshot = true;
         state.version += 1;
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
@@ -469,12 +476,14 @@ impl BookCache {
                     });
                 }
                 self.stats.stale_updates += 1;
-                if last_ts - delta.exchange_ts_ms > MAX_CAUSAL_SERVER_REGRESSION_MS {
-                    // The public market channel does not provide a per-delta
-                    // exchange sequence, and its timestamps can arrive out of
-                    // order by more than the causal window. The book remains
-                    // present, but it must not be used for execution until a
-                    // fresh full-depth snapshot clears this repair signal.
+                if !state.last_update_from_snapshot
+                    && last_ts - delta.exchange_ts_ms > MAX_CAUSAL_SERVER_REGRESSION_MS
+                {
+                    // A live delta that is far older than the last live delta
+                    // is an out-of-order feed signal. A full-depth snapshot,
+                    // however, is authoritative and may legitimately precede
+                    // a late delta by more than the causal window; that delta
+                    // is just stale duplicate content.
                     self.stats.server_time_regressions += 1;
                     state.repair_required = true;
                     return Ok(ApplyResult {
@@ -528,6 +537,7 @@ impl BookCache {
         state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
         state.exchange_ts_ms = Some(delta.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
+        state.last_update_from_snapshot = false;
         state.version += delta.changes.len() as u64;
         Ok(ApplyResult {
             applied: true,
@@ -584,6 +594,7 @@ impl BookCache {
         state.tick_size = Some(change.new_tick_size);
         state.exchange_ts_ms = Some(change.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
+        state.last_update_from_snapshot = false;
         state.version += 1;
         let unaligned_levels = state
             .bids
@@ -724,6 +735,7 @@ fn invalidate_state(
     state.ready = false;
     state.repair_required = true;
     state.pending_mismatch = None;
+    state.last_update_from_snapshot = false;
     state.version += 1;
     stats.gaps += 1;
     Gap {

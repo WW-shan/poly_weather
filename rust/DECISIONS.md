@@ -1318,3 +1318,39 @@ Consequences: a 24h pilot with only the short-window ready-fraction defect can
 be evaluated for a documented exception, while a short or broken pilot still
 cannot. The 7-day run was not started by this change and must remain a separate
 supervised operator action.
+
+## ADR-043: A delta older than a full snapshot is stale, not a live feed regression
+
+Status: accepted (2026-12-05)
+
+Context: the final 24h pilot scan still reported a worst-leg ready fraction of
+0.8447 for the short-window Wellington market. An isolated replay of that leg's
+filtered journal (`data/rust/pilot-snapshots/worst-leg-events.jsonl`, 55,320
+records) showed six `repair_required` windows of about 239 seconds each. Every
+window started immediately after a periodic REST `/books` repair snapshot when
+a late websocket delta with an older exchange timestamp arrived, for example a
+snapshot at `exchange_ts_ms=1796362184351` followed by a delta at
+`1796362183272` (1,079 ms older). The old code applied the 1-second causal guard
+after every book state and called this a `server_time_regression`, even though
+the full-depth snapshot already represented a newer complete book. The false
+repair signal then lasted until the next periodic resync. The same pattern
+accounted for a large part of the 941,522 project-wide server-time regressions
+in the pilot report.
+
+Decision: track whether the last accepted state for a token came from a
+full-depth snapshot. While that flag is true, an incoming delta with an older
+exchange timestamp is a stale duplicate already covered by the snapshot: it is
+dropped as `stale_delta` and does not set `repair_required`. Once a live delta
+or owning-shard tick-size change advances the book state, a later delta that
+regresses by more than the 1-second causal window is still a
+`server_time_regression` and still requires a fresh snapshot. A full snapshot
+sets the flag again; invalidation clears it.
+
+Consequences: the snapshot remains the authority for the complete book state,
+while genuine live out-of-order deltas are not weakened. The isolated worst-leg
+replay went from 13 book-state transitions (six long repair windows) to one
+ready transition and no repair window. The coverage tests now cover both sides:
+a stale delta after a fresh snapshot keeps ready time, while a delta older than
+a newer live delta remains a regression. The full 24h rescan must supply the
+aggregate ready-fraction and storage numbers; this ADR alone is not a readiness
+claim.

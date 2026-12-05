@@ -945,25 +945,57 @@ fn a_fresh_snapshot_clears_a_pending_touch_mismatch() {
 }
 
 #[test]
-fn server_time_regression_is_a_repair_signal_not_a_readiness_gap() {
+fn a_delta_older_than_a_full_snapshot_is_stale_not_a_server_time_regression() {
     let mut cache = BookCache::new(8);
     cache.register("regress-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
     cache
         .apply_snapshot(&snapshot("regress-token", 10_000, Some(10)), 10_000, 44, 1)
         .expect("snapshot");
 
+    // The public feed can deliver a late delta after the REST snapshot that
+    // already contains a newer full-depth state. The older delta is stale
+    // duplicate data; it cannot invalidate the authoritative snapshot.
     let late_copy = delta("regress-token", 5_000, None);
     let result = cache
         .apply_delta(&late_copy, 10_100, 44, 1)
         .expect("regressed delta");
     assert!(!result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason.as_deref(), Some("server_time_regression"));
+    assert_eq!(result.reason.as_deref(), Some("stale_delta"));
     let view = cache.snapshot("regress-token").expect("view");
     assert!(view.ready);
-    assert!(view.repair_required);
-    assert_eq!(cache.stats().server_time_regressions, 1);
+    assert!(!view.repair_required);
+    assert_eq!(cache.stats().server_time_regressions, 0);
     assert_eq!(cache.stats().gaps, 0);
+}
+
+#[test]
+fn a_delta_older_than_a_live_delta_remains_a_server_time_regression() {
+    let mut cache = BookCache::new(8);
+    cache.register("regress-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("regress-token", 10_000, Some(10)), 10_000, 44, 1)
+        .expect("snapshot");
+    let newer = delta("regress-token", 12_000, None);
+    cache
+        .apply_delta(&newer, 12_000, 44, 1)
+        .expect("newer delta");
+
+    let mut late_copy = delta("regress-token", 5_000, None);
+    late_copy.changes[0].size = d("4");
+    let result = cache
+        .apply_delta(&late_copy, 12_100, 44, 1)
+        .expect("regressed delta");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("server_time_regression"));
+    assert!(
+        cache
+            .snapshot("regress-token")
+            .expect("view")
+            .repair_required
+    );
+    assert_eq!(cache.stats().server_time_regressions, 1);
 }
 
 #[test]
