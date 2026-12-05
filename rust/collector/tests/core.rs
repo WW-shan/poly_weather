@@ -3213,6 +3213,19 @@ fn a_late_observed_lifecycle_close_cannot_invalidate_a_book_in_the_past() {
         view.ready,
         "a close observed at 900_000 must not invalidate the book at exchange time 2_000"
     );
+    assert!(
+        !engine.lifecycle().contains_key("c-late"),
+        "the close is deferred, not applied before it was observed"
+    );
+    engine.finish(900_000);
+    assert!(
+        engine.lifecycle().contains_key("c-late"),
+        "the deferred close must become visible at its observation time"
+    );
+    assert!(
+        engine.snapshot("late-token").is_none(),
+        "once the close is observed, the book must leave the usable state"
+    );
 }
 
 /// The same violation for settlement: an exact settlement observed late must
@@ -3269,6 +3282,16 @@ fn a_late_observed_settlement_is_not_replayed_into_the_past() {
     assert!(
         engine.settlements().is_empty(),
         "a settlement observed at 900_000 must not be applied at exchange time 2_000"
+    );
+    engine.finish(900_000);
+    assert_eq!(
+        engine.settlements().len(),
+        1,
+        "the deferred settlement must be applied when it becomes observable"
+    );
+    assert!(
+        engine.snapshot("settle-token").is_none(),
+        "a deferred settlement must invalidate the book at knowledge time"
     );
 }
 
@@ -4055,6 +4078,15 @@ fn point_in_time_guard_keeps_a_late_observed_close_out_of_earlier_exchange_scope
     assert!(
         engine.snapshot("guard-token").is_some(),
         "a late-observed close must not invalidate the book at the earlier exchange time"
+    );
+    engine.finish(2_000);
+    assert!(
+        engine.lifecycle().contains_key("c-guard"),
+        "the close must be applied at its receive time, not dropped"
+    );
+    assert!(
+        engine.snapshot("guard-token").is_none(),
+        "after the observation time, the closed book must not remain usable"
     );
 }
 

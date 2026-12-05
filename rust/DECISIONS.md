@@ -1354,3 +1354,73 @@ a stale delta after a fresh snapshot keeps ready time, while a delta older than
 a newer live delta remains a regression. The full 24h rescan must supply the
 aggregate ready-fraction and storage numbers; this ADR alone is not a readiness
 claim.
+
+## ADR-044: Duplicate cross-shard snapshots are not coverage gaps
+
+Status: accepted (2026-12-05)
+
+Context: the coverage snapshot arm treated every non-gap `apply_snapshot`
+result as a readiness gap except `stale_snapshot` and
+`stale_generation_snapshot`. `BookCache` also returns `cross_shard_snapshot`
+when a ready book receives the same public full-depth snapshot from a
+non-owning shard, which can happen during reconnect or multi-shard repair. That
+duplicate delivery was incorrectly closing the ready interval and could create
+a false unresolved-gap failure. The 24h pilot recorded
+`cross_shard_snapshots=0`, so this did not change the historical pilot
+numbers, but the full window must not depend on that accident.
+
+Decision: classify `cross_shard_snapshot` with the other duplicate/stale
+snapshot results in coverage. The cache still refuses the cross-shard snapshot
+and keeps the owning shard's book; coverage simply does not count the duplicate
+as a data hole. A regression test journals an owning snapshot followed by a
+non-owning duplicate snapshot and requires zero unresolved gap with the ready
+interval preserved.
+
+Consequences: duplicate public deliveries cannot lower coverage; genuine
+snapshot errors and stale owning-shard snapshots still mark a gap. The change
+does not widen readiness gates.
+
+## ADR-045: Enforce admission boundaries and preserve late terminal observations
+
+Status: accepted (2026-12-05)
+
+Context: an independent audit found three ways the evidence path could accept
+data that the append-only membership did not admit, or could lose a terminal
+observation that arrived late in exchange-clock replay. First, the coverage
+scan inserted every `MarketMetadata` token into `markets_by_token` even when no
+membership epoch or `TokenCoverage` existed; lifecycle, settlement, and
+post-run rows were then accepted by condition id alone. A metadata-only or
+out-of-scope condition could therefore inflate `settled_legs`,
+`active_event_clusters`, or the lifecycle denominator. Second, the attested
+denominator loader checked only that source/hash text was non-empty, so a
+caller could point at a JSON file that did not bind the declared trade export
+and post-run evidence, or that described another session/window. Third,
+exchange-clock replay deferred a close/settlement that was observed after its
+exchange timestamp by returning early, but never rescheduled it at the local
+observation time; a valid terminal observation was silently lost.
+
+Decision:
+
+1. `MarketMetadata` is applied to coverage only when its token already exists
+   in `TokenCoverage` through membership. Unadmitted metadata is counted as an
+   out-of-scope event and cannot create a leg. Lifecycle, settlement, and
+   post-run rows likewise require an admitted condition (a condition with at
+   least one admitted token).
+2. `load_attested_denominators` accepts only the independent Data API re-sweep
+   source prefix, validates all declared SHA-256 values, recomputes the source
+   hash from the trade-export and post-run hashes, and `validate_attested_scope`
+   binds the attestation session id and journal window to the scanned journal.
+3. Exchange-clock replay stores terminal lifecycle/settlement events in a
+   receive-time/sequence-ordered deferred queue. `process` flushes due entries
+   at each decision time and `finish(last_received_at_ms)` applies any remaining
+   entries at their knowledge time; the terminal invalidation is not applied
+   retroactively but is not dropped either.
+
+Consequences: out-of-scope metadata and terminal rows cannot inflate readiness
+denominators; a swapped or mismatched denominator file is rejected before it
+can influence a report; and a late close/settlement is visible exactly when it
+was observed. The replay summary continues to count deferred observations so
+the operator can see the evidence limitation. Tests cover admission
+enforcement, attestation hash/session/window mismatch, and deferred terminal
+events. `journal_verified=false` and the other historical 24h limitations are
+unchanged; this ADR does not upgrade any readiness badge.

@@ -704,11 +704,17 @@ where
             }
             EventPayload::MarketMetadata(market) => {
                 for leg in &market.outcomes {
-                    markets_by_token.insert(leg.token_id.clone(), market.clone());
                     if let Some(coverage) = token_coverage.get_mut(&leg.token_id) {
+                        markets_by_token.insert(leg.token_id.clone(), market.clone());
                         coverage.metadata_complete = market.tick_size.is_some()
                             && market.min_order_size.is_some()
                             && market.fee_schedule.is_some();
+                    } else {
+                        // Metadata is not admission. A condition/token enters
+                        // this scan only through append-only Membership; a
+                        // metadata-only row must not create a leg that can
+                        // later inflate settled_legs or active clusters.
+                        out_of_scope += 1;
                     }
                 }
             }
@@ -738,7 +744,9 @@ where
                     Ok(result) => {
                         let stale = matches!(
                             result.reason.as_deref(),
-                            Some("stale_snapshot") | Some("stale_generation_snapshot")
+                            Some("stale_snapshot")
+                                | Some("stale_generation_snapshot")
+                                | Some("cross_shard_snapshot")
                         );
                         if result.gap.is_some() {
                             gaps += 1;
@@ -880,49 +888,59 @@ where
                     trade_sweeps_complete += 1;
                 }
             }
-            EventPayload::Lifecycle(event) => match event.state {
-                LifecycleState::Active => {
-                    inactive_conditions.remove(&event.condition_id);
-                    closed_conditions.remove(&event.condition_id);
-                    for market in markets_by_token.values_mut() {
-                        if market.condition_id == event.condition_id {
-                            market.active = true;
-                            market.closed = false;
+            EventPayload::Lifecycle(event) => {
+                if !condition_is_admitted(&markets_by_token, &token_coverage, &event.condition_id) {
+                    out_of_scope += 1;
+                    continue;
+                }
+                match event.state {
+                    LifecycleState::Active => {
+                        inactive_conditions.remove(&event.condition_id);
+                        closed_conditions.remove(&event.condition_id);
+                        for market in markets_by_token.values_mut() {
+                            if market.condition_id == event.condition_id {
+                                market.active = true;
+                                market.closed = false;
+                            }
                         }
                     }
-                }
-                LifecycleState::Inactive => {
-                    inactive_conditions.insert(event.condition_id.clone());
-                    for market in markets_by_token.values_mut() {
-                        if market.condition_id == event.condition_id {
-                            market.active = false;
+                    LifecycleState::Inactive => {
+                        inactive_conditions.insert(event.condition_id.clone());
+                        for market in markets_by_token.values_mut() {
+                            if market.condition_id == event.condition_id {
+                                market.active = false;
+                            }
                         }
+                        close_condition_coverage(
+                            &markets_by_token,
+                            &mut token_coverage,
+                            &event.condition_id,
+                            event.exchange_ts_ms,
+                        );
                     }
-                    close_condition_coverage(
-                        &markets_by_token,
-                        &mut token_coverage,
-                        &event.condition_id,
-                        event.exchange_ts_ms,
-                    );
-                }
-                LifecycleState::Closed | LifecycleState::Resolved => {
-                    inactive_conditions.remove(&event.condition_id);
-                    closed_conditions.insert(event.condition_id.clone());
-                    for market in markets_by_token.values_mut() {
-                        if market.condition_id == event.condition_id {
-                            market.active = false;
-                            market.closed = true;
+                    LifecycleState::Closed | LifecycleState::Resolved => {
+                        inactive_conditions.remove(&event.condition_id);
+                        closed_conditions.insert(event.condition_id.clone());
+                        for market in markets_by_token.values_mut() {
+                            if market.condition_id == event.condition_id {
+                                market.active = false;
+                                market.closed = true;
+                            }
                         }
+                        close_condition_coverage(
+                            &markets_by_token,
+                            &mut token_coverage,
+                            &event.condition_id,
+                            event.exchange_ts_ms,
+                        );
                     }
-                    close_condition_coverage(
-                        &markets_by_token,
-                        &mut token_coverage,
-                        &event.condition_id,
-                        event.exchange_ts_ms,
-                    );
                 }
-            },
+            }
             EventPayload::Settlement(event) => {
+                if !condition_is_admitted(&markets_by_token, &token_coverage, &event.condition_id) {
+                    out_of_scope += 1;
+                    continue;
+                }
                 inactive_conditions.remove(&event.condition_id);
                 closed_conditions.insert(event.condition_id.clone());
                 settled_conditions.insert(event.condition_id.clone());
@@ -1030,10 +1048,7 @@ where
             if closed_time_ms < started_at_ms || closed_time_ms > ended_at_ms {
                 continue;
             }
-            if !markets_by_token
-                .values()
-                .any(|market| market.condition_id == condition.condition_id)
-            {
+            if !condition_is_admitted(&markets_by_token, &token_coverage, &condition.condition_id) {
                 continue;
             }
             let newly_closed = closed_conditions.insert(condition.condition_id.clone());
@@ -1322,6 +1337,16 @@ fn empty_coverage(
         postrun_closes_applied: 0,
         postrun_settlements_applied: 0,
     }
+}
+
+fn condition_is_admitted(
+    markets_by_token: &BTreeMap<String, MarketMetadata>,
+    token_coverage: &BTreeMap<String, TokenCoverage>,
+    condition_id: &str,
+) -> bool {
+    markets_by_token.iter().any(|(token, market)| {
+        market.condition_id == condition_id && token_coverage.contains_key(token)
+    })
 }
 
 fn close_condition_coverage(

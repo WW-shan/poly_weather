@@ -10,7 +10,7 @@ use polyweather_collector::coverage::{
 };
 use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
-    sweep_public_trade_denominator, DenominatorSweepOptions,
+    sweep_public_trade_denominator, DenominatorSweepOptions, DenominatorWindow,
 };
 use polyweather_collector::journal::{read_journal, JournalRecord};
 use polyweather_collector::model::MarketMetadata;
@@ -578,12 +578,8 @@ async fn main() -> Result<()> {
                 &std::fs::read(&postrun)
                     .with_context(|| "read post-run evidence for attestation hash")?,
             );
-            let combined_source_sha256 = sha256_hex(
-                format!(
-                    "trade_export_sha256={trade_export_sha256}\npostrun_sha256={postrun_sha256}\n"
-                )
-                .as_bytes(),
-            );
+            let combined_source_sha256 =
+                attested_source_sha256(&trade_export_sha256, &postrun_sha256);
             let source = format!(
                 "independent public Data API condition re-sweep ({}) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; session={}; window={}..{}",
                 export.conditions.len(),
@@ -813,6 +809,21 @@ async fn main() -> Result<()> {
                     postrun.as_ref(),
                 )?
             };
+            if let Some(attested) = &attested {
+                let (journal_session_id, note) = journal_session_id(&events);
+                let journal_session_id = journal_session_id.ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "cannot bind the attested denominators to the journal: {}",
+                        note.unwrap_or_else(|| "unknown session".to_string())
+                    )
+                })?;
+                validate_attested_scope(
+                    attested,
+                    &journal_session_id,
+                    scan.facts.session_started_at_ms,
+                    scan.facts.session_ended_at_ms,
+                )?;
+            }
             if scan.facts.storage.is_none() {
                 let duration_ms = scan
                     .facts
@@ -1262,9 +1273,25 @@ struct AttestedDenominators {
     observed_at_ms: i64,
     expected_public_trades: u64,
     lifecycle_closes: u64,
+    trade_export_sha256: String,
+    postrun_evidence_sha256: String,
+    session_id: String,
+    window: DenominatorWindow,
 }
 
 const ATTESTED_DENOMINATORS_SCHEMA: &str = "polyweather.attested_denominators.v1";
+const ATTESTED_INDEPENDENT_SOURCE_PREFIX: &str = "independent public Data API condition re-sweep";
+
+fn attested_source_sha256(trade_export_sha256: &str, postrun_sha256: &str) -> String {
+    sha256_hex(
+        format!("trade_export_sha256={trade_export_sha256}\npostrun_sha256={postrun_sha256}\n")
+            .as_bytes(),
+    )
+}
+
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
 
 fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
     let bytes = std::fs::read(path)
@@ -1277,13 +1304,58 @@ fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
             value.schema
         );
     }
-    if value.source.trim().is_empty() || value.source_sha256.trim().is_empty() {
-        bail!("attested denominators must name a source and its sha256");
+    if !value.source.starts_with(ATTESTED_INDEPENDENT_SOURCE_PREFIX) {
+        bail!(
+            "attested denominators source must name the independent public Data API re-sweep, got {:?}",
+            value.source
+        );
+    }
+    if !is_sha256_hex(&value.source_sha256)
+        || !is_sha256_hex(&value.trade_export_sha256)
+        || !is_sha256_hex(&value.postrun_evidence_sha256)
+    {
+        bail!("attested denominators must carry lowercase-or-uppercase 64-hex SHA-256 values");
+    }
+    let expected_source_sha256 =
+        attested_source_sha256(&value.trade_export_sha256, &value.postrun_evidence_sha256);
+    if value.source_sha256 != expected_source_sha256 {
+        bail!(
+            "attested denominator source hash does not bind its trade export and post-run evidence"
+        );
     }
     if value.observed_at_ms <= 0 {
         bail!("attested denominators must record when the count was observed");
     }
+    if value.session_id.trim().is_empty() {
+        bail!("attested denominators must name the journal session they describe");
+    }
+    if value.window.started_at_ms <= 0 || value.window.ended_at_ms < value.window.started_at_ms {
+        bail!("attested denominators must carry a valid journal window");
+    }
     Ok(value)
+}
+
+fn validate_attested_scope(
+    attested: &AttestedDenominators,
+    journal_session_id: &str,
+    started_at_ms: i64,
+    ended_at_ms: i64,
+) -> Result<()> {
+    if attested.session_id != journal_session_id {
+        bail!(
+            "attested denominator session {} does not match journal session {journal_session_id}",
+            attested.session_id
+        );
+    }
+    if attested.window.started_at_ms != started_at_ms || attested.window.ended_at_ms != ended_at_ms
+    {
+        bail!(
+            "attested denominator window {}..{} does not match journal window {started_at_ms}..{ended_at_ms}",
+            attested.window.started_at_ms,
+            attested.window.ended_at_ms
+        );
+    }
+    Ok(())
 }
 
 /// Truncate the admitted condition list to `max_conditions` (0 means no limit)
@@ -1309,6 +1381,10 @@ fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{apply_max_conditions, sweep_is_complete, write_or_print};
+    use super::{
+        attested_source_sha256, load_attested_denominators, validate_attested_scope,
+        ATTESTED_DENOMINATORS_SCHEMA,
+    };
     use super::{collect_exit_is_success, filter_records, ClockArg};
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -1316,6 +1392,79 @@ mod tests {
         BookSnapshot, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata,
     };
     use tempfile::tempdir;
+
+    fn write_test_attestation(
+        path: &std::path::Path,
+        trade_export_sha256: &str,
+        postrun_sha256: &str,
+        source_sha256: &str,
+        session_id: &str,
+        started_at_ms: i64,
+        ended_at_ms: i64,
+    ) {
+        let source = format!(
+            "independent public Data API condition re-sweep (1) + Gamma postrun evidence; session={session_id}; window={started_at_ms}..{ended_at_ms}"
+        );
+        std::fs::write(
+            path,
+            serde_json::to_vec_pretty(&serde_json::json!({
+                "schema": ATTESTED_DENOMINATORS_SCHEMA,
+                "source": source,
+                "source_sha256": source_sha256,
+                "observed_at_ms": 3_000,
+                "expected_public_trades": 10,
+                "lifecycle_closes": 2,
+                "trade_export_sha256": trade_export_sha256,
+                "postrun_evidence_sha256": postrun_sha256,
+                "session_id": session_id,
+                "window": {
+                    "started_at_ms": started_at_ms,
+                    "ended_at_ms": ended_at_ms,
+                },
+            }))
+            .expect("attestation json"),
+        )
+        .expect("write attestation");
+    }
+
+    #[test]
+    fn attested_denominators_are_hash_bound_and_scoped_to_the_journal() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("attested.json");
+        let trade_export_sha256 = "11".repeat(32);
+        let postrun_sha256 = "22".repeat(32);
+        let source_sha256 = attested_source_sha256(&trade_export_sha256, &postrun_sha256);
+        write_test_attestation(
+            &path,
+            &trade_export_sha256,
+            &postrun_sha256,
+            &source_sha256,
+            "session-a",
+            1_000,
+            2_000,
+        );
+
+        let attested = load_attested_denominators(&path).expect("valid attestation");
+        validate_attested_scope(&attested, "session-a", 1_000, 2_000)
+            .expect("matching journal scope");
+        assert!(validate_attested_scope(&attested, "session-b", 1_000, 2_000).is_err());
+        assert!(validate_attested_scope(&attested, "session-a", 1_001, 2_000).is_err());
+        assert!(validate_attested_scope(&attested, "session-a", 1_000, 1_999).is_err());
+
+        write_test_attestation(
+            &path,
+            &trade_export_sha256,
+            &postrun_sha256,
+            &"00".repeat(32),
+            "session-a",
+            1_000,
+            2_000,
+        );
+        assert!(
+            load_attested_denominators(&path).is_err(),
+            "a source hash that does not bind its declared exports must be refused"
+        );
+    }
 
     #[test]
     fn collect_exit_is_success_only_for_a_clean_completion() {

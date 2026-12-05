@@ -793,6 +793,59 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
 }
 
 #[test]
+fn coverage_ignores_duplicate_cross_shard_feed_snapshots() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("cross-shard-snapshot.jsonl");
+    let mut writer = JournalWriter::create(&path, "cross-shard-snapshot-session").expect("writer");
+    let epoch = MembershipJournal::new("cross-shard-snapshot-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 2_000)),
+            2_000,
+            2_000,
+            Some(44),
+            1,
+        )
+        .expect("snapshot");
+    // The same public book arrives from a non-owning shard. It is a duplicate
+    // delivery, not a data hole; it must not close the ready interval.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 1_500)),
+            3_000,
+            1_500,
+            Some(8),
+            1,
+        )
+        .expect("cross-shard snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            10_000,
+            10_000,
+            Some(8),
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    assert_eq!(scan.facts.unresolved_gap_seconds, 0);
+    assert_eq!(scan.cross_shard_snapshots, 1);
+    assert_eq!(scan.facts.leg_ready_ms, 8_000);
+}
+
+#[test]
 fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("gap-segments.jsonl");
@@ -1791,6 +1844,75 @@ fn out_of_scope_feed_events_do_not_inflate_readiness_denominators() {
 }
 
 #[test]
+fn out_of_scope_metadata_and_terminal_events_cannot_create_admitted_legs() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("out-of-scope-terminal.jsonl");
+    let mut writer = JournalWriter::create(&path, "out-of-scope-terminal-session").expect("writer");
+    let epoch = MembershipJournal::new("out-of-scope-terminal-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::MarketMetadata(one_leg_market(
+                "condition-2",
+                "not-admitted-event",
+                "token-2",
+            )),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("out-of-scope metadata");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-2".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 3_000,
+                source: "test".to_string(),
+            }),
+            3_000,
+            3_000,
+            None,
+            1,
+        )
+        .expect("out-of-scope lifecycle");
+    writer
+        .append(
+            EventPayload::Settlement(polyweather_collector::model::SettlementEvent {
+                condition_id: "condition-2".to_string(),
+                winning_token_id: "token-2".to_string(),
+                resolved_at_ms: 3_000,
+                source: "test".to_string(),
+            }),
+            3_000,
+            3_000,
+            None,
+            1,
+        )
+        .expect("out-of-scope settlement");
+    writer.finish("test").expect("finish");
+
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.admitted_legs, 1);
+    assert_eq!(scan.facts.settled_legs, 0);
+    assert_eq!(scan.facts.lifecycle_closes_observed, 0);
+    assert_eq!(scan.replay.out_of_scope_events, 3);
+    assert_eq!(scan.facts.out_of_scope_events, 3);
+}
+
+#[test]
 fn a_late_event_after_close_cannot_add_ready_time() {
     // mark_ready/mark_gap did not check active_end_ms, so a snapshot or delta
     // arriving after a condition closed kept accruing ready_ms while
@@ -2774,7 +2896,7 @@ fn a_server_time_regression_delta_stops_crediting_ready_time() {
                     side: Side::Buy,
                 }],
             }),
-            120_000,
+            119_000,
             120_000,
             Some(0),
             1,
