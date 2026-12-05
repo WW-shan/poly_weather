@@ -42,12 +42,13 @@ Status date: 2026-12-05.
 - PIT replay by receive time (default) or exchange time (diagnostic), with
   future membership excluded.
 - Full-depth book cache with snapshot/delta/gap/generation/REST-repair logic.
-  A touch mismatch is retained as `repair_required` evidence rather than a
-  fabricated hard gap; stale/idempotent deltas do not invalidate an existing
-  book. Data readiness counts a full-depth book as ready; execution separately
-  refuses `repair_required` tokens until a fresh full-depth snapshot clears
-  them. Readiness reports the longest single gap segment and a touch-mismatch
-  ratio (default max 0.5%).
+  A touch mismatch that persists past the 250 ms debounce is retained as
+  `repair_required` evidence rather than fabricated as a hard gap;
+  stale/idempotent deltas do not invalidate an existing book. Data readiness
+  counts a full-depth book as ready; execution separately refuses
+  `repair_required` tokens until a fresh full-depth snapshot clears them.
+  Readiness reports the longest single gap segment and a touch-mismatch ratio
+  (default max 0.5%).
 - Explicit public-L2 queue proxy, multi-leg inventory, latency,
   cancel/replace, partial fills, public fee curve, minimum-size/tick
   enforcement, and exact settlement hooks. Every simulated fill is
