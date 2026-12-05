@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Status date: 2026-12-05. This is an implementation and evidence map, not an
+Status date: 2026-12-06. This is an implementation and evidence map, not an
 MM-readiness claim. The authoritative readiness verdict is produced by the Rust
 coverage evaluator against a completed window.
 
@@ -71,6 +71,19 @@ coverage evaluator against a completed window.
   owning stream, leaving one active leg `repair_required`. This is the old
   binary's dual-subscription residual; it does not retcon the v4 launch
   decision, but the historical journal is not claimed replay-complete.
+- The first two live point-in-time full-window scans
+  (`2026-12-06_full_7d_2h24_snapshot.json` and
+  `2026-12-06_full_7d_2h45_snapshot.json`) are `IN_PROGRESS_NOT_COMPLETE`.
+  The 2h45 scan reports 5,840 admitted/metadata-complete legs, 229 observed
+  condition closes, `never_ready_legs=0`, four active `repair_required` legs at
+  the instant, `leg_ready_fraction=0.9980721822`, zero gap events, and zero
+  unresolved gap seconds. Its self-audit trade ratio is 1.0 by construction
+  after ADR-056; it is not an independent coverage claim.
+- `2026-12-06_full_7d_catalog_reconciliation.json` shows the live active
+  catalog (2,691 conditions / 5,382 legs) is fully present in append-only
+  membership; the 229 membership conditions / 458 legs absent from the active
+  catalog are the lifecycle-closed history. This is universe coverage, not a
+  completed-window verdict.
 - The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
   running seven-day session `6932bf6122014a95992324a1f452120d`.
   `MM_BACKTEST_READY` remains reserved for a completed seven-day journal that
