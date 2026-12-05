@@ -120,7 +120,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 253 Rust tests across core, transport, public API, post-run resolution,
+- 259 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -255,39 +255,48 @@ cargo test --manifest-path rust/collector/Cargo.toml --test differential
 
 ## 24h pilot verdict (session df16ff5b45364a08b6af073ca71beab4)
 
-**Status: DATA_BLOCKED. Not `MM_BACKTEST_READY`.** The session ran
+**Status: DATA_INCOMPLETE. Not `MM_BACKTEST_READY`.** The session ran
 86,475,003 ms (24h) and was killed outside a graceful stop, so the journal has
-no `SessionEnd` marker and `journal_verified` is false.
+no `SessionEnd` marker and `journal_verified` is false. The final scan is a
+point-in-time evidence record, not a completeness proof.
 
 - 232,452,444 records; 24,708,357,982 compressed bytes; 159,972,999,522
   logical bytes; 688.20 logical bytes/event.
 - Measured growth 24,686,927,500 bytes/day; 172.8 GB projected for 7 days and
   345.6 GB for 14 days.
-- Tracked evidence copy:
-  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_coverage.json`
-  (raw local copy under `data/rust/pilot-snapshots/`, gitignored).
-- ADR-040 rescan (binary `git_sha=694f8fd`, ~19 min, 197 MB peak RSS):
-  `leg_active_ms=455,845,166,252`; `leg_ready_ms=443,585,360,126` (97.31%
-  pooled); `leg_repair_required_ms=11,906,870,864`;
-  `minimum_leg_ready_fraction=0.0932`; `unresolved_gap_seconds=9,418`;
-  `never_ready_legs=0`; `unready_at_end_legs=68`;
-  `replay_fidelity_pass=false`.
-- 14,687 gaps (1,586 `generation_change`, 12,440 `disconnected`, 661
-  `delta_before_snapshot`); 12,124,391 cross-shard deltas rejected; 941,522
+- Tracked final evidence:
+  `data/research/rust_collector/2026-12-05_pilot_24h_adr040_final_coverage.json`.
+  The raw local copy is
+  `data/rust/pilot-snapshots/final-coverage-24h-postrun-adr040-final.json`
+  (binary `git_sha=95f1d9d`, 179,847,816 bytes peak RSS; SHA-256
+  `90adb8a61819a6780be30bc03928e6f844c3d95e3627fac8b247398c4d6264e4`).
+- Final ADR-040 rescan: `leg_active_ms=455,845,166,252`;
+  `leg_ready_ms=453,345,136,488` (99.45% pooled);
+  `leg_repair_required_ms=2,171,737,984`;
+  `minimum_leg_ready_fraction=0.8446791031`;
+  `unresolved_gap_seconds=61`; `never_ready_legs=0`;
+  `unready_at_end_legs=0`; `replay_fidelity_pass=true`.
+- 13,436 gaps (441 `delta_before_snapshot`, 12,440 `disconnected`, 555
+  `generation_change`); 12,123,868 cross-shard deltas rejected; 941,522
   server-time regressions recorded as repair signals, not gaps.
-- 54,562 Data API public trades; 160/174 complete trade sweeps; 887/887
-  observed lifecycle closes; 172 exact-settled legs; 5,604 books ready at the
-  end (the closed-condition books are invalidated before the summary).
-- Readiness reasons: 68 admitted legs cannot be replayed at the end of the
-  window; minimum leg ready fraction 0.0932 < 0.995; unresolved gap 9,418 s >
-  300 s; both trade and lifecycle denominators are self-derived; duration
-  86,475,003 ms < 7 days.
-- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`) is superseded and
-  retained only as history: it credited `repair_required` time as ready and
-  did not re-derive usability after a non-applied delta or a tick change.
-- The 68 unready legs are open at the end and transiently unusable. The killed
-  journal cannot be repaired retroactively; a planned-stop drain (one full
-  `book_resync_seconds` cycle + 30 s) is now implemented for future runs.
+- 54,562 public trades; 160/174 complete trade sweeps; 887/887 observed
+  lifecycle closes; 172 exact-settled legs; 5,604 books ready at the end;
+  the final replay has no unready admitted leg at the end of the scan.
+- Readiness reasons: minimum leg ready fraction 0.8447 < 0.995; both public
+  trade and lifecycle denominators are self-derived; duration 86,475,003 ms
+  < 7 days. The gap gate (61 s <= 300 s) and the fidelity gate now pass.
+- The remaining worst leg is the short-window Wellington market
+  `highest-temperature-in-wellington-on-december-6-2026-24c`:
+  `1090618228269857021172416313220612254759997884849509567316331793300768950272`.
+  It had 9,298,517 ms active and 7,854,263 ms ready (0.8447), began after
+  10.6 s without a book, had no collector-emitted gap, and ended usable. This
+  is a short-window denominator / repair-churn issue, not a missing-book hole.
+  Two policy options are recorded in ADR-040; neither is implemented, so the
+  strict definition remains.
+- The pre-ADR-040 scan (`final-coverage-24h-postrun.json`) and the debounce
+  scan (`2026-12-05_pilot_24h_adr040_debounce_coverage.json`) are superseded
+  and retained as history. The final scan fixes the rejected repair snapshot
+  and invalidates the book cache on a coverage gap.
 
 ## Deliberately still open
 
@@ -306,9 +315,11 @@ no `SessionEnd` marker and `journal_verified` is false.
   measured 0.0099% of distinct delta contents (370 of 3,750,198 across 63
   tokens). Closing it needs per-token content dedup on the public `hash` or a
   generation bump on reassignment.
-- **Transient end-state repair.** The killed 24h journal ends with 68 open
-  legs transiently unusable. The planned-stop drain reduces this for future
-  runs; REST-unrepairable legs will still fail fidelity honestly.
+- **Historical 24h journal only.** The killed journal has no terminal
+  `SessionEnd`; the final scan therefore cannot be cited as completeness
+  evidence. Future runs use the planned-stop REST drain, which was exercised by
+  the 30-second drain canary but not yet on a 7-day session. REST-unrepairable
+  legs will still fail fidelity honestly.
 - Private order lifecycle, exact own queue, cancel/replace confirmations,
   private fee receipts, and PnL remain `DATA_BLOCKED`, `PNL_PENDING`, and
   `NO-GO`.
@@ -354,10 +365,12 @@ Still open and material to any MM backtest claim:
 - The old-binary 24h pilot journal has no `SessionEnd` marker and cannot be
   scanned without the explicit unverified flag, so its numbers are not
   completeness evidence.
-- The 24h pilot reported 94.85% ready leg-time and a 41,655-second maximum gap
-  at 22h, both far outside the gates. All 282 conditions behind its 564
-  boundary-unready tokens are publicly closed; 41 have exact settlement. The
-  coverage hole is real and was caused by the old non-rotating resolver.
+- The pre-ADR-040 old-binary pilot snapshot reported 94.85% ready leg-time
+  and a 41,655-second maximum gap at 22h. The corrected final ADR-040 scan is
+  the authoritative 24h evidence: 99.45% pooled ready time, 61-second maximum
+  gap, zero unready legs at the end, and the four readiness reasons above.
+  The historical coverage hole was real and was caused by the old non-rotating
+  resolver; it is not evidence that the current collector is complete.
 - Public L2 cannot supply private order IDs, exact own-queue position, or exact
   own fills. Any execution result remains a public-L2 proxy with
   `own_fill_exact=false`.

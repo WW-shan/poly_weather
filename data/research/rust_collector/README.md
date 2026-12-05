@@ -76,10 +76,12 @@ records), produced by the release binary at `git_sha=694f8fd`. It supersedes
 `final-coverage-24h-postrun.json`: ready intervals coalesce, gap/repair spans
 are clipped at the exchange-time close, `repair_required` and non-applied
 delta/tick-change windows are no longer credited as ready, and closed books are
-invalidated before the summary. Verdict: **DATA_BLOCKED**. The 68 unready legs
-are open at the end of a journal that was killed without a `SessionEnd`; both
-trade and lifecycle denominators remain self-derived. Raw journal and the
-post-run Gamma evidence remain under `data/rust/` and are not committed.
+invalidated before the summary. This first rescan's verdict was
+**DATA_BLOCKED**; it is retained as history and superseded by the final scan
+below. The 68 unready legs were open at the end of a journal that was killed
+without a `SessionEnd`; both trade and lifecycle denominators remain
+self-derived. Raw journal and the post-run Gamma evidence remain under
+`data/rust/` and are not committed.
 
 `2026-12-05_drain_canary_coverage.json` is a real 3-market / 30-second public
 canary produced by the release binary at `git_sha=74484ed`. It proves the
@@ -92,15 +94,25 @@ legs were ready at the end (`unready_at_end_legs=0`, `replay_fidelity_pass=true`
 duration/cluster/trade/settled-leg and independent-denominator gates; it is not
 a 24-hour pilot or MM-readiness claim.
 
-`2026-12-05_pilot_24h_adr040_debounce_coverage.json` supersedes the earlier
-ADR-040 rescan for readiness purposes. It is the same 24h journal and
-post-run evidence, scanned by the release binary at `git_sha=3d285b9` with
-the 250ms touch-mismatch debounce. The debounce fixes the dominant false
-repair signal: `leg_repair_required_ms` fell from 11.9B to 2.20B,
-`leg_ready_ms` rose from 443.6B to 453.3B, the worst per-leg ready fraction
-rose from 0.0932 to 0.8447, and `unready_at_end_legs` fell from 68 to 0
-(`replay_fidelity_pass=true`). The verdict is now `DATA_INCOMPLETE` rather
-than `DATA_BLOCKED`. Remaining pilot defects are a 9,418s `disconnected` gap
-(Denver market), the 0.8447 worst-leg fraction (a short-window Wellington
-market), both self-derived denominators, and 24h < 7d. No MM-readiness or PnL
-claim is made.
+`2026-12-05_pilot_24h_adr040_debounce_coverage.json` is the first
+post-debounce rescan of the same 24h journal and post-run evidence, produced by
+the release binary at `git_sha=3d285b9`. The 250 ms touch-mismatch debounce
+fixed the dominant false repair signal: `leg_repair_required_ms` fell from
+11.9B to 2.20B, `leg_ready_ms` rose from 443.6B to 453.3B, the worst per-leg
+ready fraction rose from 0.0932 to 0.8447, and `unready_at_end_legs` fell from
+68 to 0 (`replay_fidelity_pass=true`). It still recorded the 9,418-second
+`disconnected` gap and is superseded by the final scan below.
+
+`2026-12-05_pilot_24h_adr040_final_coverage.json` is the final ADR-040 scan of
+the same 232,452,444-record journal, produced by the release binary at
+`git_sha=95f1d9d`. It adds the owning-shard repair-snapshot timestamp allowance
+and invalidates the book cache when coverage observes a gap. Final numbers:
+`leg_ready_ms=453,345,136,488` (99.45% pooled),
+`leg_repair_required_ms=2,171,737,984`, `minimum_leg_ready_fraction=0.8447`,
+`unresolved_gap_seconds=61`, `unready_at_end_legs=0`,
+`replay_fidelity_pass=true`, 13,436 gaps, 54,562 public trades, 160/174
+complete sweeps, and 887/887 observed lifecycle closes. Status is
+`DATA_INCOMPLETE` with four reasons: the short-window worst leg, both
+self-derived denominators, and 24h < 7d. The journal has no `SessionEnd`, so
+`journal_verified=false`; this file is not a completeness proof or an
+MM-readiness claim. No PnL claim is made.

@@ -1171,6 +1171,64 @@ repairs its tokens from the owning shard/generation; Ctrl-C interrupts the
 drain. The pure duration helper is unit-tested. This cannot retroactively
 repair the killed 24h journal, so its 68 unready legs remain honest evidence.
 
+### Post-rescan fixes: transient touch mismatches and repair-snapshot lag
+
+The first ADR-040 rescan (binary `694f8fd`) reported **DATA_BLOCKED**: 68 open
+legs ended `ready && repair_required`, and the minimum per-leg ready fraction
+was 0.0932. A targeted replay of all 68 tokens confirmed every one was
+`ready && repair_required`, not missing a book.
+
+Event-level analysis of the worst leg (a Lake Mead market, 508,418 records)
+found 8,877 touch mismatches; **8,675 (97.7%) resolved within 500 ms**
+(p99 = 42 ms). The public `price_change` stream can split one book update
+across several frames, each carrying the *final* touch. Checking every
+intermediate frame against the final touch set `repair_required` until the
+next 240 s REST resync. A mismatch now opens a 250 ms pending window; a later
+matching delta cancels it, and only a mismatch persisting for 250 ms promotes
+it. The diagnostic `touch_mismatches` counter still counts every frame.
+Coverage and replay flush pending mismatches before their final snapshot read.
+
+A second artifact produced the 9,418-second `disconnected` gap: the last
+websocket delta for an illiquid Denver market was 10 ms newer than the REST
+repair snapshot's book timestamp, so the stale guard rejected every repair
+snapshot until a new delta arrived 2.6 hours later. In addition, the coverage
+`Gap` arm updated `TokenCoverage` but did not invalidate `BookCache`, so the
+repair snapshot was judged against a still-ready cache. The cache is now
+invalidated on a gap, and a full-depth snapshot from the **owning shard** may
+repair an unready/`repair_required` book when its timestamp trails by at most
+500 ms. Older snapshots and cross-shard snapshots are still rejected.
+
+Measured effect on the same 232,452,444-record journal:
+
+| metric | 694f8fd | 3d285b9 (debounce) | 95f1d9d (final) |
+|---|---:|---:|---:|
+| `leg_ready_ms` | 443,585,360,126 | 453,292,888,207 | **453,345,136,488** |
+| `leg_repair_required_ms` | 11,906,870,864 | 2,196,614,221 | **2,171,737,984** |
+| `minimum_leg_ready_fraction` | 0.0932 | 0.8447 | **0.8447** |
+| `unready_at_end_legs` | 68 | 0 | **0** |
+| `unresolved_gap_seconds` | 9,418 | 9,418 | **61** |
+| `gaps` | 14,687 | 14,687 | **13,436** |
+| `replay_fidelity_pass` | false | true | **true** |
+| status | DATA_BLOCKED | DATA_INCOMPLETE | **DATA_INCOMPLETE** |
+
+The final pilot has only four readiness reasons: the 0.8447 minimum per-leg
+ready fraction, both self-derived denominators, and 24h < 7d. The gap gate
+(61 s <= 300 s) and fidelity gate now pass. The final evidence is
+`data/research/rust_collector/2026-12-05_pilot_24h_adr040_final_coverage.json`
+(binary `git_sha=95f1d9d`).
+
+The remaining worst leg is `highest-temperature-in-wellington-on-december-6-2026-24c`
+(`1090618228269857021172416313220612254759997884849509567316331793300768950272`):
+it was admitted with a 2.58-hour active window, received its first snapshot
+after 10.6 s, had no collector-emitted gap, and still ended with 84.5% ready
+time because frequent persistent touch mismatches and two tick-size changes
+kept closing/reopening its ready window. This is a short-window denominator
+question, not a missing-book hole. Two defensible policy options are (a) start
+the per-leg ready fraction at the first usable book and add a separate
+startup-latency gate, or (b) apply the 0.995 fraction only to legs whose active
+window is long enough to make a single repair cycle small. Neither is applied;
+the current strict definition remains, so the pilot is honestly incomplete.
+
 Consequences: coverage is conservative at the exchange-time boundary. Ready
 time can only shrink when a late close or repair signal arrives, never grow.
 A closed leg's book is invalidated before the end-of-scan summary, so
