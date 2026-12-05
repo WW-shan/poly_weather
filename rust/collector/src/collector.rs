@@ -1457,9 +1457,18 @@ fn apply_repair_books(
     received_at_ms: TimestampMs,
 ) -> RepairApplication {
     let requested_set: HashSet<&str> = requested.iter().map(String::as_str).collect();
-    for token in requested {
-        ready_tokens.remove(token);
-    }
+    // `ready_tokens` is a status signal, not a repair queue. A periodic
+    // resync requests every subscribed token, and the public `/books`
+    // endpoint legitimately omits illiquid or recently closed books. Clearing
+    // every requested token before reading the response made thousands of
+    // valid websocket books look unready forever. Only tokens that are
+    // already unready actually need this repair; a token whose WS book is
+    // present must keep that state when the REST response omits it.
+    let repair_needed: HashSet<&str> = requested
+        .iter()
+        .filter(|token| !ready_tokens.contains(*token))
+        .map(String::as_str)
+        .collect();
 
     let mut returned_token_ids = Vec::new();
     let mut returned = HashSet::new();
@@ -1488,13 +1497,22 @@ fn apply_repair_books(
             book,
         ) {
             Ok(()) => applied_token_ids.push(token_id),
-            Err(error) => errors.push(format!("{token_id} append: {error}")),
+            Err(error) => {
+                // A returned snapshot that could not be made durable must not
+                // leave the token advertised as ready. This is distinct from
+                // an omitted row: an omission preserves an existing WS book,
+                // while a failed replacement leaves the status uncertain.
+                ready_tokens.remove(&token_id);
+                errors.push(format!("{token_id} append: {error}"));
+            }
         }
     }
 
     let missing = requested
         .iter()
-        .filter(|token| !returned.contains(token.as_str()))
+        .filter(|token| {
+            repair_needed.contains(token.as_str()) && !returned.contains(token.as_str())
+        })
         .cloned()
         .collect::<Vec<_>>();
     if !missing.is_empty() {
@@ -2755,12 +2773,12 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 #[cfg(test)]
 mod tests {
     use super::{
-        end_of_window_drain, event_is_for_shard, fill_missing_metadata_from_known,
-        last_error_report, mark_settled, queue_catalog_resolution_candidates,
-        queue_resolution_candidate, reconcile_catalog, record_last_error,
-        resolution_matches_market, select_resolution_batch, shard_loop, sweep_condition_trades,
-        trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer, ShardRuntime, TradeSweepOptions,
-        LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+        apply_repair_books, end_of_window_drain, event_is_for_shard,
+        fill_missing_metadata_from_known, last_error_report, mark_settled,
+        queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
+        record_last_error, resolution_matches_market, select_resolution_batch, shard_loop,
+        sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer,
+        ShardRuntime, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -4311,6 +4329,68 @@ mod tests {
         assert!(last_error_report(&*last_error.lock().await)
             .as_deref()
             .is_some_and(|message| message.contains("reconnect append")));
+    }
+
+    #[test]
+    fn periodic_repair_missing_a_ready_token_keeps_it_ready() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut writer = JournalWriter::create(&dir.path().join("events.jsonl"), "repair-ready")
+            .expect("writer");
+        let token = "token-already-ready".to_string();
+        let mut ready_tokens = BTreeSet::from([token.clone()]);
+        let append_errors = AtomicU64::new(0);
+
+        let application = apply_repair_books(
+            std::slice::from_ref(&token),
+            Vec::new(),
+            &mut writer,
+            &mut ready_tokens,
+            &append_errors,
+            1,
+            1,
+            100,
+        );
+
+        assert!(
+            ready_tokens.contains(&token),
+            "a periodic resync that omits an already-ready WS book must not clear it"
+        );
+        assert!(
+            application.errors.is_empty(),
+            "missing books are only errors for tokens that actually need repair: {:?}",
+            application.errors
+        );
+    }
+
+    #[test]
+    fn repair_missing_an_unready_token_reports_an_error_and_keeps_it_unready() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let mut writer = JournalWriter::create(&dir.path().join("events.jsonl"), "repair-unready")
+            .expect("writer");
+        let token = "token-needs-repair".to_string();
+        let mut ready_tokens = BTreeSet::new();
+        let append_errors = AtomicU64::new(0);
+
+        let application = apply_repair_books(
+            std::slice::from_ref(&token),
+            Vec::new(),
+            &mut writer,
+            &mut ready_tokens,
+            &append_errors,
+            1,
+            1,
+            100,
+        );
+
+        assert!(!ready_tokens.contains(&token));
+        assert!(
+            application
+                .errors
+                .iter()
+                .any(|error| error.contains("missing requested books")),
+            "missing repair for an unready token must stay a visible failure: {:?}",
+            application.errors
+        );
     }
 
     #[cfg(unix)]

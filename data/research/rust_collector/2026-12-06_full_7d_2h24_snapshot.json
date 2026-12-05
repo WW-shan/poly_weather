@@ -1,0 +1,167 @@
+{
+  "captured_at_local": "2026-12-06T01:22:29+0800",
+  "evidence_note": "In-progress point-in-time scan; status IN_PROGRESS_NOT_COMPLETE. It must not be cited as a completed 7-day readiness verdict.",
+  "label": "manual-check-2026-12-06T0122",
+  "performance": {
+    "peak_rss_bytes": 210583552,
+    "wall_seconds": 99.5
+  },
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "scan": {
+    "diagnostics": {
+      "cross_shard_deferred_deltas": 0,
+      "cross_shard_deltas": 0,
+      "cross_shard_duplicate_deltas": 0,
+      "cross_shard_snapshots": 0,
+      "cross_shard_unmatched_deltas": 0,
+      "gap_reason_counts": {},
+      "late_gaps_after_close": 0,
+      "postrun_closes_applied": 0,
+      "postrun_settlements_applied": 0,
+      "public_trades_before_window": 3168,
+      "server_time_regressions": 0,
+      "unready_tokens": [
+        "1295649092046957711660930775030875715524389213078380628004283751139020637184",
+        "1295649092046957711660930775030875715524389213078380628004283751139020637185",
+        "925382245732280808462629393640477301320225788152659480872854689791178966528",
+        "925382245732280808462629393640477301320225788152659480872854689791178966529",
+        "925382245732280808462629393640477301320225788152659480872854689791178966784",
+        "925382245732280808462629393640477301320225788152659480872854689791178966785"
+      ]
+    },
+    "event_types": {
+      "book_delta": 21559703,
+      "book_snapshot": 187614,
+      "heartbeat": 151,
+      "lifecycle": 229,
+      "market_metadata": 78,
+      "membership": 2,
+      "public_trade": 14240,
+      "reconnect": 1,
+      "rest_repair": 2151,
+      "tick_size_change": 312,
+      "trade_sweep": 15
+    },
+    "facts": {
+      "active_event_clusters": 292,
+      "admitted_legs": 5840,
+      "book_delta_events": 21351387,
+      "denominator_source": null,
+      "denominator_source_sha256": null,
+      "expected_public_trades": 8389,
+      "leg_active_ms": 49553545954,
+      "leg_ready_fraction": "0.9978505050657953566638114335",
+      "leg_ready_ms": 49447030858,
+      "leg_repair_required_ms": 35066532,
+      "lifecycle_closes_expected": 229,
+      "lifecycle_closes_observed": 229,
+      "lifecycle_coverage_basis": "derived_observed_lifecycle_closes",
+      "max_short_leg_unready_ms": 32833,
+      "max_startup_latency_ms": 32833,
+      "membership_monotonic": true,
+      "metadata_complete_legs": 5840,
+      "minimum_leg_ready_fraction": "1",
+      "never_ready_legs": 0,
+      "out_of_scope_events": 0,
+      "public_trades": 5444,
+      "replay_fidelity_pass": false,
+      "replay_pass": true,
+      "session_ended_at_ms": 1796491349292,
+      "session_started_at_ms": 1796482574355,
+      "settled_legs": 0,
+      "storage": {
+        "bytes_per_event": "690.76377560040903313359519099",
+        "compressed_bytes": 2302333594,
+        "events": 21764496,
+        "growth_bytes_per_day": 22669293525,
+        "logical_bytes": 15034125431,
+        "projected_14d_bytes": 317370109350,
+        "projected_7d_bytes": 158685054675
+      },
+      "touch_mismatch_events": 36723,
+      "touch_mismatch_fraction": "0.0017199351030450621310924672",
+      "trade_coverage": "0.6489450470854690666348790082",
+      "trade_coverage_basis": "derived_observed_public_trades",
+      "trade_sweeps_complete": 15,
+      "trade_sweeps_total": 15,
+      "unready_at_end_legs": 6,
+      "unresolved_gap_seconds": 0,
+      "worst_leg": {
+        "active_ms": 2127272,
+        "ready_ms": 2100264,
+        "startup_latency_ms": 27008,
+        "token_id": "933400148227821392500988499640920139907297052818212569858389876169630548224"
+      }
+    },
+    "journal_verification_note": "read with --allow-unverified-journal: the journal has no SessionEnd marker, so it may be truncated and these figures are unverified",
+    "journal_verified": false,
+    "max_gap": {
+      "reason": null,
+      "seconds": 0,
+      "token_id": "999502052121356153212553489821778140918103485037564961814302481642652961281"
+    },
+    "membership_epochs": 2,
+    "pnl_status": "PNL_PENDING",
+    "policy": {
+      "full_min_active_events": 20,
+      "full_min_days": 7,
+      "full_min_public_trades": 500,
+      "full_min_settled_legs": 100,
+      "max_short_leg_unready_seconds": 300,
+      "max_startup_latency_seconds": 90,
+      "max_touch_mismatch_fraction": "0.005",
+      "max_unresolved_gap_seconds": 300,
+      "min_leg_ready_active_seconds": 14400,
+      "min_leg_ready_fraction": "0.995",
+      "min_trade_coverage": "0.95",
+      "pilot_min_hours": 24,
+      "queue_model": "public_l2_touch_conservative_v1"
+    },
+    "postrun_resolution_evidence": {
+      "applied": false,
+      "path": null
+    },
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "provenance": {
+      "binary_version": "0.1.0",
+      "git_sha": "57c43f23cb79e0a07d1fdbeb89f56806ba67f370",
+      "journal_bytes": 2302333594
+    },
+    "readiness": {
+      "mm_pass": false,
+      "pilot_pass": false,
+      "reasons": [
+        "replay fidelity failed: 6 admitted leg(s) cannot be replayed at the end of the window (0 never held a usable book while active)",
+        "pilot duration 8774937ms is below 24h",
+        "public trade coverage needs an independent denominator; the journal cannot audit itself",
+        "lifecycle close coverage needs an independent denominator; the journal cannot audit itself",
+        "full duration 8774937ms is below 7d",
+        "settled legs 0 are below 100"
+      ],
+      "status": "DATA_BLOCKED"
+    },
+    "replay": {
+      "gaps": 0,
+      "out_of_scope_events": 0,
+      "ready_tokens": 5382,
+      "reconnects": 1,
+      "records": 21764496,
+      "touch_mismatches": 36723
+    },
+    "schema": "polyweather.coverage_report.v1",
+    "session_id": "6932bf6122014a95992324a1f452120d",
+    "session_id_note": null
+  },
+  "schema": "polyweather.window_snapshot.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source": {
+    "bytes": 2302333594,
+    "kind": "point_in_time_apfs_clone_of_live_journal",
+    "note": "The source journal continued growing after this immutable clone.",
+    "sha256": "92c02695008b24ba408cf67ab6e9eacf76a298be553e6ab6da19b8f94964cd80"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

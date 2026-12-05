@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-BIN="$ROOT/rust/collector/target/release/polyweather-collector"
+BIN=${POLYWEATHER_COLLECTOR_BIN:-"$ROOT/rust/collector/target/release/polyweather-collector"}
 PROFILE="$ROOT/rust/profiles/weather.toml"
 JOURNAL=${1:?journal path}
 OUT=${2:?output json path}
@@ -40,8 +40,11 @@ cp -c "$JOURNAL" "$CLONE"
 SIZE=$(stat -f %z "$CLONE")
 shasum -a 256 "$CLONE" > "$SHA_FILE"
 SHA=$(awk '{print $1}' "$SHA_FILE")
+# The clone is deliberately taken while the source journal is still being
+# written, so it cannot end in SessionEnd. Read it as an explicitly unverified
+# point-in-time scan; status remains IN_PROGRESS_NOT_COMPLETE below.
 /usr/bin/time -l "$BIN" coverage --events "$CLONE" --profile "$PROFILE" \
-  > "$RAW" 2> "$TIME"
+  --allow-unverified-journal > "$RAW" 2> "$TIME"
 
 python3 - "$RAW" "$TIME" "$SIZE" "$SHA" "$SESSION" "$LABEL" "$CAPTURED" "$OUT" <<'PY'
 import json

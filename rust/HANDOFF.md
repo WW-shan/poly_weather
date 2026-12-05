@@ -1,6 +1,6 @@
 # Handoff
 
-Status date: 2026-12-05.
+Status date: 2026-12-06.
 
 ## Current state
 
@@ -23,12 +23,42 @@ coverage/readiness evaluator.
 - Launch summary: `data/rust/full/launch-summary.json`
 - Monitor log: `data/rust/full-snapshots/monitor-run.log`
 
-Do not kill this process while it is collecting. The initial 51-minute check
-was healthy: `append_errors=0`, `parse_errors=0`, 6.86M events, 694 MB gzip,
-~19.5 GB/day current growth, 5,840 registered / 5,344 ready tokens, and 289 GiB
-free disk (well above the 40 GiB reserve). The `last_error` field contains
-accumulated trade-sweep below-checkpoint warnings and REST missing-book
-warnings; `append_errors` and `parse_errors` remain zero.
+Do not kill this process while it is collecting. The latest transport check
+was clean: `append_errors=0`, `parse_errors=0`, ~21.1M events, ~2.25 GiB
+gzip, and 288 GiB free disk (well above the 40 GiB reserve). `registered_tokens`
+(5,840) is the session-cumulative set of every admitted leg; it does not shrink
+when a condition closes or a book becomes unusable. The last status write had
+3,258 ready tokens, so ready coverage is **under review**, not a healthy
+readiness claim: the lifecycle split of the non-ready set and the day-boundary
+coverage report must answer how many are closed versus active-but-unready.
+`last_error` contains accumulated trade-sweep below-checkpoint warnings and
+REST missing-book warnings; `append_errors` and `parse_errors` remain zero.
+
+The daily monitor is alive (`monitor_full_7d.sh`, PID 3319) and its first
+snapshot is due at the 24-hour boundary. `window_snapshot.sh` previously
+invoked `coverage` without `--allow-unverified-journal`; a live APFS clone
+cannot contain `SessionEnd`, so the monitor would have failed at its first
+snapshot. The script now always labels these point-in-time scans
+`IN_PROGRESS_NOT_COMPLETE` and passes the unverified flag. A 2,000-record
+fixture reproduced the old failure and passes after the fix.
+A first live point-in-time scan at 2026-12-06 01:22 CST
+(`data/rust/full-snapshots/manual-2026-12-06T0122.json`) read a 2.30 GB APFS
+clone (21.76M records, 99.5 s, 211 MB peak RSS): 5,840 admitted legs, 229
+observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=6`,
+leg-ready fraction `0.9978505`, replay pass true and replay fidelity false
+only because those six active legs were `repair_required` at that instant.
+There were no gap events and zero unresolved gap seconds. The trade coverage
+figure (`0.6489450`) is a self-audit denominator; it is not the independent
+denominator needed for the final gate. Storage growth is ~22.7 GB/day
+compressed (7-day projection ~159 GB). This snapshot is
+`IN_PROGRESS_NOT_COMPLETE` and is not a readiness claim.
+
+The status counter bug behind the apparent 5,840/3,258 gap is also fixed for
+future collector starts: `apply_repair_books` used to clear every requested
+token before a periodic `/books` resync, so an omitted illiquid book removed a
+valid websocket book from the in-memory `ready_tokens` set forever. It now
+only requires a missing REST book when that token was already unready; an
+already-ready token keeps its state. Two focused tests cover both sides.
 
 ## 24h pilot readiness
 
@@ -139,9 +169,34 @@ cargo build --release --manifest-path rust/collector/Cargo.toml
 ```
 
 The pre-denominator coverage report supplies the exact session window needed by
-`denominator-sweep`; then run `denominator-sweep`, followed by a final
-`coverage` with `--denominators`, and `launch-decision`. Keep the raw journal
-and denominator export under `data/rust/`; they are not committed.
+`denominator-sweep`:
+
+```bash
+SESSION=6932bf6122014a95992324a1f452120d
+./rust/collector/target/release/polyweather-collector denominator-sweep \
+  --events data/rust/full/weather/$SESSION/events.jsonl.gz \
+  --coverage data/rust/full/weather/$SESSION/coverage-pre-denominator.json \
+  --postrun data/rust/full/weather/$SESSION/postrun-resolutions.json \
+  --out-export data/rust/full/weather/$SESSION/denominator-trade-export.json \
+  --out-attested data/research/rust_collector/full_7d_attested_denominators.json \
+  --proxy socks5://127.0.0.1:10808
+
+./rust/collector/target/release/polyweather-collector coverage \
+  --events data/rust/full/weather/$SESSION/events.jsonl.gz \
+  --profile rust/profiles/weather.toml \
+  --denominators data/research/rust_collector/full_7d_attested_denominators.json \
+  --resolutions data/rust/full/weather/$SESSION/postrun-resolutions.json \
+  > data/rust/full/weather/$SESSION/coverage-final.json
+
+./rust/collector/target/release/polyweather-collector launch-decision \
+  --coverage data/rust/full/weather/$SESSION/coverage-final.json \
+  --out data/research/rust_collector/full_7d_launch_decision.json
+```
+
+Keep the raw journal and denominator export under `data/rust/`; they are not
+committed. A `DATA_COMPLETE` or `MM_BACKTEST_READY` badge is emitted only by
+the evaluator against the completed journal; do not label it from file sizes or
+elapsed time.
 
 Nothing in this handoff authorizes private API access, signing, order
 submission, or a production deployment.

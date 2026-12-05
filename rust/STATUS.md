@@ -1,6 +1,6 @@
 # Implementation status
 
-Status date: 2026-12-05.
+Status date: 2026-12-06.
 
 ## Current verdict
 
@@ -26,12 +26,23 @@ Status date: 2026-12-05.
   (SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
 - **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
   (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
-  expected end 2026-12-12 22:55 CST. Latest health check: `append_errors=0`,
-  `parse_errors=0`, 18.2M events, 1.82 GiB gzip, 5,840 registered tokens,
-  3,298 ready tokens (closed/illiquid legs remain registered), 288 GiB free.
-  The run must still produce a terminal `SessionEnd`, an independent
-  `denominator-sweep`, a final coverage scan, and a launch decision before
-  the full window is evaluated.
+  expected end 2026-12-12 22:55 CST. Latest transport check: `append_errors=0`,
+  `parse_errors=0`, ~21.1M events, ~2.25 GiB gzip, 288 GiB free. The 5,840
+  `registered_tokens` is cumulative over the session and includes legs that
+  have since closed; 3,258 were ready at the last status write. Ready coverage
+  is under review, not yet a readiness result. The run must still produce a
+  terminal `SessionEnd`, an independent `denominator-sweep`, a final coverage
+  scan, and a launch decision before the full window is evaluated.
+  The first live point-in-time scan (2026-12-06 01:22 CST, 2.30 GB
+  clone, 21.76M records) is explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840
+  admitted legs, 229 observed condition closes, `never_ready_legs=0`,
+  `unready_at_end_legs=6`, leg-ready fraction `0.9978505`, replay pass true,
+  replay fidelity false only because those six active legs were in a
+  `repair_required` state at the scan instant, no gap events and zero
+  unresolved gap seconds. Trade coverage was `0.6489450` against a
+  self-audit denominator (not independent); the final `denominator-sweep` is
+  still required. Storage growth measured ~22.7 GB/day compressed, with a
+  7-day projection of ~159 GB.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 
@@ -163,7 +174,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 284 Rust tests across core, transport, public API, post-run resolution,
+- 286 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.

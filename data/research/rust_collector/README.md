@@ -189,3 +189,18 @@ contents are the old binary's same-generation dual-subscription residual, not a
 failure of the running 7-day collector's single-assignment token sets. The
 historical journal is therefore **not** claimed replay-complete; the v4 pilot
 launch decision remains historical evidence for the already-started 7-day run.
+
+`2026-12-06_full_7d_2h24_snapshot.json` is the first live point-in-time
+snapshot of the seven-day run `6932bf6122014a95992324a1f452120d`, captured at
+2026-12-06 01:22 CST from a 2,303,233,594-byte APFS clone of the still-growing
+journal. It is explicitly `IN_PROGRESS_NOT_COMPLETE` (SHA-256
+`17be657208232574ae55bd8a855e3f4d7915b229f1554f9b90a9517a170ff0d7`). The
+21.76M-record scan reports 5,840 admitted/metadata-complete legs, 229 observed
+condition closes, `never_ready_legs=0`, `unready_at_end_legs=6` (all six in
+active `repair_required` states at the scan instant), leg-ready fraction
+`0.9978505051`, replay pass true, replay fidelity false solely because of those
+six transient states, zero gap events, and zero unresolved gap seconds. Trade
+coverage `0.6489450471` uses a self-audit denominator, not the independent
+`denominator-sweep` required for the final gate. Storage growth measured about
+22.7 GB/day compressed (7-day projection about 159 GB). This evidence is not a
+completed-window or `MM_BACKTEST_READY` claim.

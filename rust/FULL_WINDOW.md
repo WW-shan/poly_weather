@@ -5,10 +5,15 @@ Status: **active**. The 24-hour pilot was scanned by the v4 release binary at
 only readiness reason was that 86,475,003 ms is below the full 7-day window.
 The supervised seven-day run started on 2026-12-05 22:55 CST in session
 `6932bf6122014a95992324a1f452120d` (expected end 2026-12-12 22:55 CST, PID
-3145). The contract below is frozen for that run. This is a data-readiness
-contract, not a PnL or production claim. Amended before activation (2026-12-03): settled legs require
-exact settlement evidence, and trade-coverage reports must state whether their
-denominator is independent or a self-audit estimate. A 24-hour pilot may be
+3145). The contract below is frozen for that run. A stricter later audit of the
+same historical 24h journal (v5, `git_sha=57c43f2`) found 21,457 cross-shard
+delta contents that never appeared on the owning stream and one active leg
+ending `repair_required`; that historical journal is therefore `DATA_BLOCKED`
+under the strict audit and is not evidence that the seven-day run is complete.
+This is a data-readiness contract, not a PnL or production claim. Amended
+before activation (2026-12-03): settled legs require exact settlement evidence,
+and trade-coverage reports must state whether their denominator is independent
+or a self-audit estimate. A 24-hour pilot may be
 scanned as `DATA_INCOMPLETE` because it was collected by the old non-rotating
 resolution worker; the launch decision may record a documented exception and
 still start this 7-day window with the fixed binary. The pilot is never

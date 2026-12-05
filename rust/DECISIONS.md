@@ -1655,3 +1655,45 @@ silently skipped.
 
 Consequences: tradable scope and journal admission cannot diverge after a
 transient journal failure; protocol anomalies in REST repair remain visible.
+
+## ADR-054: Live window snapshots are explicitly unverified point-in-time scans
+
+Status: accepted (2026-12-06)
+
+Context: `monitor_full_7d.sh` calls `window_snapshot.sh` while the collector is
+still appending. The APFS clone therefore cannot contain a terminal
+`SessionEnd` marker. The previous script invoked `coverage` without the
+unverified flag, so the first 24-hour monitor snapshot would fail and the
+monitor process would exit under `set -e`.
+
+Decision: `window_snapshot.sh` always passes `--allow-unverified-journal` and
+labels the result `IN_PROGRESS_NOT_COMPLETE`. The wrapper's status makes clear
+that the clone is not a completeness proof; only the final post-stop scan may
+claim `journal_verified=true`.
+
+Consequences: daily monitoring can run without treating a live snapshot as a
+finished journal. The 2,000-record fixture that failed before the change now
+passes and reports `journal_verified=false`.
+
+## ADR-055: A periodic resync never clears a valid ready book for an omitted REST row
+
+Status: accepted (2026-12-06)
+
+Context: every shard calls `repair_tokens_with_history` for all subscribed
+tokens every `book_resync_seconds`. `apply_repair_books` removed every
+requested token from the in-memory `ready_tokens` set before reading the
+`/books` response. The public endpoint legitimately omits illiquid or recently
+closed books, so valid websocket books disappeared from the status counter
+permanently even though their full-depth state remained usable.
+
+Decision: record the set of requested tokens that are already unready before a
+repair pass. A missing `/books` row is an error only for a token in that set;
+an already-ready token keeps its ready state when the REST response omits it.
+Returned snapshots continue to be appended and re-marked ready.
+
+Consequences: the status counter reflects known book usability instead of REST
+response completeness. A real gap-triggered repair still fails visibly when its
+required book is missing. Tests cover both the ready-preservation and
+unready-failure paths. The already-running collector uses the old binary; its
+status counter remains diagnostic only and the final coverage scan is the
+authoritative readiness input.
