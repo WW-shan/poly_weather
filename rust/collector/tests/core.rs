@@ -1934,6 +1934,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         full_min_public_trades: 500,
         full_min_settled_legs: 100,
         min_leg_ready_fraction: d("0.995"),
+        max_startup_latency_seconds: 90,
         max_unresolved_gap_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
@@ -1956,6 +1957,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
         minimum_leg_ready_fraction: d("1"),
+        max_startup_latency_ms: 0,
         never_ready_legs: 0,
         unready_at_end_legs: 0,
         out_of_scope_events: 0,
@@ -2043,6 +2045,15 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("book delta denominator")));
+
+    let late_startup = CoverageFacts {
+        max_startup_latency_ms: 90_001,
+        ..pilot.clone()
+    };
+    assert_eq!(
+        evaluate_readiness(&policy, &late_startup).status,
+        ReadinessStatus::DataIncomplete
+    );
 
     let one_bad_leg = CoverageFacts {
         minimum_leg_ready_fraction: d("0.98"),
@@ -2955,6 +2966,7 @@ fn denominator_policy() -> ReadinessPolicy {
         full_min_public_trades: 500,
         full_min_settled_legs: 100,
         min_leg_ready_fraction: d("0.995"),
+        max_startup_latency_seconds: 90,
         max_unresolved_gap_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
@@ -2971,6 +2983,7 @@ fn denominator_facts() -> CoverageFacts {
         leg_active_ms: 10 * 24 * 60 * 60 * 1_000,
         leg_ready_ms: 10 * 24 * 60 * 60 * 1_000,
         minimum_leg_ready_fraction: d("1"),
+        max_startup_latency_ms: 0,
         never_ready_legs: 0,
         unready_at_end_legs: 0,
         out_of_scope_events: 0,

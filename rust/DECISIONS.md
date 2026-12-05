@@ -1424,3 +1424,36 @@ the operator can see the evidence limitation. Tests cover admission
 enforcement, attestation hash/session/window mismatch, and deferred terminal
 events. `journal_verified=false` and the other historical 24h limitations are
 unchanged; this ADR does not upgrade any readiness badge.
+
+## ADR-046: Separate first-book startup latency from the post-first-book ready fraction
+
+Status: accepted (2026-12-05)
+
+Context: after ADR-043 removed the false post-snapshot `server_time_regression`
+windows, the worst remaining 24h leg was a Denver condition that closed 25.3
+minutes after the session started. Its first usable full-depth snapshot arrived
+37.115 seconds after membership observation, while the leg's remaining active
+time was essentially fully covered. Applying the 0.995 fraction to the entire
+membership-to-close interval therefore reported 0.9756 even though there was no
+post-first-book hole. A short-lived leg can never amortize one startup fetch
+against a 0.5% budget. Keeping the old definition would make a successful
+seven-day run depend on avoiding all short-lived listings near the window
+boundary, which is neither an MM data-quality property nor a useful
+backtestability gate.
+
+Decision: `minimum_leg_ready_fraction` is measured from the first usable
+full-depth book to the active close (or session end). Startup latency is a
+separate gate: `max_startup_latency_ms` must be at most
+`ready_timeout_seconds * 1000` (the profile currently sets 90 seconds). A leg
+that never becomes usable, or is unusable at the end of the window, still fails
+`replay_fidelity_pass`; a leg whose first book arrives too late fails the
+startup gate. The coverage report carries both metrics and the worst leg's
+startup latency. Startup time remains part of `leg_active_ms` and the pooled
+`leg_ready_ms / leg_active_ms` diagnostic, so the missing interval is visible.
+
+Consequences: the 24h pilot's Denver leg is classified as a 37-second startup
+limitation rather than a false 99.5% post-first-book failure. The seven-day
+window still has to pass the 0.995 post-first-book fraction, the 90-second
+startup gate, the 300-second maximum gap, replay fidelity, and all other
+gates. This is a pre-registered policy change for the full-window run, not a
+retroactive claim that the historical 24h journal is complete.

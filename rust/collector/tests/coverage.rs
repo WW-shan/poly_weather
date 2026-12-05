@@ -846,6 +846,57 @@ fn coverage_ignores_duplicate_cross_shard_feed_snapshots() {
 }
 
 #[test]
+fn short_leg_startup_latency_is_separate_from_post_first_book_ready_fraction() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("short-startup.jsonl");
+    let mut writer = JournalWriter::create(&path, "short-startup-session").expect("writer");
+    let epoch = MembershipJournal::new("short-startup-session", 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership");
+    // The first usable book arrives 37 seconds after membership. That is a
+    // startup-latency fact, not a 37-second hole in the post-first-book
+    // ready fraction.
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 137_000)),
+            137_000,
+            137_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 200_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            200_000,
+            200_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    assert_eq!(scan.facts.leg_active_ms, 100_000);
+    assert_eq!(scan.facts.leg_ready_ms, 63_000);
+    assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
+    assert_eq!(scan.facts.max_startup_latency_ms, 37_000);
+}
+
+#[test]
 fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
     let dir = tempdir().expect("tempdir");
     let path = dir.path().join("gap-segments.jsonl");
@@ -2247,13 +2298,17 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
         scan.facts.leg_ready_ms, 4_000,
         "pooled ready leg time must stop at the true close, not the last receive time"
     );
-    // 2_000 / 4_000 = 0.5 exactly. This is the gate that decides readiness, so
-    // an inflated value would silently pass `min_leg_ready_fraction`.
+    // After the first usable book at 2_000, each leg's effective active
+    // denominator runs to the true close at 5_000 (3_000 ms). It held usable
+    // 2_000 ms inside that interval, so the post-first-book fraction is
+    // 2_000 / 3_000, not the old 2_000 / 4_000. The startup latency itself is
+    // 1_000 ms.
     assert_eq!(
         scan.facts.minimum_leg_ready_fraction,
-        d("0.5"),
-        "minimum leg ready fraction must reflect the true ready/active window"
+        d("0.6666666666666666666666666667"),
+        "minimum leg ready fraction must reflect the post-first-book window"
     );
+    assert_eq!(scan.facts.max_startup_latency_ms, 1_000);
     // The 1_000 ms mid-window gap is a real, in-window hole and must be
     // reported. The post-close event must not register as a second gap.
     assert_eq!(

@@ -85,6 +85,7 @@ pub struct CoverageScan {
     pub worst_leg_token: Option<String>,
     pub worst_leg_active_ms: u64,
     pub worst_leg_ready_ms: u64,
+    pub worst_leg_startup_latency_ms: Option<u64>,
     pub postrun_closes_applied: usize,
     pub postrun_settlements_applied: usize,
 }
@@ -484,6 +485,24 @@ impl TokenCoverage {
     fn active_ms(&self, end_ms: TimestampMs) -> u64 {
         let stop = self.active_end_ms.unwrap_or(end_ms);
         stop.saturating_sub(self.active_start_ms).max(0) as u64
+    }
+
+    /// Time from membership observation to the first usable full-depth book.
+    /// `None` means the leg never became usable; that is handled by the
+    /// replay-fidelity gate rather than being mistaken for a startup latency.
+    fn startup_latency_ms(&self) -> Option<u64> {
+        self.first_ready_at_ms
+            .map(|first| first.saturating_sub(self.active_start_ms).max(0) as u64)
+    }
+
+    /// Active time after the first usable book. A 25-minute leg with a
+    /// 37-second REST startup must not be judged against a 99.5% fraction
+    /// computed from the membership timestamp; startup latency is a separate
+    /// gate.
+    fn post_first_ready_active_ms(&self, end_ms: TimestampMs) -> u64 {
+        let stop = self.active_end_ms.unwrap_or(end_ms);
+        let start = self.first_ready_at_ms.unwrap_or(stop);
+        stop.saturating_sub(start).max(0) as u64
     }
 }
 
@@ -1107,25 +1126,49 @@ where
         .map(|coverage| coverage.active_ms(ended_at_ms))
         .sum();
     let leg_ready_ms = token_coverage.values().map(TokenCoverage::ready_ms).sum();
-    let mut worst_leg: Option<(&String, u64, u64, Decimal)> = None;
+    let mut max_startup_latency_ms = 0u64;
+    let mut worst_leg: Option<(&String, u64, u64, Decimal, Option<u64>)> = None;
     for (token, coverage) in &token_coverage {
         let active_ms = coverage.active_ms(ended_at_ms);
         if active_ms == 0 {
             continue;
         }
         let ready_ms = coverage.ready_ms();
-        let fraction = Decimal::from(ready_ms) / Decimal::from(active_ms);
-        if worst_leg.is_none_or(|(_, _, _, current)| fraction < current) {
-            worst_leg = Some((token, active_ms, ready_ms, fraction));
+        if let Some(latency) = coverage.startup_latency_ms() {
+            max_startup_latency_ms = max_startup_latency_ms.max(latency);
+        }
+        let fraction = if !coverage.ever_ready() {
+            // A never-ready leg must fail the fraction gate as well as the
+            // replay-fidelity gate; it has no post-first-book denominator.
+            Decimal::ZERO
+        } else {
+            let effective_active_ms = coverage.post_first_ready_active_ms(ended_at_ms);
+            if effective_active_ms == 0 {
+                Decimal::ZERO
+            } else {
+                Decimal::from(ready_ms) / Decimal::from(effective_active_ms)
+            }
+        };
+        if worst_leg.is_none_or(|(_, _, _, current, _)| fraction < current) {
+            worst_leg = Some((
+                token,
+                active_ms,
+                ready_ms,
+                fraction,
+                coverage.startup_latency_ms(),
+            ));
         }
     }
     let minimum_leg_ready_fraction = worst_leg
-        .map(|(_, _, _, fraction)| fraction)
+        .map(|(_, _, _, fraction, _)| fraction)
         .unwrap_or(Decimal::ZERO);
-    let (worst_leg_token, worst_leg_active_ms, worst_leg_ready_ms) = match worst_leg {
-        Some((token, active_ms, ready_ms, _)) => (Some(token.clone()), active_ms, ready_ms),
-        None => (None, 0, 0),
-    };
+    let (worst_leg_token, worst_leg_active_ms, worst_leg_ready_ms, worst_leg_startup_latency_ms) =
+        match worst_leg {
+            Some((token, active_ms, ready_ms, _, startup_latency_ms)) => {
+                (Some(token.clone()), active_ms, ready_ms, startup_latency_ms)
+            }
+            None => (None, 0, 0, None),
+        };
     // `never_ready_legs` answers one narrow question: did the leg *ever*
     // hold a usable book inside its active window? A leg that was usable and
     // then degraded is a different failure mode and is counted separately
@@ -1227,6 +1270,7 @@ where
             leg_active_ms,
             leg_ready_ms,
             minimum_leg_ready_fraction,
+            max_startup_latency_ms,
             never_ready_legs,
             unready_at_end_legs,
             out_of_scope_events: out_of_scope,
@@ -1265,6 +1309,7 @@ where
         worst_leg_token,
         worst_leg_active_ms,
         worst_leg_ready_ms,
+        worst_leg_startup_latency_ms,
         postrun_closes_applied,
         postrun_settlements_applied,
     })
@@ -1284,6 +1329,7 @@ fn empty_coverage(
             leg_active_ms: 0,
             leg_ready_ms: 0,
             minimum_leg_ready_fraction: Decimal::ZERO,
+            max_startup_latency_ms: 0,
             never_ready_legs: 0,
             unready_at_end_legs: 0,
             out_of_scope_events: 0,
@@ -1334,6 +1380,7 @@ fn empty_coverage(
         worst_leg_token: None,
         worst_leg_active_ms: 0,
         worst_leg_ready_ms: 0,
+        worst_leg_startup_latency_ms: None,
         postrun_closes_applied: 0,
         postrun_settlements_applied: 0,
     }

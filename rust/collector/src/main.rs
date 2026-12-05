@@ -898,6 +898,7 @@ async fn main() -> Result<()> {
                         .to_string()
                     },
                     "minimum_leg_ready_fraction": scan.facts.minimum_leg_ready_fraction.to_string(),
+                    "max_startup_latency_ms": scan.facts.max_startup_latency_ms,
                     "never_ready_legs": scan.facts.never_ready_legs,
                     "unready_at_end_legs": scan.facts.unready_at_end_legs,
                     "out_of_scope_events": scan.facts.out_of_scope_events,
@@ -916,6 +917,7 @@ async fn main() -> Result<()> {
                         "token_id": token,
                         "active_ms": scan.worst_leg_active_ms,
                         "ready_ms": scan.worst_leg_ready_ms,
+                        "startup_latency_ms": scan.worst_leg_startup_latency_ms,
                     })),
                     "public_trades": scan.facts.public_trades,
                     "expected_public_trades": scan.facts.expected_public_trades,

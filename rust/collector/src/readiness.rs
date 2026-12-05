@@ -12,6 +12,10 @@ pub struct ReadinessPolicy {
     pub full_min_public_trades: u64,
     pub full_min_settled_legs: u64,
     pub min_leg_ready_fraction: Decimal,
+    /// Maximum allowed delay from membership observation to the first usable
+    /// full-depth book. This is a startup-latency gate, separate from the
+    /// post-first-book ready fraction.
+    pub max_startup_latency_seconds: u64,
     pub max_unresolved_gap_seconds: u64,
     pub min_trade_coverage: Decimal,
     pub max_touch_mismatch_fraction: Decimal,
@@ -27,6 +31,7 @@ impl ReadinessPolicy {
             full_min_public_trades: profile.full_min_public_trades,
             full_min_settled_legs: profile.full_min_settled_legs,
             min_leg_ready_fraction: profile.min_leg_ready_fraction,
+            max_startup_latency_seconds: profile.ready_timeout_seconds,
             max_unresolved_gap_seconds: profile.max_unresolved_gap_seconds,
             min_trade_coverage: profile.min_trade_coverage,
             max_touch_mismatch_fraction: profile.max_touch_mismatch_fraction,
@@ -54,11 +59,16 @@ pub struct CoverageFacts {
     pub metadata_complete_legs: u64,
     pub leg_active_ms: u64,
     pub leg_ready_ms: u64,
-    /// Worst per-leg ready-time fraction over legs with positive active time.
-    /// The pooled `leg_ready_ms / leg_active_ms` ratio is reported separately,
-    /// but it cannot satisfy this gate because a short or zero-duration leg
-    /// could otherwise be diluted by thousands of healthy legs.
+    /// Worst per-leg ready-time fraction after the first usable full-depth
+    /// book, over legs with positive active time. Startup latency is measured
+    /// separately by `max_startup_latency_ms`: a 25-minute leg should not fail
+    /// a 99.5% post-first-book gate merely because its first REST snapshot
+    /// arrived 37 seconds after admission. The pooled
+    /// `leg_ready_ms / leg_active_ms` ratio is reported separately.
     pub minimum_leg_ready_fraction: Decimal,
+    /// Largest delay from membership observation to the first usable
+    /// full-depth book. A never-ready leg is handled by replay fidelity.
+    pub max_startup_latency_ms: u64,
     /// Admitted legs that never held a usable full-depth book inside their
     /// active window.
     pub never_ready_legs: u64,
@@ -201,6 +211,12 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             facts.minimum_leg_ready_fraction, policy.min_leg_ready_fraction
         ));
     }
+    if facts.max_startup_latency_ms > policy.max_startup_latency_seconds.saturating_mul(1_000) {
+        reasons.push(format!(
+            "maximum startup latency {}ms exceeds {}s",
+            facts.max_startup_latency_ms, policy.max_startup_latency_seconds
+        ));
+    }
     if facts.unresolved_gap_seconds > policy.max_unresolved_gap_seconds {
         reasons.push(format!(
             "unresolved gap {}s exceeds {}s",
@@ -262,6 +278,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.replay_fidelity_pass
         && facts.leg_ready_ms <= facts.leg_active_ms
         && facts.minimum_leg_ready_fraction >= policy.min_leg_ready_fraction
+        && facts.max_startup_latency_ms <= policy.max_startup_latency_seconds.saturating_mul(1_000)
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && facts.book_delta_events > 0
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
