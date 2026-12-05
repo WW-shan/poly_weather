@@ -599,11 +599,11 @@ fn a_cross_shard_delta_without_an_owner_copy_expires_to_repair_required() {
         .expect("cross-shard delta");
     assert_eq!(result.reason.as_deref(), Some("cross_shard_deferred"));
 
-    // A later owner delta advances the reorder clock past the five-second
+    // A later owner delta advances the reorder clock past the 60-second
     // window. The buffered copy never appeared on the owner stream and must
     // force a full-depth repair instead of being applied out of order.
     let result = cache
-        .apply_delta(&delta("orphan-token", 7_000, Some(11)), 7_000, 44, 1)
+        .apply_delta(&delta("orphan-token", 70_000, Some(11)), 70_000, 44, 1)
         .expect("owner delta");
     assert!(result.applied);
     let view = cache.snapshot("orphan-token").expect("view");

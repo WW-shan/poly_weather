@@ -32,14 +32,15 @@ const MAX_REPAIR_TIMESTAMP_LAG_MS: TimestampMs = 500;
 /// genuinely new delta that only the non-owning connection saw, without
 /// retaining full delta payloads. A duplicate arrives within a few frames of
 /// its original, so a bounded ring is sufficient.
-const MAX_APPLIED_DELTA_KEYS: usize = 1024;
+const MAX_APPLIED_DELTA_KEYS: usize = 4096;
 
 /// Cross-shard copies can arrive before their owning-shard originals. The
-/// measured owner-delta distance on the 24h journal is -218..+217 records, so
-/// a five-second reorder window is ample. A buffered cross-shard delta is
+/// measured owner-delta distance on the first 4M-record sample is -218..+217
+/// records; a 60-second window covers slower shard delivery while the 4096-key
+/// owner ring covers high-frequency bursts. A buffered cross-shard delta is
 /// removed when the owner delivers the same content; only content that never
 /// arrives on the owner stream expires as unmatched and forces repair.
-const CROSS_SHARD_REORDER_MS: TimestampMs = 5_000;
+const CROSS_SHARD_REORDER_MS: TimestampMs = 60_000;
 const MAX_CROSS_SHARD_BUFFER: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -433,7 +434,7 @@ impl BookCache {
         // The public feed duplicates the same asset across connections. The
         // non-owning copy can arrive before or after the owner copy (measured
         // owner-delta distance -218..+217), so it is never applied directly.
-        // A short reorder buffer holds it until the owner copy proves it a
+        // A bounded reorder buffer holds it until the owner copy proves it a
         // duplicate; only content the owner never delivers expires as
         // unmatched and forces a full-depth repair. Applying interleaved
         // shard streams directly corrupted books and is expressly rejected.
