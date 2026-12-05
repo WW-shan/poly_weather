@@ -153,7 +153,7 @@ Status date: 2026-12-05.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 282 Rust tests across core, transport, public API, post-run resolution,
+- 284 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
