@@ -4025,3 +4025,32 @@ fn point_in_time_guard_keeps_a_late_observed_close_out_of_earlier_exchange_scope
         "a late-observed close must not invalidate the book at the earlier exchange time"
     );
 }
+
+#[test]
+fn a_small_owner_timestamp_lag_does_not_block_a_repair_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register("lag-token", 1, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("lag-token", 2_000, None), 2_000, 1, 1)
+        .expect("initial snapshot");
+    cache
+        .invalidate("lag-token", "disconnected")
+        .expect("invalidate");
+
+    // The REST book's last-update timestamp trails the last websocket delta by
+    // 10ms. This is a timestamp lag, not stale content: a full-depth snapshot
+    // from the owning shard must be able to repair the book.
+    let mut repaired = snapshot("lag-token", 1_990, None);
+    repaired.bids = vec![Level {
+        price: d("0.41"),
+        size: d("4"),
+    }];
+    let result = cache
+        .apply_snapshot(&repaired, 2_100, 1, 1)
+        .expect("repair snapshot");
+    assert!(result.applied, "got {:?}", result.reason);
+    let view = cache.snapshot("lag-token").expect("view");
+    assert!(view.ready);
+    assert!(!view.repair_required);
+    assert_eq!(view.best_bid, Some(d("0.41")));
+}

@@ -17,6 +17,13 @@ const MAX_CAUSAL_SERVER_REGRESSION_MS: i64 = 1_000;
 /// 240-second `repair_required` window.
 const MISMATCH_DEBOUNCE_MS: TimestampMs = 250;
 
+/// A REST `/books` snapshot carries the book's last-update timestamp, which
+/// can trail the last websocket delta by a few milliseconds. A full-depth
+/// snapshot from the owning shard within this lag is a repair, not stale
+/// content; rejecting it left an illiquid book invalidated for hours until a
+/// new delta happened to arrive. A snapshot older than this remains stale.
+const MAX_REPAIR_TIMESTAMP_LAG_MS: TimestampMs = 500;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookView {
     pub token_id: String,
@@ -264,11 +271,13 @@ impl BookCache {
             (Some(last), Some(next)) => next > last,
             _ => false,
         };
-        if !provably_newer
-            && state
-                .exchange_ts_ms
-                .is_some_and(|last| snapshot.exchange_ts_ms < last)
-        {
+        let timestamp_lag = state.exchange_ts_ms.and_then(|last| {
+            (snapshot.exchange_ts_ms < last).then_some(last - snapshot.exchange_ts_ms)
+        });
+        let small_owner_lag = (!state.ready || state.repair_required)
+            && shard == state.shard
+            && timestamp_lag.is_some_and(|lag| lag <= MAX_REPAIR_TIMESTAMP_LAG_MS);
+        if !provably_newer && !small_owner_lag && timestamp_lag.is_some() {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {
                 applied: false,
