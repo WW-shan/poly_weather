@@ -1517,3 +1517,122 @@ MM replay exists, while the execution layer remains explicitly stricter. A
 but it cannot be `MM_BACKTEST_READY` unless the execution-eligibility and all
 other gates also pass. This change does not weaken the gap, trade, settlement,
 or startup gates.
+
+## ADR-049: Merge new cross-shard delta content; accept newer snapshots as authority
+
+Status: accepted (2026-12-05)
+
+Context: ADR-043 measured the residual cost of the first-come shard ownership
+rule on the 24h pilot: 370 of 3,750,198 distinct delta contents (0.0099%) were
+delivered only by a non-owning shard and silently discarded, across 63 tokens.
+The rule was correct for the overwhelmingly common duplicate delivery, but it
+had no path for a same-generation shard reassignment or for content that only
+one connection observed.
+
+Decision: every applied delta records a bounded, per-token content key derived
+from the public `hash` when present and otherwise from all payload fields that
+can alter or validate the book. A non-owning delta with a known key is a
+duplicate and is dropped; a non-owning delta with new, newer content is merged
+into the owning book without changing the snapshot owner. A full-depth
+snapshot from another shard is accepted when its sequence or exchange
+timestamp is provably newer; equal/older cross-shard snapshots remain
+duplicates. A lower generation from the same shard is classified as stale,
+while a higher generation invalidates once and adopts the new generation
+high-water mark so later frames do not produce repeated generation gaps.
+
+Consequences: the measured content-loss residual has a deterministic path
+into the book, while duplicate public-feed deliveries still cannot
+double-count. Ownership moves only on a complete snapshot, never on a delta.
+The diagnostics expose `cross_shard_duplicate_deltas` and
+`cross_shard_merged_deltas`. A 24h rescan and the full 7-day run must confirm
+the rates and the final fidelity gates before this is claimed as complete.
+
+## ADR-050: Independent denominators are a typed, journal-scoped input
+
+Status: accepted (2026-12-05)
+
+Context: the CLI already refused a bare `--expected-trades` count and required
+an attested JSON file, but the library functions `scan_journal*` still took two
+`u64` arguments and labelled any non-zero value `IndependentSupplied`. A
+library caller could therefore reintroduce the exact self-audit loophole the
+CLI had closed.
+
+Decision: coverage input is `Option<&IndependentDenominators>`. Construction
+requires a non-empty independent source, a 64-hex source SHA-256, an
+observation time, a session id, and a valid window. The scan rejects an empty
+journal or a session/window mismatch against the records actually read, and
+only the typed input sets `IndependentSupplied`. Source and SHA-256 are copied
+into the coverage report. The CLI constructs this type only from its
+hash-validated attested file; no bare count reaches the library.
+
+Consequences: library and CLI now share one provenance boundary. A future
+consumer cannot accidentally promote a self-derived count into an independent
+denominator, and a mismatched attestation fails before producing facts.
+
+## ADR-051: Replay admission, lifecycle reopen, and deferred-terminal order
+
+Status: accepted (2026-12-05)
+
+Context: an independent replay audit found three PIT defects that coverage had
+already fixed in ADR-045 but replay still had. `MarketMetadata` could register
+a token that was never admitted by membership, and lifecycle/settlement rows
+were applied by condition id without an admission check. `LifecycleState::
+Active` removed a token at the preceding terminal event but never re-added it
+on reopen. Deferred terminal events were flushed against the exchange decision
+time rather than the current record's receive time/sequence, so a close
+observed later could be applied before an earlier record sharing the same
+knowledge point.
+
+Decision: replay maintains an explicit membership-admitted token set separate
+from active scope. Metadata may only enrich admitted tokens; lifecycle and
+settlement are out of scope unless their condition has an admitted token.
+`Active` re-adds only admitted tokens and clears the exchange-scope cache.
+Deferred terminal events are flushed strictly before the current record's
+`(received_at_ms, sequence)` knowledge coordinate; finish flushes the
+remainder at the final knowledge time. Token-filtered replay retains every
+`TradeSweep` boundary so ambiguous-trade occurrence ordinals reset exactly as
+in a full replay.
+
+Consequences: metadata-only conditions cannot create phantom books or terminal
+events, reopened admitted conditions can return to receive-clock scope, and a
+same-timestamp terminal observation cannot jump ahead of an earlier journal
+row. Tests cover all four behaviors.
+
+## ADR-052: A final pending touch mismatch must fail replay fidelity
+
+Status: accepted (2026-12-05)
+
+Context: `BookCache::flush_pending_mismatches` promoted a mismatch that had
+survived the 250 ms debounce at the end of a scan, but coverage did not copy
+that promotion into `TokenCoverage`. A leg whose final delta was a silent
+mismatch therefore kept a clean ready interval and could pass
+`replay_fidelity_pass`, while execution would refuse the same book.
+
+Decision: the flush returns each promoted token and the exact time its
+debounce expired. Coverage opens the repair interval at that time and leaves
+the leg `repair_required`; a leg ending in that state fails fidelity.
+`leg_repair_required_ms` is measured from the expiry, not from the scan end.
+
+Consequences: a silent final mismatch can no longer be mistaken for a usable
+book. The change can only make readiness stricter.
+
+## ADR-053: A failed catalog membership commit cannot update tradable scope
+
+Status: accepted (2026-12-05)
+
+Context: `commit_catalog_membership` returned an empty token set both when a
+page was unchanged and when the membership journal append failed. The caller
+then reconciled the same page into `latest_markets`, which the trade sweeper
+reads. A failed append could therefore collect trades for conditions that
+were never admitted, while replay correctly dropped those trades as
+pre-membership.
+
+Decision: the commit returns an explicit `Unchanged | Admitted(tokens) |
+Failed` result. `Failed` skips reconciliation, resolution queueing,
+`latest_markets` update, and shard spawning for that page. An unchanged page
+still proceeds through metadata reconciliation. A duplicate token row in a
+`/books` repair response is recorded as a repair error instead of being
+silently skipped.
+
+Consequences: tradable scope and journal admission cannot diverge after a
+transient journal failure; protocol anomalies in REST repair remain visible.

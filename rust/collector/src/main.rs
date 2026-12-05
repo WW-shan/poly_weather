@@ -7,6 +7,7 @@ use polyweather_collector::client::PublicClient;
 use polyweather_collector::collector::{run_collector, CollectorOptions};
 use polyweather_collector::coverage::{
     measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
+    IndependentDenominators,
 };
 use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
@@ -763,14 +764,23 @@ async fn main() -> Result<()> {
                     );
                 }
             }
-            let expected_trades = attested
+            // A bare integer is never an independent denominator. Only the
+            // explicitly typed, source-bound form reaches the coverage
+            // library and can set the IndependentSupplied basis.
+            let independent = attested
                 .as_ref()
-                .map(|value| value.expected_public_trades)
-                .unwrap_or(expected_trades);
-            let lifecycle_expected = attested
-                .as_ref()
-                .map(|value| value.lifecycle_closes)
-                .unwrap_or(lifecycle_expected);
+                .map(|value| {
+                    IndependentDenominators::new(
+                        value.expected_public_trades,
+                        value.lifecycle_closes,
+                        value.source.clone(),
+                        value.source_sha256.clone(),
+                        value.observed_at_ms,
+                        value.session_id.clone(),
+                        value.window,
+                    )
+                })
+                .transpose()?;
             let profile = load_profile(&profile)?;
             let postrun = resolutions
                 .as_deref()
@@ -779,8 +789,7 @@ async fn main() -> Result<()> {
             let mut scan = if events.len() == 1 && events[0].is_file() {
                 scan_journal_path_with_postrun(
                     &events[0],
-                    expected_trades,
-                    lifecycle_expected,
+                    independent.as_ref(),
                     None,
                     100_000,
                     postrun.as_ref(),
@@ -803,27 +812,11 @@ async fn main() -> Result<()> {
                 let storage = measure_storage(&events, records.len() as u64, duration_ms).ok();
                 scan_journal_with_postrun(
                     &records,
-                    expected_trades,
-                    lifecycle_expected,
+                    independent.as_ref(),
                     storage,
                     postrun.as_ref(),
                 )?
             };
-            if let Some(attested) = &attested {
-                let (journal_session_id, note) = journal_session_id(&events);
-                let journal_session_id = journal_session_id.ok_or_else(|| {
-                    anyhow::anyhow!(
-                        "cannot bind the attested denominators to the journal: {}",
-                        note.unwrap_or_else(|| "unknown session".to_string())
-                    )
-                })?;
-                validate_attested_scope(
-                    attested,
-                    &journal_session_id,
-                    scan.facts.session_started_at_ms,
-                    scan.facts.session_ended_at_ms,
-                )?;
-            }
             if scan.facts.storage.is_none() {
                 let duration_ms = scan
                     .facts
@@ -867,9 +860,12 @@ async fn main() -> Result<()> {
                     "server_time_regressions": scan.server_time_regressions,
                     "public_trades_before_window": scan.public_trades_before_window,
                     "cross_shard_deltas": scan.cross_shard_deltas,
+                    "cross_shard_duplicate_deltas": scan.cross_shard_duplicate_deltas,
+                    "cross_shard_merged_deltas": scan.cross_shard_merged_deltas,
                     "cross_shard_snapshots": scan.cross_shard_snapshots,
                     "postrun_closes_applied": scan.postrun_closes_applied,
                     "postrun_settlements_applied": scan.postrun_settlements_applied,
+                    "late_gaps_after_close": scan.late_gaps_after_close,
                 },
                 "postrun_resolution_evidence": {
                     "path": resolutions.as_ref().map(|path| path.to_string_lossy().to_string()),
@@ -924,6 +920,8 @@ async fn main() -> Result<()> {
                     "expected_public_trades": scan.facts.expected_public_trades,
                     "trade_coverage": scan.facts.trade_coverage().to_string(),
                     "trade_coverage_basis": scan.trade_denominator_basis.as_str(),
+                    "denominator_source": scan.denominator_source,
+                    "denominator_source_sha256": scan.denominator_source_sha256,
                     "trade_sweeps_total": scan.facts.trade_sweeps_total,
                     "trade_sweeps_complete": scan.facts.trade_sweeps_complete,
                     "settled_legs": scan.facts.settled_legs,
@@ -1338,6 +1336,7 @@ fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
     Ok(value)
 }
 
+#[cfg(test)]
 fn validate_attested_scope(
     attested: &AttestedDenominators,
     journal_session_id: &str,

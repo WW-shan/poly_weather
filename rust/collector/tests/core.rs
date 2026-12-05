@@ -16,7 +16,7 @@ use polyweather_collector::model::{
 use polyweather_collector::readiness::{
     evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, StorageMetrics,
 };
-use polyweather_collector::replay::{ReplayClock, ReplayEngine};
+use polyweather_collector::replay::{replay_journal_path_for_tokens, ReplayClock, ReplayEngine};
 use rust_decimal::Decimal;
 use serde_json::json;
 use std::process::Command;
@@ -402,13 +402,14 @@ fn duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap() {
         .expect("cross-shard delta");
     assert!(!result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
+    assert_eq!(result.reason.as_deref(), Some("stale_delta"));
     assert!(cache.snapshot("dup-token").expect("view").ready);
     assert_eq!(cache.stats().cross_shard_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_merged_deltas, 0);
 
-    let duplicate_snapshot = snapshot("dup-token", 2_000, Some(20));
+    let duplicate_snapshot = snapshot("dup-token", 1_000, Some(10));
     let result = cache
-        .apply_snapshot(&duplicate_snapshot, 2_100, 8, 1)
+        .apply_snapshot(&duplicate_snapshot, 1_100, 8, 1)
         .expect("cross-shard snapshot");
     assert!(!result.applied);
     assert_eq!(result.reason.as_deref(), Some("cross_shard_snapshot"));
@@ -533,37 +534,113 @@ fn register_does_not_raise_a_ready_books_generation_from_a_different_shard() {
 }
 
 #[test]
-fn a_delta_from_a_different_shard_never_takes_ownership_of_a_ready_book() {
+fn a_new_cross_shard_delta_is_merged_without_taking_ownership() {
     let mut cache = BookCache::new(8);
     cache.register("takeover-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
     cache
         .apply_snapshot(&snapshot("takeover-token", 1_000, Some(10)), 1_000, 44, 1)
         .expect("initial owner snapshot");
 
-    let mut duplicate = delta("takeover-token", 1_100, Some(11));
-    duplicate.changes[0].price = d("0.45");
-    duplicate.changes[0].size = d("3");
+    // A delta seen only on the non-owning connection is real content, not a
+    // duplicate. It must update the book while the original shard remains the
+    // snapshot authority.
+    let mut fresh = delta("takeover-token", 1_100, Some(11));
+    fresh.changes[0].price = d("0.45");
+    fresh.changes[0].size = d("3");
     let result = cache
-        .apply_delta(&duplicate, 1_101, 8, 2)
+        .apply_delta(&fresh, 1_101, 8, 2)
         .expect("cross-shard delta");
-    assert!(!result.applied);
+    assert!(result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
 
     let view = cache.snapshot("takeover-token").expect("view");
     assert!(view.ready);
     assert_eq!(view.shard, 44, "the owning shard must not change");
     assert_eq!(view.generation, 1, "the owner generation must not change");
-    assert_eq!(view.exchange_sequence, Some(10));
+    assert_eq!(
+        view.exchange_sequence,
+        Some(10),
+        "a supplemental shard's sequence is not comparable and must not replace the owner high-water mark"
+    );
     assert_eq!(
         view.asks
             .iter()
             .find(|level| level.price == d("0.45"))
             .map(|level| level.size),
-        Some(d("8"))
+        Some(d("3"))
     );
     assert!(!view.repair_required);
     assert_eq!(cache.stats().cross_shard_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_merged_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_duplicate_deltas, 0);
+}
+
+#[test]
+fn an_identical_cross_shard_delta_is_dropped_by_content_key() {
+    let mut cache = BookCache::new(8);
+    cache.register("dup-key-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("dup-key-token", 1_000, Some(10)), 1_000, 44, 1)
+        .expect("owner snapshot");
+
+    let mut update = delta("dup-key-token", 1_010, Some(11));
+    update.changes[0].price = d("0.45");
+    update.changes[0].size = d("3");
+    assert!(
+        cache
+            .apply_delta(&update, 1_010, 44, 1)
+            .expect("owner applies")
+            .applied
+    );
+    let duplicate = cache
+        .apply_delta(&update, 1_011, 8, 2)
+        .expect("cross-shard duplicate");
+    assert!(!duplicate.applied);
+    assert!(duplicate.gap.is_none());
+    assert_eq!(duplicate.reason.as_deref(), Some("cross_shard_duplicate"));
+    assert_eq!(cache.stats().cross_shard_duplicate_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_merged_deltas, 0);
+}
+
+#[test]
+fn a_newer_cross_shard_snapshot_can_take_ownership_after_reassignment() {
+    let mut cache = BookCache::new(8);
+    cache.register("reassign-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("reassign-token", 1_000, Some(10)), 1_000, 44, 1)
+        .expect("old owner");
+
+    // A new shard delivers a provably newer full-depth book. A snapshot is a
+    // complete state, so accepting it cannot double-count like a duplicate
+    // delta can; this is the legitimate reassignment path.
+    let result = cache
+        .apply_snapshot(&snapshot("reassign-token", 1_100, Some(11)), 1_100, 8, 2)
+        .expect("new owner snapshot");
+    assert!(result.applied);
+    assert!(result.gap.is_none());
+    let view = cache.snapshot("reassign-token").expect("view");
+    assert!(view.ready);
+    assert_eq!(view.shard, 8);
+    assert_eq!(view.generation, 2);
+    assert_eq!(view.exchange_sequence, Some(11));
+}
+
+#[test]
+fn a_lower_generation_delta_from_the_owner_is_stale_not_a_gap() {
+    let mut cache = BookCache::new(8);
+    cache.register("old-gen-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("old-gen-token", 1_000, Some(10)), 1_000, 40, 4)
+        .expect("owner snapshot");
+
+    let result = cache
+        .apply_delta(&delta("old-gen-token", 1_010, Some(11)), 1_010, 40, 3)
+        .expect("old generation delta");
+    assert!(!result.applied);
+    assert!(result.gap.is_none());
+    assert_eq!(result.reason.as_deref(), Some("stale_generation_delta"));
+    assert!(cache.snapshot("old-gen-token").expect("view").ready);
+    assert_eq!(cache.stats().stale_updates, 1);
 }
 
 #[test]
@@ -592,7 +669,7 @@ fn a_stale_delta_from_a_different_shard_does_not_steal_book_ownership() {
         .expect("stale cross-shard delta");
     assert!(!result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason.as_deref(), Some("cross_shard_delta"));
+    assert_eq!(result.reason.as_deref(), Some("stale_delta"));
     let view = cache.snapshot("stale-cross-token").expect("view");
     assert!(view.ready);
     assert_eq!(view.shard, 40);
@@ -636,7 +713,11 @@ fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
     assert!(view.ready);
     assert_eq!(view.shard, 40);
     assert_eq!(view.generation, 4);
-    assert_eq!(view.exchange_sequence, Some(10));
+    assert_eq!(
+        view.exchange_sequence,
+        Some(10),
+        "the snapshot owner's sequence remains authoritative"
+    );
     assert_eq!(
         view.bids,
         vec![
@@ -655,21 +736,22 @@ fn a_queued_delta_from_another_shard_is_not_blended_into_a_fresh_snapshot() {
         vec![
             Level {
                 price: d("0.45"),
-                size: d("8"),
+                size: d("3"),
             },
             Level {
                 price: d("0.46"),
                 size: d("9"),
             },
         ],
-        "the shard-B delta must not be blended into the snapshot"
+        "a queued delta newer than the snapshot is genuine content and must be merged"
     );
     assert_eq!(
         cache.stats().gaps,
         1,
-        "dropping the queued cross-shard delta must not create a gap"
+        "the pre-snapshot delta gap remains the only gap"
     );
     assert_eq!(cache.stats().cross_shard_deltas, 1);
+    assert_eq!(cache.stats().cross_shard_merged_deltas, 1);
 }
 
 #[test]
@@ -749,7 +831,7 @@ fn a_stale_snapshot_from_a_different_shard_cannot_re_ready_an_invalidated_book()
     let view = cache.snapshot("cross-stale-token").expect("view");
     assert!(!view.ready, "a stale snapshot must not restore readiness");
     assert_eq!(view.shard, 40);
-    assert_eq!(view.generation, 4);
+    assert_eq!(view.generation, 5);
 }
 
 #[test]
@@ -789,8 +871,8 @@ fn register_does_not_lower_an_unready_books_generation_high_water_mark() {
     );
     let view = cache.snapshot("register-hwm-token").expect("view");
     assert_eq!(
-        view.generation, 5,
-        "an unready book must retain its generation high-water mark"
+        view.generation, 6,
+        "an unready book must retain the newest generation high-water mark"
     );
 
     let old = snapshot("register-hwm-token", 900, Some(40));
@@ -3221,7 +3303,12 @@ fn a_late_observed_lifecycle_close_cannot_invalidate_a_book_in_the_past() {
 
     let records = read_journal(&path).expect("records");
     let mut engine = ReplayEngine::new(ReplayClock::Exchange);
-    for record in &records {
+    for record in records.iter().filter(|record| {
+        !matches!(
+            record.payload,
+            polyweather_collector::journal::EventPayload::SessionEnd(_)
+        )
+    }) {
         engine.process(record).expect("replay record");
     }
 
@@ -3294,7 +3381,12 @@ fn a_late_observed_settlement_is_not_replayed_into_the_past() {
 
     let records = read_journal(&path).expect("records");
     let mut engine = ReplayEngine::new(ReplayClock::Exchange);
-    for record in &records {
+    for record in records.iter().filter(|record| {
+        !matches!(
+            record.payload,
+            polyweather_collector::journal::EventPayload::SessionEnd(_)
+        )
+    }) {
         engine.process(record).expect("replay record");
     }
 
@@ -4076,18 +4168,24 @@ fn point_in_time_guard_keeps_a_late_observed_close_out_of_earlier_exchange_scope
 
     let records = read_journal(&path).expect("records");
     let mut engine = ReplayEngine::new(ReplayClock::Exchange);
-    for record in &records {
-        engine.process(record).expect("replay record");
+    let split = records
+        .iter()
+        .position(|record| record.received_at_ms >= 2_000)
+        .expect("observation boundary");
+    for record in &records[..split] {
+        engine
+            .process(record)
+            .expect("replay record before observation");
     }
 
     assert_eq!(
         engine.summary().future_observed_events,
-        1,
-        "the late-observed close must be counted and skipped"
+        0,
+        "the late close has not been processed yet"
     );
     assert!(
         !engine.lifecycle().contains_key("c-guard"),
-        "a close observed after the decision time must not be applied retroactively"
+        "a close observed later must not be applied retroactively"
     );
     assert_eq!(
         engine.summary().out_of_scope_events,
@@ -4098,14 +4196,29 @@ fn point_in_time_guard_keeps_a_late_observed_close_out_of_earlier_exchange_scope
         engine.snapshot("guard-token").is_some(),
         "a late-observed close must not invalidate the book at the earlier exchange time"
     );
-    engine.finish(2_000);
+
+    for record in &records[split..] {
+        engine
+            .process(record)
+            .expect("replay record at observation time");
+    }
+    assert_eq!(
+        engine.summary().future_observed_events,
+        1,
+        "the late-observed close must be counted and deferred"
+    );
     assert!(
         engine.lifecycle().contains_key("c-guard"),
-        "the close must be applied at its receive time, not dropped"
+        "the close must become visible at its receive time, not be dropped"
     );
     assert!(
         engine.snapshot("guard-token").is_none(),
         "after the observation time, the closed book must not remain usable"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        1,
+        "the post-close snapshot must be out of scope once the close is known"
     );
 }
 
@@ -4136,4 +4249,294 @@ fn a_small_owner_timestamp_lag_does_not_block_a_repair_snapshot() {
     assert!(view.ready);
     assert!(!view.repair_required);
     assert_eq!(view.best_bid, Some(d("0.41")));
+}
+
+#[test]
+fn deferred_terminal_events_respect_same_receive_time_sequence_order() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("deferred-sequence.jsonl");
+    let session = "deferred-sequence";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-seq", "seq-token");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("seq-token", 900)),
+            900,
+            900,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+
+    // Appended first (sequence 3), received at 2_000, exchange 2_500.
+    let mut update = delta("seq-token", 2_500, Some(2_500));
+    update.changes[0].size = d("4");
+    writer
+        .append(EventPayload::BookDelta(update), 2_000, 2_500, Some(0), 1)
+        .expect("delta");
+
+    // Appended second (higher sequence 4), received at the same instant, but
+    // with an earlier exchange time, so exchange order visits it first.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-seq".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_000,
+                source: "gamma_closedTime".to_string(),
+            }),
+            2_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("late close");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Exchange);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        0,
+        "the delta was received before the close at the same knowledge time and must remain in scope"
+    );
+    assert!(
+        engine.lifecycle().contains_key("c-seq"),
+        "the close is applied once its sequence position is reached"
+    );
+    assert!(engine.snapshot("seq-token").is_none());
+}
+
+#[test]
+fn metadata_only_conditions_cannot_create_replay_lifecycle_or_settlement() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("metadata-only.jsonl");
+    let session = "metadata-only";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-admitted", "admitted-token");
+
+    writer
+        .append(
+            EventPayload::MarketMetadata(market("c-phantom", "phantom-token")),
+            500,
+            500,
+            None,
+            1,
+        )
+        .expect("metadata-only market");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-phantom".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_000,
+                source: "test".to_string(),
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("phantom close");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "c-phantom".to_string(),
+                winning_token_id: "phantom-token".to_string(),
+                resolved_at_ms: 1_100,
+                source: "test".to_string(),
+            }),
+            1_100,
+            1_100,
+            None,
+            1,
+        )
+        .expect("phantom settlement");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    assert!(!engine.lifecycle().contains_key("c-phantom"));
+    assert!(engine.settlements().is_empty());
+    assert!(engine.snapshot("phantom-token").is_none());
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        2,
+        "the phantom lifecycle and settlement are both out of scope"
+    );
+}
+
+#[test]
+fn an_active_lifecycle_reopens_an_admitted_condition_for_receive_clock_replay() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("lifecycle-reopen.jsonl");
+    let session = "lifecycle-reopen";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-reopen", "reopen-token");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("reopen-token", 900)),
+            900,
+            900,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-reopen".to_string(),
+                state: LifecycleState::Inactive,
+                exchange_ts_ms: 1_000,
+                source: "test".to_string(),
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("inactive");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "c-reopen".to_string(),
+                state: LifecycleState::Active,
+                exchange_ts_ms: 2_000,
+                source: "test".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("active again");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("reopen-token", 2_100)),
+            2_100,
+            2_100,
+            Some(0),
+            1,
+        )
+        .expect("post-reopen snapshot");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        engine.process(record).expect("replay record");
+    }
+
+    let view = engine
+        .snapshot("reopen-token")
+        .expect("an active lifecycle must put the condition back in scope");
+    assert!(view.ready);
+    assert!(engine.summary().out_of_scope_events <= 1);
+}
+
+#[test]
+fn token_filtered_replay_keeps_trade_sweep_boundaries_for_ambiguous_dedup() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("filtered-sweeps.jsonl");
+    let session = "filtered-sweeps";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-sweep", "sweep-token");
+
+    let trade = PublicTrade {
+        token_id: "sweep-token".to_string(),
+        exchange_ts_ms: 1_000,
+        price: d("0.45"),
+        size: d("5"),
+        side: Side::Buy,
+        trade_id: None,
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    writer
+        .append(
+            EventPayload::PublicTrade(trade.clone()),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("sweep1 trade");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 900,
+                ended_at_ms: 1_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 1,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 1,
+                out_of_scope_rows: 0,
+            }),
+            1_100,
+            1_100,
+            None,
+            1,
+        )
+        .expect("sweep1");
+    // The overlapping next sweep returns the same ambiguous row. The writer's
+    // per-payload high-water mark would suppress it; a filtered replay must
+    // retain the sweep boundary to make the same decision.
+    writer
+        .append(EventPayload::PublicTrade(trade), 2_000, 2_000, None, 1)
+        .expect("sweep2 duplicate");
+    writer
+        .append(
+            EventPayload::TradeSweep(TradeSweepEvent {
+                started_at_ms: 1_900,
+                ended_at_ms: 2_100,
+                conditions: 1,
+                succeeded: 1,
+                failed: 0,
+                pages: 1,
+                trades_written: 1,
+                invalid_rows: 0,
+                complete: true,
+                truncated: false,
+                interrupted: false,
+                dropped_below_since_ms: 0,
+                dedup_suppressed: 0,
+                ambiguous_identity_rows: 1,
+                out_of_scope_rows: 0,
+            }),
+            2_100,
+            2_100,
+            None,
+            1,
+        )
+        .expect("sweep2");
+    writer.finish("test").expect("finish");
+
+    let (engine, _) = replay_journal_path_for_tokens(
+        ReplayClock::Receive,
+        &path,
+        &["sweep-token".to_string()],
+        100,
+    )
+    .expect("filtered replay");
+    assert_eq!(
+        engine.trades().len(),
+        1,
+        "a duplicate ambiguous row in an overlapping sweep must be suppressed"
+    );
+    assert_eq!(engine.summary().duplicate_public_trades, 1);
 }

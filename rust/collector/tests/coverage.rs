@@ -1,7 +1,8 @@
 use polyweather_collector::coverage::{
     measure_storage, scan_journal, scan_journal_path, scan_journal_with_postrun,
-    TradeDenominatorBasis,
+    IndependentDenominators, TradeDenominatorBasis,
 };
+use polyweather_collector::denominators::DenominatorWindow;
 use polyweather_collector::journal::{EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
@@ -247,7 +248,20 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
         .expect("settlement");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 1, 0, None).expect("scan");
+    let denominators = IndependentDenominators::new(
+        1,
+        1,
+        "independent public Data API condition re-sweep test".to_string(),
+        "a".repeat(64),
+        150_002,
+        "coverage-session".to_string(),
+        DenominatorWindow {
+            started_at_ms: 100_000,
+            ended_at_ms: 150_001,
+        },
+    )
+    .expect("denominators");
+    let scan = scan_journal(&records, Some(&denominators), None).expect("scan");
     assert_eq!(scan.facts.admitted_legs, 2);
     assert_eq!(scan.facts.metadata_complete_legs, 2);
     assert_eq!(scan.facts.public_trades, 1);
@@ -264,7 +278,8 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
         scan.trade_denominator_basis,
         TradeDenominatorBasis::IndependentSupplied
     );
-    let streamed = scan_journal_path(&path, 1, 0, None, 100).expect("streaming scan");
+    let streamed =
+        scan_journal_path(&path, Some(&denominators), None, 100).expect("streaming scan");
     assert_eq!(streamed.facts, scan.facts);
 }
 
@@ -337,7 +352,7 @@ fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
         .expect("settlement");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 2);
     assert_eq!(scan.facts.settled_legs, 2);
 }
@@ -380,7 +395,7 @@ fn active_event_clusters_exclude_a_market_closed_during_the_window() {
     writer.finish("test").expect("finish");
 
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
 
     assert_eq!(scan.facts.active_event_clusters, 1);
 }
@@ -461,7 +476,7 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
         .expect("sweep");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.public_trades, 2);
     assert_eq!(scan.facts.expected_public_trades, 2);
     assert_eq!(scan.facts.trade_sweeps_total, 1);
@@ -629,7 +644,7 @@ fn truncated_trade_sweep_never_counts_as_complete() {
         .expect("sweep");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.trade_sweeps_total, 1);
     assert_eq!(scan.facts.trade_sweeps_complete, 0);
 }
@@ -684,7 +699,7 @@ fn streaming_coverage_scan_reports_logical_bytes_without_a_second_pass() {
             .expect("append");
     }
     writer.finish("test").expect("finish");
-    let scan = scan_journal_path(&path, 0, 0, None, 100_000).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100_000).expect("scan");
     let measured =
         measure_storage(std::slice::from_ref(&path), writer.sequence(), 1_000).expect("measure");
     assert_eq!(scan.logical_bytes, measured.logical_bytes);
@@ -785,7 +800,7 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.facts.leg_active_ms, 18_000);
     assert_eq!(scan.facts.leg_ready_ms, 16_000);
@@ -839,7 +854,7 @@ fn coverage_ignores_duplicate_cross_shard_feed_snapshots() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.cross_shard_snapshots, 1);
     assert_eq!(scan.facts.leg_ready_ms, 8_000);
@@ -889,7 +904,7 @@ fn short_leg_startup_latency_is_separate_from_post_first_book_ready_fraction() {
         )
         .expect("heartbeat");
     writer.finish("test").expect("finish");
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.leg_active_ms, 100_000);
     assert_eq!(scan.facts.leg_ready_ms, 63_000);
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
@@ -970,7 +985,7 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     // token-1 had two repaired outages: 2s and 4s. The readiness metric is the
     // longest single outage, not the 6s sum; overall unavailability is already
     // represented by the ready fraction.
@@ -1043,7 +1058,7 @@ fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
     assert_eq!(scan.facts.lifecycle_closes_expected, 1);
     assert_eq!(scan.facts.settled_legs, 2);
@@ -1105,7 +1120,7 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1163,7 +1178,7 @@ fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1236,7 +1251,7 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1269,7 +1284,7 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
         sweep_complete: true,
     };
 
-    assert!(scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).is_err());
+    assert!(scan_journal_with_postrun(&records, None, None, Some(&postrun)).is_err());
 }
 
 #[test]
@@ -1325,7 +1340,7 @@ fn coverage_ignores_postrun_close_without_a_closed_flag() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
 
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
@@ -1384,7 +1399,7 @@ fn coverage_ignores_postrun_close_with_an_invalid_status() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
 
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
@@ -1455,7 +1470,7 @@ fn stale_deltas_do_not_invalidate_an_existing_book() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.leg_ready_ms, 40_000);
     assert!(scan.gap_reason_counts.is_empty());
     assert!(scan.unready_tokens.is_empty());
@@ -1558,7 +1573,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 2);
     // token-1 has full-depth data [110_000, 130_000] = 20s and token-2 has
     // [110_000, 130_000] = 20s. The 120_250..125_000 `repair_required` span is
@@ -1640,7 +1655,7 @@ fn stale_snapshot_is_ignored_instead_of_creating_a_coverage_gap() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.facts.leg_ready_ms, 400);
 }
@@ -1690,7 +1705,7 @@ fn replay_fidelity_fails_when_legs_never_became_ready() {
         .expect("gap");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert!(
         !scan.facts.replay_fidelity_pass,
         "a leg that never became ready must not pass replay fidelity"
@@ -1748,7 +1763,7 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
     }
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert!(
         scan.facts.replay_fidelity_pass,
         "a journal where every admitted leg is ready must pass replay fidelity"
@@ -1819,7 +1834,7 @@ fn a_closed_leg_that_never_became_ready_fails_fidelity_and_worst_leg_fraction() 
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.leg_ready_ms, 2_000_000);
     assert_eq!(scan.facts.leg_active_ms, 2_001_000);
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ZERO);
@@ -1881,7 +1896,7 @@ fn out_of_scope_feed_events_do_not_inflate_readiness_denominators() {
         .expect("out-of-scope trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.replay.out_of_scope_events, 2);
     assert_eq!(scan.facts.out_of_scope_events, 2);
     assert_eq!(scan.facts.book_delta_events, 0);
@@ -1949,7 +1964,7 @@ fn out_of_scope_metadata_and_terminal_events_cannot_create_admitted_legs() {
         .expect("out-of-scope settlement");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.admitted_legs, 1);
     assert_eq!(scan.facts.settled_legs, 0);
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
@@ -2048,7 +2063,7 @@ fn a_late_event_after_close_cannot_add_ready_time() {
         .expect("late snapshot");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert!(
         scan.facts.leg_ready_ms <= scan.facts.leg_active_ms,
         "ready time must never exceed active time: ready={} active={}",
@@ -2105,7 +2120,7 @@ fn a_duplicate_public_trade_does_not_inflate_the_coverage_trade_count() {
         .expect("duplicate trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.public_trades, 1,
         "the duplicate must not be counted as a second public trade"
@@ -2149,7 +2164,7 @@ fn a_distinct_public_trade_at_the_same_timestamp_is_not_deduplicated() {
         .expect("second trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.public_trades, 2);
     assert_eq!(scan.replay.duplicate_public_trades, 0);
 }
@@ -2269,7 +2284,7 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.postrun_closes_applied, 1);
     assert_eq!(scan.postrun_settlements_applied, 1);
 
@@ -2365,7 +2380,7 @@ fn a_post_close_book_event_cannot_rescue_a_leg_that_was_never_ready() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(scan.postrun_closes_applied, 1);
     assert_eq!(
         scan.facts.never_ready_legs, 2,
@@ -2444,7 +2459,7 @@ fn a_settlement_alone_closes_coverage_for_its_condition() {
         .expect("snapshot after settlement");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
     assert_eq!(scan.facts.admitted_legs, 1);
     // Active window is [100_000, 150_000]: the settlement ends it.
     assert_eq!(
@@ -2591,7 +2606,7 @@ fn a_repair_required_book_keeps_data_ready_and_reports_repair_time() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
 
     // token-1: full-depth data is present 110_000..140_000 (30s), even while
     // its touch mismatch makes execution refuse the book. token-2 is ready
@@ -2714,7 +2729,7 @@ fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
 
     assert_eq!(
         scan.unready_tokens,
@@ -2807,7 +2822,7 @@ fn unresolved_gap_seconds_rounds_up_so_a_sub_second_overshoot_cannot_pass() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, 0, 0, None).expect("scan");
+    let scan = scan_journal(&records, None, None).expect("scan");
 
     assert_eq!(
         scan.facts.unresolved_gap_seconds, 301,
@@ -2883,7 +2898,7 @@ fn a_tick_size_change_to_an_unaligned_tick_keeps_data_ready() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
         "the full-depth book remains data-ready after an unaligned tick change; execution is separate"
@@ -2983,7 +2998,7 @@ fn a_server_time_regression_delta_keeps_data_ready() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.server_time_regressions, 1);
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
@@ -3062,7 +3077,7 @@ fn a_delta_older_than_a_fresh_snapshot_does_not_close_the_ready_interval() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.server_time_regressions, 0);
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
@@ -3140,7 +3155,7 @@ fn a_lifecycle_close_bounds_coverage_at_its_exchange_time_not_its_receive_time()
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.leg_active_ms, 15_000,
         "the active window must end at the exchange close, not the observation time"
@@ -3217,7 +3232,7 @@ fn a_settlement_bounds_coverage_at_its_resolution_time_not_its_receive_time() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.leg_active_ms, 15_000);
     assert_eq!(scan.facts.leg_ready_ms, 5_000);
     assert_eq!(scan.facts.settled_legs, 1);
@@ -3306,7 +3321,7 @@ fn postrun_close_tightens_an_event_time_close_that_was_observed_late() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     // Two legs: 2 x (100_000 -> 110_000) and 2 x (105_000 -> 110_000).
     assert_eq!(
         scan.facts.leg_active_ms, 20_000,
@@ -3386,7 +3401,7 @@ fn postrun_close_removes_closed_books_from_the_ready_count() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, 0, 0, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
     assert_eq!(
         scan.replay.ready_tokens, 0,
         "a condition resolved mid-window must not leave its books counted ready at the end"
@@ -3507,7 +3522,7 @@ fn identical_public_trades_without_ids_are_counted_separately() {
         .expect("second sweep");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.public_trades, 3,
         "two same-payload fills without a trade id are two fills, not one"
@@ -3621,7 +3636,7 @@ fn a_repeated_ambiguous_trade_in_an_overlapping_sweep_is_suppressed() {
         .expect("second sweep");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.public_trades, 2,
         "an overlapping sweep must not re-count rows already recorded"
@@ -3693,7 +3708,7 @@ fn worst_leg_diagnostic_names_the_lowest_fraction_leg() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
     assert_eq!(scan.facts.max_short_leg_unready_ms, 90_000);
     assert_eq!(scan.worst_leg_token, Some("token-3".to_string()));
@@ -3777,7 +3792,7 @@ fn a_gap_invalidates_the_cache_so_a_lagging_repair_snapshot_can_close_it() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(
         scan.facts.unresolved_gap_seconds, 0,
         "the lagging repair snapshot must close the gap"
@@ -3818,7 +3833,339 @@ fn public_trades_before_the_session_window_do_not_inflate_the_numerator() {
         .expect("pre-window trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100).expect("scan");
+    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
     assert_eq!(scan.facts.public_trades, 0);
     assert_eq!(scan.public_trades_before_window, 1);
+}
+
+#[test]
+fn a_final_pending_touch_mismatch_invalidates_replay_fidelity() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("final-mismatch.jsonl");
+    let session = "final-mismatch";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 1_100,
+                sequence: Some(1_001),
+                hash: None,
+                best_bid: Some(d("0.41")),
+                best_ask: Some(d("0.45")),
+                changes: vec![polyweather_collector::model::LevelChange {
+                    price: d("0.45"),
+                    size: d("3"),
+                    side: Side::Sell,
+                }],
+            }),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("mismatching delta");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 2_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+    assert_eq!(
+        scan.facts.touch_mismatch_events, 1,
+        "the single mismatching delta is diagnosed"
+    );
+    assert_eq!(
+        scan.facts.unready_at_end_legs, 1,
+        "a mismatch promoted at the scan boundary must count as end-unready"
+    );
+    assert!(
+        !scan.facts.replay_fidelity_pass,
+        "a silent final repair-required book cannot pass replay fidelity"
+    );
+    assert!(
+        scan.leg_repair_required_ms >= 650,
+        "the repair span must start when the debounce expired, not at the scan end: {}",
+        scan.leg_repair_required_ms
+    );
+}
+
+#[test]
+fn postrun_evidence_with_a_mismatched_token_set_is_rejected() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-token-set.jsonl");
+    let session = "postrun-token-set";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 1_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 2_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: session.to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            // The journal admitted token-1 and token-2; this evidence claims
+            // only one token and therefore describes a different market.
+            token_ids: vec!["token-1".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(500),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 2_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "postrun".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
+        .expect_err("mismatched token set must fail closed");
+    assert!(
+        error.to_string().contains("token set"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn independent_denominators_are_typed_and_journal_scoped() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("typed-denominators.jsonl");
+    let session = "typed-denominators";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 1_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+
+    assert!(IndependentDenominators::new(
+        1,
+        0,
+        "".to_string(),
+        "a".repeat(64),
+        2_000,
+        session.to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_000,
+        },
+    )
+    .is_err());
+    assert!(IndependentDenominators::new(
+        1,
+        0,
+        "independent public Data API condition re-sweep test".to_string(),
+        "not-a-hash".to_string(),
+        2_000,
+        session.to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_000,
+        },
+    )
+    .is_err());
+
+    let correct = IndependentDenominators::new(
+        1,
+        0,
+        "independent public Data API condition re-sweep test".to_string(),
+        "a".repeat(64),
+        2_000,
+        session.to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_000,
+        },
+    )
+    .expect("valid typed denominator");
+    let scan = scan_journal(&records, Some(&correct), None).expect("matching scope");
+    assert_eq!(
+        scan.trade_denominator_basis,
+        TradeDenominatorBasis::IndependentSupplied
+    );
+    assert_eq!(
+        scan.denominator_source.as_deref(),
+        Some(correct.source.as_str())
+    );
+
+    let wrong_session = IndependentDenominators::new(
+        1,
+        0,
+        "independent public Data API condition re-sweep test".to_string(),
+        "a".repeat(64),
+        2_000,
+        "other-session".to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_000,
+        },
+    )
+    .expect("valid typed denominator");
+    let error =
+        scan_journal(&records, Some(&wrong_session), None).expect_err("wrong session must fail");
+    assert!(error.to_string().contains("session"), "{error}");
+
+    let wrong_window = IndependentDenominators::new(
+        1,
+        0,
+        "independent public Data API condition re-sweep test".to_string(),
+        "a".repeat(64),
+        2_000,
+        session.to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_001,
+        },
+    )
+    .expect("valid typed denominator");
+    let error =
+        scan_journal(&records, Some(&wrong_window), None).expect_err("wrong window must fail");
+    assert!(error.to_string().contains("window"), "{error}");
+}
+
+#[test]
+fn a_gap_observed_after_close_with_in_window_exchange_time_is_counted_as_a_limitation() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("late-gap.jsonl");
+    let session = "late-gap";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "weather-event", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-1".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 5_000,
+                source: "test".to_string(),
+            }),
+            5_000,
+            5_000,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Gap(Gap {
+                token_id: "token-1".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "late_detected".to_string(),
+                exchange_ts_ms: 4_000,
+                expected_sequence: None,
+                observed_sequence: None,
+            }),
+            6_000,
+            4_000,
+            Some(0),
+            1,
+        )
+        .expect("late gap");
+    writer.finish("test").expect("finish");
+
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+    assert_eq!(
+        scan.late_gaps_after_close, 1,
+        "a gap detected after close but with an in-window exchange time must be visible as a limitation"
+    );
 }

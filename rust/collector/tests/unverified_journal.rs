@@ -49,7 +49,7 @@ fn unverified_journal_is_refused_by_default() {
     let path = dir.path().join("events.jsonl.gz");
     unverified_journal(&path);
 
-    let error = scan_journal_path(&path, 0, 0, None, 100_000)
+    let error = scan_journal_path(&path, None, None, 100_000)
         .expect_err("a journal without SessionEnd must fail closed by default");
     assert!(
         error.to_string().contains("SessionEnd"),
@@ -67,7 +67,7 @@ fn unverified_journal_is_readable_when_explicitly_allowed() {
     let path = dir.path().join("events.jsonl.gz");
     unverified_journal(&path);
 
-    let scan = scan_journal_path(&path, 0, 0, None, 100_000)
+    let scan = scan_journal_path(&path, None, None, 100_000)
         .expect("the explicit opt-in must make a pre-marker journal readable");
     assert_eq!(
         scan.replay.records, 8,

@@ -1,4 +1,5 @@
 use crate::book::BookCache;
+use crate::denominators::DenominatorWindow;
 use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
 };
@@ -75,6 +76,11 @@ pub struct CoverageScan {
     pub gap_reason_counts: BTreeMap<String, u64>,
     pub unready_tokens: Vec<String>,
     pub trade_denominator_basis: TradeDenominatorBasis,
+    /// Independent denominator provenance, when supplied. The library accepts
+    /// only this typed form so a bare integer can never be labelled as an
+    /// independent count by a caller.
+    pub denominator_source: Option<String>,
+    pub denominator_source_sha256: Option<String>,
     /// Data API trade rows whose exchange timestamp predates the journal's
     /// first observed session record. The initial sweep intentionally overlaps
     /// by `trade_overlap_seconds`, so these rows are useful for recovery but
@@ -82,6 +88,8 @@ pub struct CoverageScan {
     pub public_trades_before_window: u64,
     pub server_time_regressions: u64,
     pub cross_shard_deltas: u64,
+    pub cross_shard_duplicate_deltas: u64,
+    pub cross_shard_merged_deltas: u64,
     pub cross_shard_snapshots: u64,
     pub leg_repair_required_ms: u64,
     /// The leg with the lowest ready-time fraction (positive active time).
@@ -93,6 +101,11 @@ pub struct CoverageScan {
     pub worst_leg_startup_latency_ms: Option<u64>,
     pub postrun_closes_applied: usize,
     pub postrun_settlements_applied: usize,
+    /// Gap observations received after their leg's exchange-time close but
+    /// whose triggering exchange timestamp lies inside the active window.
+    /// The interval engine is receive-order based, so these cannot be
+    /// back-applied; the count makes the residual limitation visible.
+    pub late_gaps_after_close: u64,
 }
 
 #[derive(Debug, Error)]
@@ -101,6 +114,73 @@ pub enum CoverageError {
     Message(String),
     #[error("coverage io error: {0}")]
     Io(String),
+}
+
+/// Explicit provenance for an independent trade/lifecycle denominator.
+///
+/// The coverage library accepts this type, never two bare integers. A caller
+/// must name the independent source, bind its SHA-256, and scope the claim to
+/// one session and journal window; the scan validates the session/window
+/// against the journal it actually reads. Hash verification against the raw
+/// export is performed by the CLI before construction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IndependentDenominators {
+    pub expected_public_trades: u64,
+    pub lifecycle_closes: u64,
+    pub source: String,
+    pub source_sha256: String,
+    pub observed_at_ms: i64,
+    pub session_id: String,
+    pub window: DenominatorWindow,
+}
+
+impl IndependentDenominators {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        expected_public_trades: u64,
+        lifecycle_closes: u64,
+        source: String,
+        source_sha256: String,
+        observed_at_ms: i64,
+        session_id: String,
+        window: DenominatorWindow,
+    ) -> Result<Self, CoverageError> {
+        if source.trim().is_empty() {
+            return Err(CoverageError::Message(
+                "independent denominators must name their source".to_string(),
+            ));
+        }
+        if source_sha256.len() != 64 || !source_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+        {
+            return Err(CoverageError::Message(
+                "independent denominators must carry a 64-hex source sha256".to_string(),
+            ));
+        }
+        if observed_at_ms <= 0 {
+            return Err(CoverageError::Message(
+                "independent denominators must record when they were observed".to_string(),
+            ));
+        }
+        if session_id.trim().is_empty() {
+            return Err(CoverageError::Message(
+                "independent denominators must name their journal session".to_string(),
+            ));
+        }
+        if window.started_at_ms <= 0 || window.ended_at_ms < window.started_at_ms {
+            return Err(CoverageError::Message(
+                "independent denominators must carry a valid journal window".to_string(),
+            ));
+        }
+        Ok(Self {
+            expected_public_trades,
+            lifecycle_closes,
+            source,
+            source_sha256,
+            observed_at_ms,
+            session_id,
+            window,
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -511,23 +591,15 @@ impl TokenCoverage {
 
 pub fn scan_journal(
     records: &[JournalRecord],
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
 ) -> Result<CoverageScan, CoverageError> {
-    scan_journal_with_postrun(
-        records,
-        expected_public_trades,
-        lifecycle_closes_expected,
-        storage,
-        None,
-    )
+    scan_journal_with_postrun(records, denominators, storage, None)
 }
 
 pub fn scan_journal_with_postrun(
     records: &[JournalRecord],
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError> {
@@ -535,8 +607,7 @@ pub fn scan_journal_with_postrun(
     ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
     scan_journal_iter_with_postrun(
         ordered.into_iter().map(Ok::<_, JournalError>),
-        expected_public_trades,
-        lifecycle_closes_expected,
+        denominators,
         storage,
         postrun,
     )
@@ -544,38 +615,23 @@ pub fn scan_journal_with_postrun(
 
 pub fn scan_journal_path(
     path: &std::path::Path,
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     max_buffer: usize,
 ) -> Result<CoverageScan, CoverageError> {
-    scan_journal_path_with_postrun(
-        path,
-        expected_public_trades,
-        lifecycle_closes_expected,
-        storage,
-        max_buffer,
-        None,
-    )
+    scan_journal_path_with_postrun(path, denominators, storage, max_buffer, None)
 }
 
 pub fn scan_journal_path_with_postrun(
     path: &std::path::Path,
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     max_buffer: usize,
     postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError> {
     let mut reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
         .map_err(|error| CoverageError::Message(error.to_string()))?;
-    let mut scan = scan_journal_iter_with_postrun(
-        &mut reader,
-        expected_public_trades,
-        lifecycle_closes_expected,
-        storage,
-        postrun,
-    )?;
+    let mut scan = scan_journal_iter_with_postrun(&mut reader, denominators, storage, postrun)?;
     scan.logical_bytes = reader.logical_bytes();
     Ok(scan)
 }
@@ -586,26 +642,18 @@ fn note_gap_reason(counts: &mut BTreeMap<String, u64>, reason: &str) {
 
 pub fn scan_journal_iter<I>(
     records: I,
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
 ) -> Result<CoverageScan, CoverageError>
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
 {
-    scan_journal_iter_with_postrun(
-        records,
-        expected_public_trades,
-        lifecycle_closes_expected,
-        storage,
-        None,
-    )
+    scan_journal_iter_with_postrun(records, denominators, storage, None)
 }
 
 pub fn scan_journal_iter_with_postrun<I>(
     records: I,
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
+    denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError>
@@ -614,17 +662,26 @@ where
 {
     let mut records = records.into_iter().peekable();
     let Some(first) = records.peek() else {
-        return Ok(empty_coverage(
-            expected_public_trades,
-            lifecycle_closes_expected,
-            storage,
-        ));
+        if denominators.is_some() {
+            return Err(CoverageError::Message(
+                "independent denominators cannot be applied to an empty journal".to_string(),
+            ));
+        }
+        return Ok(empty_coverage(storage));
     };
     let first = first
         .as_ref()
         .map_err(|error| CoverageError::Message(error.to_string()))?;
     let started_at_ms = first.received_at_ms;
     let session_id = first.session_id.clone();
+    if let Some(denominators) = denominators {
+        if denominators.session_id != session_id {
+            return Err(CoverageError::Message(format!(
+                "independent denominator session {} does not match journal session {session_id}",
+                denominators.session_id
+            )));
+        }
+    }
     if let Some(postrun) = postrun {
         if !postrun.postrun {
             return Err(CoverageError::Message(
@@ -680,6 +737,7 @@ where
     let mut inactive_conditions = BTreeSet::new();
     let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
     let mut membership_epochs = 0usize;
+    let mut late_gaps_after_close = 0u64;
 
     for item in records {
         let record = item.map_err(|error| CoverageError::Message(error.to_string()))?;
@@ -990,6 +1048,15 @@ where
             EventPayload::Gap(gap) => {
                 gaps += 1;
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
+                    if coverage.is_closed()
+                        && coverage
+                            .active_end_ms
+                            .is_some_and(|close| gap.exchange_ts_ms < close)
+                        && record.received_at_ms
+                            > coverage.active_end_ms.unwrap_or(record.received_at_ms)
+                    {
+                        late_gaps_after_close = late_gaps_after_close.saturating_add(1);
+                    }
                     note_gap_reason(&mut gap_reason_counts, &gap.reason);
                     coverage.mark_gap(record.received_at_ms, &gap.reason);
                     // The cache must reflect the gap too. Leaving it `ready`
@@ -1073,6 +1140,40 @@ where
             if !condition_is_admitted(&markets_by_token, &token_coverage, &condition.condition_id) {
                 continue;
             }
+            // Post-run evidence is generated from the journal's membership.
+            // A row whose token set does not exactly match the admitted set is
+            // evidence for a different market shape and must not close or
+            // settle this condition.
+            let journal_tokens = markets_by_token
+                .iter()
+                .filter(|(token, market)| {
+                    market.condition_id == condition.condition_id
+                        && token_coverage.contains_key(*token)
+                })
+                .map(|(token, _)| token.as_str())
+                .collect::<BTreeSet<_>>();
+            let evidence_tokens = condition
+                .token_ids
+                .iter()
+                .map(String::as_str)
+                .collect::<BTreeSet<_>>();
+            if evidence_tokens.is_empty() || evidence_tokens != journal_tokens {
+                return Err(CoverageError::Message(format!(
+                    "post-run evidence token set for condition {} does not match the admitted journal tokens",
+                    condition.condition_id
+                )));
+            }
+            if condition.exact_settlement
+                && condition
+                    .winning_token_id
+                    .as_deref()
+                    .is_some_and(|winner| !journal_tokens.contains(winner))
+            {
+                return Err(CoverageError::Message(format!(
+                    "post-run settlement winner for condition {} is not one of its admitted tokens",
+                    condition.condition_id
+                )));
+            }
             let newly_closed = closed_conditions.insert(condition.condition_id.clone());
             if newly_closed {
                 inactive_conditions.remove(&condition.condition_id);
@@ -1099,8 +1200,14 @@ where
     }
 
     // Promote any touch mismatch that survived the debounce window before
-    // reading the final book state.
-    books.flush_pending_mismatches(ended_at_ms);
+    // reading the final book state. The promotion time is when the debounce
+    // expired, not the scan end: a silent final mismatch must open a repair
+    // interval in `TokenCoverage` exactly as a live event would have.
+    for (token, promoted_at_ms) in books.flush_pending_mismatches(ended_at_ms) {
+        if let Some(coverage) = token_coverage.get_mut(&token) {
+            coverage.update_repair(true, promoted_at_ms);
+        }
+    }
 
     // A closed leg's book is not actionable at the end of the scan, even if
     // the feed kept delivering snapshots for it. `TokenCoverage` already
@@ -1244,30 +1351,42 @@ where
         .collect::<BTreeSet<_>>()
         .len() as u64;
     let measured_lifecycle_expected = closed_conditions.union(&inactive_conditions).count() as u64;
-    let lifecycle_denominator_basis = if lifecycle_closes_expected > 0 {
+    if let Some(denominators) = denominators {
+        if denominators.window.started_at_ms != started_at_ms
+            || denominators.window.ended_at_ms != ended_at_ms
+        {
+            return Err(CoverageError::Message(format!(
+                "independent denominator window {}..{} does not match journal window {started_at_ms}..{ended_at_ms}",
+                denominators.window.started_at_ms, denominators.window.ended_at_ms
+            )));
+        }
+    }
+    let lifecycle_denominator_basis = if denominators.is_some() {
         LifecycleDenominatorBasis::IndependentSupplied
     } else if measured_lifecycle_expected > 0 {
         LifecycleDenominatorBasis::DerivedObserved
     } else {
         LifecycleDenominatorBasis::Missing
     };
-    let lifecycle_closes_expected = if lifecycle_closes_expected == 0 {
-        measured_lifecycle_expected
-    } else {
-        lifecycle_closes_expected
-    };
-    let trade_denominator_basis = if expected_public_trades > 0 {
+    let lifecycle_closes_expected = denominators
+        .map(|value| value.lifecycle_closes)
+        .unwrap_or(measured_lifecycle_expected);
+    let trade_denominator_basis = if denominators.is_some() {
         TradeDenominatorBasis::IndependentSupplied
     } else if trade_sweeps_complete > 0 {
         TradeDenominatorBasis::DerivedObserved
     } else {
         TradeDenominatorBasis::Missing
     };
-    let expected_public_trades = if expected_public_trades == 0 && trade_sweeps_complete > 0 {
-        sweep_trades_written.max(trade_count)
-    } else {
-        expected_public_trades
-    };
+    let expected_public_trades = denominators
+        .map(|value| value.expected_public_trades)
+        .unwrap_or_else(|| {
+            if trade_sweeps_complete > 0 {
+                sweep_trades_written.max(trade_count)
+            } else {
+                0
+            }
+        });
     let settled_legs = markets_by_token
         .values()
         .filter(|market| settled_conditions.contains(&market.condition_id))
@@ -1338,9 +1457,13 @@ where
         gap_reason_counts,
         unready_tokens,
         trade_denominator_basis,
+        denominator_source: denominators.map(|value| value.source.clone()),
+        denominator_source_sha256: denominators.map(|value| value.source_sha256.clone()),
         public_trades_before_window,
         server_time_regressions: books.stats().server_time_regressions,
         cross_shard_deltas: books.stats().cross_shard_deltas,
+        cross_shard_duplicate_deltas: books.stats().cross_shard_duplicate_deltas,
+        cross_shard_merged_deltas: books.stats().cross_shard_merged_deltas,
         cross_shard_snapshots: books.stats().cross_shard_snapshots,
         leg_repair_required_ms,
         worst_leg_token,
@@ -1349,14 +1472,11 @@ where
         worst_leg_startup_latency_ms,
         postrun_closes_applied,
         postrun_settlements_applied,
+        late_gaps_after_close,
     })
 }
 
-fn empty_coverage(
-    expected_public_trades: u64,
-    lifecycle_closes_expected: u64,
-    storage: Option<StorageMetrics>,
-) -> CoverageScan {
+fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
     CoverageScan {
         facts: CoverageFacts {
             session_started_at_ms: 0,
@@ -1375,27 +1495,19 @@ fn empty_coverage(
             book_delta_events: 0,
             touch_mismatch_events: 0,
             public_trades: 0,
-            expected_public_trades,
+            expected_public_trades: 0,
             trade_sweeps_total: 0,
             trade_sweeps_complete: 0,
             settled_legs: 0,
             active_event_clusters: 0,
-            lifecycle_closes_expected,
+            lifecycle_closes_expected: 0,
             lifecycle_closes_observed: 0,
             replay_pass: false,
             replay_fidelity_pass: false,
             membership_monotonic: false,
             storage,
-            trade_denominator_basis: if expected_public_trades > 0 {
-                TradeDenominatorBasis::IndependentSupplied
-            } else {
-                TradeDenominatorBasis::Missing
-            },
-            lifecycle_denominator_basis: if lifecycle_closes_expected > 0 {
-                LifecycleDenominatorBasis::IndependentSupplied
-            } else {
-                LifecycleDenominatorBasis::Missing
-            },
+            trade_denominator_basis: TradeDenominatorBasis::Missing,
+            lifecycle_denominator_basis: LifecycleDenominatorBasis::Missing,
         },
         replay: ReplaySummary::default(),
         membership_epochs: 0,
@@ -1405,14 +1517,14 @@ fn empty_coverage(
         logical_bytes: 0,
         gap_reason_counts: BTreeMap::new(),
         unready_tokens: Vec::new(),
-        trade_denominator_basis: if expected_public_trades > 0 {
-            TradeDenominatorBasis::IndependentSupplied
-        } else {
-            TradeDenominatorBasis::Missing
-        },
+        denominator_source: None,
+        denominator_source_sha256: None,
+        trade_denominator_basis: TradeDenominatorBasis::Missing,
         public_trades_before_window: 0,
         server_time_regressions: 0,
         cross_shard_deltas: 0,
+        cross_shard_duplicate_deltas: 0,
+        cross_shard_merged_deltas: 0,
         cross_shard_snapshots: 0,
         leg_repair_required_ms: 0,
         worst_leg_token: None,
@@ -1421,6 +1533,7 @@ fn empty_coverage(
         worst_leg_startup_latency_ms: None,
         postrun_closes_applied: 0,
         postrun_settlements_applied: 0,
+        late_gaps_after_close: 0,
     }
 }
 

@@ -402,3 +402,57 @@ fn legacy_rest_repair_records_default_the_new_returned_token_list() {
         "an empty new field must be omitted to preserve old journal hashes"
     );
 }
+
+#[tokio::test]
+async fn duplicate_books_in_one_rest_response_are_reported_not_silently_dropped() {
+    let server = FixtureServer::start(json!([
+        book("token-a", 1_000),
+        book("token-a", 1_000),
+        book("token-b", 1_001)
+    ]));
+    let directory = tempdir().expect("tempdir");
+    let journal_path = directory.path().join("events.jsonl");
+    let writer = Arc::new(Mutex::new(
+        JournalWriter::create(&journal_path, "rest-repair-duplicate").expect("journal"),
+    ));
+    let ready = Arc::new(RwLock::new(BTreeSet::new()));
+    let last_error = Arc::new(Mutex::new(None));
+    let event_count = Arc::new(AtomicU64::new(0));
+    let append_errors = Arc::new(AtomicU64::new(0));
+    let requested = tokens();
+
+    repair_tokens(
+        &client(&server),
+        &writer,
+        &event_count,
+        &ready,
+        &last_error,
+        &append_errors,
+        7,
+        7,
+        &requested,
+        "fixture",
+    )
+    .await;
+
+    writer
+        .lock()
+        .await
+        .finish("test-duplicate")
+        .expect("finish journal");
+    let records = read_journal(&journal_path).expect("read journal");
+    let repairs = rest_repairs(&records);
+    assert_eq!(repairs.len(), 1);
+    assert!(
+        !repairs[0].ok,
+        "a duplicate token row is a protocol anomaly and must fail the repair record"
+    );
+    assert!(
+        repairs[0]
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("duplicate book")),
+        "the duplicate must be named in the repair error: {:?}",
+        repairs[0].error
+    );
+}

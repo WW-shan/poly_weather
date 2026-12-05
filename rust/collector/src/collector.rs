@@ -550,7 +550,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         let observed = now_ms();
                         let membership_before_catalog = membership.clone();
                         let active = active_tokens.read().await.clone();
-                        let new_tokens = commit_catalog_membership(
+                        let commit = commit_catalog_membership(
                             &writer,
                             &append_errors,
                             &last_error,
@@ -563,48 +563,60 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             &active,
                         )
                         .await;
-                        // Catalog absence is a soft local observation, not a
-                        // public lifecycle fact. The Gamma resolution poller
-                        // emits Closed/Settlement only from exact closedTime /
-                        // UMA evidence; a transient page omission must never
-                        // create an Inactive/Active lifecycle pair or close a
-                        // token's coverage window.
-                        let reconciliation = {
-                            let latest = latest_markets.read().await;
-                            reconcile_catalog(&latest, &page.markets)
-                        };
-                        {
-                            let settled = settled_conditions.lock().await;
-                            let mut pending = pending_resolutions.lock().await;
-                            queue_catalog_resolution_candidates(
-                                &mut pending,
-                                &settled,
-                                &reconciliation,
+                        // A failed membership append means this catalog page
+                        // was not admitted. Do not let it update
+                        // `latest_markets` (which the trade sweeper reads) or
+                        // trigger lifecycle/reconciliation side effects.
+                        if commit != CatalogMembershipCommit::Failed {
+                            let new_tokens = match commit {
+                                CatalogMembershipCommit::Admitted(tokens) => tokens,
+                                CatalogMembershipCommit::Unchanged
+                                | CatalogMembershipCommit::Failed => BTreeSet::new(),
+                            };
+                            // Catalog absence is a soft local observation, not
+                            // a public lifecycle fact. The Gamma resolution
+                            // poller emits Closed/Settlement only from exact
+                            // closedTime / UMA evidence; a transient page
+                            // omission must never create an Inactive/Active
+                            // lifecycle pair or close a token's coverage
+                            // window.
+                            let reconciliation = {
+                                let latest = latest_markets.read().await;
+                                reconcile_catalog(&latest, &page.markets)
+                            };
+                            {
+                                let settled = settled_conditions.lock().await;
+                                let mut pending = pending_resolutions.lock().await;
+                                queue_catalog_resolution_candidates(
+                                    &mut pending,
+                                    &settled,
+                                    &reconciliation,
+                                    &page.markets,
+                                );
+                            }
+                            commit_catalog_reconciliation(
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                &latest_markets,
                                 &page.markets,
-                            );
-                        }
-                        commit_catalog_reconciliation(
-                            &writer,
-                            &append_errors,
-                            &last_error,
-                            &latest_markets,
-                            &page.markets,
-                            &reconciliation,
-                            observed,
-                            &event_count,
-                        )
-                        .await;
-                        if !new_tokens.is_empty() {
-                            let new_tokens = new_tokens.into_iter().collect::<Vec<_>>();
-                            active_tokens.write().await.extend(new_tokens.clone());
-                            spawn_shard_tasks(
-                                &profile,
-                                &shard_runtime,
-                                &new_tokens,
-                                &mut next_shard_id,
-                                &mut tasks,
+                                &reconciliation,
+                                observed,
+                                &event_count,
                             )
                             .await;
+                            if !new_tokens.is_empty() {
+                                let new_tokens = new_tokens.into_iter().collect::<Vec<_>>();
+                                active_tokens.write().await.extend(new_tokens.clone());
+                                spawn_shard_tasks(
+                                    &profile,
+                                    &shard_runtime,
+                                    &new_tokens,
+                                    &mut next_shard_id,
+                                    &mut tasks,
+                                )
+                                .await;
+                            }
                         }
                     }
                     Err(error) => {
@@ -1455,6 +1467,10 @@ fn apply_repair_books(
     let mut errors = Vec::new();
     for book in books {
         if !returned.insert(book.token_id.clone()) {
+            errors.push(format!(
+                "duplicate book for token {} in /books response",
+                book.token_id
+            ));
             continue;
         }
         let token_id = book.token_id.clone();
@@ -1529,7 +1545,19 @@ pub async fn repair_tokens(
     )
     .await;
     let report = last_error_snapshot(&history).await;
-    *last_error.lock().await = report;
+    // `last_error` is shared with other tasks. Preserve any error published
+    // while this compatibility wrapper was repairing instead of overwriting
+    // the sink with the pre-repair snapshot.
+    let mut sink = last_error.lock().await;
+    let concurrent = sink.clone().unwrap_or_default();
+    let merged = match (report, concurrent.as_str()) {
+        (Some(report), "") => Some(report),
+        (Some(report), concurrent) if report.contains(concurrent) => Some(report),
+        (Some(report), concurrent) => Some(format!("{report}; {concurrent}")),
+        (None, "") => None,
+        (None, concurrent) => Some(concurrent.to_string()),
+    };
+    *sink = merged;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2539,6 +2567,19 @@ fn reconcile_catalog(
     reconciliation
 }
 
+/// Result of committing one catalog poll to append-only membership.
+///
+/// `Failed` is distinct from `Unchanged`: a failed journal append must stop
+/// the caller from applying that page to `latest_markets`, because the trade
+/// sweeper reads that map and would otherwise collect trades for conditions
+/// that were never admitted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum CatalogMembershipCommit {
+    Unchanged,
+    Admitted(BTreeSet<String>),
+    Failed,
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn commit_catalog_membership(
     writer: &Arc<Mutex<JournalWriter>>,
@@ -2551,7 +2592,7 @@ async fn commit_catalog_membership(
     source_sha256: Option<String>,
     markets: Vec<MarketMetadata>,
     active: &BTreeSet<String>,
-) -> BTreeSet<String> {
+) -> CatalogMembershipCommit {
     let epoch = match membership.append(
         observed,
         source_sha256.as_deref().map(|_| observed),
@@ -2560,11 +2601,11 @@ async fn commit_catalog_membership(
         markets,
     ) {
         Ok(Some(epoch)) => epoch,
-        Ok(None) => return BTreeSet::new(),
+        Ok(None) => return CatalogMembershipCommit::Unchanged,
         Err(error) => {
             *membership = before;
             record_last_error(last_error, error.to_string()).await;
-            return BTreeSet::new();
+            return CatalogMembershipCommit::Failed;
         }
     };
     let membership_appended = append_checked(
@@ -2582,7 +2623,7 @@ async fn commit_catalog_membership(
     .is_ok();
     if !membership_appended {
         *membership = before;
-        return BTreeSet::new();
+        return CatalogMembershipCommit::Failed;
     }
     event_count.fetch_add(1, Ordering::SeqCst);
     // A token already covered by a live shard must not spawn a duplicate
@@ -2596,7 +2637,7 @@ async fn commit_catalog_membership(
             }
         }
     }
-    new_tokens
+    CatalogMembershipCommit::Admitted(new_tokens)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2772,9 +2813,9 @@ mod tests {
     use super::attach_append_errors;
     use super::collector_status;
     #[cfg(unix)]
-    use super::commit_catalog_membership;
-    #[cfg(unix)]
     use super::commit_catalog_reconciliation;
+    #[cfg(unix)]
+    use super::{commit_catalog_membership, CatalogMembershipCommit};
 
     #[cfg(unix)]
     fn broken_pipe_journal_writer() -> (tempfile::TempDir, JournalWriter) {
@@ -4533,7 +4574,7 @@ mod tests {
         let event_count = Arc::new(AtomicU64::new(0));
         let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
-        let new_tokens = commit_catalog_membership(
+        let commit = commit_catalog_membership(
             &writer,
             &append_errors,
             &last_error,
@@ -4547,9 +4588,10 @@ mod tests {
         )
         .await;
 
-        assert!(
-            new_tokens.is_empty(),
-            "a failed membership append must not return tokens for shard spawning"
+        assert_eq!(
+            commit,
+            CatalogMembershipCommit::Failed,
+            "a failed membership append must be distinguishable from an unchanged page"
         );
         assert_eq!(
             membership.epochs(),
@@ -4619,7 +4661,7 @@ mod tests {
         let event_count = Arc::new(AtomicU64::new(0));
         let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
 
-        let new_tokens = commit_catalog_membership(
+        let commit = commit_catalog_membership(
             &writer,
             &append_errors,
             &last_error,
@@ -4632,6 +4674,9 @@ mod tests {
             &active,
         )
         .await;
+        let CatalogMembershipCommit::Admitted(new_tokens) = commit else {
+            panic!("expected a committed membership epoch, got {commit:?}");
+        };
 
         assert_eq!(
             new_tokens,

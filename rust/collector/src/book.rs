@@ -3,7 +3,9 @@ use crate::model::{
     TimestampMs,
 };
 use rust_decimal::Decimal;
+use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, VecDeque};
+use std::hash::{Hash, Hasher};
 use thiserror::Error;
 
 const MAX_CAUSAL_SERVER_REGRESSION_MS: i64 = 1_000;
@@ -23,6 +25,14 @@ const MISMATCH_DEBOUNCE_MS: TimestampMs = 250;
 /// content; rejecting it left an illiquid book invalidated for hours until a
 /// new delta happened to arrive. A snapshot older than this remains stale.
 const MAX_REPAIR_TIMESTAMP_LAG_MS: TimestampMs = 500;
+
+/// Recent applied-delta content keys retained per token. The public market
+/// feed can deliver the same `price_change` on more than one websocket
+/// connection. Keys let the cache tell a duplicate delivery apart from a
+/// genuinely new delta that only the non-owning connection saw, without
+/// retaining full delta payloads. A duplicate arrives within a few frames of
+/// its original, so a bounded ring is sufficient.
+const MAX_APPLIED_DELTA_KEYS: usize = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BookView {
@@ -62,8 +72,13 @@ pub struct BookStats {
     pub stale_updates: u64,
     pub invalid_updates: u64,
     /// Deltas received from a shard that does not own the token's book.
-    /// These are duplicate public-feed deliveries, not readiness gaps.
+    /// Most are duplicate public-feed deliveries; a small measured residual
+    /// contains content only the non-owning connection received.
     pub cross_shard_deltas: u64,
+    /// Cross-shard deltas whose content key matched an already-applied delta.
+    pub cross_shard_duplicate_deltas: u64,
+    /// Cross-shard deltas with new content merged into the owning book.
+    pub cross_shard_merged_deltas: u64,
     /// Snapshots received from a non-owning shard while the book is ready.
     pub cross_shard_snapshots: u64,
     /// Deltas whose exchange timestamp regressed beyond the causal window.
@@ -100,6 +115,9 @@ struct BookState {
     /// live server-time regression: the snapshot already proves the complete
     /// newer state.
     last_update_from_snapshot: bool,
+    /// Content keys of the most recent deltas applied to this book. Used only
+    /// to suppress duplicate public-feed deliveries from non-owning shards.
+    applied_delta_keys: VecDeque<u64>,
     version: u64,
     bids: BTreeMap<Decimal, Decimal>,
     asks: BTreeMap<Decimal, Decimal>,
@@ -128,6 +146,7 @@ impl BookState {
             repair_required: false,
             pending_mismatch: None,
             last_update_from_snapshot: false,
+            applied_delta_keys: VecDeque::new(),
             version: 0,
             bids: BTreeMap::new(),
             asks: BTreeMap::new(),
@@ -231,10 +250,28 @@ impl BookCache {
             .get_mut(&snapshot.token_id)
             .ok_or_else(|| BookError::Unregistered(snapshot.token_id.clone()))?;
 
+        // Freshness is judged by exchange timestamp and sequence, not by
+        // generation: a generation is a per-shard reconnect counter and is not
+        // comparable across shards. A full-depth snapshot replaces the book
+        // wholesale, so it is safe to accept a provably newer snapshot from a
+        // different shard. That is the path that recovers a token after the
+        // public feed reassigns it without a generation bump.
+        let provably_newer = match (state.exchange_sequence, snapshot.sequence) {
+            (Some(last), Some(next)) => next > last,
+            _ => false,
+        };
+        let newer_timestamp = state
+            .exchange_ts_ms
+            .is_some_and(|last| snapshot.exchange_ts_ms > last);
+        let timestamp_lag = state.exchange_ts_ms.and_then(|last| {
+            (snapshot.exchange_ts_ms < last).then_some(last - snapshot.exchange_ts_ms)
+        });
+
         // The public market feed can deliver the same asset on more than one
-        // connection. Once a shard has established a ready book, a snapshot
-        // from another shard is a duplicate delivery, not a new authority.
-        if state.ready && state.shard != shard {
+        // connection. A non-owning snapshot that is not newer is a duplicate
+        // delivery, not a new authority. A provably newer one is a legitimate
+        // owner handoff and must be able to recover the book.
+        if state.ready && state.shard != shard && !provably_newer && !newer_timestamp {
             self.stats.cross_shard_snapshots += 1;
             return Ok(ApplyResult {
                 applied: false,
@@ -242,20 +279,10 @@ impl BookCache {
                 reason: Some("cross_shard_snapshot".to_string()),
             });
         }
-        // `generation` is a per-shard reconnect counter, so it is only
-        // meaningful within one shard. Comparing it across shards wedged a
-        // book permanently: after an invalidation the stale owner is retained,
-        // and if the real owner is a different shard with an independent
-        // (numerically lower) counter, every repair snapshot was rejected here
-        // and the token could never become ready again. On the 24h pilot this
-        // rejected all 212 repair snapshots for one token and left it unready
-        // for 50,280 s while the journal carried continuous data for it.
-        //
-        // A lower generation from the *owning* shard is still refused: that is
-        // a genuinely older reconnect of the same connection. A different
-        // shard is a different authority with its own counter, so it skips
-        // this check and is judged by the cross-shard and stale-snapshot
-        // guards instead.
+        // A lower generation from the *owning* shard is a genuinely older
+        // reconnect of the same connection and is refused. A different shard
+        // is a different authority with its own counter, so it skips this
+        // check and is judged by the cross-shard and stale-snapshot guards.
         if shard == state.shard && generation < state.generation {
             self.stats.stale_updates += 1;
             return Ok(ApplyResult {
@@ -267,19 +294,9 @@ impl BookCache {
         // A repair must not be older than the state it replaces. Skipping
         // this guard while repair_required was true meant the one case that
         // most needs a fresh snapshot accepted an older one, clearing the
-        // repair flag with stale data. Freshness is judged by exchange
-        // timestamp (and sequence when present), not generation: generation
-        // is a per-shard reconnect counter and is not comparable across
-        // shards. An equal timestamp is accepted because a full-depth
-        // snapshot replaces the book wholesale and cannot be applied twice
-        // like a delta can.
-        let provably_newer = match (state.exchange_sequence, snapshot.sequence) {
-            (Some(last), Some(next)) => next > last,
-            _ => false,
-        };
-        let timestamp_lag = state.exchange_ts_ms.and_then(|last| {
-            (snapshot.exchange_ts_ms < last).then_some(last - snapshot.exchange_ts_ms)
-        });
+        // repair flag with stale data. An equal timestamp is accepted because
+        // a full-depth snapshot replaces the book wholesale and cannot be
+        // applied twice like a delta can.
         let small_owner_lag = (!state.ready || state.repair_required)
             && shard == state.shard
             && timestamp_lag.is_some_and(|lag| lag <= MAX_REPAIR_TIMESTAMP_LAG_MS);
@@ -294,6 +311,7 @@ impl BookCache {
 
         state.shard = shard;
         state.generation = generation;
+        state.applied_delta_keys.clear();
         state.bids = levels_to_map(&snapshot.bids, Side::Buy)?;
         state.asks = levels_to_map(&snapshot.asks, Side::Sell)?;
         state.exchange_sequence = snapshot.sequence;
@@ -309,21 +327,6 @@ impl BookCache {
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
         for pending_delta in pending {
-            if pending_delta.shard != shard {
-                // The snapshot established a different shard as authority.
-                // Replaying this queued delta would blend feeds or invalidate
-                // the fresh snapshot; count the drop, but do not turn it into
-                // a readiness gap.
-                self.stats.cross_shard_deltas += 1;
-                continue;
-            }
-            if pending_delta.generation != generation {
-                // Same shard, superseded reconnect. The fresh snapshot is
-                // newer authority; the old queued delta is stale, not
-                // cross-shard.
-                self.stats.stale_updates += 1;
-                continue;
-            }
             let delta = pending_delta.delta;
             let newer_ts = delta.exchange_ts_ms > snapshot.exchange_ts_ms;
             let newer_seq = match (delta.sequence, snapshot.sequence) {
@@ -331,8 +334,27 @@ impl BookCache {
                 _ => false,
             };
             if !newer_ts && !newer_seq {
+                // A queued delta at or before the snapshot is already part of
+                // the snapshot's full-depth state. Cross-shard queued copies
+                // are duplicate public deliveries; same-shard superseded
+                // generations are stale reconnects. Neither is a gap.
+                if pending_delta.shard != shard {
+                    self.stats.cross_shard_deltas += 1;
+                } else if pending_delta.generation != generation {
+                    self.stats.stale_updates += 1;
+                }
                 continue;
             }
+            if pending_delta.shard == shard && pending_delta.generation != generation {
+                // Same shard, superseded reconnect. The fresh snapshot is
+                // newer authority; the old queued delta is stale, not
+                // cross-shard.
+                self.stats.stale_updates += 1;
+                continue;
+            }
+            // A newer queued delta from another shard is genuine content the
+            // new owner observed after the snapshot was taken. Merge it by
+            // content identity instead of discarding it blindly.
             let result = self.apply_delta(
                 &delta,
                 received_ts_ms,
@@ -364,20 +386,41 @@ impl BookCache {
             .ok_or_else(|| BookError::Unregistered(delta.token_id.clone()))?;
 
         // `generation` is a per-shard websocket reconnect counter, so numbers
-        // from different shards are independent and are never compared. While
-        // a book is ready, only its owning shard may send deltas; a delta from
-        // any other shard is a duplicate public-feed delivery and must not
-        // take ownership.
-        if state.ready && state.shard != shard {
+        // from different shards are independent and are never compared.
+        //
+        // The public feed mostly duplicates the same asset across connections,
+        // but a measured residual contains content only the non-owning
+        // connection received. A content key distinguishes those cases:
+        // duplicates are dropped; new content is merged into the owning book
+        // without transferring ownership. Ownership only moves on a full-depth
+        // snapshot, which is a complete state and cannot double-count.
+        let cross_shard = state.shard != shard;
+        let content_key = delta_content_key(delta);
+        if cross_shard {
             self.stats.cross_shard_deltas += 1;
+            if state.ready && state.applied_delta_keys.contains(&content_key) {
+                self.stats.cross_shard_duplicate_deltas += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("cross_shard_duplicate".to_string()),
+                });
+            }
+        } else if generation < state.generation {
+            // A delayed frame from an older reconnect of the same shard is
+            // stale, not a new gap.
+            self.stats.stale_updates += 1;
             return Ok(ApplyResult {
                 applied: false,
                 gap: None,
-                reason: Some("cross_shard_delta".to_string()),
+                reason: Some("stale_generation_delta".to_string()),
             });
-        }
-
-        if generation != state.generation {
+        } else if generation > state.generation {
+            // Adopt the new generation before reporting the gap so later
+            // frames from the reconnected socket queue against the new
+            // authority instead of each producing another generation gap.
+            state.shard = shard;
+            state.generation = generation;
             let gap = invalidate_state(
                 &mut self.stats,
                 state,
@@ -425,44 +468,50 @@ impl BookCache {
             });
         }
 
-        if let (Some(seq), Some(last_seq)) = (delta.sequence, state.exchange_sequence) {
-            if seq <= last_seq {
-                if changes_are_idempotent(state, &delta.changes) {
+        // Sequence numbers belong to one connection's stream. A cross-shard
+        // delta is supplemental content, so its sequence cannot be compared
+        // with the owning shard's high-water mark; its content key and the
+        // global exchange timestamp are the applicable guards.
+        if !cross_shard {
+            if let (Some(seq), Some(last_seq)) = (delta.sequence, state.exchange_sequence) {
+                if seq <= last_seq {
+                    if changes_are_idempotent(state, &delta.changes) {
+                        return Ok(ApplyResult {
+                            applied: true,
+                            gap: None,
+                            reason: Some("idempotent_delta".to_string()),
+                        });
+                    }
+                    self.stats.stale_updates += 1;
                     return Ok(ApplyResult {
-                        applied: true,
+                        applied: false,
                         gap: None,
-                        reason: Some("idempotent_delta".to_string()),
+                        reason: Some("stale_delta".to_string()),
                     });
                 }
-                self.stats.stale_updates += 1;
-                return Ok(ApplyResult {
-                    applied: false,
-                    gap: None,
-                    reason: Some("stale_delta".to_string()),
-                });
-            }
-            if seq > last_seq + 1 {
-                // `last_seq + 1` is the first sequence the book needed and did
-                // not get; `seq` is the first one it did get. Recording both
-                // turns "a gap happened" into "exactly sequences
-                // last_seq+1..seq-1 are missing", which is what a replay needs
-                // to know whether a fill or an inventory change fell inside
-                // the hole.
-                let gap = invalidate_state(
-                    &mut self.stats,
-                    state,
-                    shard,
-                    generation,
-                    delta.exchange_ts_ms,
-                    "sequence_gap",
-                    Some(last_seq + 1),
-                    Some(seq),
-                );
-                return Ok(ApplyResult {
-                    applied: false,
-                    gap: Some(gap),
-                    reason: Some("sequence_gap".to_string()),
-                });
+                if seq > last_seq + 1 {
+                    // `last_seq + 1` is the first sequence the book needed
+                    // and did not get; `seq` is the first one it did get.
+                    // Recording both turns "a gap happened" into "exactly
+                    // sequences last_seq+1..seq-1 are missing", which is what
+                    // a replay needs to know whether a fill or an inventory
+                    // change fell inside the hole.
+                    let gap = invalidate_state(
+                        &mut self.stats,
+                        state,
+                        shard,
+                        generation,
+                        delta.exchange_ts_ms,
+                        "sequence_gap",
+                        Some(last_seq + 1),
+                        Some(seq),
+                    );
+                    return Ok(ApplyResult {
+                        applied: false,
+                        gap: Some(gap),
+                        reason: Some("sequence_gap".to_string()),
+                    });
+                }
             }
         }
 
@@ -534,11 +583,20 @@ impl BookCache {
             // requires a fresh full-depth snapshot.
             state.pending_mismatch = None;
         }
-        state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
+        if !cross_shard {
+            state.exchange_sequence = delta.sequence.or(state.exchange_sequence);
+        }
         state.exchange_ts_ms = Some(delta.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
         state.last_update_from_snapshot = false;
         state.version += delta.changes.len() as u64;
+        state.applied_delta_keys.push_back(content_key);
+        while state.applied_delta_keys.len() > MAX_APPLIED_DELTA_KEYS {
+            state.applied_delta_keys.pop_front();
+        }
+        if cross_shard {
+            self.stats.cross_shard_merged_deltas += 1;
+        }
         Ok(ApplyResult {
             applied: true,
             gap: None,
@@ -615,16 +673,21 @@ impl BookCache {
     ///
     /// Called once at the end of a replay/coverage scan so a mismatch on a
     /// token that never receives another delta cannot remain a silent pending
-    /// state forever. A fresh snapshot still clears both the pending flag and
-    /// `repair_required`.
-    pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) {
+    /// state forever. Returns the token and the exact time the debounce
+    /// expired, so coverage accounting can open the repair interval at the
+    /// correct point rather than at the end of the scan.
+    pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) -> Vec<(String, TimestampMs)> {
+        let mut promoted = Vec::new();
         for state in self.states.values_mut() {
             if let Some(pending) = &state.pending_mismatch {
-                if now_ms.saturating_sub(pending.since_ms) >= MISMATCH_DEBOUNCE_MS {
+                let promoted_at = pending.since_ms.saturating_add(MISMATCH_DEBOUNCE_MS);
+                if now_ms >= promoted_at {
                     state.repair_required = true;
+                    promoted.push((state.token_id.clone(), promoted_at));
                 }
             }
         }
+        promoted
     }
 
     pub fn invalidate(&mut self, token_id: &str, reason: &str) -> Result<(), BookError> {
@@ -707,6 +770,49 @@ impl BookCache {
             ..self.stats
         }
     }
+}
+
+fn hash_decimal<H: Hasher>(value: Decimal, state: &mut H) {
+    value.mantissa().hash(state);
+    value.scale().hash(state);
+}
+
+fn hash_optional_decimal<H: Hasher>(value: Option<Decimal>, state: &mut H) {
+    match value {
+        Some(value) => {
+            1u8.hash(state);
+            hash_decimal(value, state);
+        }
+        None => 0u8.hash(state),
+    }
+}
+
+/// Stable 64-bit content key for a public delta.
+///
+/// The public feed's own `hash` identifies the resulting book state when it
+/// is present. When it is absent (the pilot journal has `sequence = null` and
+/// no hash on most deltas) the key is derived from every payload field that
+/// changes or validates the book, so an identical duplicate delivery produces
+/// the same key while a genuinely new update does not.
+fn delta_content_key(delta: &BookDelta) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    delta.token_id.hash(&mut hasher);
+    delta.exchange_ts_ms.hash(&mut hasher);
+    delta.sequence.hash(&mut hasher);
+    delta.hash.hash(&mut hasher);
+    hash_optional_decimal(delta.best_bid, &mut hasher);
+    hash_optional_decimal(delta.best_ask, &mut hasher);
+    delta.changes.len().hash(&mut hasher);
+    for change in &delta.changes {
+        let side = match change.side {
+            Side::Buy => 0u8,
+            Side::Sell => 1u8,
+        };
+        side.hash(&mut hasher);
+        hash_decimal(change.price, &mut hasher);
+        hash_decimal(change.size, &mut hasher);
+    }
+    hasher.finish()
 }
 
 fn touch_matches(state: &BookState, best_bid: Option<Decimal>, best_ask: Option<Decimal>) -> bool {
