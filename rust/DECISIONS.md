@@ -1285,6 +1285,14 @@ journal still lacks a `SessionEnd`, so `journal_verified=false` remains an
 evidence limitation. The trade shortfall is below the coverage threshold but
 is retained as evidence rather than rounded to 100%.
 
+Tracked evidence: the compact coverage and attestation are
+`data/research/rust_collector/2026-12-05_pilot_24h_attested_coverage.json` and
+`data/research/rust_collector/2026-12-05_pilot_24h_attested_denominators.json`;
+the raw 21 MB trade export remains under `data/rust/` and is not committed.
+The no-exception launch decision is
+`data/research/rust_collector/2026-12-05_pilot_24h_launch_decision.json`
+(`BLOCKED_PILOT_GATE`).
+
 Consequences: a 7-day run can now produce a checkable independent denominator
 file with the same command, instead of asking the journal to audit itself. The
 command still uses the same upstream public Data API for trades and Gamma for
