@@ -110,9 +110,10 @@ deletion, and never prune silently.
 ## Retention decision (pre-registered)
 
 The 18.1-hour pilot journal was 18.24 GB; the 24-hour journal is projected at
-about 23 GB. The 6h44 scan projected 187 GB for seven days, and the current
-volume has about 299 GB free. The expected 24-hour + seven-day raw total is
-about 210-225 GB, leaving more than the 40 GiB reserve.
+about 23 GB. The 6h44 scan projected 187 GB for seven days; the live volume
+has 287 GiB free at the time of this check. The expected 24-hour + seven-day
+raw total is about 183 GB under the measured 22.7 GB/day rate, leaving more
+than the 40 GiB reserve.
 
 Decision: keep both raw journals if the post-window free space is at least
 40 GiB. At the current measured growth the 7-day journal plus the 24-hour raw

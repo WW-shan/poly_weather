@@ -26,13 +26,15 @@ Status date: 2026-12-06.
   (SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
 - **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
   (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
-  expected end 2026-12-12 22:55 CST. Latest transport check: `append_errors=0`,
-  `parse_errors=0`, ~21.1M events, ~2.25 GiB gzip, 288 GiB free. The 5,840
-  `registered_tokens` is cumulative over the session and includes legs that
-  have since closed; 3,258 were ready at the last status write. Ready coverage
-  is under review, not yet a readiness result. The run must still produce a
-  terminal `SessionEnd`, an independent `denominator-sweep`, a final coverage
-  scan, and a launch decision before the full window is evaluated.
+  expected end 2026-12-12 22:55 CST. The latest transport check at
+  2026-12-06 01:51 CST: `append_errors=0`, `parse_errors=0`, ~26.1M events,
+  ~2.6 GiB gzip, 287 GiB free. The 5,840 `registered_tokens` is cumulative
+  over the session and includes legs that have since closed; the status
+  counter showed 3,265 ready at that write and is diagnostic only because the
+  running binary predates ADR-055. The live scan below is the readiness input.
+  The run must still produce a terminal `SessionEnd`, an independent
+  `denominator-sweep`, a final coverage scan, and a launch decision before
+  the full window is evaluated.
   The latest live point-in-time scan (2026-12-06 01:40 CST, 2.59 GB
   clone) is explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 229
   observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=4`

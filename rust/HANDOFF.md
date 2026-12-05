@@ -24,13 +24,13 @@ coverage/readiness evaluator.
 - Monitor log: `data/rust/full-snapshots/monitor-run.log`
 
 Do not kill this process while it is collecting. The latest transport check
-was clean: `append_errors=0`, `parse_errors=0`, ~21.1M events, ~2.25 GiB
-gzip, and 288 GiB free disk (well above the 40 GiB reserve). `registered_tokens`
-(5,840) is the session-cumulative set of every admitted leg; it does not shrink
-when a condition closes or a book becomes unusable. The last status write had
-3,258 ready tokens, so ready coverage is **under review**, not a healthy
-readiness claim: the lifecycle split of the non-ready set and the day-boundary
-coverage report must answer how many are closed versus active-but-unready.
+at 2026-12-06 01:51 CST was clean: `append_errors=0`, `parse_errors=0`,
+~26.1M events, ~2.6 GiB gzip, and 287 GiB free disk (well above the 40 GiB
+reserve). `registered_tokens` (5,840) is the session-cumulative set of every
+admitted leg; it does not shrink when a condition closes or a book becomes
+unusable. The status counter showed 3,265 ready tokens at that write; treat it
+as diagnostic only because the running binary predates ADR-055. The live scan
+below is the readiness input.
 `last_error` contains accumulated trade-sweep below-checkpoint warnings and
 REST missing-book warnings; `append_errors` and `parse_errors` remain zero.
 
