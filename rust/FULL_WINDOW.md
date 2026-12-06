@@ -1,7 +1,7 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active, v10 running** (session `c7ef5e10a27f4680a9e9eb4293cebd90`,
-started 2026-12-06 20:21:01 CST, expected end 2026-12-13 20:21:01 CST). The
+Status: **active, v11 running** (session `867bc3ccba1142b087ca3cf891f01c3d`,
+started 2026-12-06 20:44:22 CST, expected end 2026-12-13 20:44:22 CST). The
 24-hour pilot was scanned by the v4 release binary at `git_sha=47b2ec2` and
 returned `DATA_COMPLETE` for the pilot threshold. The earlier full-window
 attempts are historical only: `6932bf61...` (11h51m, all-or-nothing `/books`
@@ -12,11 +12,12 @@ fails the delivery-latency gates with p90 44.5 s and 7.8% of deltas at least
 `73ca5c37...` (18 min, the first watchdog build only observed text frames
 while the live feed sends binary frames). None is a completed window.
 
-The v10 contract is the v3 contract plus the delivery-latency gates of
-ADR-068 and the 25-token shard policy of ADR-069. v10 is built from clean
-commit `c44d1fdb` with binary SHA-256
-`a041930e7304219efe5181def6902bda5a2f4660846c01c88ee8684e2676ca06`
-and writes `data/rust/full-v10`. The first 24 hours are the pilot checkpoint;
+The v11 contract is the v3 contract plus the delivery-latency gates of
+ADR-068, the 25-token shard policy of ADR-069 and the activity-planned
+rebalance of ADR-070. v11 is built from clean commit `865f1753` with binary
+SHA-256
+`ab6da2164d2b7753b8de3006af312388a70fba13fa99b6f5966d78b171fa95c1`
+and writes `data/rust/full-v11`. The first 24 hours are the pilot checkpoint;
 the remaining five days continue only if the 24h storage, catalog-gap,
 leg-readiness, delivery-latency, replay, and trade-sweep gates pass. This is a
 data-readiness contract, not a PnL or production claim. Amended before
@@ -38,7 +39,7 @@ a self-audit estimate.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v10 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v11 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -127,10 +128,10 @@ The pre-registered conservative envelope was 210-224 GB for seven days. The
 2026-12-06 11h51m historical point-in-time scan measured about 20.59 GB/day
 compressed; the v2 3h36m journal grew to 3.87 GB, consistent with that rate.
 The v3 7-day projection is therefore about 144-170 GB and remains a running
-estimate. v10 is the primary artifact once launched. Keep v10 first; keep the
+estimate. v11 is the primary artifact once launched. Keep v11 first; keep the
 completed 24-hour pilot as historical evidence while it fits with the
 configured 40 GiB reserve, and remove interrupted full-window journals (v2
-through v9) only under the rule below when space requires it. If free space is below the reserve, preserve
+through v10) only under the rule below when space requires it. If free space is below the reserve, preserve
 compact coverage/replay evidence and a hash-bound sample first, then remove the
 interrupted historical full journal before v2 or the 24-hour pilot. Never
 prune silently and never delete the research/execution/settlement code or
