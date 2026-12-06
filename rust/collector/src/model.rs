@@ -231,8 +231,8 @@ pub struct RestRepair {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShardRebalance {
     pub observed_at_ms: TimestampMs,
-    /// Per-token activity weight (websocket frames over the measurement
-    /// window) that produced the plan.
+    /// Per-token activity weight (peak websocket book-delta records in one
+    /// activity bucket over the measurement window) that produced the plan.
     pub token_weights: BTreeMap<String, u64>,
     /// Weight ceiling the plan was built against.
     pub max_weight_per_shard: u64,
@@ -243,6 +243,21 @@ pub struct ShardRebalance {
     pub created_shards: Vec<u32>,
     /// The plan itself: one entry per created shard, each listing its tokens.
     pub plan: Vec<Vec<String>>,
+    /// Why the shards were retired: `activity`, `latency_split`, or
+    /// `mixed_activity_and_latency`. Omitted on older journals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// Token-count cap applied to the created shards. A latency split uses a
+    /// smaller cap than ordinary activity packing. Omitted on older journals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens_per_shard: Option<usize>,
+    /// Activity bucket width used for `token_weights`. Omitted on older
+    /// journals, whose weights covered the whole rebalance interval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_bucket_ms: Option<u64>,
+    /// Number of buckets retained in the rolling peak window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_window_buckets: Option<usize>,
 }
 
 /// One point-in-time catalog observation. This is deliberately separate from

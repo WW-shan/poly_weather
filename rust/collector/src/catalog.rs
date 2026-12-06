@@ -48,16 +48,21 @@ pub struct ProfileSpec {
     /// backlog state whose latency grows without bound until reconnect.
     #[serde(default = "default_latency_watchdog_ms")]
     pub latency_watchdog_ms: u64,
-    /// Target ceiling on measured websocket book frames per token over the
-    /// rebalance measurement window. Shards are packed so that no shard's
-    /// tokens sum above it (ADR-069). Tokens below it are chunked by
-    /// `shard_size` as before.
+    /// Ceiling on a shard's summed per-token peak websocket book-delta
+    /// records in one `ACTIVITY_BUCKET_MS` bucket (ADR-071). Because one
+    /// multi-token frame can produce several records, this is a conservative
+    /// upper bound on frames: 800 records per 10 s cannot exceed 80 frames/s.
     #[serde(default = "default_shard_activity_limit")]
     pub shard_activity_limit: u64,
     /// How often the live shard layout is compared with measured activity
     /// and rebalanced when a shard is over the ceiling. Zero disables it.
     #[serde(default = "default_rebalance_seconds")]
     pub rebalance_seconds: u64,
+    /// Token-count cap applied when a shard is retired because it repeatedly
+    /// tripped the latency watchdog. Ordinary activity packing still uses
+    /// `shard_size`.
+    #[serde(default = "default_latency_split_shard_size")]
+    pub latency_split_shard_size: usize,
     #[serde(default = "default_latency_watchdog_dwell_ms")]
     pub latency_watchdog_dwell_ms: u64,
     pub ready_timeout_seconds: u64,
@@ -132,11 +137,15 @@ fn default_latency_watchdog_dwell_ms() -> u64 {
 }
 
 fn default_shard_activity_limit() -> u64 {
-    24_000
+    800
 }
 
 fn default_rebalance_seconds() -> u64 {
-    600
+    30
+}
+
+fn default_latency_split_shard_size() -> usize {
+    5
 }
 
 fn default_book_resync_seconds() -> u64 {
@@ -634,8 +643,9 @@ impl ProfileSpec {
             connect_concurrency: 4,
             latency_watchdog_ms: 0,
             latency_watchdog_dwell_ms: 0,
-            shard_activity_limit: 24_000,
+            shard_activity_limit: 800,
             rebalance_seconds: 0,
+            latency_split_shard_size: 5,
             connect_stagger_ms: 100,
             resolution_poll_seconds: 10,
             book_resync_seconds: 240,

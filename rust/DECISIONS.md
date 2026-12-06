@@ -2198,3 +2198,60 @@ i.e. the 4-way/100 ms connection ramp itself took ~90 s for 240 shards (each
 connect, subscribe and initial dump costs about 1.3 s). The connection ramp is
 therefore widened to 16 concurrent connects with a 25 ms stagger, which
 finishes in roughly 26 s for this catalog size.
+
+## ADR-071: Re-plan shards from peak short-window activity and split repeat latency offenders
+
+Status: accepted (2026-12-06). Supersedes ADR-070's whole-interval average
+activity measurement and its 24,000/600 s defaults.
+
+Context: v14 ran with the v13 fix (25-token shards, ADR-070 activity
+rebalancing at a 60% packing target) and was measured for 32 minutes. The
+delivery-latency p90 was inside the 5 s gate (2.17 s over the whole window and
+0.8-4.3 s per steady-state minute; zero frames at least 60 s late), but the
+shard layout still churned: 20 `latency_watchdog` reconnects in 32 minutes,
+with shards 106 and 248 reconnecting repeatedly within minutes. The cause is
+in the measurement, not the gate: averaging book deltas over the full
+600-second rebalance interval hides short bursts. A shard could average
+20-40 records/s and still carry 100-180 records/s for tens of seconds when a
+market neared its end or expiry, which is exactly when an MM replay needs the
+book. v14 also rebalanced three times (24, 1 and 6 retired shards) while whole
+interval averages made heavy shards look only marginally over the ceiling.
+
+Decision:
+- Measure per-token activity in **10-second buckets** and keep a **five-minute
+  rolling window** of buckets. The planning weight for a token is the peak
+  count in any retained bucket, not the sum over the interval. Summing record
+  peaks over a shard is deliberately conservative: one multi-token frame
+  produces one record per token, so the record sum is an upper bound on the
+  shard's frame rate.
+- `shard_activity_limit` is now 800 records per 10-second bucket (an upper
+  bound of 80 frames/s, below the measured ~90 frames/s per-connection
+  degradation point) and `plan_shards_by_weight` still packs to 60% of the
+  ceiling (480) so burst drift has headroom.
+- Check every 30 seconds, but retire a shard only after two consecutive checks
+  over the ceiling. Retire at most 24 shards per check so a large first
+  rebalance is spread over several ticks instead of making thousands of legs
+  unready at once.
+- Track latency-watchdog trips per shard. Two trips inside 30 minutes means
+  reconnecting the same assignment is a demonstrated non-fix; that shard is
+  retired in the next check and re-planned with `latency_split_shard_size`
+  (5) tokens per created connection, regardless of its average load. This is
+  the backstop for a proxy/upstream path that degrades below the measured
+  rate limit.
+- `ShardRebalance` records now carry `reason` (`activity`, `latency_split`, or
+  `mixed_activity_and_latency`), `max_tokens_per_shard`, and the activity
+  bucket geometry. These fields are optional so pre-ADR-071 journals replay
+  unchanged. The record stores weights only for the retired tokens; storing
+  all several thousand observations made every rebalance record unnecessarily
+  large.
+
+Consequences: the first peak-based rebalance can retire far more shards than
+the average-based v14 rebalance (the v14 journal implies roughly 80-110
+over-limit initial shards), and the steady-state layout will carry more
+connections. That is the honest cost of keeping the per-connection frame rate
+inside the measured limit: fewer tokens per connection and explicit
+latency-split shards. The delivery gates are unchanged; a run with more
+reconnects but p90 <= 5 s still fails leg readiness if the reconnect gaps
+consume more than the allowed unready time. If the proxy cannot sustain the
+resulting connection count, the correct response is to reduce per-shard load
+further or move to a second local proxy, not to widen the gates.
