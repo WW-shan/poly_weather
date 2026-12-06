@@ -11,45 +11,62 @@ polling, durable compressed WAL with a hash chain and `SessionEnd`, streaming
 ordered replay, single-leg and multi-leg execution simulation, and a
 coverage/readiness evaluator.
 
-**A real seven-day collection is running now** (not a dry run):
+**A corrective seven-day collection is running now** (not a dry run):
 
-- Session: `6932bf6122014a95992324a1f452120d`
-- Collector PID: `3145`; `caffeinate` PID: `3146`
-- tmux: `polyweather-full-7d`; monitor: `polyweather-monitor-7d`
-- Started: epoch `1796482542` (2026-12-05 22:55 CST)
-- Expected end: epoch `1797087342` (2026-12-12 22:55 CST)
-- Journal: `data/rust/full/weather/6932bf6122014a95992324a1f452120d/events.jsonl.gz`
-- Status: `data/rust/full/weather/6932bf6122014a95992324a1f452120d/status.json`
-- Launch summary: `data/rust/full/launch-summary.json`
-- Monitor log: `data/rust/full-snapshots/monitor-run.log`
+- Session: `127b81dec8e94ca3b5a36cf7a0f49083`
+- Collector PID: `25894`; `caffeinate` PID: `25895`
+- tmux: `polyweather-full-7d-v2`; monitor: `polyweather-monitor-7d-v2`
+- Started: epoch `1796530032` (2026-12-06 12:07:12 CST)
+- Expected end: epoch `1797134832` (2026-12-13 12:07:12 CST)
+- Journal: `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz`
+- Status: `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/status.json`
+- Launch summary: `data/rust/full-v2/launch-summary.json`
+- Monitor log: `data/rust/full-v2-snapshots/monitor-run.log`
+- Source: code commit `7741327`; release rebuilt 2026-12-06 11:59 CST
+  with ADR-049 through ADR-059
+- Binary: SHA-256
+  `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`;
+  it reports `git_sha=unknown` because it was built from the uncommitted
+  ADR-059 worktree before commit `7741327` landed at 12:00:48 CST
+- Launch provenance:
+  `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+  (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`)
 
-Do not kill this process while it is collecting. The latest transport check
-at 2026-12-06 10:47 CST was clean: `append_errors=0`, `parse_errors=0`,
-~96.5M events, ~10.17 GiB gzip, and 280 GiB free disk (well above the 40 GiB
-reserve). `registered_tokens` (5,840) is the session-cumulative set of every
+Do not kill this process while it is collecting. At the 2026-12-06 12:09 CST
+startup check: `append_errors=0`, `parse_errors=0`, 250,206 events, 4,652
+ready / 4,652 registered tokens, ~20 MB gzip, and 279 GiB free disk (well above
+the 40 GiB reserve). `registered_tokens` is the session-cumulative set of every
 admitted leg; it does not shrink when a condition closes or a book becomes
-unusable. The status counter showed 1,367 ready tokens at that write; treat it
-as diagnostic only because the running binary predates ADR-055. The live scan
-below is the readiness input.
-`last_error` contains accumulated trade-sweep below-checkpoint warnings and
-REST missing-book warnings; `append_errors` and `parse_errors` remain zero.
+unusable. `ready_tokens` now preserves an already-ready book when a periodic
+`/books` response omits that token (ADR-055).
 
-The daily monitor is alive (`monitor_full_7d.sh`, PID 3319) and its first
-snapshot is due at the 24-hour boundary. `window_snapshot.sh` previously
-invoked `coverage` without `--allow-unverified-journal`; a live APFS clone
-cannot contain `SessionEnd`, so the monitor would have failed at its first
-snapshot. The script now always labels these point-in-time scans
-`IN_PROGRESS_NOT_COMPLETE` and passes the unverified flag. A 2,000-record
-fixture reproduced the old failure and passes after the fix.
-The latest live point-in-time scan at 2026-12-06 10:47 CST, 11h51m into the
-session (`data/rust/full-snapshots/manual-2026-12-06T1048.json`), read a
-10.17 GB APFS clone (442 s, 294 MB peak RSS): 5,840 admitted legs, 561
-observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=6`
-(active Miami, Etna and Denver legs in `repair_required` at the instant),
-leg-ready fraction `0.9972661095`, `unresolved_gap_seconds=118`, 11,880
-disconnect gaps / 239 reconnects, and replay fidelity false solely because of
-those six transient states. Replay pass is true. An independent in-progress
-re-sweep found 22,378 expected public trades against 22,256 observed
+The daily monitor is alive (`monitor_full_7d.sh`, PID 26000); its first
+snapshot is due at the 24-hour boundary (2026-12-07 12:07 CST).
+`window_snapshot.sh` labels live APFS-clone scans `IN_PROGRESS_NOT_COMPLETE`
+and passes `--allow-unverified-journal`. A 2,000-record fixture covers the
+live-clone flag path.
+
+The prior supervised attempt is historical, not part of the v2 window:
+session `6932bf6122014a95992324a1f452120d` (output `data/rust/full`, old
+binary at `git_sha=47b2ec2`, PID 3145) ran for 11h51m. Six active books
+(Miami, Etna, Denver) were stuck in `repair_required` because the old
+all-or-nothing `/books` repair discarded every returned full-depth book when
+one requested token was omitted. A manual public `/books` probe returned all
+six books, so the defect was client handling, not unavailable public data;
+ADR-059 fixes it. The old process was stopped with SIGTERM after SIGINT failed
+to reach the tmux foreground child. Its journal has no terminal `SessionEnd`,
+no manifest, and a stale `status.json`. Keep it as ignored historical raw
+evidence; never count it as a completed seven-day window.
+
+The historical 11h51m point-in-time scan at 2026-12-06 10:47 CST
+(`data/rust/full-snapshots/manual-2026-12-06T1048.json`) read a 10.17 GB
+APFS clone (442 s, 294 MB peak RSS): 5,840 admitted legs, 561 observed
+condition closes, `never_ready_legs=0`, `unready_at_end_legs=6` (active
+Miami, Etna and Denver legs in `repair_required` at the instant), leg-ready
+fraction `0.9972661095`, `unresolved_gap_seconds=118`, 11,880 disconnect gaps
+/ 239 reconnects, and replay fidelity false solely because of those six
+transient states. Replay pass is true. An independent in-progress re-sweep
+found 22,378 expected public trades against 22,256 observed
 (`trade_coverage=0.9945482170`, above the 0.95 threshold) and 561/561
 independent lifecycle closes. The full 7-day window still requires its own
 final sweep. Evidence:
@@ -57,28 +74,26 @@ final sweep. Evidence:
 (SHA-256 `d04268dbb2150d7c4488b0b4fea24d6d3782e0c69b3c6b72cc62e33b33987f5e`);
 attestation SHA-256
 `0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28`.
-Storage growth is ~20.59 GB/day compressed (7-day projection
-~144.15 GB). This snapshot is `IN_PROGRESS_NOT_COMPLETE` and is not a
-readiness claim.
+Storage growth is ~20.59 GB/day compressed (7-day projection ~144.15 GB).
+This snapshot is historical pipeline evidence, not a readiness claim for v2.
 
-A same-day catalog reconciliation found the live active Gamma catalog has
+A same-day catalog reconciliation found the live active Gamma catalog had
 2,359 conditions / 4,718 legs, exactly the 5,840 admitted legs minus two legs
-for each of the 561 lifecycle closes; all current catalog legs are present in
+for each of the 561 lifecycle closes; all current catalog legs were present in
 append-only membership. Evidence:
 `data/research/rust_collector/2026-12-06_full_7d_11h51_catalog_reconciliation.json`.
 An independent Gamma resolution sweep covered 2,920/2,920 admitted conditions.
-The event-time snapshot still reports `settled_legs=0` because it did not load
-postrun evidence; the rebuilt ADR-058 sweep now finds 561/561 in-window closed
+The event-time snapshot still reported `settled_legs=0` because it did not load
+postrun evidence; the rebuilt ADR-058 sweep found 561/561 in-window closed
 conditions with exact Gamma settlement (572/572 including 11 closes after the
-snapshot window). The final event-time scan with postrun evidence will count
-those legs; until then this remains `IN_PROGRESS_NOT_COMPLETE`.
+snapshot window). These counts remain historical pipeline evidence.
 
-The status counter bug behind the apparent 5,840/3,258 gap is also fixed for
-future collector starts: `apply_repair_books` used to clear every requested
-token before a periodic `/books` resync, so an omitted illiquid book removed a
-valid websocket book from the in-memory `ready_tokens` set forever. It now
-only requires a missing REST book when that token was already unready; an
-already-ready token keeps its state. Two focused tests cover both sides.
+The old status counter's apparent 5,840/3,258 gap was caused by
+`apply_repair_books` clearing every requested token before a periodic `/books`
+resync, so an omitted illiquid book removed a valid websocket book from the
+in-memory `ready_tokens` set forever. ADR-055 fixes it, and ADR-059 fixes the
+all-or-nothing repair path. Treat the old status counter as diagnostic only and
+use live coverage scans as the readiness input.
 
 ## 24h pilot readiness
 
@@ -119,7 +134,7 @@ This is the old binary's dual-subscription residual. It does not retcon the
 v4 launch decision, but the historical 24h journal is not perfectly
 replay-complete, and the seven-day run must prove its own cross-shard count.
 
-## Fixes after the v4 scan (ADR-049..053)
+## Fixes after the v4 scan (ADR-049..059)
 
 The code in the working tree (and the 24h rescan binary) adds:
 
@@ -147,21 +162,38 @@ The code in the working tree (and the 24h rescan binary) adds:
 - A failed catalog membership append is an explicit `Failed` commit and can no
   longer update `latest_markets`/tradable scope. Duplicate `/books` rows are
   recorded as repair errors instead of silently dropped.
+- ADR-054: live APFS-clone snapshots pass `--allow-unverified-journal` and
+  remain `IN_PROGRESS_NOT_COMPLETE`; they cannot be mistaken for a completed
+  journal.
+- ADR-055: a periodic `/books` resync no longer clears an already-ready book
+  merely because the public response omitted that illiquid token.
+- ADR-056: the self-audit trade denominator excludes the collector's pre-window
+  overlap; the ratio remains self-derived and is not a readiness denominator.
+- ADR-057: `finalize_full_window.sh` defaults to a verified completed journal;
+  `PM_ALLOW_UNVERIFIED=1` is the explicit interrupted-run escape hatch.
+- ADR-058: Gamma's current `resolutionStatus` field is accepted alongside the
+  legacy `umaResolutionStatus`; exact settlement still requires `closedTime`
+  and exactly one 1 / remaining 0 outcome vector.
+- ADR-059: `fetch_books_partial` journals and applies every returned full-depth
+  book; only already-unready tokens are errors when missing. A failed snapshot
+  append still removes readiness.
 
 Verification: `cargo fmt --check`, `cargo test --all-targets`, and
-`cargo clippy --all-targets -- -D warnings` pass. The exact test count and v5
-rescan evidence are recorded in `rust/STATUS.md` and
-`data/research/rust_collector/` after this handoff was written.
+`cargo clippy --all-targets -- -D warnings` pass. The exact test count and
+strict v5 rescan evidence are recorded in `rust/STATUS.md` and
+`data/research/rust_collector/`.
 
 ## Remaining open items
 
-1. **7-day evidence.** The full run must finish with a terminal `SessionEnd`,
-   then a `denominator-sweep` must produce its own attested denominators, and
-   a coverage scan + launch decision must be generated. Without those, the
-   seven-day window remains unverified and `MM_BACKTEST_READY` is not claimed.
-2. **v5 rescan.** The same 24h journal is being re-scanned with ADR-049..053 to
-   confirm the cross-shard merge and new fidelity behavior. The v4 files remain
-   historical evidence and must not be overwritten.
+1. **v2 seven-day evidence.** The v2 run must finish with a terminal
+   `SessionEnd`, then a `denominator-sweep` must produce its own attested
+   denominators, and a coverage scan + launch decision must be generated.
+   Without those, the seven-day window remains unverified and
+   `MM_BACKTEST_READY` is not claimed.
+2. **Day-1 checkpoint.** At 2026-12-07 12:07 CST the monitor writes
+   `data/rust/full-v2-snapshots/day-1.json`; review ready coverage, gap
+   duration, repair state, trade-sweep completeness, resolution progress, and
+   storage growth. It remains `IN_PROGRESS_NOT_COMPLETE`.
 3. **Late-arriving closed-leg gaps.** Coverage intervals are receive-order
    based and closed at exchange time. A gap observed after a close but with an
    exchange timestamp inside the window is counted in
@@ -176,41 +208,43 @@ rescan evidence are recorded in `rust/STATUS.md` and
 ```bash
 cargo build --release --manifest-path rust/collector/Cargo.toml
 
+SESSION=127b81dec8e94ca3b5a36cf7a0f49083
+RAW=data/rust/full-v2/weather/$SESSION
+
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
-  --events data/rust/full/weather/6932bf6122014a95992324a1f452120d/events.jsonl.gz \
-  --out data/rust/full/weather/6932bf6122014a95992324a1f452120d/postrun-resolutions.json \
+  --events "$RAW/events.jsonl.gz" \
+  --out "$RAW/postrun-resolutions.json" \
   --proxy socks5://127.0.0.1:10808
 
 ./rust/collector/target/release/polyweather-collector coverage \
-  --events data/rust/full/weather/6932bf6122014a95992324a1f452120d/events.jsonl.gz \
+  --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --resolutions data/rust/full/weather/6932bf6122014a95992324a1f452120d/postrun-resolutions.json \
-  > data/rust/full/weather/6932bf6122014a95992324a1f452120d/coverage-pre-denominator.json
+  --resolutions "$RAW/postrun-resolutions.json" \
+  > "$RAW/coverage-pre-denominator.json"
 ```
 
 The pre-denominator coverage report supplies the exact session window needed by
 `denominator-sweep`:
 
 ```bash
-SESSION=6932bf6122014a95992324a1f452120d
 ./rust/collector/target/release/polyweather-collector denominator-sweep \
-  --events data/rust/full/weather/$SESSION/events.jsonl.gz \
-  --coverage data/rust/full/weather/$SESSION/coverage-pre-denominator.json \
-  --postrun data/rust/full/weather/$SESSION/postrun-resolutions.json \
-  --out-export data/rust/full/weather/$SESSION/denominator-trade-export.json \
-  --out-attested data/research/rust_collector/full_7d_attested_denominators.json \
+  --events "$RAW/events.jsonl.gz" \
+  --coverage "$RAW/coverage-pre-denominator.json" \
+  --postrun "$RAW/postrun-resolutions.json" \
+  --out-export "$RAW/denominator-trade-export.json" \
+  --out-attested data/research/rust_collector/full_7d_v2_attested_denominators.json \
   --proxy socks5://127.0.0.1:10808
 
 ./rust/collector/target/release/polyweather-collector coverage \
-  --events data/rust/full/weather/$SESSION/events.jsonl.gz \
+  --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --denominators data/research/rust_collector/full_7d_attested_denominators.json \
-  --resolutions data/rust/full/weather/$SESSION/postrun-resolutions.json \
-  > data/rust/full/weather/$SESSION/coverage-final.json
+  --denominators data/research/rust_collector/full_7d_v2_attested_denominators.json \
+  --resolutions "$RAW/postrun-resolutions.json" \
+  > data/research/rust_collector/2026-12-13_full_7d_v2_coverage.json
 
 ./rust/collector/target/release/polyweather-collector launch-decision \
-  --coverage data/rust/full/weather/$SESSION/coverage-final.json \
-  --out data/research/rust_collector/full_7d_launch_decision.json
+  --coverage data/research/rust_collector/2026-12-13_full_7d_v2_coverage.json \
+  --out data/research/rust_collector/2026-12-13_full_7d_v2_launch_decision.json
 ```
 
 Keep the raw journal and denominator export under `data/rust/`; they are not

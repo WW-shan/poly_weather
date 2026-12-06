@@ -1790,3 +1790,31 @@ tokens remain visibly unresolved. The already-running collector image still
 uses the old all-or-nothing path; a fresh run with this binary is required to
 give the final window the repair behavior it needs. Tests cover partial
 application, empty responses, missing readiness, and append failure.
+
+## ADR-060: Restart the full window with ADR-059 instead of resuming the defective run
+
+Status: accepted (2026-12-06)
+
+Context: the first supervised seven-day attempt
+(`6932bf6122014a95992324a1f452120d`, output `data/rust/full`, binary from the
+pilot-era tree at `git_sha=47b2ec2`) reached 11h51m with six active legs stuck
+in `repair_required`. A direct public `/books` probe returned all six
+full-depth books. The stuck state was caused by the all-or-nothing `/books`
+repair path fixed in ADR-059, not by unavailable public data. The process was
+stopped; because SIGINT did not reach the tmux foreground child, it was
+terminated with SIGTERM. Its journal has no terminal `SessionEnd`, no manifest,
+and a stale `status.json`, so it cannot be finalized as a complete window.
+
+Decision: do not resume or retroactively repair the old process. Start a fresh
+seven-day window with the rebuilt release that contains ADR-049 through
+ADR-059: session `127b81dec8e94ca3b5a36cf7a0f49083`, output
+`data/rust/full-v2`, start 2026-12-06 12:07:12 CST, expected end
+2026-12-13 12:07:12 CST, tmux `polyweather-full-7d-v2`, monitor
+`polyweather-monitor-7d-v2`. Keep the old journal under `data/rust/full/` as
+ignored, interrupted historical evidence. All current-state documents point at
+the v2 run. The old 11h51m compact evidence remains pipeline evidence only.
+
+Consequences: only the v2 journal can produce the final readiness verdict. The
+old session must never be described as a completed seven-day window or used to
+claim `MM_BACKTEST_READY`. Existing historical hashes and reports remain
+unchanged and clearly labeled.

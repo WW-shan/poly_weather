@@ -24,48 +24,67 @@ Status date: 2026-12-06.
   decision, but it means the 24h journal is not perfectly replay-complete.
   Evidence: `data/research/rust_collector/2026-12-06_pilot_24h_strict_cross_shard_coverage.json`
   (SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
-- **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
-  (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
-  expected end 2026-12-12 22:55 CST. The latest transport check at
-  2026-12-06 10:47 CST: `append_errors=0`, `parse_errors=0`, ~96.5M events,
-  ~10.17 GiB gzip, 280 GiB free. The 5,840 `registered_tokens` is cumulative
-  over the session and includes legs that have since closed; the status
-  counter showed 1,367 ready at that write and is diagnostic only because the
-  running binary predates ADR-055. The live scan below is the readiness input.
-  The run must still produce a terminal `SessionEnd`, an independent
-  `denominator-sweep`, a final coverage scan, and a launch decision before
-  the full window is evaluated.
-  The latest live point-in-time scan (2026-12-06 10:47 CST, 11h51m into the
-  session, 10.17 GB clone, 96.50M records) is explicitly
-  `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 561 observed condition
-  closes, `never_ready_legs=0`, `unready_at_end_legs=6` (active Miami,
-  Etna and Denver legs in `repair_required` at the instant), leg-ready
+- **Corrective seven-day run (v2, current):** session
+  `127b81dec8e94ca3b5a36cf7a0f49083` is running from epoch `1796530032`
+  (2026-12-06 12:07:12 CST) to the expected end `1797134832`
+  (2026-12-13 12:07:12 CST). It uses the rebuilt release whose source includes
+  ADR-049 through ADR-059 (code commit `7741327`). The running release binary has
+  SHA-256 `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`
+  and reports `git_sha=unknown` because it was built at 11:59:26 CST from the
+  uncommitted ADR-059 worktree before commit `7741327` landed at 12:00:48 CST.
+  Launch provenance is recorded in
+  `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+  (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
+  tmux `polyweather-full-7d-v2`,
+  monitor `polyweather-monitor-7d-v2`, collector PID `25894`, output
+  `data/rust/full-v2`, journal
+  `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz`,
+  status
+  `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/status.json`.
+  At the 2026-12-06 12:09 CST startup check: `append_errors=0`,
+  `parse_errors=0`, 250,206 events, 4,652 ready / 4,652 registered tokens,
+  ~20 MB gzip, 279 GiB free. The run must still produce a terminal
+  `SessionEnd`, an independent `denominator-sweep`, final coverage, arbitrary
+  leg replay, a multi-leg portfolio run, and a launch decision before the
+  window is evaluated.
+- **Historical interrupted run (not a completed window):** the first supervised
+  attempt, session `6932bf6122014a95992324a1f452120d` (output
+  `data/rust/full`, old binary at `git_sha=47b2ec2`, PID 3145), ran for 11h51m
+  and was stopped after six active books stayed in `repair_required` because
+  the old all-or-nothing `/books` repair discarded every returned full-depth
+  book whenever one requested token was omitted. A manual public `/books`
+  probe returned all six books, proving the defect was client handling rather
+  than unavailable public data; ADR-059 fixes it. The interrupted journal has
+  no terminal `SessionEnd`, no manifest, and a stale `status.json`. It remains
+  ignored historical raw evidence and is never counted as one of the seven
+  days.
+- **Historical 11h51m pipeline evidence:** the interrupted session's 10.17 GB
+  point-in-time clone (96.50M records, scanned 2026-12-06 10:47 CST) was
+  explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 561 observed
+  condition closes, `never_ready_legs=0`, `unready_at_end_legs=6` (active
+  Miami, Etna and Denver legs in `repair_required` at the instant), leg-ready
   fraction `0.9972661095`, minimum long-leg ready fraction `0.9952026815`,
   `max_startup_latency_ms=32,833`, `unresolved_gap_seconds=118`, 11,880
-  disconnect gaps / 239 reconnects, touch-mismatch fraction
-  `0.0019713580`, replay pass true, and replay fidelity false solely because
-  of those six transient states. The in-progress independent re-sweep found
-  22,378 expected public trades against 22,256 observed
-  (`trade_coverage=0.9945482170`) and 561/561 independent lifecycle closes.
-  This is the first end-to-end denominator check above the 0.95 threshold,
-  but the full 7-day window still needs its own final sweep. Evidence:
+  disconnect gaps / 239 reconnects, touch-mismatch fraction `0.0019713580`,
+  replay pass true, and replay fidelity false solely because of those six
+  transient states. The in-progress independent re-sweep found 22,378 expected
+  public trades against 22,256 observed (`trade_coverage=0.9945482170`) and
+  561/561 independent lifecycle closes. This validates the denominator and
+  replay pipeline above threshold but is not a completed-window verdict and is
+  not evidence for the v2 session. Evidence:
   `data/research/rust_collector/2026-12-06_full_7d_11h51_independent_denominator_check.json`
   (SHA-256 `d04268dbb2150d7c4488b0b4fea24d6d3782e0c69b3c6b72cc62e33b33987f5e`);
   attestation SHA-256
   `0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28`.
-  Storage growth
-  measured ~20.59 GB/day compressed, with a 7-day projection ~144.15 GB.
-  A live catalog reconciliation found 2,359 current active conditions /
-  4,718 legs, exactly the 5,840 admitted legs minus two legs for each of the
-  561 closed conditions; all current legs are present in append-only
-  membership.
-  The event-time snapshot still shows `settled_legs=0` because it did not
-  load postrun evidence. The rebuilt ADR-058 resolution sweep covers all
-  2,920 admitted conditions and now finds **561/561 in-window closed
-  conditions with exact Gamma settlement** (572/572 including 11 closes after
-  the snapshot window); the final event-time scan with postrun evidence will
-  count those legs. Until that completed-window scan, this remains
-  `IN_PROGRESS_NOT_COMPLETE` rather than an MM-ready claim.
+  Storage growth measured ~20.59 GB/day compressed, with a 7-day projection
+  ~144.15 GB. A live catalog reconciliation found 2,359 current active
+  conditions / 4,718 legs, exactly the 5,840 admitted legs minus two legs for
+  each of the 561 closed conditions; all current legs were present in
+  append-only membership. The event-time snapshot still showed `settled_legs=0`
+  because it did not load postrun evidence; the rebuilt ADR-058 resolution
+  sweep covers all 2,920 admitted conditions and found 561/561 in-window closed
+  conditions with exact Gamma settlement (572/572 including 11 closes after the
+  snapshot window). These counts remain historical pipeline evidence.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 
@@ -167,6 +186,12 @@ Status date: 2026-12-06.
 - Failed periodic `/books` repairs retry up to three times with bounded
   delays before a failure is recorded, preventing a single transient HTTP
   error from consuming a full 240-second resync cycle.
+- Partial `/books` repair (ADR-059): `fetch_books_partial` returns every
+  observed full-depth book plus the missing token IDs. The repair path journals
+  and applies all returned books; only tokens that were already unready are
+  errors when missing. A failed snapshot append still removes that token from
+  readiness. The historical interrupted run used the old all-or-nothing path;
+  the v2 run uses the fixed path.
 - Evidence integrity (ADR-036): coverage and replay reports now emit a
   top-level `session_id` resolved from the first journal record (honest `null`
   plus `session_id_note` on disagreement or read failure); every evidence
@@ -330,6 +355,11 @@ python3 rust/oracle/book_cache_oracle.py
 cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
+Latest verification after ADR-060: `cargo fmt --check` PASS, `cargo clippy
+--all-targets -- -D warnings` PASS, `cargo test --all-targets` **288 passed, 0
+failed**. The running v2 binary was built before the ADR-060 documentation
+commit; its executable bytes are hash-pinned in the launch provenance.
+
 ## 24h pilot verdict (session df16ff5b45364a08b6af073ca71beab4)
 
 **Status: `DATA_COMPLETE` for the pilot threshold; `pilot_pass=true`,
@@ -386,7 +416,7 @@ point-in-time evidence, not a completeness proof.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** The run above is in progress. It
+- **Seven-day completion and attestation.** The v2 run above is in progress. It
   must finish with a terminal `SessionEnd`, then generate its own
   `denominator-sweep` export and attested file, coverage report, and launch
   decision. Until then the full window is unverified and

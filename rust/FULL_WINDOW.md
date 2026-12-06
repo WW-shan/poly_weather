@@ -1,23 +1,38 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active**. The 24-hour pilot was scanned by the v4 release binary at
-`git_sha=47b2ec2` and returned `DATA_COMPLETE` for the pilot threshold; its
-only readiness reason was that 86,475,003 ms is below the full 7-day window.
-The supervised seven-day run started on 2026-12-05 22:55 CST in session
-`6932bf6122014a95992324a1f452120d` (expected end 2026-12-12 22:55 CST, PID
-3145). The contract below is frozen for that run. A stricter later audit of the
-same historical 24h journal (v5, `git_sha=57c43f2`) found 21,457 cross-shard
-delta contents that never appeared on the owning stream and one active leg
-ending `repair_required`; that historical journal is therefore `DATA_BLOCKED`
-under the strict audit and is not evidence that the seven-day run is complete.
-This is a data-readiness contract, not a PnL or production claim. Amended
-before activation (2026-12-03): settled legs require exact settlement evidence,
-and trade-coverage reports must state whether their denominator is independent
-or a self-audit estimate. A 24-hour pilot may be
-scanned as `DATA_INCOMPLETE` because it was collected by the old non-rotating
-resolution worker; the launch decision may record a documented exception and
-still start this 7-day window with the fixed binary. The pilot is never
-relabeled complete and the gates below are unchanged.
+Status: **active (corrective v2 run)**. The 24-hour pilot was scanned by the
+v4 release binary at `git_sha=47b2ec2` and returned `DATA_COMPLETE` for the
+pilot threshold; its only readiness reason was that 86,475,003 ms is below the
+full 7-day window. The first supervised seven-day attempt
+(`6932bf6122014a95992324a1f452120d`, output `data/rust/full`, old binary at
+`git_sha=47b2ec2`) was stopped at 11h51m after six active books stayed in
+`repair_required` because its all-or-nothing `/books` repair discarded every
+returned full-depth book when one requested token was omitted. A public probe
+returned all six books; ADR-059 fixes the client path. That interrupted journal
+is retained as historical raw evidence and is not a completed window.
+
+The corrective run started on 2026-12-06 12:07:12 CST in session
+`127b81dec8e94ca3b5a36cf7a0f49083` (expected end 2026-12-13 12:07:12 CST,
+PID 25894, output `data/rust/full-v2`, tmux `polyweather-full-7d-v2`). Its
+running binary is SHA-256
+`fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`
+and reports `git_sha=unknown` because it was built from the uncommitted
+ADR-059 worktree before commit `7741327`; the hash-bound launch provenance is
+`data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+(SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
+The contract below is frozen for the v2 run. A stricter later audit of the
+historical 24h journal (v5, `git_sha=57c43f2`) found 21,457 cross-shard delta
+contents that never appeared on the owning stream and one active leg ending
+`repair_required`; that historical journal is therefore `DATA_BLOCKED` under
+the strict audit and is not evidence that the v2 run is complete. This is a
+data-readiness contract, not a PnL or production claim. Amended before
+activation (2026-12-03): settled legs require exact settlement evidence, and
+trade-coverage reports must state whether their denominator is independent or
+a self-audit estimate. A 24-hour pilot may be scanned as `DATA_INCOMPLETE`
+because it was collected by the old non-rotating resolution worker; the launch
+decision may record a documented exception and still start this 7-day window
+with the fixed binary. The pilot is never relabeled complete and the gates
+below are unchanged.
 
 ## Window
 
@@ -33,7 +48,7 @@ relabeled complete and the gates below are unchanged.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v2 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -100,28 +115,15 @@ Raw journals remain under ignored `data/rust/` and are never committed.
 ## Retention
 
 The pre-registered conservative envelope was 210-224 GB for seven days. The
-2026-12-06 10:47 point-in-time scan measured about 20.59 GB/day compressed, a
-current 7-day projection of about 144.15 GB; this is a running estimate and may
-change with market activity. Keep the raw 24-hour pilot and seven-day journal
-only if they fit with the configured 40 GiB reserve. Otherwise preserve the
-compact coverage/replay evidence and a hash-bound sample, document the
-deletion, and never prune silently.
-
-## Retention decision (pre-registered)
-
-The 18.1-hour pilot journal was 18.24 GB; the 24-hour journal is projected at
-about 23 GB. The 6h44 scan projected 187 GB for seven days; the live volume
-has 280 GiB free at the time of the 11h51m check. The expected 24-hour plus
-seven-day raw total is about 167 GB under the measured 20.59 GB/day rate,
-leaving more than the 40 GiB reserve.
-
-Decision: keep both raw journals if the post-window free space is at least
-40 GiB. At the current measured growth the 7-day journal plus the 24-hour raw
-journal should be roughly 183 GB, leaving comfortable headroom on the current
-~287 GiB free volume; this remains a projection, not a promise. If free space
-is below the 40 GiB reserve, preserve the compact coverage/replay evidence and
-a hash-bound sample first, then remove the older 24-hour raw journal before
-touching the seven-day journal. Never prune silently and never delete the
+2026-12-06 11h51m historical point-in-time scan measured about 20.59 GB/day
+compressed; the v2 startup check is consistent with that rate, so the current
+7-day projection is about 144.15 GB and remains a running estimate. The v2
+journal is the primary artifact. Keep the v2 journal first, the completed
+24-hour pilot second, and the interrupted historical full journal last, only
+if they fit with the configured 40 GiB reserve. If free space is below the
+reserve, preserve compact coverage/replay evidence and a hash-bound sample
+first, then remove the interrupted historical full journal before the 24-hour
+pilot or the v2 journal. Never prune silently and never delete the
 research/execution/settlement code or reports.
 
 ## Blocked and pending facts

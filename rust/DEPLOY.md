@@ -48,6 +48,9 @@ the latest `status.json` is the live heartbeat, not a completed pilot report.
 
 Start only after the 24-hour pilot has been scanned with the latest release
 binary and its measured storage projection fits the volume with the reserve.
+The corrective run started on 2026-12-06 uses `data/rust/full-v2` and tmux
+`polyweather-full-7d-v2`; the recipe below is generic and must not be started as a second
+collector while that session is live.
 
 ```bash
 mkdir -p data/rust/full

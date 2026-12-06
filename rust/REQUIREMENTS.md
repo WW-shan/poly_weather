@@ -30,14 +30,21 @@ coverage evaluator against a completed window.
   `git_sha=47b2ec2` returns `DATA_COMPLETE` / `pilot_pass=true`, with the only
   reason `full duration 86475003ms is below 7d`. `mm_pass=false`,
   `pnl_status=PNL_PENDING`, `production=NO-GO`.
-- 7d full window: session `6932bf6122014a95992324a1f452120d` is running
-  (PID 3145, expected end 2026-12-12 22:55 CST). Until it closes with a
-  `SessionEnd`, a fresh denominator-sweep, coverage, and launch decision, the
-  full window remains not evaluated.
-- Post-v4 fixes (ADR-049..053): cross-shard content merge/snapshot handoff,
+- 7d full window (corrective v2): session
+  `127b81dec8e94ca3b5a36cf7a0f49083` is running (PID 25894, output
+  `data/rust/full-v2`, expected end 2026-12-13 12:07:12 CST). The first
+  attempt `6932bf6122014a95992324a1f452120d` was interrupted at 11h51m by the
+  ADR-059 all-or-nothing `/books` repair defect and is retained as historical
+  evidence, not a completed window. Until v2 closes with a `SessionEnd`, a
+  fresh denominator-sweep, coverage, and launch decision, the full window
+  remains not evaluated.
+- Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
   typed denominators, replay admission/deferred ordering, final-mismatch
-  fidelity, and catalog admission failure isolation. A v5 scan of the same
-  24h journal is the next evidence gate.
+  fidelity, catalog admission failure isolation, live-snapshot labeling,
+  resync omission preservation, overlap-safe self-audit denominators,
+  verified-finalizer defaults, current Gamma resolution schema, and partial
+  `/books` repair. The v5 strict rescan of the historical 24h journal is
+  complete and reports `DATA_BLOCKED`; it is not a v2 completeness claim.
 
 ## Current evidence
 
@@ -93,10 +100,16 @@ coverage evaluator against a completed window.
   membership; the 229 membership conditions / 458 legs absent from the active
   catalog are the lifecycle-closed history. This is universe coverage, not a
   completed-window verdict.
+- The v2 startup check at 2026-12-06 12:09 CST reported `append_errors=0`,
+  `parse_errors=0`, 250,206 events, 4,652 ready / 4,652 registered tokens,
+  ~20 MB gzip, and 279 GiB free. This is a startup health check, not a
+  readiness verdict.
 - The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
-  running seven-day session `6932bf6122014a95992324a1f452120d`.
-  `MM_BACKTEST_READY` remains reserved for a completed seven-day journal that
-  passes every gate.
+  corrective seven-day session `127b81dec8e94ca3b5a36cf7a0f49083` (output
+  `data/rust/full-v2`). The interrupted first session
+  `6932bf6122014a95992324a1f452120d` and its 11h51m evidence are historical
+  pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
+  seven-day journal that passes every gate.
 
 ## Blocked boundaries
 

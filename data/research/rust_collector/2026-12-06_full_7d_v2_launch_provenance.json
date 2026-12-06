@@ -1,0 +1,60 @@
+{
+  "binary": {
+    "bytes": 11665144,
+    "crate_version": "0.1.0",
+    "mtime_local": "2026-12-06T11:59:26+0800",
+    "path": "rust/collector/target/release/polyweather-collector",
+    "reported_git_sha": "unknown",
+    "reported_git_sha_reason": "The release was built at 11:59:26 CST from the uncommitted ADR-059 worktree; commit 7741327 landed at 12:00:48 CST. The provenance build script emits unknown for a dirty tree. The compiled tracked code is the ADR-059 change committed at 7741327; later documentation edits do not enter the binary.",
+    "sha256": "fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982",
+    "source_commit": "774132753e0b9715b214e859a498cbf2aca816b9",
+    "source_commit_subject": "Apply partial books repairs instead of failing whole shards",
+    "source_commit_time": "2026-12-06T12:00:48+0800"
+  },
+  "collector": {
+    "argv": [
+      "polyweather-collector",
+      "collect",
+      "--profile",
+      "rust/profiles/weather.toml",
+      "--out",
+      "data/rust/full-v2",
+      "--duration",
+      "7d",
+      "--min-free-gib",
+      "40",
+      "--proxy",
+      "socks5://127.0.0.1:10808"
+    ],
+    "caffeinate_pid": 25895,
+    "expected_end_epoch": 1797134832,
+    "expected_end_local": "2026-12-13T12:07:12+0800",
+    "monitor_tmux": "polyweather-monitor-7d-v2",
+    "pid": 25894,
+    "start_epoch": 1796530032,
+    "started_at_local": "2026-12-06T12:07:12+0800",
+    "tmux": "polyweather-full-7d-v2"
+  },
+  "host": {
+    "arch": "arm64",
+    "kernel": "Darwin 27.0.0",
+    "os": "Darwin 27.0.1",
+    "workspace": "/Users/ww/Project/poly_weather"
+  },
+  "journal": {
+    "note": "The journal is append-only and growing; its final SHA-256 and SessionEnd are produced by the completed-window finalization.",
+    "path": "data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz",
+    "status_path": "data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/status.json"
+  },
+  "note": "Analyst-recorded launch provenance, not a collector output. It binds the running process, executable bytes, source commit, session, and journal path.",
+  "recorded_at_local": "2026-12-06T12:24:00+0800",
+  "recorded_by": "codex_analyst",
+  "schema": "polyweather.launch_provenance.v1",
+  "session_id": "127b81dec8e94ca3b5a36cf7a0f49083",
+  "status": {
+    "mm_backtest_ready": false,
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  }
+}
