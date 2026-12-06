@@ -1317,28 +1317,16 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                     match message {
                         Ok(Message::Text(text)) => {
                             let received = now_ms();
-                            let mut watchdog_trip = false;
-                            if let Some(watchdog) = watchdog.as_mut() {
-                                if let Some(latency) = frame_max_latency_ms(text.as_str(), received) {
-                                    if watchdog.observe(received, latency) {
-                                        tracing::warn!(
-                                            shard = shard_id,
-                                            generation,
-                                            latency_ms = latency,
-                                            "reconnecting: websocket delivery latency is persistently above the watchdog threshold"
-                                        );
-                                        record_last_error(
-                                            &last_error,
-                                            format!(
-                                                "shard {shard_id} latency watchdog: sustained delivery latency {latency}ms; reconnecting"
-                                            ),
-                                        )
-                                        .await;
-                                        watchdog_trip = true;
-                                    }
-                                }
-                            }
-                            if watchdog_trip {
+                            if latency_watchdog_trips(
+                                watchdog.as_mut(),
+                                &last_error,
+                                shard_id,
+                                generation,
+                                text.as_str(),
+                                received,
+                            )
+                            .await
+                            {
                                 watchdog_disconnect = Some(received);
                                 break;
                             }
@@ -1385,6 +1373,24 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                         Ok(Message::Binary(bytes)) => {
                             let received = now_ms();
                             let text = String::from_utf8_lossy(&bytes);
+                            // The public market feed delivers JSON as binary
+                            // websocket frames, so the latency watchdog must
+                            // run here as well as on the text path. Observing
+                            // only the text arm left the live feed unwatched
+                            // while a text-only test passed.
+                            if latency_watchdog_trips(
+                                watchdog.as_mut(),
+                                &last_error,
+                                shard_id,
+                                generation,
+                                &text,
+                                received,
+                            )
+                            .await
+                            {
+                                watchdog_disconnect = Some(received);
+                                break;
+                            }
                             match parse_market_frame(&text, received) {
                                 Ok(frame) => {
                                     for rejected in &frame.rejected {
@@ -1507,6 +1513,44 @@ impl MarketSocket {
                 .map(|item| item.map_err(|error| error.to_string())),
         }
     }
+}
+
+/// Observe one frame's delivery latency and report whether the shard must be
+/// reconnected. Shared by the text and binary websocket arms; the public feed
+/// uses binary frames, so a watchdog wired into only one arm would never see
+/// live traffic.
+#[allow(clippy::too_many_arguments)]
+async fn latency_watchdog_trips(
+    watchdog: Option<&mut LatencyWatchdog>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
+    shard_id: u32,
+    generation: u64,
+    text: &str,
+    received_ms: TimestampMs,
+) -> bool {
+    let Some(watchdog) = watchdog else {
+        return false;
+    };
+    let Some(latency) = frame_max_latency_ms(text, received_ms) else {
+        return false;
+    };
+    if !watchdog.observe(received_ms, latency) {
+        return false;
+    }
+    tracing::warn!(
+        shard = shard_id,
+        generation,
+        latency_ms = latency,
+        "reconnecting: websocket delivery latency is persistently above the watchdog threshold"
+    );
+    record_last_error(
+        last_error,
+        format!(
+            "shard {shard_id} latency watchdog: sustained delivery latency {latency}ms; reconnecting"
+        ),
+    )
+    .await;
+    true
 }
 
 /// Largest `received - server_timestamp` among the market events in one frame.
@@ -5277,8 +5321,10 @@ mod tests {
                             "best_ask": "0.52",
                         }],
                     }]);
+                    // The public feed sends JSON as binary frames; use the
+                    // same framing so the test covers the live path.
                     if socket
-                        .send(Message::Text(frame.to_string().into()))
+                        .send(Message::Binary(frame.to_string().into_bytes().into()))
                         .await
                         .is_err()
                     {
