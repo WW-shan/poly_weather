@@ -1,0 +1,39 @@
+{
+  "binary": "rust/collector/target/release/polyweather-collector",
+  "binary_bytes": 11798056,
+  "binary_sha256": "6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825",
+  "catalog_poll_seconds": 30,
+  "catalog_probe": {
+    "admitted_legs": 5714,
+    "admitted_markets": 2857,
+    "complete": true,
+    "conflicting_conditions": 0,
+    "fee_disabled_markets": 19,
+    "observed_at_ms": 1796545706772,
+    "source_sha256": "3e8caeed96c761ecf8852c55262f460d54c1b99a5e11e5cce43748e9b0b612d7",
+    "truncated": false
+  },
+  "collector_tmux": "polyweather-full-7d-v3",
+  "expected_end_epoch": 1797150436,
+  "journal": "data/rust/full-v3/weather/7d8afc63a6c24607b5bfb7e45d2f4d8c/events.jsonl.gz",
+  "max_catalog_gap_seconds": 120,
+  "monitor_tmux": "polyweather-monitor-7d-v3",
+  "pid": 61988,
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "profile": "rust/profiles/weather.toml",
+  "provenance_policy": {
+    "binary_sha256": "6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825",
+    "clean_worktree_build": true,
+    "note": "Built from clean commit a87120f after the post-audit hardening commit; build.rs embedded the commit.",
+    "source_git_sha": "a87120f171357d010290229b1f6848ccf123ba84"
+  },
+  "recorded_at_ms": 1796545765897,
+  "schema": "polyweather.v3_launch_provenance.v1",
+  "session_id": "7d8afc63a6c24607b5bfb7e45d2f4d8c",
+  "source_commit_subject": "Harden catalog readiness and MM-window finalization",
+  "source_git_sha": "a87120f171357d010290229b1f6848ccf123ba84",
+  "start_epoch": 1796545636,
+  "status": "RUNNING"
+}

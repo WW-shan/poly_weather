@@ -13,15 +13,23 @@ Status date: 2026-12-06.
   point-in-time evidence only and must be scanned with
   `--allow-unverified-journal`. It is `DATA_INCOMPLETE` and never a completed
   seven-day window.
-- **v3:** a fresh seven-day run is required. It will use the release built
-  from the clean post-audit commit (see `HANDOFF.md` for the final session id
-  and provenance after launch), the weather profile with
-  `catalog_poll_seconds=30` and `max_catalog_gap_seconds=120`, output
-  `data/rust/full-v3`, and the same 40 GiB disk reserve. The first 24 hours
-  are the pilot checkpoint; the remaining five days continue only if the
-  pilot gates pass.
+- **v3:** running since 2026-12-06 16:27:16 CST in session
+  `7d8afc63a6c24607b5bfb7e45d2f4d8c`, output `data/rust/full-v3`; expected end
+  2026-12-13 16:27:16 CST. PID `61988`, tmux `polyweather-full-7d-v3`,
+  monitor `polyweather-monitor-7d-v3`. The binary SHA-256 is
+  `6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`,
+  built from clean commit `a87120f171357d010290229b1f6848ccf123ba84`
+  (`build.rs` embedded `git_sha=a87120f`). Launch provenance:
+  `data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
+  (SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
+  At launch the live catalog had 2,857 markets / 5,714 legs, 19 fee-disabled
+  markets, zero conflicts, and a complete catalog poll with source hash
+  `3e8caeed96c761ecf8852c55262f460d54c1b99a5e11e5cce43748e9b0b612d7`;
+  the first two journaled catalog polls were complete and the collector had
+  5,714/5,714 registered/ready tokens. The first 24 hours are the pilot
+  checkpoint; the remaining five days continue only if the pilot gates pass.
 - **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v3 is
-  pending launch, not complete. Private lifecycle/queue/fees remain
+  collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
 - **Historical v2:** the earlier corrective v2 run is now superseded by
   ADR-066. Its smoke and 83-minute checkpoints remain evidence that the

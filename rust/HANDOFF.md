@@ -11,16 +11,21 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 `SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
 simulation, and a coverage/readiness evaluator.
 
-**v3 seven-day collection: pending launch.** The v2 run
-(`127b81dec8e94ca3b5a36cf7a0f49083`, output `data/rust/full-v2`) was stopped
-on 2026-12-06 at 15:43 CST after 3h36m because its pre-audit binary predates
-`CatalogPollEvent`; even a corrected evaluator cannot prove its catalog
-completeness. v2 has no `SessionEnd` and is historical `DATA_INCOMPLETE`.
-The fresh v3 run will be built from the clean post-audit commit, use
-`data/rust/full-v3`, and apply the 30-second catalog poll / 120-second
-maximum catalog observation gap contract in `FULL_WINDOW.md`. Its session id,
-binary SHA-256, and launch provenance will be appended here immediately after
-launch; until then no completed-window claim exists.
+**v3 seven-day collection is running.** Session
+`7d8afc63a6c24607b5bfb7e45d2f4d8c`, output `data/rust/full-v3`, started
+2026-12-06 16:27:16 CST, expected end 2026-12-13 16:27:16 CST. PID `61988`,
+tmux `polyweather-full-7d-v3`, monitor `polyweather-monitor-7d-v3`. The
+release binary SHA-256 is
+`6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`
+(built from clean commit `a87120f171357d010290229b1f6848ccf123ba84`,
+embedded `git_sha=a87120f`). Launch provenance:
+`data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
+(SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
+At launch the live catalog had 2,857 markets / 5,714 legs, 19 fee-disabled
+markets, zero conflicts, and complete catalog polls; 5,714/5,714 tokens were
+registered and ready. The v2 run
+(`127b81dec8e94ca3b5a36cf7a0f49083`) was stopped at 3h36m as historical
+`DATA_INCOMPLETE` because its pre-audit binary predates `CatalogPollEvent`.
 
 Do not start any other collector or monitor. The only processes that should
 exist are the v3 collector and its single monitor.

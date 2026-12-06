@@ -1,6 +1,8 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **pre-registered, v3 launch pending**. The 24-hour pilot was scanned
+Status: **active, v3 running** (session `7d8afc63a6c24607b5bfb7e45d2f4d8c`,
+started 2026-12-06 16:27:16 CST, expected end 2026-12-13 16:27:16 CST). The
+24-hour pilot was scanned
 by the v4 release binary at `git_sha=47b2ec2` and returned `DATA_COMPLETE` for
 the pilot threshold; its only readiness reason was that 86,475,003 ms is below
 the full 7-day window. The first supervised seven-day attempt
@@ -13,13 +15,15 @@ stopped after 3h36m because its pre-audit binary predates `CatalogPollEvent`
 and cannot prove catalog completeness. Both are historical raw evidence, not
 completed windows.
 
-The v3 contract below is frozen before launch. v3 will be built from a clean
-post-audit commit, run for seven days, and write `data/rust/full-v3`. Its
-session id, binary SHA-256, and launch provenance are recorded in
-`HANDOFF.md` and `STATUS.md` after launch. The first 24 hours are the pilot
-checkpoint; the remaining five days continue only if the 24h storage,
-catalog-gap, leg-readiness, replay, and trade-sweep gates pass. This is a
-data-readiness contract, not a PnL or production claim. Amended before
+The v3 contract below was frozen before launch. v3 is built from clean commit
+`a87120f171357d010290229b1f6848ccf123ba84` with binary SHA-256
+`6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`
+and writes `data/rust/full-v3`. Its launch provenance is
+`data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
+(SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
+The first 24 hours are the pilot checkpoint; the remaining five days continue
+only if the 24h storage, catalog-gap, leg-readiness, replay, and trade-sweep
+gates pass. This is a data-readiness contract, not a PnL or production claim. Amended before
 activation (2026-12-03): settled legs require exact settlement evidence, and
 trade-coverage reports must state whether their denominator is independent or
 a self-audit estimate. A 24-hour pilot may be scanned as `DATA_INCOMPLETE`

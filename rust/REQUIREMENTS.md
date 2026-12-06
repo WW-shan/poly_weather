@@ -58,6 +58,16 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
+- v3 is running in session `7d8afc63a6c24607b5bfb7e45d2f4d8c` (output
+  `data/rust/full-v3`, start 2026-12-06 16:27:16 CST, expected end
+  2026-12-13 16:27:16 CST). The clean-build binary SHA-256 is
+  `6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`
+  from commit `a87120f171357d010290229b1f6848ccf123ba84`; launch provenance
+  is `data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
+  (SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
+  At launch: 2,857 markets / 5,714 legs, zero catalog conflicts, complete
+  catalog polls, 5,714/5,714 registered/ready tokens. This is a running
+  collection, not a readiness verdict.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
   `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,
