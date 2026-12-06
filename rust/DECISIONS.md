@@ -2021,3 +2021,55 @@ verified, terminal stop rather than an unmarked truncation. Residual limits
 remain explicit: exchange-clock replay is diagnostic (`pit_safe=false`),
 `--at_ms` still materializes a journal for diagnostic use, and exact private
 queue/fill, collateral, PnL, and production claims remain blocked.
+
+## ADR-068: Reconnect backlogged websocket shards and gate on delivery latency
+
+Status: accepted (2026-12-06)
+
+Context: an independent streaming audit of the v3 journal
+(`7d8afc63a6c24607b5bfb7e45d2f4d8c`, 43.8 min, no reconnect) measured
+`received_at_ms - exchange_ts_ms` over 7.24 M websocket book deltas: p50 0.64 s,
+p90 44.5 s, p99 385 s, max 538 s; 7.8% of deltas arrived at least 60 s late.
+The exchange `timestamp` on a `price_change` frame is its send time (on one
+connection it moves backwards only 2.1% of the time, never by more than 271 ms),
+so this is true delivery latency, not a stale-level artifact. The collector
+process was idle (7% CPU, 52 MB), single REST requests returned in 0.5-1 s, and
+an independent Python websocket probe through the same proxy saw the same
+latency, so the backlog is in the proxy/upstream delivery path, not in the
+collector's own processing.
+
+The backlog is per connection and permanent until that connection is replaced.
+Per `(shard, generation)` medians in v4 were 0.2-0.5 s for most connections and
+36-261 s for a minority, growing for as long as the connection lived; the
+~36-minute reconnect storm cleared every backlogged connection. v3 never
+reconnected, so its worst connection drifted to 538 s. A receive-time replay
+applies a frame when it arrives, so a backlogged connection replays minutes-old
+books as current state, which is a material defect for MM backtests.
+
+Decision:
+- `LatencyWatchdog` per shard: a connection is dropped and reconnected when
+  `received - exchange_ts` stays at or above `latency_watchdog_ms` for
+  `latency_watchdog_dwell_ms` with at least 20 samples. The weather and compute
+  profiles set 10 000 ms / 60 000 ms. A single spike, a clock step, or a brief
+  stall cannot trip it. The drop is journalled as a `latency_watchdog` gap and
+  reconnect, so the cost (one gap plus a REST repair for that shard) is visible
+  evidence rather than a silent reset.
+- `DeliveryLatency` is measured in the coverage scan from every websocket book
+  delta, before admission filtering, in constant memory. The readiness policy
+  gains `max_delivery_p90_ms` (5 000) and `max_delivery_ge_60s_fraction`
+  (0.001). The p90 gate uses the exact cumulative share within the bound
+  (`within_fraction(5 000) >= 0.9`), so it is a true statement about the
+  distribution rather than a bucket-centre approximation.
+- The v3 session is scanned as `DATA_BLOCKED` under the new gates: 74.25% of
+  book deltas within 5 s and 7.76% delivered at least 60 s late, alongside the
+  two legs left unready by the interrupted stop. It is never an MM window.
+
+Consequences: a backlogged connection now costs one recorded gap and a repair
+instead of an unbounded stretch of stale-state replay. Replaying the real v3 and
+v4 streams through the watchdog policy, and substituting each tripped
+connection's remaining samples with the real post-reconnect generation where
+one exists, predicts p90 4.6 s / 2.5 s and a >=60 s share of 0.003% / 0%, both
+inside the new gates; this is a prediction that the v5 run must confirm by
+measurement. The watchdog cannot create data that the upstream never delivered;
+a persistently slow proxy still fails the delivery gates honestly. Private
+queue/fill, collateral, PnL and production remain blocked.

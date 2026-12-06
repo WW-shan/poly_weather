@@ -807,6 +807,79 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
     assert_eq!(scan.facts.touch_mismatch_events, 0);
 }
 
+/// Delivery latency is measured from every websocket book delta, including
+/// frames whose token is not admitted, because it is a transport property.
+#[test]
+fn coverage_reports_the_delivery_latency_distribution() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("latency.jsonl");
+    let mut writer = JournalWriter::create(&path, "latency-session").expect("writer");
+    let epoch = MembershipJournal::new("latency-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 2_000)),
+            2_000,
+            2_000,
+            Some(1),
+            1,
+        )
+        .expect("snapshot");
+    // (receive time, exchange timestamp) pairs: 300 ms, 700 ms, 2 s, 20 s,
+    // and one frame whose exchange timestamp is ahead of local receive time.
+    let samples: [(TimestampMs, TimestampMs); 5] = [
+        (10_300, 10_000),
+        (20_700, 20_000),
+        (32_000, 30_000),
+        (70_000, 50_000),
+        (90_990, 91_000),
+    ];
+    for (index, (received, exchange)) in samples.into_iter().enumerate() {
+        writer
+            .append(
+                EventPayload::BookDelta(polyweather_collector::model::BookDelta {
+                    token_id: "token-1".to_string(),
+                    exchange_ts_ms: exchange,
+                    sequence: None,
+                    hash: None,
+                    best_bid: Some(d("0.40")),
+                    best_ask: Some(d("0.45")),
+                    changes: vec![polyweather_collector::model::LevelChange {
+                        price: d("0.41"),
+                        size: d("1"),
+                        side: Side::Buy,
+                    }],
+                }),
+                received,
+                exchange,
+                Some(1),
+                1,
+            )
+            .unwrap_or_else(|error| panic!("delta {index}: {error}"));
+    }
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+    let latency = &scan.facts.delivery_latency;
+    assert_eq!(latency.samples, 5);
+    assert_eq!(latency.negative, 1);
+    assert_eq!(latency.max_ms, 20_000);
+    assert_eq!(latency.le_100ms, 1, "the negative sample is within 100 ms");
+    assert_eq!(latency.le_500ms, 2);
+    assert_eq!(latency.le_1s, 3);
+    assert_eq!(latency.le_5s, 4);
+    assert_eq!(latency.ge_1s, 2);
+    assert_eq!(latency.ge_10s, 1);
+    assert_eq!(latency.ge_60s, 0);
+    assert_eq!(latency.within_fraction(1_000), d("0.6"));
+    assert_eq!(latency.at_least_fraction(10_000), d("0.2"));
+}
+
 #[test]
 fn coverage_ignores_duplicate_cross_shard_feed_snapshots() {
     let dir = tempdir().expect("tempdir");

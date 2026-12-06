@@ -42,6 +42,14 @@ pub struct ProfileSpec {
     pub resolution_poll_seconds: u64,
     #[serde(default = "default_book_resync_seconds")]
     pub book_resync_seconds: u64,
+    /// Reconnect a websocket shard whose delivery latency stays above this
+    /// many milliseconds for `latency_watchdog_dwell_ms`. Zero disables the
+    /// watchdog. See ADR-068: a minority of public connections enter a
+    /// backlog state whose latency grows without bound until reconnect.
+    #[serde(default = "default_latency_watchdog_ms")]
+    pub latency_watchdog_ms: u64,
+    #[serde(default = "default_latency_watchdog_dwell_ms")]
+    pub latency_watchdog_dwell_ms: u64,
     pub ready_timeout_seconds: u64,
     pub pilot_min_hours: u64,
     pub full_min_days: u64,
@@ -53,7 +61,20 @@ pub struct ProfileSpec {
     pub min_trade_coverage: rust_decimal::Decimal,
     #[serde(default = "default_max_touch_mismatch_fraction")]
     pub max_touch_mismatch_fraction: rust_decimal::Decimal,
+    /// Readiness bound on websocket delivery latency; see ADR-068.
+    #[serde(default = "default_max_delivery_p90_ms")]
+    pub max_delivery_p90_ms: u64,
+    #[serde(default = "default_max_delivery_ge_60s_fraction")]
+    pub max_delivery_ge_60s_fraction: rust_decimal::Decimal,
     pub queue_model: String,
+}
+
+fn default_max_delivery_p90_ms() -> u64 {
+    5_000
+}
+
+fn default_max_delivery_ge_60s_fraction() -> rust_decimal::Decimal {
+    rust_decimal::Decimal::new(1, 3)
 }
 
 fn default_max_catalog_gap_seconds() -> u64 {
@@ -90,6 +111,14 @@ fn default_connect_stagger_ms() -> u64 {
 
 fn default_resolution_poll_seconds() -> u64 {
     30
+}
+
+fn default_latency_watchdog_ms() -> u64 {
+    10_000
+}
+
+fn default_latency_watchdog_dwell_ms() -> u64 {
+    60_000
 }
 
 fn default_book_resync_seconds() -> u64 {
@@ -585,6 +614,8 @@ mod tests {
             trade_requests_per_second: 8,
             shard_size: 100,
             connect_concurrency: 4,
+            latency_watchdog_ms: 0,
+            latency_watchdog_dwell_ms: 0,
             connect_stagger_ms: 100,
             resolution_poll_seconds: 10,
             book_resync_seconds: 240,
@@ -598,6 +629,8 @@ mod tests {
             max_unresolved_gap_seconds: 300,
             min_trade_coverage: rust_decimal::Decimal::ONE,
             max_touch_mismatch_fraction: rust_decimal::Decimal::ONE,
+            max_delivery_p90_ms: 5_000,
+            max_delivery_ge_60s_fraction: rust_decimal::Decimal::new(1, 3),
             queue_model: "public_l2_touch_conservative_v1".to_string(),
         }
     }

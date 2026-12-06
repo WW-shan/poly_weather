@@ -1,5 +1,5 @@
 use crate::catalog::ProfileSpec;
-use crate::coverage::{LifecycleDenominatorBasis, TradeDenominatorBasis};
+use crate::coverage::{DeliveryLatency, LifecycleDenominatorBasis, TradeDenominatorBasis};
 use crate::model::TimestampMs;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,18 @@ pub struct ReadinessPolicy {
     pub max_short_leg_unready_seconds: u64,
     pub min_trade_coverage: Decimal,
     pub max_touch_mismatch_fraction: Decimal,
+    /// Maximum tolerated 90th-percentile websocket delivery latency
+    /// (`received - exchange send timestamp`) over book deltas. Receive-time
+    /// replay applies a frame when it arrives, so a large p90 means the
+    /// replayed book is materially behind the market for a tenth of all
+    /// updates. Measured healthy connections sit at 0.2-1 s; a backlogged
+    /// connection reaches tens of seconds (ADR-068).
+    pub max_delivery_p90_ms: u64,
+    /// Maximum tolerated share of book deltas delivered at least 60 s late.
+    /// Such a frame is useless for event-time replay of the moment it
+    /// describes. The bound is a share, not a count, so it scales with
+    /// activity.
+    pub max_delivery_ge_60s_fraction: Decimal,
     pub queue_model: String,
 }
 
@@ -48,6 +60,8 @@ impl ReadinessPolicy {
             max_short_leg_unready_seconds: 300,
             min_trade_coverage: profile.min_trade_coverage,
             max_touch_mismatch_fraction: profile.max_touch_mismatch_fraction,
+            max_delivery_p90_ms: profile.max_delivery_p90_ms,
+            max_delivery_ge_60s_fraction: profile.max_delivery_ge_60s_fraction,
             queue_model: profile.queue_model.clone(),
         }
     }
@@ -133,6 +147,10 @@ pub struct CoverageFacts {
     pub trade_denominator_basis: TradeDenominatorBasis,
     /// Where the lifecycle-close denominator came from, with the same caveat.
     pub lifecycle_denominator_basis: LifecycleDenominatorBasis,
+    /// Websocket book-delta delivery latency distribution. The evaluator
+    /// derives an exact p90 from the cumulative buckets; no sample array is
+    /// retained, so a seven-day journal scans in constant memory.
+    pub delivery_latency: DeliveryLatency,
 }
 
 impl CoverageFacts {
@@ -220,6 +238,20 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     } else {
         Decimal::from(facts.touch_mismatch_events) / Decimal::from(facts.book_delta_events)
     };
+    // Exact p90 is not recoverable from fixed buckets, so the gate uses the
+    // published breakpoints: p90 <= bound holds exactly when at least 90% of
+    // samples are within that bound. `within_fraction` is exact for the four
+    // published bounds, so this is a true statement about the distribution and
+    // not a bucket-centre approximation.
+    let delivery_p90_ok = if facts.book_delta_events == 0 {
+        false
+    } else {
+        facts
+            .delivery_latency
+            .within_fraction(policy.max_delivery_p90_ms as TimestampMs)
+            >= Decimal::new(9, 1)
+    };
+    let delivery_ge_60s_fraction = facts.delivery_latency.at_least_fraction(60_000);
 
     if facts.admitted_legs == 0 {
         reasons.push("no admitted outcome legs".to_string());
@@ -333,6 +365,21 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     if facts.storage.is_none() {
         reasons.push("pilot storage metrics are missing".to_string());
     }
+    if !delivery_p90_ok {
+        reasons.push(format!(
+            "delivery latency p90 exceeds {}ms ({} of {} book deltas within bound; {} delivered >=60s)",
+            policy.max_delivery_p90_ms,
+            facts.delivery_latency.within_fraction(policy.max_delivery_p90_ms as TimestampMs),
+            facts.book_delta_events,
+            facts.delivery_latency.ge_60s
+        ));
+    }
+    if delivery_ge_60s_fraction > policy.max_delivery_ge_60s_fraction {
+        reasons.push(format!(
+            "delivery latency: {delivery_ge_60s_fraction} of book deltas arrived at least 60s late, above {}",
+            policy.max_delivery_ge_60s_fraction
+        ));
+    }
 
     let pilot_pass = duration_ms >= pilot_min_ms
         && metadata_coverage >= Decimal::ONE
@@ -350,6 +397,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && facts.book_delta_events > 0
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
+        && delivery_p90_ok
+        && delivery_ge_60s_fraction <= policy.max_delivery_ge_60s_fraction
         && facts.out_of_scope_events == 0
         && facts.trade_sweeps_complete > 0
         && facts.expected_public_trades > 0

@@ -645,6 +645,97 @@ pub fn scan_journal_path_with_postrun(
     Ok(scan)
 }
 
+/// Streaming distribution of `received_at_ms - exchange_ts_ms` over the
+/// websocket book-delta stream.
+///
+/// The server `timestamp` on a `price_change` frame is its send time (measured
+/// 2026-12-06: timestamps on one connection move backwards only 2.1% of the
+/// time and never by more than 271 ms), so this difference is the true
+/// end-to-end delivery latency. It is the quantity a receive-time replay
+/// depends on: a frame delivered minutes late is applied minutes late.
+///
+/// Fixed logarithmic buckets keep the accumulator O(1) in memory on a journal
+/// of ~1.7 billion records; the exact maximum and threshold counts are kept
+/// alongside so the readiness gate never depends on bucket resolution.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DeliveryLatency {
+    pub samples: u64,
+    /// Samples whose receive time precedes the exchange timestamp. The
+    /// collector clock is NTP-synced to within tens of milliseconds, so a
+    /// large count here means the clock assumption behind this metric failed.
+    pub negative: u64,
+    pub max_ms: TimestampMs,
+    pub ge_1s: u64,
+    pub ge_10s: u64,
+    pub ge_60s: u64,
+    /// Count of samples at or below each bound; the bounds are the published
+    /// percentile breakpoints.
+    pub le_100ms: u64,
+    pub le_500ms: u64,
+    pub le_1s: u64,
+    pub le_5s: u64,
+}
+
+impl DeliveryLatency {
+    pub fn observe(&mut self, latency_ms: TimestampMs) {
+        self.samples = self.samples.saturating_add(1);
+        if latency_ms < 0 {
+            self.negative = self.negative.saturating_add(1);
+        }
+        self.max_ms = self.max_ms.max(latency_ms);
+        if latency_ms <= 100 {
+            self.le_100ms = self.le_100ms.saturating_add(1);
+        }
+        if latency_ms <= 500 {
+            self.le_500ms = self.le_500ms.saturating_add(1);
+        }
+        if latency_ms <= 1_000 {
+            self.le_1s = self.le_1s.saturating_add(1);
+        }
+        if latency_ms <= 5_000 {
+            self.le_5s = self.le_5s.saturating_add(1);
+        }
+        if latency_ms >= 1_000 {
+            self.ge_1s = self.ge_1s.saturating_add(1);
+        }
+        if latency_ms >= 10_000 {
+            self.ge_10s = self.ge_10s.saturating_add(1);
+        }
+        if latency_ms >= 60_000 {
+            self.ge_60s = self.ge_60s.saturating_add(1);
+        }
+    }
+
+    /// Fraction of samples delivered within `bound_ms`.
+    pub fn within_fraction(&self, bound_ms: TimestampMs) -> Decimal {
+        if self.samples == 0 {
+            return Decimal::ZERO;
+        }
+        let within = match bound_ms {
+            100 => self.le_100ms,
+            500 => self.le_500ms,
+            1_000 => self.le_1s,
+            5_000 => self.le_5s,
+            _ => return Decimal::ZERO,
+        };
+        Decimal::from(within) / Decimal::from(self.samples)
+    }
+
+    /// Fraction of samples delivered at or after `threshold_ms`.
+    pub fn at_least_fraction(&self, threshold_ms: TimestampMs) -> Decimal {
+        if self.samples == 0 {
+            return Decimal::ZERO;
+        }
+        let count = match threshold_ms {
+            1_000 => self.ge_1s,
+            10_000 => self.ge_10s,
+            60_000 => self.ge_60s,
+            _ => return Decimal::ZERO,
+        };
+        Decimal::from(count) / Decimal::from(self.samples)
+    }
+}
+
 fn note_gap_reason(counts: &mut BTreeMap<String, u64>, reason: &str) {
     *counts.entry(reason.to_string()).or_insert(0) += 1;
 }
@@ -794,6 +885,7 @@ where
     let mut catalog_complete_timestamps: Vec<TimestampMs> = Vec::new();
     let mut rest_repair_events = 0u64;
     let mut rest_repair_failed_events = 0u64;
+    let mut delivery_latency = DeliveryLatency::default();
 
     for item in records {
         let record = item.map_err(|error| CoverageError::Message(error.to_string()))?;
@@ -925,6 +1017,11 @@ where
                 coverage.update_repair(repair_required, record.received_at_ms);
             }
             EventPayload::BookDelta(delta) => {
+                // Delivery latency is a property of the transport, measured
+                // before any admission filter so an out-of-scope frame still
+                // counts as a delivered frame.
+                delivery_latency
+                    .observe(record.received_at_ms.saturating_sub(delta.exchange_ts_ms));
                 let Some(coverage) = token_coverage.get_mut(&delta.token_id) else {
                     out_of_scope += 1;
                     continue;
@@ -1561,6 +1658,7 @@ where
             storage,
             trade_denominator_basis,
             lifecycle_denominator_basis,
+            delivery_latency,
         },
         replay,
         membership_epochs,
@@ -1634,6 +1732,7 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             storage,
             trade_denominator_basis: TradeDenominatorBasis::Missing,
             lifecycle_denominator_basis: LifecycleDenominatorBasis::Missing,
+            delivery_latency: DeliveryLatency::default(),
         },
         replay: ReplaySummary::default(),
         membership_epochs: 0,

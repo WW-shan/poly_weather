@@ -94,6 +94,9 @@ struct ShardRuntime {
     proxy: Option<String>,
     ready_timeout: Duration,
     book_resync: Option<Duration>,
+    /// Reconnect a shard whose delivery latency stays above the threshold for
+    /// the dwell window. `None` disables the watchdog (tests and smoke runs).
+    latency_watchdog: Option<(Duration, Duration)>,
     connect_gate: Arc<ConnectGate>,
     client: PublicClient,
     writer: Arc<Mutex<JournalWriter>>,
@@ -176,6 +179,63 @@ fn end_of_window_drain(resync: Option<Duration>) -> Option<Duration> {
         // just after the deadline can finish instead of being aborted mid-
         // repair and failing the final replay-fidelity gate.
         .map(|interval| interval + Duration::from_secs(120))
+}
+
+/// Reconnect policy for one websocket shard when its delivery falls behind.
+///
+/// Measured on the live public feed (2026-12-06): most connections deliver
+/// `price_change` frames with `received - server_timestamp` of 200-500 ms, but
+/// a minority enter a backlog state in which that latency grows linearly for
+/// as long as the connection lives (v3 reached 538 s after 43 minutes with no
+/// reconnect; individual v4 connections reached 250-400 s). A backlog that is
+/// never cleared distorts receive-time replay, because a book delta from
+/// several minutes ago is applied as if it had just arrived. Reconnecting
+/// that shard is the only measured remedy: it costs one recorded gap plus a
+/// REST repair, which the journal already models honestly.
+///
+/// A trip requires the latency to stay above `threshold_ms` continuously for
+/// `dwell_ms`, with at least [`MIN_SAMPLES`] samples in the episode. A single
+/// spike, a clock adjustment, or a brief stall therefore cannot cause a
+/// reconnect storm.
+#[derive(Debug, Clone)]
+struct LatencyWatchdog {
+    threshold_ms: TimestampMs,
+    dwell_ms: TimestampMs,
+    episode_start_ms: Option<TimestampMs>,
+    samples: u32,
+}
+
+/// Minimum above-threshold samples before a trip. With busy shards producing
+/// tens of frames per second, a real backlog supplies this within a second;
+/// a quiet shard that sees three frames in a minute is never mistaken for one.
+const LATENCY_WATCHDOG_MIN_SAMPLES: u32 = 20;
+
+impl LatencyWatchdog {
+    fn new(threshold_ms: TimestampMs, dwell_ms: TimestampMs) -> Self {
+        Self {
+            threshold_ms,
+            dwell_ms,
+            episode_start_ms: None,
+            samples: 0,
+        }
+    }
+
+    /// Record one delivery observation. Returns true when the shard should be
+    /// reconnected. `now_ms` is the local receive time and `latency_ms` is
+    /// `received - exchange_timestamp` for the frame.
+    fn observe(&mut self, now_ms: TimestampMs, latency_ms: TimestampMs) -> bool {
+        if latency_ms < self.threshold_ms {
+            self.episode_start_ms = None;
+            self.samples = 0;
+            return false;
+        }
+        let start = *self.episode_start_ms.get_or_insert(now_ms);
+        self.samples = self.samples.saturating_add(1);
+        if self.samples < LATENCY_WATCHDOG_MIN_SAMPLES {
+            return false;
+        }
+        now_ms.saturating_sub(start) >= self.dwell_ms
+    }
 }
 
 pub fn disk_reserve_breached(free_bytes: u64, reserve_bytes: u64) -> bool {
@@ -430,6 +490,14 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         ready_timeout: Duration::from_secs(profile.ready_timeout_seconds.max(1)),
         book_resync: (profile.book_resync_seconds > 0)
             .then(|| Duration::from_secs(profile.book_resync_seconds)),
+        latency_watchdog: (profile.latency_watchdog_ms > 0
+            && profile.latency_watchdog_dwell_ms > 0)
+            .then(|| {
+                (
+                    Duration::from_millis(profile.latency_watchdog_ms),
+                    Duration::from_millis(profile.latency_watchdog_dwell_ms),
+                )
+            }),
         connect_gate,
         client: client.clone(),
         writer: Arc::clone(&writer),
@@ -1115,6 +1183,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         proxy,
         ready_timeout,
         book_resync,
+        latency_watchdog,
         connect_gate,
         client,
         writer,
@@ -1125,6 +1194,17 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         ready_tokens,
         last_error,
     } = runtime;
+    let mut watchdog = latency_watchdog.map(|(threshold, dwell)| {
+        LatencyWatchdog::new(
+            threshold.as_millis() as TimestampMs,
+            dwell.as_millis() as TimestampMs,
+        )
+    });
+    // Set when the inner loop exits because the latency watchdog tripped. The
+    // gap and reconnect records then name the real cause instead of the
+    // generic "disconnected".
+    let mut watchdog_disconnect: Option<TimestampMs> = None;
+    let mut reconnect_reason = "reconnect";
     let token_set: HashSet<&str> = tokens.iter().map(String::as_str).collect();
     let mut generation = 0u64;
     let mut backoff = Duration::from_secs(1);
@@ -1174,7 +1254,7 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                 &last_error,
                 shard_id,
                 generation,
-                "reconnect",
+                reconnect_reason,
                 &event_count,
             )
             .await;
@@ -1237,6 +1317,31 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
                     match message {
                         Ok(Message::Text(text)) => {
                             let received = now_ms();
+                            let mut watchdog_trip = false;
+                            if let Some(watchdog) = watchdog.as_mut() {
+                                if let Some(latency) = frame_max_latency_ms(text.as_str(), received) {
+                                    if watchdog.observe(received, latency) {
+                                        tracing::warn!(
+                                            shard = shard_id,
+                                            generation,
+                                            latency_ms = latency,
+                                            "reconnecting: websocket delivery latency is persistently above the watchdog threshold"
+                                        );
+                                        record_last_error(
+                                            &last_error,
+                                            format!(
+                                                "shard {shard_id} latency watchdog: sustained delivery latency {latency}ms; reconnecting"
+                                            ),
+                                        )
+                                        .await;
+                                        watchdog_trip = true;
+                                    }
+                                }
+                            }
+                            if watchdog_trip {
+                                watchdog_disconnect = Some(received);
+                                break;
+                            }
                             match parse_market_frame(text.as_str(), received) {
                                 Ok(frame) => {
                                     for rejected in &frame.rejected {
@@ -1335,12 +1440,19 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         if stop.load(Ordering::SeqCst) {
             break;
         }
+        let gap_reason = if watchdog_disconnect.take().is_some() {
+            reconnect_reason = "latency_watchdog";
+            "latency_watchdog"
+        } else {
+            reconnect_reason = "reconnect";
+            "disconnected"
+        };
         append_gaps(
             &writer,
             shard_id,
             generation,
             &tokens,
-            "disconnected",
+            gap_reason,
             &event_count,
             &ready_tokens,
             &append_errors,
@@ -1395,6 +1507,33 @@ impl MarketSocket {
                 .map(|item| item.map_err(|error| error.to_string())),
         }
     }
+}
+
+/// Largest `received - server_timestamp` among the market events in one frame.
+///
+/// Returns `None` when the frame carries no timestamped market event, so a
+/// subscription acknowledgement or a pong does not count as a latency sample.
+/// Only the cheap timestamp fields are read; the frame is still parsed in full
+/// by the regular path afterwards.
+fn frame_max_latency_ms(text: &str, received_ms: TimestampMs) -> Option<TimestampMs> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    let events = value.as_array()?;
+    let mut max_latency = None;
+    for event in events {
+        if !matches!(
+            event.get("event_type").and_then(serde_json::Value::as_str),
+            Some("book" | "price_change" | "tick_size_change" | "last_trade_price")
+        ) {
+            continue;
+        }
+        let Some(timestamp) = event.get("timestamp").and_then(serde_json::Value::as_i64) else {
+            continue;
+        };
+        let latency = received_ms.saturating_sub(timestamp);
+        max_latency =
+            Some(max_latency.map_or(latency, |current: TimestampMs| current.max(latency)));
+    }
+    max_latency
 }
 
 async fn connect_market_socket(url: &str, proxy: Option<&str>) -> Result<MarketSocket, String> {
@@ -2951,6 +3090,80 @@ mod tests {
     use crate::model::{PublicTrade, PublicTradeSource, Side};
     #[cfg(unix)]
     use std::collections::VecDeque;
+
+    #[test]
+    fn a_latency_watchdog_reconnects_only_after_sustained_backlog() {
+        use super::LatencyWatchdog;
+        let mut watchdog = LatencyWatchdog::new(10_000, 30_000);
+        // Healthy, low-latency stream: never reconnect.
+        for i in 0..200 {
+            let t = i * 500;
+            assert!(
+                !watchdog.observe(t, 400 + (i % 7) * 50),
+                "healthy latency must not trigger a reconnect at t={t}"
+            );
+        }
+        // A single spike is not a backlog.
+        assert!(!watchdog.observe(100_500, 45_000));
+        assert!(!watchdog.observe(101_000, 500));
+        // Sustained latency above the threshold: trips once the condition
+        // has held for the full dwell window, and not before.
+        let mut tripped_at = None;
+        for i in 0..200 {
+            let t = 200_000 + i * 1_000;
+            if watchdog.observe(t, 25_000) {
+                tripped_at = Some(t);
+                break;
+            }
+        }
+        let tripped_at = tripped_at.expect("sustained backlog must trip the watchdog");
+        // Dwell is measured from the first above-threshold observation
+        // (200_000), so the trip happens at about 230_000, not immediately.
+        assert!(
+            tripped_at >= 229_000,
+            "watchdog tripped too early at {tripped_at}"
+        );
+        assert!(
+            tripped_at <= 231_000,
+            "watchdog tripped too late at {tripped_at}"
+        );
+    }
+
+    #[test]
+    fn a_latency_watchdog_ignores_clock_noise_and_resets_after_recovery() {
+        use super::LatencyWatchdog;
+        let mut watchdog = LatencyWatchdog::new(10_000, 30_000);
+        // Negative or near-zero samples (clock jitter) are not backlog.
+        assert!(!watchdog.observe(0, -50));
+        assert!(!watchdog.observe(1_000, 0));
+        // Sustained backlog that recovers just before the dwell expires
+        // must reset instead of tripping later on stale history.
+        for i in 0..20 {
+            let t = 10_000 + i * 1_000;
+            assert!(!watchdog.observe(t, 20_000), "trip before dwell at {t}");
+        }
+        assert!(!watchdog.observe(31_000, 300), "recovery sample");
+        // Still above threshold later, but the earlier episode was cleared.
+        for i in 0..20 {
+            let t = 100_000 + i * 1_000;
+            assert!(!watchdog.observe(t, 20_000), "stale episode tripped at {t}");
+        }
+        assert!(
+            watchdog.observe(150_000, 20_000),
+            "fresh sustained backlog must trip"
+        );
+    }
+
+    #[test]
+    fn a_latency_watchdog_requires_a_minimum_number_of_samples() {
+        use super::LatencyWatchdog;
+        let mut watchdog = LatencyWatchdog::new(10_000, 5_000);
+        // One huge sample cannot trip the watchdog even if the dwell window
+        // has nominally elapsed: a single frame is not evidence of backlog.
+        assert!(!watchdog.observe(0, 900_000));
+        assert!(!watchdog.observe(10_000, 900_000));
+        assert!(!watchdog.observe(20_000, 900_000));
+    }
 
     #[test]
     fn a_planned_stop_drains_one_full_resync_cycle_plus_repair_grace() {
@@ -5020,6 +5233,194 @@ mod tests {
         assert_eq!(pending.len(), 2);
     }
 
+    /// A shard whose frames keep arriving far later than their exchange
+    /// timestamp is in a backlog state that never clears on its own (ADR-068).
+    /// The watchdog must drop that connection, journal a named gap, and
+    /// reconnect, instead of letting the backlog distort receive-time replay.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_backlogged_websocket_is_reconnected_by_the_latency_watchdog() {
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind websocket fixture");
+        let address = listener.local_addr().expect("fixture address");
+        let server = tokio::spawn(async move {
+            let mut connections = 0usize;
+            while let Ok((stream, _)) = listener.accept().await {
+                connections += 1;
+                let Ok(mut socket) = tokio_tungstenite::accept_async(stream).await else {
+                    continue;
+                };
+                match socket.next().await {
+                    Some(Ok(Message::Text(_))) => {}
+                    _ => continue,
+                }
+                // First connection: every frame claims to be 20 s old, so the
+                // watchdog sees a sustained backlog. Second connection: frames
+                // are fresh, so the shard stays attached.
+                let lag_ms: i64 = if connections == 1 { 20_000 } else { 0 };
+                for i in 0..200u64 {
+                    let now = crate::collector::now_ms();
+                    let frame = serde_json::json!([{
+                        "event_type": "price_change",
+                        "market": "0xmarket",
+                        "timestamp": now - lag_ms,
+                        "price_changes": [{
+                            "asset_id": "token-1",
+                            "price": "0.50",
+                            "size": "10",
+                            "side": "BUY",
+                            "hash": format!("hash-{i}"),
+                            "best_bid": "0.50",
+                            "best_ask": "0.52",
+                        }],
+                    }]);
+                    if socket
+                        .send(Message::Text(frame.to_string().into()))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+                let _ = socket.close(None).await;
+            }
+        });
+
+        // A local CLOB mock answers /books immediately with an empty page, so
+        // the post-reconnect repair finishes at once instead of waiting on
+        // connection-refused retries against a closed port.
+        let clob_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind clob mock");
+        let clob_address = clob_listener.local_addr().expect("clob mock address");
+        let clob_mock = tokio::spawn(async move {
+            while let Ok((mut stream, _)) = clob_listener.accept().await {
+                let mut buf = [0u8; 4096];
+                let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+                let body = "[]";
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = tokio::io::AsyncWriteExt::write_all(&mut stream, response.as_bytes()).await;
+                let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
+            }
+        });
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "latency-watchdog").expect("journal"),
+        ));
+        let stop = Arc::new(AtomicBool::new(false));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let runtime = ShardRuntime {
+            ws_url: format!("ws://{address}"),
+            proxy: None,
+            ready_timeout: Duration::from_secs(2),
+            book_resync: None,
+            // 1 s threshold, 1 s dwell, with the 20-sample minimum.
+            latency_watchdog: Some((Duration::from_secs(1), Duration::from_secs(1))),
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma fixture"),
+                url::Url::parse(&format!("http://{clob_address}/")).expect("clob mock"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data fixture"),
+            )
+            .expect("fixture client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::clone(&stop),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::new(AtomicU64::new(0)),
+            ready_tokens: Arc::new(RwLock::new(BTreeSet::new())),
+            last_error: Arc::clone(&last_error),
+        };
+        let handle = tokio::spawn(shard_loop(0, vec!["token-1".to_string()], runtime));
+
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let history = last_error_report(&*last_error.lock().await).unwrap_or_default();
+                if history.contains("latency watchdog") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the watchdog must trip on the backlogged connection");
+
+        // Give the reconnect path time to re-establish the socket and journal
+        // the named reconnect record (it is written after the new connection
+        // succeeds, not when the old one drops).
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let written = {
+                    let writer = writer.lock().await;
+                    writer.acknowledged_records() > 0
+                };
+                let reconnected = JournalReader::open(&journal_path)
+                    .map(|reader| {
+                        reader
+                            .filter_map(|item| item.ok())
+                            .any(|record| matches!(&record.payload, EventPayload::Reconnect(reconnect) if reconnect.reason == "latency_watchdog"))
+                    })
+                    .unwrap_or(false);
+                if written && reconnected {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("the named reconnect record must be journaled");
+        stop.store(true, Ordering::SeqCst);
+        let _ = tokio::time::timeout(Duration::from_secs(2), handle).await;
+        server.abort();
+        clob_mock.abort();
+
+        let records = JournalReader::open(&journal_path)
+            .expect("open journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read journal records");
+        let gap_reasons: Vec<&str> = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::Gap(gap) => Some(gap.reason.as_str()),
+                _ => None,
+            })
+            .collect();
+        let reconnect_reasons: Vec<&str> = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::Reconnect(reconnect) => Some(reconnect.reason.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            gap_reasons.contains(&"latency_watchdog"),
+            "the backlog must be journaled as a latency_watchdog gap, got {gap_reasons:?}"
+        );
+        assert!(
+            reconnect_reasons.contains(&"latency_watchdog"),
+            "the reconnect must name the watchdog, got {reconnect_reasons:?}"
+        );
+        // Deltas that arrived before the trip were still journaled; the
+        // watchdog adds evidence, it does not discard received data.
+        assert!(
+            records
+                .iter()
+                .any(|record| matches!(record.payload, EventPayload::BookDelta(_))),
+            "frames received before the trip must remain in the journal"
+        );
+    }
+
     /// A frame that cannot be parsed at the top level is real data loss just
     /// like a rejected item inside a parseable array. Both the Text and Binary
     /// websocket arms must count exactly one parse error for it.
@@ -5068,6 +5469,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(2),
             book_resync: None,
+            latency_watchdog: None,
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
                 None,

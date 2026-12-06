@@ -963,6 +963,20 @@ async fn main() -> Result<()> {
                         .to_string()
                     },
                     "leg_repair_required_ms": scan.leg_repair_required_ms,
+                    "delivery_latency": {
+                        "note": "received_at_ms minus the exchange send timestamp on websocket book deltas; receive-time replay applies a frame when it arrives",
+                        "samples": scan.facts.delivery_latency.samples,
+                        "negative": scan.facts.delivery_latency.negative,
+                        "max_ms": scan.facts.delivery_latency.max_ms,
+                        "ge_1s": scan.facts.delivery_latency.ge_1s,
+                        "ge_10s": scan.facts.delivery_latency.ge_10s,
+                        "ge_60s": scan.facts.delivery_latency.ge_60s,
+                        "within_100ms": scan.facts.delivery_latency.within_fraction(100).to_string(),
+                        "within_500ms": scan.facts.delivery_latency.within_fraction(500).to_string(),
+                        "within_1s": scan.facts.delivery_latency.within_fraction(1_000).to_string(),
+                        "within_5s": scan.facts.delivery_latency.within_fraction(5_000).to_string(),
+                        "at_least_60s_fraction": scan.facts.delivery_latency.at_least_fraction(60_000).to_string(),
+                    },
                     "worst_leg": scan.worst_leg_token.as_ref().map(|token| json!({
                         "token_id": token,
                         "active_ms": scan.worst_leg_active_ms,

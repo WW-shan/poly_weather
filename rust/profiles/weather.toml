@@ -30,6 +30,16 @@ resolution_poll_seconds = 10
 # touch errors on every delta, while this periodic full snapshot repairs any
 # remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
 book_resync_seconds = 240
+# Delivery-latency watchdog (ADR-068). Measured 2026-12-06: most public
+# websocket connections deliver price_change frames within 200-500 ms of the
+# exchange timestamp, but a minority enter a backlog state whose latency grows
+# linearly until that connection is replaced (538 s after 43 min in v3, which
+# never reconnected; 261 s on one v4 connection). A shard whose frames keep
+# arriving at least `latency_watchdog_ms` late for `latency_watchdog_dwell_ms`
+# is reconnected; the cost is one journaled `latency_watchdog` gap plus a REST
+# repair, which is already modelled, instead of silently stale books.
+latency_watchdog_ms = 10000
+latency_watchdog_dwell_ms = 60000
 ready_timeout_seconds = 90
 pilot_min_hours = 24
 full_min_days = 7

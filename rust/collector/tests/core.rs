@@ -1,6 +1,8 @@
 use polyweather_collector::book::BookCache;
 use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
-use polyweather_collector::coverage::{LifecycleDenominatorBasis, TradeDenominatorBasis};
+use polyweather_collector::coverage::{
+    DeliveryLatency, LifecycleDenominatorBasis, TradeDenominatorBasis,
+};
 use polyweather_collector::execution::{
     fee_for_fill, simulate_journal_path, simulate_records, simulate_records_with_queue_model,
     ExecutionSimulator, OrderIntent, QueueModel, SimulationSpec,
@@ -2043,6 +2045,14 @@ fn available_bytes_reports_a_positive_value_for_a_writable_directory() {
     assert!(free > 0);
 }
 
+fn healthy_delivery(samples: u64) -> DeliveryLatency {
+    let mut latency = DeliveryLatency::default();
+    for index in 0..samples {
+        latency.observe(200 + ((index % 8) * 50) as i64);
+    }
+    latency
+}
+
 #[test]
 fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     let policy = ReadinessPolicy {
@@ -2059,6 +2069,8 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         max_short_leg_unready_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
+        max_delivery_p90_ms: 5_000,
+        max_delivery_ge_60s_fraction: d("0.001"),
         queue_model: "public_l2_touch_conservative_v1".to_string(),
     };
     let storage = StorageMetrics {
@@ -2103,6 +2115,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         storage: Some(storage),
         trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
         lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
+        delivery_latency: healthy_delivery(10_000),
     };
     let report = evaluate_readiness(&policy, &pilot);
     assert_eq!(report.status, ReadinessStatus::DataComplete);
@@ -2145,6 +2158,66 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("maximum short-leg unready time")));
+
+    // A stream where 15% of deltas arrive more than 5 s late fails the p90
+    // gate: only 85% are within the bound, so p90 exceeds 5 s.
+    let mut backlogged = DeliveryLatency::default();
+    for _ in 0..8_500 {
+        backlogged.observe(300);
+    }
+    for _ in 0..1_500 {
+        backlogged.observe(20_000);
+    }
+    let backlogged = CoverageFacts {
+        delivery_latency: backlogged,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &backlogged);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("delivery latency p90 exceeds 5000ms")));
+
+    // Exactly 90% within the bound passes the p90 gate, and a share of
+    // >=60 s frames at the limit passes the second gate.
+    let mut at_limit = DeliveryLatency::default();
+    for _ in 0..18_990 {
+        at_limit.observe(300);
+    }
+    for _ in 0..1_999 {
+        at_limit.observe(20_000);
+    }
+    at_limit.observe(90_000);
+    let at_limit = CoverageFacts {
+        delivery_latency: at_limit,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &at_limit);
+    assert!(
+        !report
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("delivery latency")),
+        "p90 exactly at the bound and a 1/20990 late share must pass: {:?}",
+        report.reasons
+    );
+
+    // Enough >=60 s frames to tip the share over 0.1% (21 of 20991 would
+    // already be 0.1%; add 30 so the comparison is unambiguous).
+    let mut over_limit = at_limit.delivery_latency;
+    for _ in 0..30 {
+        over_limit.observe(90_000);
+    }
+    let over_limit = CoverageFacts {
+        delivery_latency: over_limit,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &over_limit);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("at least 60s late")));
 
     let incomplete_catalog = CoverageFacts {
         catalog_complete: false,
@@ -3196,6 +3269,8 @@ fn denominator_policy() -> ReadinessPolicy {
         max_short_leg_unready_seconds: 300,
         min_trade_coverage: d("0.95"),
         max_touch_mismatch_fraction: d("0.005"),
+        max_delivery_p90_ms: 5_000,
+        max_delivery_ge_60s_fraction: d("0.001"),
         queue_model: "public_l2_touch_conservative_v1".to_string(),
     }
 }
@@ -3242,6 +3317,7 @@ fn denominator_facts() -> CoverageFacts {
         }),
         trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
         lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
+        delivery_latency: healthy_delivery(10_000),
     }
 }
 
