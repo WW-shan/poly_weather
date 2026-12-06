@@ -2,7 +2,7 @@
 
 Status date: 2026-12-06.
 
-## Current verdict (v11 running, 2026-12-06)
+## Current verdict (v13 running, 2026-12-06)
 
 - **Audit outcome:** the audit that produced `CatalogPollEvent`, mixed-session
   rejection, fail-closed replay/tick handling, the corrected short-leg gate,
@@ -51,17 +51,25 @@ Status date: 2026-12-06.
   every ten minutes re-plans any shard whose measured load exceeds 24,000 frames
   per window (about 40 frames/s), packing tokens largest-first into new shards
   and journalling a `ShardRebalance` record with the weights and the plan.
-- **v11:** running since 2026-12-06 20:44:22 CST in session
-  `867bc3ccba1142b087ca3cf891f01c3d`, output `data/rust/full-v11`; expected end
-  2026-12-13 20:44:22 CST. PID `16386`, tmux `polyweather-full-7d-v11`,
-  monitor `polyweather-monitor-7d-v11`. The binary SHA-256 is
-  `ab6da2164d2b7753b8de3006af312388a70fba13fa99b6f5966d78b171fa95c1`, built
-  from clean commit `865f1753`, preserved under
-  `data/rust/bin/865f1753-ab6da216/polyweather-collector`. At launch the live
-  catalog admitted 5,884 legs. v11 is the only candidate MM window; its
-  24-hour checkpoint and the final gates decide whether the activity-planned
-  shards hold every connection under the limit and the latency distribution
-  inside the gates.
+- **Startup pacing (v12 measurement):** v11's 15-minute scan showed a 93.4 s
+  maximum startup latency against the 90 s gate. The `/books` gate was widened
+  for the first 120 s (10 ms start spacing), but the binding constraint was
+  the websocket connection ramp: first-snapshot time correlated 0.84 with
+  shard id at 331 ms per shard, so the 4-way/100 ms ramp itself took about
+  90 s for 240 shards. The ramp is now 16 concurrent connects with a 25 ms
+  stagger.
+- **v13:** running since 2026-12-06 21:08:08 CST in session
+  `b33d9f72fd1240cda3417d620059abdf`, output `data/rust/full-v13`; expected end
+  2026-12-13 21:08:08 CST. PID `18041`, tmux `polyweather-full-7d-v13`,
+  monitor `polyweather-monitor-7d-v13`. The binary SHA-256 is
+  `3d4cfebe2d538e57c1219a0bd675dacee5022676ccd20c6931f050e399efc68f`, built
+  from clean commit `412a8752`, preserved under
+  `data/rust/bin/412a8752-3d4cfebe/polyweather-collector`. At launch the live
+  catalog admitted 5,884 legs; every leg had its first full-depth snapshot
+  within 27.9 s (p50 14.8 s), inside the 90 s startup gate. v13 is the only
+  candidate MM window; its 24-hour checkpoint and the final gates decide
+  whether the activity-planned shards keep the latency distribution inside
+  the gates for the whole window.
 - **Superseded sessions:** v3 (`7d8afc63a6c24607b5bfb7e45d2f4d8c`, 43m46s,
   7.32 M records) ended with a clean `SessionEnd(reason=interrupted)` when the
   host was restarted; it scanned `journal_verified=true` but `DATA_BLOCKED`
@@ -76,10 +84,13 @@ Status date: 2026-12-06.
   10 min, binary `548cac46...`) for the object-frame fix, and v8
   (`ad4f51b8d22145678435faf1d0b2f35e`, 13 min, binary `d4288f34...`) for the
   initial-dump reconnect storm, and v9 (`6bd84c294b5c448e99ecbe841b6a4c01`,
-  27 min, binary `1da3c224...`) for the per-connection throughput fix, and v10
+  27 min, binary `1da3c224...`) for the per-connection throughput fix, v10
   (`c7ef5e10a27f4680a9e9eb4293cebd90`, 23 min, binary `a041930e...`) for the
-  activity-planned shard fix; all ended cleanly. All are historical
-  `DATA_INCOMPLETE` evidence and never MM windows.
+  activity-planned shard fix, v11 (`867bc3ccba1142b087ca3cf891f01c3d`, 18 min,
+  binary `ab6da216...`) for the startup pacing fix and v12
+  (`d26f7e6090e14c3ba64096f2760ee942`, 4 min, binary `56c0eb71...`) for the
+  connection ramp fix; all ended cleanly. All are historical `DATA_INCOMPLETE`
+  evidence and never MM windows.
 - **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v5 is
   collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
@@ -534,7 +545,7 @@ point-in-time evidence, not a completeness proof.
   `2026-12-05_pilot_24h_launch_decision.json` are retained as history. Their
   `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts and 0.8447 worst-leg figures
   are superseded and must not be cited as current.
-- **Delivery-latency verification of v11.** The prediction (p90
+- **Delivery-latency verification of v13.** The prediction (p90
   2.5-4.6 s, >=60 s share <= 0.003%) comes from replaying v3/v4 streams through
   the policy; only the v5 journal itself can confirm it. Review the
   distribution at the 24-hour checkpoint and at the end of the window, and
@@ -544,8 +555,8 @@ point-in-time evidence, not a completeness proof.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** v2-v10 were stopped as historical
-  `DATA_INCOMPLETE`; v11 is the only candidate window and is running.
+- **Seven-day completion and attestation.** v2-v12 were stopped as historical
+  `DATA_INCOMPLETE`; v13 is the only candidate window and is running.
   It must finish with a terminal `SessionEnd`, then generate its own
   `denominator-sweep` export and attested file, coverage report, arbitrary-leg
   replay, and multi-leg portfolio evidence. Until then the full window is
