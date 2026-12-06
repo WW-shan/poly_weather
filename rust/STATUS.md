@@ -47,6 +47,20 @@ Status date: 2026-12-06.
   `SessionEnd`, an independent `denominator-sweep`, final coverage, arbitrary
   leg replay, a multi-leg portfolio run, and a launch decision before the
   window is evaluated.
+- **V2 smoke coverage/replay checkpoint (2026-12-06 12:39 CST):** a
+  hash-bound APFS clone (464,720,156 bytes, SHA-256
+  `ca9573031f388164397be252848bf6d507dcd4842c6225e066247ad6f1831fc3`) was scanned 32 minutes into the run. It reports
+  `DATA_INCOMPLETE` (not `DATA_BLOCKED`) only for duration,
+  independent-denominator, lifecycle, and settled-leg reasons: 4,652/4,652
+  admitted/metadata-complete legs, `unready_tokens=[]`, `never_ready_legs=0`,
+  pooled leg-ready fraction `0.9936814069`, `minimum_leg_ready_fraction=1`,
+  100 disconnected gaps / 1 reconnect, `max_gap=2s`, and zero cross-shard
+  unmatched deltas. An arbitrary-leg receive-time replay of the same clone
+  scanned 4,487,931 records and ended with a ready full-depth book (13 asks /
+  1 bid, version 1623, no token gap). Evidence:
+  `data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
+  (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
+  This is a point-in-time smoke test, not a completed-window or MM-ready claim.
 - **Historical interrupted run (not a completed window):** the first supervised
   attempt, session `6932bf6122014a95992324a1f452120d` (output
   `data/rust/full`, old binary at `git_sha=47b2ec2`, PID 3145), ran for 11h51m

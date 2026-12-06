@@ -1,0 +1,184 @@
+{
+  "arbitrary_leg_replay": {
+    "final_book": {
+      "asks": [
+        {
+          "price": "0.06",
+          "size": "300"
+        },
+        {
+          "price": "0.07",
+          "size": "80"
+        },
+        {
+          "price": "0.24",
+          "size": "2700"
+        },
+        {
+          "price": "0.48",
+          "size": "20.09"
+        },
+        {
+          "price": "0.54",
+          "size": "10.86"
+        },
+        {
+          "price": "0.74",
+          "size": "19.23"
+        },
+        {
+          "price": "0.87",
+          "size": "200"
+        },
+        {
+          "price": "0.89",
+          "size": "45.45"
+        },
+        {
+          "price": "0.91",
+          "size": "10"
+        },
+        {
+          "price": "0.93",
+          "size": "1620"
+        },
+        {
+          "price": "0.94",
+          "size": "5"
+        },
+        {
+          "price": "0.98",
+          "size": "3250"
+        },
+        {
+          "price": "0.99",
+          "size": "274"
+        }
+      ],
+      "best_ask": "0.06",
+      "best_bid": "0.01",
+      "bids": [
+        {
+          "price": "0.01",
+          "size": "40"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796531943631,
+      "generation": 1,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796531979633,
+      "repair_required": false,
+      "shard": 36,
+      "tick_size": "0.01",
+      "token_id": "462841552344010107060995809651958944680476697325691274544196528734117822464",
+      "version": 1623
+    },
+    "provenance": {
+      "binary_version": "0.1.0",
+      "git_sha": "unknown",
+      "journal_bytes": 464720156
+    },
+    "records_scanned": 4487931,
+    "summary": {
+      "canonical_public_trades": 2,
+      "duplicate_public_trades": 0,
+      "future_observed_events": 0,
+      "gaps": 0,
+      "last_received_at_ms": 1796531989537,
+      "lifecycle_conditions": 0,
+      "out_of_scope_events": 0,
+      "ready_tokens": 1,
+      "reconnects": 1,
+      "records": 2012,
+      "settlements": 0,
+      "touch_mismatches": 20
+    },
+    "token_id": "462841552344010107060995809651958944680476697325691274544196528734117822464"
+  },
+  "badges": {
+    "mm_backtest_ready": false,
+    "pnl": "PNL_PENDING",
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "coverage": {
+    "admitted_legs": 4652,
+    "diagnostics": {
+      "cross_shard_deferred_deltas": 0,
+      "cross_shard_deltas": 0,
+      "cross_shard_duplicate_deltas": 0,
+      "cross_shard_snapshots": 0,
+      "cross_shard_unmatched_deltas": 0,
+      "gap_reason_counts": {
+        "disconnected": 100
+      },
+      "late_gaps_after_close": 0,
+      "postrun_closes_applied": 0,
+      "postrun_settlements_applied": 0,
+      "public_trades_before_window": 2732,
+      "server_time_regressions": 0,
+      "unready_tokens": []
+    },
+    "event_types": {
+      "book_delta": 4439333,
+      "book_snapshot": 43690,
+      "gap": 100,
+      "heartbeat": 30,
+      "market_metadata": 6,
+      "membership": 1,
+      "public_trade": 4378,
+      "reconnect": 1,
+      "rest_repair": 376,
+      "tick_size_change": 12,
+      "trade_sweep": 4
+    },
+    "journal_verified": false,
+    "leg_ready_fraction": "0.9936814068745171971324556564",
+    "max_gap": {
+      "reason": "disconnected",
+      "seconds": 2,
+      "token_id": "1150249276012310160405339290924395583187288986776366753737647937535069915649"
+    },
+    "max_startup_latency_ms": 23033,
+    "metadata_complete_legs": 4652,
+    "minimum_leg_ready_fraction": "1",
+    "never_ready_legs": 0,
+    "provenance": {
+      "binary_version": "0.1.0",
+      "git_sha": "unknown",
+      "journal_bytes": 464720156
+    },
+    "readiness": {
+      "mm_pass": false,
+      "pilot_pass": false,
+      "reasons": [
+        "pilot duration 1941173ms is below 24h",
+        "public trade coverage needs an independent denominator; the journal cannot audit itself",
+        "lifecycle close denominator is missing",
+        "full duration 1941173ms is below 7d",
+        "settled legs 0 are below 100"
+      ],
+      "status": "DATA_INCOMPLETE"
+    },
+    "replay": {
+      "gaps": 100,
+      "out_of_scope_events": 0,
+      "ready_tokens": 4652,
+      "reconnects": 1,
+      "records": 4487931,
+      "touch_mismatches": 4875
+    }
+  },
+  "journal_clone": {
+    "bytes": 464720156,
+    "sha256": "ca9573031f388164397be252848bf6d507dcd4842c6225e066247ad6f1831fc3",
+    "source": "data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz"
+  },
+  "label": "v2-smoke-20261206T123951",
+  "note": "Hash-bound point-in-time smoke test of the v2 pipeline. It is not a completed window and cannot support an MM_BACKTEST_READY claim.",
+  "schema": "polyweather.v2_smoke_evidence.v1",
+  "session_id": "127b81dec8e94ca3b5a36cf7a0f49083",
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

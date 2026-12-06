@@ -40,6 +40,18 @@ admitted leg; it does not shrink when a condition closes or a book becomes
 unusable. `ready_tokens` now preserves an already-ready book when a periodic
 `/books` response omits that token (ADR-055).
 
+A hash-bound smoke checkpoint at 2026-12-06 12:39 CST scanned a 464,720,156
+byte clone 32 minutes into the run. It is `DATA_INCOMPLETE` only for duration,
+independent-denominator, lifecycle, and settled-leg reasons (not
+`DATA_BLOCKED`): 4,652/4,652 admitted/metadata-complete legs, no unready
+tokens, no never-ready legs, 100 disconnected gaps / 1 reconnect, a 2-second
+maximum gap, and zero cross-shard unmatched deltas. An arbitrary-leg
+receive-time replay of the same clone scanned 4,487,931 records and ended with
+a ready full-depth book (13 asks / 1 bid, version 1623, no token gap). Evidence:
+`data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
+(SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
+This is a point-in-time smoke test, not a completed-window claim.
+
 The daily monitor is alive (`monitor_full_7d.sh`, PID 26000); its first
 snapshot is due at the 24-hour boundary (2026-12-07 12:07 CST).
 `window_snapshot.sh` labels live APFS-clone scans `IN_PROGRESS_NOT_COMPLETE`
