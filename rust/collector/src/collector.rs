@@ -1031,7 +1031,14 @@ fn plan_shards_by_weight(
     max_weight: u64,
     max_tokens: usize,
 ) -> Vec<Vec<String>> {
+    // Pack to a target below the ceiling instead of filling every shard to
+    // it: measured per-token activity varies with market interest, and a
+    // shard planned to exactly the ceiling drifts over the per-connection
+    // limit as soon as its markets get busier (v13 measured 24,000-planned
+    // shards at 99-116 frames/s). Sixty percent leaves room for that drift
+    // while still merging light tokens.
     let max_weight = max_weight.max(1);
+    let target_weight = max_weight.saturating_mul(3) / 5;
     let max_tokens = max_tokens.max(1);
     let mut ordered: Vec<(u64, String)> = tokens
         .iter()
@@ -1042,9 +1049,12 @@ fn plan_shards_by_weight(
     ordered.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     let mut bins: Vec<(u64, Vec<String>)> = Vec::new();
     for (weight, token) in ordered {
-        let target = bins
-            .iter_mut()
-            .find(|(load, members)| *load + weight <= max_weight && members.len() < max_tokens);
+        let fits = |load: u64, members: &[String]| {
+            members.len() < max_tokens
+                && (load + weight <= target_weight
+                    || (load == 0 && members.is_empty() && weight <= max_weight))
+        };
+        let target = bins.iter_mut().find(|(load, members)| fits(*load, members));
         match target {
             Some((load, members)) => {
                 *load += weight;
@@ -3731,11 +3741,24 @@ mod tests {
         .await;
         // The retired shard's stop flag is set and it is no longer live.
         assert!(!live.contains_key(&7));
-        // Two hot tokens cannot share a 1_000 limit, so two shards exist.
+        // The two hot tokens cannot share a shard under the 1_000 ceiling
+        // (900+900 > 1_000), so they are in different shards, and every
+        // retired token lands in exactly one new shard.
         let created: Vec<&Vec<String>> = live.values().map(|handle| &handle.tokens).collect();
-        assert_eq!(created.len(), 2, "hot pair must be split: {created:?}");
-        assert!(created.iter().any(|t| t.contains(&"hot-a".to_string())));
-        assert!(created.iter().any(|t| t.contains(&"hot-b".to_string())));
+        let hot_a = created
+            .iter()
+            .find(|t| t.contains(&"hot-a".to_string()))
+            .expect("hot-a");
+        let hot_b = created
+            .iter()
+            .find(|t| t.contains(&"hot-b".to_string()))
+            .expect("hot-b");
+        assert_ne!(hot_a, hot_b, "hot pair must be split: {created:?}");
+        let placed: usize = created.iter().map(|t| t.len()).sum();
+        assert_eq!(
+            placed, 3,
+            "every retired token must be re-placed: {created:?}"
+        );
         for handle in live.values() {
             handle.stop.store(true, Ordering::SeqCst);
         }
@@ -3753,7 +3776,7 @@ mod tests {
             .collect();
         assert_eq!(rebalances.len(), 1, "the rebalance must be journalled");
         assert_eq!(rebalances[0].retired_shards, vec![7]);
-        assert_eq!(rebalances[0].created_shards.len(), 2);
+        assert_eq!(rebalances[0].created_shards.len(), 3);
         assert_eq!(rebalances[0].max_weight_per_shard, 1_000);
         for task in tasks {
             task.abort();
@@ -3802,6 +3825,34 @@ mod tests {
                 )),
             "two hot pairs must not be packed together: {hot_shards:?}"
         );
+    }
+
+    #[test]
+    fn shard_planning_packs_below_the_ceiling_so_activity_drift_has_room() {
+        use super::{heaviest_shard_weight, plan_shards_by_weight};
+        use std::collections::BTreeMap;
+        // Many medium tokens: a planner that fills to the ceiling would pack
+        // exactly 24,000 per shard, which then drifts over the per-connection
+        // limit when activity rises.
+        let mut tokens = Vec::new();
+        let mut weights = BTreeMap::new();
+        for i in 0..40 {
+            let id = format!("m{i}");
+            weights.insert(id.clone(), 4_000);
+            tokens.push(id);
+        }
+        let shards = plan_shards_by_weight(&tokens, &weights, 24_000, 25);
+        let heaviest = heaviest_shard_weight(&shards, &weights);
+        assert_eq!(shards.iter().map(Vec::len).sum::<usize>(), tokens.len());
+        assert!(
+            heaviest <= 14_400,
+            "shards must be packed to the 60% target (14,400), heaviest was {heaviest}"
+        );
+        // One token above the ceiling is still isolated and never dropped.
+        weights.insert("m0".to_string(), 90_000);
+        let shards = plan_shards_by_weight(&tokens, &weights, 24_000, 25);
+        assert!(shards.iter().any(|s| s.len() == 1 && s[0] == "m0"));
+        assert_eq!(shards.iter().map(Vec::len).sum::<usize>(), tokens.len());
     }
 
     #[test]

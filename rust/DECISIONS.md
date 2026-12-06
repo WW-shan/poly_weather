@@ -2175,6 +2175,14 @@ delivery-latency p90 holds inside the 5 s gate; if activity still concentrates
 beyond the ceiling, the ceiling or the window is lowered rather than the gate.
 Private queue/fill, collateral, PnL and production remain blocked.
 
+Packing-target amendment (2026-12-06, v13 measurement): the first two v13
+rebalances planned shards to exactly the 24,000 ceiling, and the heaviest
+planned shards then ran at 99-116 frames/s because measured activity drifts
+with market interest. `plan_shards_by_weight` now packs to 60% of the ceiling
+(14,400) and only lets a token that cannot fit under that target occupy an
+otherwise empty shard up to the hard ceiling. The ceiling itself is unchanged;
+the change leaves room for drift instead of removing the gate.
+
 Startup pacing amendment (2026-12-06): the v11 15-minute scan showed a
 93.4 s maximum startup latency against the 90 s gate. With about 240 shards
 every one requests its first full-depth book at launch, and the steady-state
