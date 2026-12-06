@@ -1818,3 +1818,31 @@ Consequences: only the v2 journal can produce the final readiness verdict. The
 old session must never be described as a completed seven-day window or used to
 claim `MM_BACKTEST_READY`. Existing historical hashes and reports remain
 unchanged and clearly labeled.
+
+## ADR-061: Accept the v2 launch binary's unknown git sha under a hash-bound exception
+
+Status: accepted (2026-12-06)
+
+Context: the corrective v2 release was built at 11:59:26 CST from the
+uncommitted ADR-059 worktree; commit `7741327` landed at 12:00:48 CST.
+`build.rs` deliberately writes `git_sha=unknown` for a dirty tracked tree, so
+the running v2 binary reports `unknown` even though its compiled tracked code is
+the ADR-059 change. Rebuilding after the commit would discard the already
+running window and start a new seven-day collection. The binary's SHA-256 is
+`fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`.
+
+Decision: accept the v2 launch under one explicit, hash-bound provenance
+exception. The evidence must retain the binary SHA-256, source commit
+`7741327`, build time, and
+`data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+(SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
+The final coverage report must be read together with that provenance record
+whenever it says `git_sha=unknown`. No future or replacement run may reuse this
+exception: future releases must be built from a clean worktree after committing
+the source.
+
+Consequences: the v2 data is not blocked solely by the unknown embedded git
+sha, but its final evidence carries a documented provenance limitation.
+Reports may not attribute the v2 run to a different source revision, and a
+zero-unknown provenance requirement would require a fresh clean-build run rather
+than retroactively relabeling v2.

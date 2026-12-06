@@ -23,7 +23,8 @@ coverage/readiness evaluator.
 - Launch summary: `data/rust/full-v2/launch-summary.json`
 - Monitor log: `data/rust/full-v2-snapshots/monitor-run.log`
 - Source: code commit `7741327`; release rebuilt 2026-12-06 11:59 CST
-  with ADR-049 through ADR-059
+  with ADR-049 through ADR-059; the unknown-sha launch is the sole ADR-061
+  provenance exception
 - Binary: SHA-256
   `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`;
   it reports `git_sha=unknown` because it was built from the uncommitted

@@ -48,17 +48,19 @@ the latest `status.json` is the live heartbeat, not a completed pilot report.
 
 Start only after the 24-hour pilot has been scanned with the latest release
 binary and its measured storage projection fits the volume with the reserve.
-The corrective run started on 2026-12-06 uses `data/rust/full-v2` and tmux
-`polyweather-full-7d-v2`; the recipe below is generic and must not be started as a second
-collector while that session is live.
+The current corrective run started on 2026-12-06 uses `data/rust/full-v2` and
+tmux `polyweather-full-7d-v2`; do not start a second collector while it is
+live. For a future run, use a fresh output root and a distinct tmux name:
 
 ```bash
-mkdir -p data/rust/full
-tmux new-session -d -s polyweather-full-7d \
+FULL_OUT=data/rust/full-next
+RUN_NAME=polyweather-full-next
+mkdir -p "$FULL_OUT"
+tmux new-session -d -s "$RUN_NAME" \
   "caffeinate -i ./rust/collector/target/release/polyweather-collector collect \
-   --profile rust/profiles/weather.toml --out data/rust/full --duration 7d \
+   --profile rust/profiles/weather.toml --out '$FULL_OUT' --duration 7d \
    --min-free-gib 40 --proxy socks5://127.0.0.1:10808 \
-   > data/rust/full/collector.log 2>&1; echo EXIT=\$? >> data/rust/full/collector.log"
+   > '$FULL_OUT/collector.log' 2>&1; echo EXIT=\$? >> '$FULL_OUT/collector.log'"
 ```
 
 The fixed release uses O(1) finalization (record count and logical bytes are
@@ -119,15 +121,16 @@ this unit. Use a separate reviewed change for any additional source.
   --denominators data/research/rust_collector/attested-denominators.json \
   --resolutions data/rust/pilot/weather/<session>/postrun-resolutions.json
 
+# Current corrective v2 run. For a later run, substitute its fresh output root.
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
-  --events data/rust/full/weather/<session>/events.jsonl.gz \
-  --out data/rust/full/weather/<session>/postrun-resolutions.json \
+  --events data/rust/full-v2/weather/<session>/events.jsonl.gz \
+  --out data/rust/full-v2/weather/<session>/postrun-resolutions.json \
   --proxy socks5://127.0.0.1:10808
 
 ./rust/collector/target/release/polyweather-collector coverage \
-  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --events data/rust/full-v2/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
-  --resolutions data/rust/full/weather/<session>/postrun-resolutions.json
+  --resolutions data/rust/full-v2/weather/<session>/postrun-resolutions.json
 ```
 
 `--denominators` is mandatory whenever either expected count is supplied. The
@@ -147,8 +150,9 @@ file must name an independent source and bind it by hash:
 Without an attested file both ratios are derived from the journal itself and
 readiness reports `DATA_INCOMPLETE` or `DATA_BLOCKED`.
 
+```bash
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
-  --events data/rust/full/weather/<session>/events.jsonl.gz \
+  --events data/rust/full-v2/weather/<session>/events.jsonl.gz \
   --order '<yes-token>:sell:<price>:<size>' \
   --order '<no-token>:sell:<price>:<size>' \
   --participation 1 --latency-ms 0
@@ -178,15 +182,15 @@ The checked-in helper scripts are generic and take public token IDs as
 arguments:
 
 ```bash
-# One point-in-time coverage snapshot per 24h boundary.
+# Current corrective v2 run: one point-in-time coverage snapshot per 24h boundary.
 rust/collector/scripts/monitor_full_7d.sh \
-  data/rust/full/weather/<session>/events.jsonl.gz \
-  <session> data/rust/full-snapshots <collector-pid> <start-epoch-seconds>
+  data/rust/full-v2/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-v2-snapshots <collector-pid> <start-epoch-seconds>
 
 # After the process has ended at/after the 7-day deadline.
 rust/collector/scripts/finalize_full_window.sh \
-  data/rust/full/weather/<session>/events.jsonl.gz \
-  <session> data/rust/full-snapshots \
+  data/rust/full-v2/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-v2-snapshots \
   '<token-a>:buy:<maker-price>:<size>' \
   '<token-b>:sell:<maker-price>:<size>'
 ```
@@ -209,15 +213,18 @@ unverified.
 its deadline, waits for `final-coverage-24h.json`, and starts the 7-day
 collector only when the Rust evaluator reports `pilot_pass=true`. If the
 pilot gate fails it writes `launch-decision.json` with the reasons and does
-not launch. The script rebuilds the release after the pilot scan, starts the
-collector in `polyweather-full-7d`, and starts the daily snapshot monitor.
+not launch. This path is for a future pilot-to-window transition, not the
+current v2 run; its tmux names are fixed at `polyweather-full-7d` and
+`polyweather-monitor-7d`. Always pass a fresh output root; never reuse
+`data/rust/full` or the active `data/rust/full-v2`.
 
 ```bash
+mkdir -p data/rust/full-next
 tmux new-session -d -s polyweather-transition-7d \
   "cd /Users/ww/Project/poly_weather && \
    rust/collector/scripts/start_full_7d_after_pilot.sh \
-     7008 <pilot-start-epoch> data/rust/pilot-snapshots data/rust/full \
-     >> data/rust/full/transition.log 2>&1"
+     7008 <pilot-start-epoch> data/rust/pilot-snapshots data/rust/full-next \
+     >> data/rust/full-next/transition.log 2>&1"
 ```
 
 ## Choosing maker orders for the final portfolio replay
@@ -230,6 +237,6 @@ marketable taker orders, so do not replace these prices with crossing prices.
 
 ```bash
 rust/collector/scripts/select_maker_orders.sh \
-  data/rust/full/weather/<session>/events.jsonl.gz \
-  <seven-day-end-epoch-ms> > /tmp/orders.txt
+  data/rust/full-v2/weather/<session>/events.jsonl.gz \
+  <seven-day-end-epoch-ms> > data/rust/full-v2/maker-orders.txt
 ```

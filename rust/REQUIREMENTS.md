@@ -103,7 +103,13 @@ coverage evaluator against a completed window.
 - The v2 startup check at 2026-12-06 12:09 CST reported `append_errors=0`,
   `parse_errors=0`, 250,206 events, 4,652 ready / 4,652 registered tokens,
   ~20 MB gzip, and 279 GiB free. This is a startup health check, not a
-  readiness verdict.
+  readiness verdict. Binary/source provenance is hash-bound in
+  `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+  (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`);
+  the 32-minute smoke coverage plus arbitrary-leg replay is in
+  `data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
+  (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
+  Both remain point-in-time, not readiness claims.
 - The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
   corrective seven-day session `127b81dec8e94ca3b5a36cf7a0f49083` (output
   `data/rust/full-v2`). The interrupted first session

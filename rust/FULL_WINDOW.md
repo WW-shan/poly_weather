@@ -54,9 +54,13 @@ below are unchanged.
 
 - The launch binary must be rebuilt from the current source after the 24-hour
   pilot scan. The old 24-hour pilot binary must not be reused.
-- Build from a clean worktree. `build.rs` refuses to attribute a dirty tracked
-  tree to a commit and writes `git_sha=unknown`; commit the source before the
-  release build and record the executable SHA-256 in launch provenance.
+- Build from a clean worktree for future runs. `build.rs` refuses to attribute
+  a dirty tracked tree to a commit and writes `git_sha=unknown`; commit the
+  source before the release build and record the executable SHA-256 in launch
+  provenance. The v2 launch is the sole documented exception (ADR-061): its
+  binary predates commit `7741327`, reports `git_sha=unknown`, and is bound by
+  executable SHA-256 plus the launch provenance record. No later run may reuse
+  that exception.
 
 ## Data gates
 

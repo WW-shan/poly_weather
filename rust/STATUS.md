@@ -35,6 +35,8 @@ Status date: 2026-12-06.
   Launch provenance is recorded in
   `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
   (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
+  ADR-061 records this as the sole accepted provenance exception; future
+  releases must be built from a clean worktree.
   tmux `polyweather-full-7d-v2`,
   monitor `polyweather-monitor-7d-v2`, collector PID `25894`, output
   `data/rust/full-v2`, journal
@@ -369,7 +371,7 @@ python3 rust/oracle/book_cache_oracle.py
 cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
-Latest verification after ADR-060: `cargo fmt --check` PASS, `cargo clippy
+Latest verification after ADR-060/061: `cargo fmt --check` PASS, `cargo clippy
 --all-targets -- -D warnings` PASS, `cargo test --all-targets` **288 passed, 0
 failed**. The running v2 binary was built before the ADR-060 documentation
 commit; its executable bytes are hash-pinned in the launch provenance.
