@@ -1570,7 +1570,19 @@ fn frame_max_latency_ms(text: &str, received_ms: TimestampMs) -> Option<Timestam
         ) {
             continue;
         }
-        let Some(timestamp) = event.get("timestamp").and_then(serde_json::Value::as_i64) else {
+        // The live feed sends `timestamp` as a JSON string of milliseconds;
+        // accept the number form too, exactly as `required_timestamp` does in
+        // the frame parser. Reading only numbers left the watchdog blind on
+        // real traffic.
+        let Some(timestamp) = event
+            .get("timestamp")
+            .and_then(|value| match value {
+                serde_json::Value::Number(number) => number.as_i64(),
+                serde_json::Value::String(raw) => raw.parse::<i64>().ok(),
+                _ => None,
+            })
+            .filter(|timestamp| *timestamp > 0)
+        else {
             continue;
         };
         let latency = received_ms.saturating_sub(timestamp);
@@ -3134,6 +3146,32 @@ mod tests {
     use crate::model::{PublicTrade, PublicTradeSource, Side};
     #[cfg(unix)]
     use std::collections::VecDeque;
+
+    #[test]
+    fn frame_latency_reads_the_live_string_timestamp_shape() {
+        // Shape observed on the public feed: a JSON array whose `timestamp`
+        // is a string of milliseconds, mixed with a non-market item.
+        let frame = r#"[{"event_type":"price_change","asset_id":"t","timestamp":"1000"},
+                        {"event_type":"subscriptions","timestamp":"1000"},
+                        {"event_type":"book","timestamp":2500}]"#;
+        assert_eq!(super::frame_max_latency_ms(frame, 5_000), Some(4_000));
+        // Numeric timestamps and frames without a market event are handled
+        // the same way as the frame parser.
+        assert_eq!(
+            super::frame_max_latency_ms(r#"[{"event_type":"book","timestamp":3000}]"#, 3_500),
+            Some(500)
+        );
+        assert_eq!(
+            super::frame_max_latency_ms(r#"[{"event_type":"pong"}]"#, 9_000),
+            None
+        );
+        assert_eq!(super::frame_max_latency_ms("not json", 9_000), None);
+        assert_eq!(
+            super::frame_max_latency_ms(r#"[{"event_type":"book","timestamp":"0"}]"#, 9_000),
+            None,
+            "a non-positive timestamp is not a latency sample"
+        );
+    }
 
     #[test]
     fn a_latency_watchdog_reconnects_only_after_sustained_backlog() {
@@ -5310,7 +5348,7 @@ mod tests {
                     let frame = serde_json::json!([{
                         "event_type": "price_change",
                         "market": "0xmarket",
-                        "timestamp": now - lag_ms,
+                        "timestamp": (now - lag_ms).to_string(),
                         "price_changes": [{
                             "asset_id": "token-1",
                             "price": "0.50",
