@@ -48,7 +48,12 @@ Status date: 2026-12-06.
   22,378 expected public trades against 22,256 observed
   (`trade_coverage=0.9945482170`) and 561/561 independent lifecycle closes.
   This is the first end-to-end denominator check above the 0.95 threshold,
-  but the full 7-day window still needs its own final sweep. Storage growth
+  but the full 7-day window still needs its own final sweep. Evidence:
+  `data/research/rust_collector/2026-12-06_full_7d_11h51_independent_denominator_check.json`
+  (SHA-256 `d04268dbb2150d7c4488b0b4fea24d6d3782e0c69b3c6b72cc62e33b33987f5e`);
+  attestation SHA-256
+  `0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28`.
+  Storage growth
   measured ~20.59 GB/day compressed, with a 7-day projection ~144.15 GB.
   A live catalog reconciliation found 2,359 current active conditions /
   4,718 legs, exactly the 5,840 admitted legs minus two legs for each of the

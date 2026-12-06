@@ -52,7 +52,12 @@ those six transient states. Replay pass is true. An independent in-progress
 re-sweep found 22,378 expected public trades against 22,256 observed
 (`trade_coverage=0.9945482170`, above the 0.95 threshold) and 561/561
 independent lifecycle closes. The full 7-day window still requires its own
-final sweep. Storage growth is ~20.59 GB/day compressed (7-day projection
+final sweep. Evidence:
+`data/research/rust_collector/2026-12-06_full_7d_11h51_independent_denominator_check.json`
+(SHA-256 `d04268dbb2150d7c4488b0b4fea24d6d3782e0c69b3c6b72cc62e33b33987f5e`);
+attestation SHA-256
+`0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28`.
+Storage growth is ~20.59 GB/day compressed (7-day projection
 ~144.15 GB). This snapshot is `IN_PROGRESS_NOT_COMPLETE` and is not a
 readiness claim.
 
