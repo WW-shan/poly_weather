@@ -27,8 +27,15 @@ registered and ready. The v2 run
 (`127b81dec8e94ca3b5a36cf7a0f49083`) was stopped at 3h36m as historical
 `DATA_INCOMPLETE` because its pre-audit binary predates `CatalogPollEvent`.
 
-Do not start any other collector or monitor. The only processes that should
-exist are the v3 collector and its single monitor.
+A 5.7-minute point-in-time smoke scan
+(`data/research/rust_collector/2026-12-06_v3_initial_smoke.json`, SHA-256
+`ea9db79b853459fbe8ffe8f4f206c37fadcb3f45ca1905c37cac02c8eda29543`)
+reported 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
+maximum catalog gap, 5,714/5,714 metadata-complete legs, zero never-ready or
+unready-at-end legs, and replay pass/fidelity true. It is `DATA_INCOMPLETE`
+only for duration, missing independent denominators, and early trade/settled
+counts. Do not start any other collector or monitor. The only processes that
+should exist are the v3 collector and its single monitor.
 
 ## Historical v2 (superseded by ADR-066)
 

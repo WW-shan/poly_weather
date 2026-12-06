@@ -66,8 +66,14 @@ coverage evaluator against a completed window.
   is `data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
   (SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
   At launch: 2,857 markets / 5,714 legs, zero catalog conflicts, complete
-  catalog polls, 5,714/5,714 registered/ready tokens. This is a running
-  collection, not a readiness verdict.
+  catalog polls, 5,714/5,714 registered/ready tokens. A 5.7-minute smoke scan
+  (`data/research/rust_collector/2026-12-06_v3_initial_smoke.json`, SHA-256
+  `ea9db79b853459fbe8ffe8f4f206c37fadcb3f45ca1905c37cac02c8eda29543`)
+  reports 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
+  maximum catalog gap, 5,714/5,714 metadata-complete legs, no never-ready or
+  unready-at-end legs, and replay pass/fidelity true. Its reasons are only
+  duration, missing independent denominators, and early trade/settled counts.
+  This is a running collection, not a readiness verdict.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
   `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,

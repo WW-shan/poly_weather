@@ -26,8 +26,16 @@ Status date: 2026-12-06.
   markets, zero conflicts, and a complete catalog poll with source hash
   `3e8caeed96c761ecf8852c55262f460d54c1b99a5e11e5cce43748e9b0b612d7`;
   the first two journaled catalog polls were complete and the collector had
-  5,714/5,714 registered/ready tokens. The first 24 hours are the pilot
-  checkpoint; the remaining five days continue only if the pilot gates pass.
+  5,714/5,714 registered/ready tokens. A 5.7-minute point-in-time smoke scan
+  (`data/research/rust_collector/2026-12-06_v3_initial_smoke.json`, SHA-256
+  `ea9db79b853459fbe8ffe8f4f206c37fadcb3f45ca1905c37cac02c8eda29543`)
+  reported 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
+  maximum catalog gap, 5,714/5,714 metadata-complete legs, zero never-ready or
+  unready-at-end legs, `replay_pass=true`, and `replay_fidelity_pass=true`.
+  Its only readiness reasons were duration, missing independent trade/lifecycle
+  denominators, and low early trade/settled counts. The first 24 hours are the
+  pilot checkpoint; the remaining five days continue only if the pilot gates
+  pass.
 - **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v3 is
   collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
