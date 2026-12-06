@@ -247,6 +247,33 @@ The pre-denominator coverage report supplies the exact session window needed by
   --out data/research/rust_collector/2026-12-13_full_7d_v2_launch_decision.json
 ```
 
+Replay and portfolio evidence are separate required artifacts. Choose two
+non-marketable maker orders after the window closes (the simulator refuses
+marketable taker orders), then run:
+
+```bash
+TOKEN=<outcome-token-id>
+rust/collector/scripts/select_maker_orders.sh \
+  "$RAW/events.jsonl.gz" <seven-day-end-epoch-ms> > "$RAW/maker-orders.txt"
+
+./rust/collector/target/release/polyweather-collector replay \
+  --events "$RAW/events.jsonl.gz" --token "$TOKEN" --clock receive \
+  > data/research/rust_collector/2026-12-13_full_7d_v2_replay.json
+
+./rust/collector/target/release/polyweather-collector simulate-portfolio \
+  --events "$RAW/events.jsonl.gz" \
+  --order "$(sed -n '1p' "$RAW/maker-orders.txt")" \
+  --order "$(sed -n '2p' "$RAW/maker-orders.txt")" \
+  --participation 1 --latency-ms 0 \
+  > data/research/rust_collector/2026-12-13_full_7d_v2_portfolio.json
+```
+
+Alternatively, `finalize_full_window.sh` runs coverage, replay, and portfolio
+with the capability preflight; it does not replace the independent
+`denominator-sweep` or the final attested-denominator coverage above. Every
+portfolio fill must remain `own_fill_exact=false` and PnL must remain
+`PNL_PENDING`.
+
 Keep the raw journal and denominator export under `data/rust/`; they are not
 committed. A `DATA_COMPLETE` or `MM_BACKTEST_READY` badge is emitted only by
 the evaluator against the completed journal; do not label it from file sizes or
