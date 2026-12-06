@@ -27,28 +27,37 @@ Status date: 2026-12-06.
 - **Seven-day run:** session `6932bf6122014a95992324a1f452120d` is running
   (PID 3145, tmux `polyweather-full-7d`) from 2026-12-05 22:55 CST to the
   expected end 2026-12-12 22:55 CST. The latest transport check at
-  2026-12-06 01:51 CST: `append_errors=0`, `parse_errors=0`, ~26.1M events,
-  ~2.6 GiB gzip, 287 GiB free. The 5,840 `registered_tokens` is cumulative
+  2026-12-06 10:47 CST: `append_errors=0`, `parse_errors=0`, ~96.5M events,
+  ~10.17 GiB gzip, 280 GiB free. The 5,840 `registered_tokens` is cumulative
   over the session and includes legs that have since closed; the status
-  counter showed 3,265 ready at that write and is diagnostic only because the
+  counter showed 1,367 ready at that write and is diagnostic only because the
   running binary predates ADR-055. The live scan below is the readiness input.
   The run must still produce a terminal `SessionEnd`, an independent
   `denominator-sweep`, a final coverage scan, and a launch decision before
   the full window is evaluated.
-  The latest live point-in-time scan (2026-12-06 01:40 CST, 2.59 GB
-  clone) is explicitly `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 229
-  observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=4`
-  (all four active Hong Kong 26°C legs in `repair_required` at the instant),
-  leg-ready fraction `0.9980721822`, replay pass true, replay fidelity false
-  solely because of those four transient states, no gap events and zero
-  unresolved gap seconds. Trade coverage is `1.0` against a self-audit
-  denominator after excluding 3,168 pre-window overlap rows; that basis is
-  derived, not independent, so `denominator-sweep` remains required. Storage
-  growth measured ~22.7 GB/day compressed, with a 7-day projection ~159 GB.
-  A live catalog reconciliation found all 2,691 current active conditions and
-  5,382 legs in append-only membership (zero missing); the 229 closed
-  conditions / 458 legs left the active catalog and are recorded by lifecycle
-  closes.
+  The latest live point-in-time scan (2026-12-06 10:47 CST, 11h51m into the
+  session, 10.17 GB clone, 96.50M records) is explicitly
+  `IN_PROGRESS_NOT_COMPLETE`: 5,840 admitted legs, 561 observed condition
+  closes, `never_ready_legs=0`, `unready_at_end_legs=6` (active Miami,
+  Etna and Denver legs in `repair_required` at the instant), leg-ready
+  fraction `0.9972661095`, minimum long-leg ready fraction `0.9952026815`,
+  `max_startup_latency_ms=32,833`, `unresolved_gap_seconds=118`, 11,880
+  disconnect gaps / 239 reconnects, touch-mismatch fraction
+  `0.0019713580`, replay pass true, and replay fidelity false solely because
+  of those six transient states. The in-progress independent re-sweep found
+  22,378 expected public trades against 22,256 observed
+  (`trade_coverage=0.9945482170`) and 561/561 independent lifecycle closes.
+  This is the first end-to-end denominator check above the 0.95 threshold,
+  but the full 7-day window still needs its own final sweep. Storage growth
+  measured ~20.59 GB/day compressed, with a 7-day projection ~144.15 GB.
+  A live catalog reconciliation found 2,359 current active conditions /
+  4,718 legs, exactly the 5,840 admitted legs minus two legs for each of the
+  561 closed conditions; all current legs are present in append-only
+  membership.
+  An independent Gamma resolution sweep covered all 2,920 admitted
+  conditions: 561 are closed, but none has exact UMA resolved 0/1 settlement
+  yet (`settled_legs=0`), so this remains `DATA_BLOCKED`/pending rather than
+  an MM-ready claim.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 

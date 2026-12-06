@@ -1,0 +1,39 @@
+{
+  "lifecycle_closes": {
+    "coverage": "1",
+    "exact_match": true,
+    "independent_expected": 561,
+    "observed": 561
+  },
+  "note": "In-progress independent denominator check for the first 11h51m of the live window. It does not claim a completed 7-day window or MM_BACKTEST_READY.",
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "public_trades": {
+    "above_profile_0_95": true,
+    "coverage": "0.9945482169988381446063097685226561801770",
+    "independent_expected": 22378,
+    "observed": 22256
+  },
+  "readiness_implications": {
+    "independent_lifecycle_denominator": "PASS",
+    "independent_trade_denominator": "PASS",
+    "replay_fidelity": "6 active legs transiently repair_required at the 11h51 scan",
+    "settled_legs": "0; exact UMA settlements still pending"
+  },
+  "schema": "polyweather.independent_denominator_check.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source": {
+    "attested_denominators_path": "data/research/rust_collector/2026-12-06_full_7d_11h51_attested_denominators.json",
+    "attested_denominators_sha256": "0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28",
+    "observed_at_ms": 1796526283094,
+    "postrun_evidence_sha256": "758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf",
+    "source_sha256": "cb808f8615c8696ec15e6baa704b90cc34a8baa358d739d93aff253305026aef",
+    "trade_export_sha256": "d16c3de2e1fe463084d4e762808b28ba8d610a775b40e0679d8c63f588783c1c"
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE",
+  "window": {
+    "ended_at_ms": 1796525259139,
+    "started_at_ms": 1796482574355
+  }
+}

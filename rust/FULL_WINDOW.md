@@ -100,8 +100,8 @@ Raw journals remain under ignored `data/rust/` and are never committed.
 ## Retention
 
 The pre-registered conservative envelope was 210-224 GB for seven days. The
-2026-12-06 01:40 point-in-time scan measured about 22.7 GB/day compressed, a
-current 7-day projection of about 159 GB; this is a running estimate and may
+2026-12-06 10:47 point-in-time scan measured about 20.59 GB/day compressed, a
+current 7-day projection of about 144.15 GB; this is a running estimate and may
 change with market activity. Keep the raw 24-hour pilot and seven-day journal
 only if they fit with the configured 40 GiB reserve. Otherwise preserve the
 compact coverage/replay evidence and a hash-bound sample, document the
@@ -111,9 +111,9 @@ deletion, and never prune silently.
 
 The 18.1-hour pilot journal was 18.24 GB; the 24-hour journal is projected at
 about 23 GB. The 6h44 scan projected 187 GB for seven days; the live volume
-has 287 GiB free at the time of this check. The expected 24-hour + seven-day
-raw total is about 183 GB under the measured 22.7 GB/day rate, leaving more
-than the 40 GiB reserve.
+has 280 GiB free at the time of the 11h51m check. The expected 24-hour plus
+seven-day raw total is about 167 GB under the measured 20.59 GB/day rate,
+leaving more than the 40 GiB reserve.
 
 Decision: keep both raw journals if the post-window free space is at least
 40 GiB. At the current measured growth the 7-day journal plus the 24-hour raw

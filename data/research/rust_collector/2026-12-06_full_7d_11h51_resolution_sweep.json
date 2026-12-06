@@ -1,0 +1,25 @@
+{
+  "counts": {
+    "closed_conditions": 561,
+    "exact_settlements": 0,
+    "invalid_gamma_rows": 0,
+    "missing_conditions": 2359
+  },
+  "generated_at_ms": 1796526038686,
+  "note": "The public Gamma sweep covered every admitted condition. Closed conditions expose closedTime but no exact UMA resolved 0/1 settlement yet, so settled_legs remains zero at this point-in-time check. This is a public resolution latency/pending fact, not a completed-window verdict.",
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "schema": "polyweather.postrun_resolution_summary.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source_evidence": {
+    "admitted_conditions": 2920,
+    "bytes": 1770462,
+    "path": "data/rust/full/weather/6932bf6122014a95992324a1f452120d/postrun-resolutions-12h.json",
+    "postrun": true,
+    "sha256": "758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf",
+    "sweep_complete": true,
+    "swept_conditions": 2920
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

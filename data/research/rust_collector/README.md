@@ -231,3 +231,52 @@ conditions and 458 legs absent from the active catalog are the closed/removed
 history recorded by 229 journal lifecycle closes: `2,920 - 229 = 2,691` and
 `5,840 - 458 = 5,382`. This is an in-progress universe-coverage check, not a
 completed-window readiness verdict.
+
+`2026-12-06_full_7d_11h51_snapshot.json` is the 11h51m point-in-time scan of
+the live seven-day journal, captured at 2026-12-06 10:47 CST from a
+10,173,816,062-byte APFS clone (SHA-256
+`231325d56f0fc0e0971f09d3a249c6c12f3d599b6458394d484a301ca5ffa628`). It is
+`IN_PROGRESS_NOT_COMPLETE`: 96,498,413 records, 5,840 admitted/metadata-complete
+legs, 561 observed condition closes, 4,718 active legs (matching the live
+catalog), `never_ready_legs=0`, six active `repair_required` legs at the scan
+instant, leg-ready fraction `0.9972661095`, minimum long-leg ready fraction
+`0.9952026815`, maximum startup latency `32,833 ms`, 118-second maximum
+unresolved gap, 11,880 disconnect gaps / 239 reconnects, touch-mismatch
+fraction `0.0019713580`, replay pass true, and replay fidelity false solely
+because of those six transient states. There were 90 trade sweeps (82 complete)
+and 22,256 in-window public Data API trades; the self-audit trade ratio is 1.0
+by construction and is not independent. Exact settlements are still zero at
+this point. Storage growth measured ~20.59 GB/day compressed (7-day projection
+~144.15 GB).
+
+`2026-12-06_full_7d_11h51_catalog_reconciliation.json` records the 10:47
+catalog check (SHA-256
+`81709e0cf8d06ce79ed1707c6bcbac32c9ccab4be65ba012ca3a5419d53830ba`). The
+active catalog contains 2,359 conditions / 4,718 legs; the journal has 2,920
+admitted conditions / 5,840 legs and 561 observed closes. `5,840 - 2 * 561 =
+4,718` exactly matches the active catalog leg count, and the current catalog is
+a subset of the append-only membership. This is universe coverage, not a
+completed-window verdict.
+
+`2026-12-06_full_7d_11h51_resolution_sweep.json` summarizes the public Gamma
+resolution sweep at 11h00m (SHA-256
+`557c85e5b150f4707aafe9c7ca8c7d6f1dcc955d3ceec6b2ecf9ad6a26e697a9`). The
+underlying 1.77 MB evidence at SHA-256
+`758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf` covered
+all 2,920/2,920 admitted conditions with `sweep_complete=true`: 561 are
+closed, 2,359 are missing, and zero have exact UMA resolved 0/1 settlements
+yet. The absence of settlements is public resolution latency/pending data, not
+a claim that a completed window has failed.
+
+`2026-12-06_full_7d_11h51_independent_denominator_check.json` records the first
+end-to-end independent denominator check against the 11h51m scan (SHA-256
+`d04268dbb2150d7c4488b0b4fea24d6d3782e0c69b3c6b72cc62e33b33987f5e`). The
+hash-bound attestation `2026-12-06_full_7d_11h51_attested_denominators.json`
+(SHA-256
+`0a85d0acc42ce505a366d6b6aab7c5cfc50753ecc008a94ec1fbc1f9b20d0e28`) binds a
+2,920-condition public Data API re-sweep and the 2,920/2,920 Gamma post-run
+evidence. It reports 22,378 independent expected public trades versus 22,256
+observed (`0.9945482169988381446063097685`, above the 0.95 profile threshold)
+and 561/561 independent lifecycle closes. The same in-progress window still has
+zero exact UMA settlements and six transient active `repair_required` legs, so
+it is not a completed 7-day or `MM_BACKTEST_READY` claim.

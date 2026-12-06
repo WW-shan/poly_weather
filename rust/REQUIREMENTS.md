@@ -79,6 +79,10 @@ coverage evaluator against a completed window.
   the instant, `leg_ready_fraction=0.9980721822`, zero gap events, and zero
   unresolved gap seconds. Its self-audit trade ratio is 1.0 by construction
   after ADR-056; it is not an independent coverage claim.
+- At 11h51m the in-progress independent denominator re-sweep reported 22,378
+  expected public trades / 22,256 observed (`0.9945482170`) and 561/561
+  lifecycle closes. This validates the denominator path above threshold but
+  remains an in-progress window, not the final 7-day verdict.
 - `2026-12-06_full_7d_catalog_reconciliation.json` shows the live active
   catalog (2,691 conditions / 5,382 legs) is fully present in append-only
   membership; the 229 membership conditions / 458 legs absent from the active

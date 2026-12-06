@@ -1,0 +1,38 @@
+{
+  "catalog": {
+    "artifact_bytes": 2716042,
+    "artifact_sha256": "f671bc081a47bfae364a08d0b386d666d420f6558f42f6b2ea5c83f13370333c",
+    "leg_count": 4718,
+    "market_count": 2359,
+    "schema": "polyweather.catalog_page.v1",
+    "source_sha256": "2158a3864c815c702d8e3146c52128043f3d2d2db7f3fc42b2dc841f3e6b9031"
+  },
+  "coverage_check": {
+    "active_leg_count_exact_match": true,
+    "active_legs_expected": 4718,
+    "admitted_legs": 5840,
+    "catalog_leg_count": 4718,
+    "closed_legs_expected": 1122,
+    "explanation": "The active catalog shrinks as conditions close; admitted membership is append-only and remains 5,840 legs. 5,840 minus two legs for each of 561 observed closed conditions equals 4,718, exactly the active catalog leg count at this observation.",
+    "observed_condition_closes": 561,
+    "replay_ready_tokens": 4718
+  },
+  "membership": {
+    "basis": "append-only startup plus catalog_new membership epochs from the live journal",
+    "epochs": 2,
+    "union_conditions": 2920,
+    "union_legs": 5840
+  },
+  "note": "In-progress universe reconciliation, not a completed-window or MM-readiness claim.",
+  "observed_at_ms": 1796525274131,
+  "pnl_status": "PNL_PENDING",
+  "point_in_time_scan": {
+    "snapshot": "2026-12-06_full_7d_11h51_snapshot.json",
+    "unready_at_end_legs": 6
+  },
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "schema": "polyweather.catalog_membership_reconciliation.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "status": "IN_PROGRESS_NOT_COMPLETE"
+}

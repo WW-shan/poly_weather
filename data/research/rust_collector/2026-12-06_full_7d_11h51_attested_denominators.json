@@ -1,0 +1,15 @@
+{
+  "expected_public_trades": 22378,
+  "lifecycle_closes": 561,
+  "observed_at_ms": 1796526283094,
+  "postrun_evidence_sha256": "758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf",
+  "schema": "polyweather.attested_denominators.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source": "independent public Data API condition re-sweep (2920) + Gamma postrun evidence; trade_export_sha256=d16c3de2e1fe463084d4e762808b28ba8d610a775b40e0679d8c63f588783c1c; postrun_sha256=758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf; session=6932bf6122014a95992324a1f452120d; window=1796482574355..1796525259139",
+  "source_sha256": "cb808f8615c8696ec15e6baa704b90cc34a8baa358d739d93aff253305026aef",
+  "trade_export_sha256": "d16c3de2e1fe463084d4e762808b28ba8d610a775b40e0679d8c63f588783c1c",
+  "window": {
+    "ended_at_ms": 1796525259139,
+    "started_at_ms": 1796482574355
+  }
+}

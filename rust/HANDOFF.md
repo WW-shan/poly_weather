@@ -24,11 +24,11 @@ coverage/readiness evaluator.
 - Monitor log: `data/rust/full-snapshots/monitor-run.log`
 
 Do not kill this process while it is collecting. The latest transport check
-at 2026-12-06 01:51 CST was clean: `append_errors=0`, `parse_errors=0`,
-~26.1M events, ~2.6 GiB gzip, and 287 GiB free disk (well above the 40 GiB
+at 2026-12-06 10:47 CST was clean: `append_errors=0`, `parse_errors=0`,
+~96.5M events, ~10.17 GiB gzip, and 280 GiB free disk (well above the 40 GiB
 reserve). `registered_tokens` (5,840) is the session-cumulative set of every
 admitted leg; it does not shrink when a condition closes or a book becomes
-unusable. The status counter showed 3,265 ready tokens at that write; treat it
+unusable. The status counter showed 1,367 ready tokens at that write; treat it
 as diagnostic only because the running binary predates ADR-055. The live scan
 below is the readiness input.
 `last_error` contains accumulated trade-sweep below-checkpoint warnings and
@@ -41,24 +41,29 @@ cannot contain `SessionEnd`, so the monitor would have failed at its first
 snapshot. The script now always labels these point-in-time scans
 `IN_PROGRESS_NOT_COMPLETE` and passes the unverified flag. A 2,000-record
 fixture reproduced the old failure and passes after the fix.
-The latest live point-in-time scan at 2026-12-06 01:40 CST
-(`data/rust/full-snapshots/manual-2026-12-06T0139.json`) read a 2.59 GB APFS
-clone (110.8 s, 222 MB peak RSS): 5,840 admitted legs, 229 observed condition
-closes, `never_ready_legs=0`, `unready_at_end_legs=4` (all four active Hong
-Kong 26°C legs in `repair_required` at the instant), leg-ready fraction
-`0.9980721822`, replay pass true and replay fidelity false solely because of
-those four transient states. There were no gap events and zero unresolved gap
-seconds. The self-audit trade ratio is `1.0` after ADR-056 removes 3,168
-pre-window overlap rows; it remains a derived basis, not the independent
-denominator needed for the final gate. Storage growth is ~22.7 GB/day
-compressed (7-day projection ~159 GB). This snapshot is
-`IN_PROGRESS_NOT_COMPLETE` and is not a readiness claim.
+The latest live point-in-time scan at 2026-12-06 10:47 CST, 11h51m into the
+session (`data/rust/full-snapshots/manual-2026-12-06T1048.json`), read a
+10.17 GB APFS clone (442 s, 294 MB peak RSS): 5,840 admitted legs, 561
+observed condition closes, `never_ready_legs=0`, `unready_at_end_legs=6`
+(active Miami, Etna and Denver legs in `repair_required` at the instant),
+leg-ready fraction `0.9972661095`, `unresolved_gap_seconds=118`, 11,880
+disconnect gaps / 239 reconnects, and replay fidelity false solely because of
+those six transient states. Replay pass is true. An independent in-progress
+re-sweep found 22,378 expected public trades against 22,256 observed
+(`trade_coverage=0.9945482170`, above the 0.95 threshold) and 561/561
+independent lifecycle closes. The full 7-day window still requires its own
+final sweep. Storage growth is ~20.59 GB/day compressed (7-day projection
+~144.15 GB). This snapshot is `IN_PROGRESS_NOT_COMPLETE` and is not a
+readiness claim.
 
 A same-day catalog reconciliation found the live active Gamma catalog has
-2,691 conditions / 5,382 legs, all of which are present in the journal's
-append-only membership; the 229 membership conditions / 458 legs absent from
-the active catalog are exactly the 229 lifecycle closes. Evidence:
-`data/research/rust_collector/2026-12-06_full_7d_catalog_reconciliation.json`.
+2,359 conditions / 4,718 legs, exactly the 5,840 admitted legs minus two legs
+for each of the 561 lifecycle closes; all current catalog legs are present in
+append-only membership. Evidence:
+`data/research/rust_collector/2026-12-06_full_7d_11h51_catalog_reconciliation.json`.
+An independent Gamma resolution sweep covered 2,920/2,920 admitted conditions:
+561 are closed and none has exact UMA resolved 0/1 settlement yet, so
+`settled_legs=0` remains pending.
 
 The status counter bug behind the apparent 5,840/3,258 gap is also fixed for
 future collector starts: `apply_repair_books` used to clear every requested
