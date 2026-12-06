@@ -2183,3 +2183,10 @@ The gate now uses a 10 ms start spacing for the first 120 seconds of the
 process and 50 ms afterwards, so the first-book burst is paced by concurrency
 rather than by the steady-state queue, while repair bursts later in the run
 keep the conservative spacing. The startup gate itself is unchanged.
+
+A second v12 measurement showed the book gate was not the binding constraint:
+the first-snapshot time correlated 0.84 with shard id at 331 ms per shard,
+i.e. the 4-way/100 ms connection ramp itself took ~90 s for 240 shards (each
+connect, subscribe and initial dump costs about 1.3 s). The connection ramp is
+therefore widened to 16 concurrent connects with a 25 ms stagger, which
+finishes in roughly 26 s for this catalog size.

@@ -33,8 +33,8 @@ shard_activity_limit = 24000
 rebalance_seconds = 600
 # Bound the connection ramp; healthy shards remain connected after the permit
 # is released. Reconnects pass through the same gate.
-connect_concurrency = 4
-connect_stagger_ms = 100
+connect_concurrency = 16
+connect_stagger_ms = 25
 resolution_poll_seconds = 10
 # Full-depth REST reconciliation bounds silent deep-book drift. The public
 # market channel has no per-delta exchange sequence; BBO reconciliation catches
