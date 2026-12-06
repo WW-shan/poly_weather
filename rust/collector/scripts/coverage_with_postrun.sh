@@ -56,6 +56,11 @@ from pathlib import Path
 
 journal, session, resolutions, coverage_path, report_path = sys.argv[1:6]
 coverage = json.loads(Path(coverage_path).read_text())
+if coverage.get("session_id") != session:
+    raise SystemExit(
+        "coverage session mismatch: expected %r, got %r"
+        % (session, coverage.get("session_id"))
+    )
 doc = {
     "schema": "polyweather.postrun_coverage_report.v1",
     "status": "POSTRUN_SCAN",

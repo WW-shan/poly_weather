@@ -2,7 +2,33 @@
 
 Status date: 2026-12-06.
 
-## Current verdict
+## Current verdict (post-audit, v3 pending launch)
+
+- **Audit outcome:** the audit that produced `CatalogPollEvent`, mixed-session
+  rejection, fail-closed replay/tick handling, the corrected short-leg gate,
+  same-price queue accounting, and the catalog observation-gap policy found
+  that v2 cannot be attested as an MM window. Its binary predates the catalog
+  poll journal and was built from a dirty worktree. v2 was stopped on
+  2026-12-06 at about 15:43 CST after 3h36m and 3.87 GB compressed. Its journal has no `SessionEnd`; it is retained as historical
+  point-in-time evidence only and must be scanned with
+  `--allow-unverified-journal`. It is `DATA_INCOMPLETE` and never a completed
+  seven-day window.
+- **v3:** a fresh seven-day run is required. It will use the release built
+  from the clean post-audit commit (see `HANDOFF.md` for the final session id
+  and provenance after launch), the weather profile with
+  `catalog_poll_seconds=30` and `max_catalog_gap_seconds=120`, output
+  `data/rust/full-v3`, and the same 40 GiB disk reserve. The first 24 hours
+  are the pilot checkpoint; the remaining five days continue only if the
+  pilot gates pass.
+- **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v3 is
+  pending launch, not complete. Private lifecycle/queue/fees remain
+  `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
+- **Historical v2:** the earlier corrective v2 run is now superseded by
+  ADR-066. Its smoke and 83-minute checkpoints remain evidence that the
+  pipeline can scan and replay a live journal, not evidence of catalog
+  completeness or MM readiness.
+
+## Historical detailed verdict
 
 - **24h pilot policy gate (v4):** `df16ff5b45364a08b6af073ca71beab4` scanned
   by v4 at `git_sha=47b2ec2` -> `DATA_COMPLETE`, `pilot_pass=true`,
@@ -24,31 +50,31 @@ Status date: 2026-12-06.
   decision, but it means the 24h journal is not perfectly replay-complete.
   Evidence: `data/research/rust_collector/2026-12-06_pilot_24h_strict_cross_shard_coverage.json`
   (SHA-256 `4d49a21d2d5d2e36e457a20326053343742682e398f61135e7d06cfc6a575ee3`).
-- **Corrective seven-day run (v2, current):** session
-  `127b81dec8e94ca3b5a36cf7a0f49083` is running from epoch `1796530032`
-  (2026-12-06 12:07:12 CST) to the expected end `1797134832`
-  (2026-12-13 12:07:12 CST). It uses the rebuilt release whose source includes
-  ADR-049 through ADR-059 (code commit `7741327`). The running release binary has
-  SHA-256 `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`
-  and reports `git_sha=unknown` because it was built at 11:59:26 CST from the
-  uncommitted ADR-059 worktree before commit `7741327` landed at 12:00:48 CST.
-  Launch provenance is recorded in
+- **Historical corrective seven-day run (v2, superseded by ADR-066):** session
+  `127b81dec8e94ca3b5a36cf7a0f49083` ran from epoch `1796530032`
+  (2026-12-06 12:07:12 CST) and was stopped at 15:43 CST after 3h36m because
+  its pre-audit binary has no `CatalogPollEvent` and therefore cannot prove
+  catalog completeness. It used code commit `7741327`; the binary SHA-256 is
+  `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982` and
+  reports `git_sha=unknown` (built at 11:59:26 CST from the uncommitted
+  ADR-059 worktree before commit `7741327` landed at 12:00:48 CST). Launch
+  provenance is recorded in
   `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
   (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
-  ADR-061 records this as the sole accepted provenance exception; future
-  releases must be built from a clean worktree.
-  tmux `polyweather-full-7d-v2`,
-  monitor `polyweather-monitor-7d-v2`, collector PID `25894`, output
-  `data/rust/full-v2`, journal
-  `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz`,
-  status
-  `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/status.json`.
-  At the 2026-12-06 12:09 CST startup check: `append_errors=0`,
-  `parse_errors=0`, 250,206 events, 4,652 ready / 4,652 registered tokens,
-  ~20 MB gzip, 279 GiB free. The run must still produce a terminal
-  `SessionEnd`, an independent `denominator-sweep`, final coverage, arbitrary
-  leg replay, a multi-leg portfolio run, and a launch decision before the
-  window is evaluated.
+  ADR-061 recorded this as the sole provenance exception; ADR-066 supersedes
+  the run, not the exception record. The journal is
+  `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz`
+  (3.87 GB at stop). It has no terminal `SessionEnd`, no manifest, and a stale
+  `status.json` reporting `running`; every scan must use
+  `--allow-unverified-journal`, and it is `DATA_INCOMPLETE` rather than a
+  completed window. At the 12:09 CST startup check it had
+  `append_errors=0`, `parse_errors=0`, 250,206 events, and 4,652 ready /
+  4,652 registered tokens. The final hash-bound checkpoint is
+  `data/research/rust_collector/2026-12-06_full_7d_v2_final_checkpoint.json`
+  (SHA-256 `8676b0f9ff0c8efc51666a70538665e724df7d5b6b1021051cc8f1893e7b5be4`);
+  its 172-second scan covered 37,389,790 records and returned
+  `DATA_INCOMPLETE` with reasons including `no complete catalog observation`
+  and a 12,951,517 ms catalog gap.
 - **V2 smoke coverage/replay checkpoint (2026-12-06 12:39 CST):** a
   hash-bound APFS clone (464,720,156 bytes, SHA-256
   `ca9573031f388164397be252848bf6d507dcd4842c6225e066247ad6f1831fc3`) was scanned 32 minutes into the run. It reports
@@ -109,9 +135,15 @@ Status date: 2026-12-06.
 - Generic profile config under `rust/profiles/`; the core does not hardcode
   weather.
 - Public Gamma catalog pagination; every active condition and every outcome
-  leg is admitted by default for the weather profile. Missing tick/min-size
-  values are enriched from the public CLOB market endpoint; missing fee
-  schedules remain unknown unless Gamma explicitly disables fees.
+  leg is admitted by default for the weather profile, including active
+  conditions temporarily not accepting orders. Missing tick/min-size values
+  are enriched from the public CLOB market endpoint; missing fee schedules
+  remain unknown unless Gamma explicitly disables fees.
+- Durable `CatalogPollEvent` facts at startup and every poll. A poll is
+  complete only when the page is non-empty, untruncated, and free of
+  quarantined/conflicting rows; fetch/parse failures are recorded as
+  incomplete. Readiness bounds the maximum gap between complete polls
+  (120 seconds with the weather profile's 30-second cadence).
 - Append-only membership epochs with observed/source timestamps and a separate
   metadata/lifecycle journal. New conditions discovered by catalog polling are
   appended and subscribed without rewriting old membership. Admission
@@ -119,6 +151,11 @@ Status date: 2026-12-06.
   backdated by network work. Known metadata is reused before retrying the
   public CLOB enrichment endpoint, avoiding repeated blocking requests for the
   same still-missing field.
+- Fail-closed read paths: mixed-session journals are rejected by coverage,
+  replay, and simulation; invalid snapshot/delta/tick events propagate as
+  errors; an unverified journal cannot retain `DATA_COMPLETE` or
+  `MM_BACKTEST_READY`; post-run `Missing`/`Invalid` condition rows fail
+  resolution evidence and denominator attestation.
 - Public CLOB market-channel WebSocket with full aggregated depth, snapshot,
   delta, trade, tick-size, heartbeat, reconnect, and REST `/books` repair.
   The public feed has no per-delta exchange sequence; the collector persists
@@ -139,6 +176,9 @@ Status date: 2026-12-06.
   0/1 rule; it is never inserted into the event-time journal or replay clock.
 - Append-only gzip-member session WAL with a SHA-256 hash chain, sequence
   validation, bounded pending buffer, and fsync per compressed member.
+  `SIGINT` and `SIGTERM` both take the terminal path that writes `SessionEnd`
+  and the manifest; journal/status renames also sync file data and attempt a
+  parent-directory fsync.
 - Streaming ordered journal reader and replay path. A single-leg replay does
   not load or process unrelated book deltas.
 - PIT replay by receive time (default) or exchange time (diagnostic), with
@@ -207,7 +247,7 @@ Status date: 2026-12-06.
   and applies all returned books; only tokens that were already unready are
   errors when missing. A failed snapshot append still removes that token from
   readiness. The historical interrupted run used the old all-or-nothing path;
-  the v2 run uses the fixed path.
+  the v3 run uses the fixed path.
 - Evidence integrity (ADR-036): coverage and replay reports now emit a
   top-level `session_id` resolved from the first journal record (honest `null`
   plus `session_id_note` on disagreement or read failure); every evidence
@@ -432,11 +472,12 @@ point-in-time evidence, not a completeness proof.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** The v2 run above is in progress. It
+- **Seven-day completion and attestation.** v2 was stopped as historical
+  `DATA_INCOMPLETE`; v3 is the only candidate window and is pending launch. It
   must finish with a terminal `SessionEnd`, then generate its own
-  `denominator-sweep` export and attested file, coverage report, and launch
-  decision. Until then the full window is unverified and
-  `MM_BACKTEST_READY` is not claimed.
+  `denominator-sweep` export and attested file, coverage report, arbitrary-leg
+  replay, and multi-leg portfolio evidence. Until then the full window is
+  unverified and `MM_BACKTEST_READY` is not claimed.
 - **Strict cross-shard residual.** The historical 24h journal contains
   21,457 cross-shard delta contents that never appear on the owning stream;
   one active leg ends `repair_required`. The v5 strict audit therefore

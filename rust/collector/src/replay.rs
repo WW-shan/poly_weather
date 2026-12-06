@@ -138,6 +138,7 @@ impl ReplayEngine {
                     self.register_market(market, record.shard.unwrap_or(0), record.generation);
                 }
             }
+            EventPayload::CatalogPoll(_) => {}
             EventPayload::MarketMetadata(market) => {
                 // Metadata is not admission. It may enrich an already
                 // admitted token or update its tick/min/fee fields, but a
@@ -184,12 +185,14 @@ impl ReplayEngine {
             }
             EventPayload::TickSizeChange(change) => {
                 if self.in_scope(&change.token_id, decision_time) {
-                    let _ = self.books.apply_tick_size_change(
-                        change,
-                        record.received_at_ms,
-                        record.shard.unwrap_or(0),
-                        record.generation,
-                    );
+                    self.books
+                        .apply_tick_size_change(
+                            change,
+                            record.received_at_ms,
+                            record.shard.unwrap_or(0),
+                            record.generation,
+                        )
+                        .map_err(|error| ReplayError::Message(error.to_string()))?;
                 } else {
                     self.summary.out_of_scope_events += 1;
                 }
@@ -531,6 +534,7 @@ pub fn replay_journal_path_for_tokens(
                 }
                 true
             }
+            EventPayload::CatalogPoll(_) => false,
             EventPayload::MarketMetadata(market) => {
                 if market
                     .outcomes

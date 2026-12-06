@@ -76,6 +76,43 @@ impl PublicClient {
         Self::new(std::env::var("PM_PROXY").ok().as_deref())
     }
 
+    /// GET with bounded retries for transport errors and 5xx responses.
+    ///
+    /// Public Gamma/Data endpoints intermittently return HTTP 500 or close a
+    /// keep-alive connection. A single transient response must not create a
+    /// catalog hole or make the final independent denominator sweep fail.
+    /// Client errors (4xx) are not retried: they are a contract problem, not a
+    /// transient one.
+    async fn get_with_retry(&self, url: Url) -> Result<reqwest::Response, PublicApiError> {
+        let mut last_error = None;
+        for attempt in 0..3u32 {
+            match self.http.get(url.clone()).send().await {
+                Ok(response) if response.status().is_success() => return Ok(response),
+                Ok(response) if response.status().is_server_error() => {
+                    last_error = Some(PublicApiError::Transport(format!(
+                        "GET {url} returned HTTP {}",
+                        response.status()
+                    )));
+                }
+                Ok(response) => {
+                    return Err(PublicApiError::Transport(format!(
+                        "GET {url} returned HTTP {}",
+                        response.status()
+                    )))
+                }
+                Err(error) => {
+                    last_error = Some(PublicApiError::Transport(error.to_string()));
+                }
+            }
+            if attempt < 2 {
+                tokio::time::sleep(Duration::from_secs(2u64.pow(attempt + 1))).await;
+            }
+        }
+        Err(last_error.unwrap_or_else(|| {
+            PublicApiError::Transport(format!("GET {url} failed after three attempts"))
+        }))
+    }
+
     /// Fetch one point-in-time catalog snapshot through Gamma's deprecated
     /// `/events/keyset` successor.
     ///
@@ -113,17 +150,14 @@ impl PublicClient {
                 }
             }
             let response = self
-                .http
-                .get(url)
-                .send()
+                .get_with_retry(url)
                 .await
-                .map_err(|error| PublicApiError::Transport(error.to_string()))?;
-            let status = response.status();
-            if !status.is_success() {
-                return Err(PublicApiError::Transport(format!(
-                    "Gamma events keyset returned HTTP {status}"
-                )));
-            }
+                .map_err(|error| match error {
+                    PublicApiError::Transport(message) => {
+                        PublicApiError::Transport(format!("Gamma events keyset: {message}"))
+                    }
+                    other => other,
+                })?;
             let page: Value = response
                 .json()
                 .await
@@ -352,17 +386,14 @@ impl PublicClient {
             }
         }
         let response = self
-            .http
-            .get(url)
-            .send()
+            .get_with_retry(url)
             .await
-            .map_err(|error| PublicApiError::Transport(error.to_string()))?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(PublicApiError::Transport(format!(
-                "Data API trades returned HTTP {status}"
-            )));
-        }
+            .map_err(|error| match error {
+                PublicApiError::Transport(message) => {
+                    PublicApiError::Transport(format!("Data API trades: {message}"))
+                }
+                other => other,
+            })?;
         let payload: Value = response
             .json()
             .await

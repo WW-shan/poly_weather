@@ -21,6 +21,7 @@ const JOURNAL_SCHEMA: &str = "polyweather.journal_record.v1";
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum EventPayload {
     Membership(MembershipEpoch),
+    CatalogPoll(crate::model::CatalogPollEvent),
     MarketMetadata(MarketMetadata),
     BookSnapshot(BookSnapshot),
     BookDelta(BookDelta),
@@ -76,6 +77,7 @@ enum JournalSink {
 #[derive(Debug)]
 pub struct JournalWriter {
     sink: JournalSink,
+    path: std::path::PathBuf,
     session_id: String,
     sequence: u64,
     logical_bytes: u64,
@@ -255,6 +257,23 @@ fn inspect_complete_tail(bytes: &[u8]) -> Option<TailInspection> {
     })
 }
 
+/// Best-effort fsync of the directory containing `path`.
+///
+/// Some filesystems do not allow opening a directory as a file. The journal
+/// data itself is still synced by `finish()`; this only closes the rename /
+/// directory-entry durability gap where the platform supports it.
+pub fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        if let Some(parent) = path.parent() {
+            if let Ok(dir) = File::open(parent) {
+                dir.sync_all()?;
+            }
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Error)]
 pub enum JournalError {
     #[error("journal io error: {0}")]
@@ -300,8 +319,10 @@ impl JournalWriter {
         } else {
             JournalSink::Plain(file)
         };
+        let _ = sync_parent_dir(path);
         Ok(Self {
             sink,
+            path: path.to_path_buf(),
             session_id: session_id.to_string(),
             sequence: 0,
             logical_bytes: 0,
@@ -378,8 +399,9 @@ impl JournalWriter {
 
     /// Durably append the terminal marker and flush everything.
     ///
-    /// After this returns, the journal on disk is provably complete: it ends
-    /// with a `SessionEnd` record. A journal that lacks one was interrupted.
+    /// After this returns, the journal bytes end with a `SessionEnd` record and
+    /// the file data is synced. The containing directory is also synced on a
+    /// best-effort basis. A journal that lacks the marker was interrupted.
     pub fn finish(&mut self, reason: &str) -> Result<(), JournalError> {
         let acknowledged = self.sequence;
         let unflushed = self.unflushed_records;
@@ -396,7 +418,9 @@ impl JournalWriter {
             None,
             0,
         )?;
-        self.sync()
+        self.sync()?;
+        let _ = sync_parent_dir(&self.path);
+        Ok(())
     }
 
     pub fn sequence(&self) -> u64 {
@@ -424,6 +448,7 @@ impl JournalWriter {
 
 pub struct JournalReader {
     reader: Box<dyn BufRead>,
+    session_id: Option<String>,
     expected_sequence: u64,
     previous_hash: Option<String>,
     line_number: usize,
@@ -445,6 +470,7 @@ impl JournalReader {
         };
         Ok(Self {
             reader,
+            session_id: None,
             expected_sequence: 1,
             saw_session_end: false,
             previous_hash: None,
@@ -503,6 +529,16 @@ impl Iterator for JournalReader {
                     "line {}: unsupported schema {}",
                     self.line_number, record.schema
                 ))));
+            }
+            match &self.session_id {
+                Some(expected) if *expected != record.session_id => {
+                    return Some(Err(JournalError::Sequence(format!(
+                        "line {}: expected session {expected}, got {}",
+                        self.line_number, record.session_id
+                    ))));
+                }
+                None => self.session_id = Some(record.session_id.clone()),
+                Some(_) => {}
             }
             if record.sequence != self.expected_sequence {
                 return Some(Err(JournalError::Sequence(format!(

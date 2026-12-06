@@ -163,13 +163,13 @@ pub struct TradeSweepEvent {
     /// records keep their canonical hash.
     #[serde(default, skip_serializing_if = "is_false")]
     pub interrupted: bool,
-    /// Trades the API returned for an in-scope token whose exchange timestamp
-    /// was older than this sweep's `since_ms` checkpoint and were therefore
-    /// dropped. A nonzero count is not automatically a defect: boundary-page
-    /// pagination normally returns overlapping rows. It is journaled because a
-    /// late-arriving trade below the overlap window would otherwise vanish
-    /// without a trace, and the status channel alone does not survive a crash.
-    /// Omitted while zero so old journal records keep their canonical hash.
+    /// Pre-session trade rows the API returned for an in-scope token whose
+    /// exchange timestamp predates the session start. They are outside the
+    /// replay window and are excluded from this pass. An in-window row whose
+    /// timestamp is below the checkpoint-overlap floor is *not* counted here;
+    /// it is journaled and deduplicated by identity. The count is retained as
+    /// evidence and omitted while zero so old records keep their canonical
+    /// hash.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub dropped_below_since_ms: u64,
     /// Trade rows suppressed by the write-side deduplicator because the same
@@ -216,6 +216,29 @@ pub struct RestRepair {
     /// hashes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub returned_token_ids: Vec<String>,
+}
+
+/// One point-in-time catalog observation. This is deliberately separate from
+/// an admitted `MembershipEpoch`: a poll can be incomplete because the page was
+/// truncated, a row was malformed, or duplicate conditions disagreed. Keeping
+/// the observation in the append-only journal makes that incompleteness
+/// auditable even when the next poll recovers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogPollEvent {
+    pub observed_at_ms: TimestampMs,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_sha256: Option<String>,
+    pub admitted_markets: usize,
+    pub admitted_legs: usize,
+    pub conflicting_conditions: usize,
+    pub truncated: bool,
+    /// Present when the poll itself failed (transport, HTTP, decode, or
+    /// timeout). Such a poll observed no catalog and can never be complete.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// True only when the complete fetched page parsed without quarantine and
+    /// no configured market limit discarded rows.
+    pub complete: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

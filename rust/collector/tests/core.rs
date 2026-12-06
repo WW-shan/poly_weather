@@ -10,13 +10,16 @@ use polyweather_collector::journal::{
 };
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
-    BookDelta, BookSnapshot, FeeSchedule, Level, LifecycleEvent, LifecycleState, MarketMetadata,
-    OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange, TradeSweepEvent,
+    BookDelta, BookSnapshot, FeeSchedule, Level, LevelChange, LifecycleEvent, LifecycleState,
+    MarketMetadata, OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange,
+    TradeSweepEvent,
 };
 use polyweather_collector::readiness::{
     evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, StorageMetrics,
 };
-use polyweather_collector::replay::{replay_journal_path_for_tokens, ReplayClock, ReplayEngine};
+use polyweather_collector::replay::{
+    replay_journal_path_for_tokens, replay_records, ReplayClock, ReplayEngine,
+};
 use rust_decimal::Decimal;
 use serde_json::json;
 use std::process::Command;
@@ -2044,6 +2047,7 @@ fn available_bytes_reports_a_positive_value_for_a_writable_directory() {
 fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     let policy = ReadinessPolicy {
         pilot_min_hours: 24,
+        max_catalog_gap_seconds: 120,
         full_min_days: 7,
         full_min_active_events: 20,
         full_min_public_trades: 500,
@@ -2093,6 +2097,9 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         replay_pass: true,
         replay_fidelity_pass: true,
         membership_monotonic: true,
+        catalog_complete: true,
+        catalog_max_gap_ms: 10_000,
+        resolution_evidence_complete: true,
         storage: Some(storage),
         trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
         lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
@@ -2102,10 +2109,81 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     assert_eq!(report.pnl_status, "PNL_PENDING");
     assert_eq!(report.production, "NO-GO");
 
+    let overcounted_trade = CoverageFacts {
+        public_trades: 101,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &overcounted_trade);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("public trade coverage") && reason.contains("exceeds 1.0")));
+
+    let overcounted_lifecycle = CoverageFacts {
+        lifecycle_closes_observed: 6,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &overcounted_lifecycle);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("lifecycle coverage") && reason.contains("exceeds 1.0")));
+
+    let excessive_short_leg_unready = CoverageFacts {
+        max_short_leg_unready_ms: 300_001,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &excessive_short_leg_unready);
+    assert_eq!(
+        report.status,
+        ReadinessStatus::DataIncomplete,
+        "a short-leg absolute unready bound must be part of the pass predicate, not only the reason list"
+    );
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("maximum short-leg unready time")));
+
+    let incomplete_catalog = CoverageFacts {
+        catalog_complete: false,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &incomplete_catalog);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("no complete catalog observation")));
+
+    let stale_catalog = CoverageFacts {
+        catalog_max_gap_ms: 120_001,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &stale_catalog);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("catalog observation gap")));
+
+    let incomplete_resolution_evidence = CoverageFacts {
+        resolution_evidence_complete: false,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &incomplete_resolution_evidence);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("post-run resolution evidence")));
+
     let full = CoverageFacts {
         session_ended_at_ms: 7 * 24 * 60 * 60 * 1_000,
         active_event_clusters: 20,
         public_trades: 500,
+        expected_public_trades: 500,
         settled_legs: 100,
         ..pilot
     };
@@ -2200,6 +2278,7 @@ fn readiness_policy_serializes_every_configured_gate_for_evidence() {
     let object = value.as_object().expect("policy object");
     for key in [
         "pilot_min_hours",
+        "max_catalog_gap_seconds",
         "full_min_days",
         "full_min_active_events",
         "full_min_public_trades",
@@ -2412,6 +2491,32 @@ fn missing_fee_schedule_blocks_execution_and_taker_fee_uses_public_curve() {
         cancel_at_ms: None,
     });
     assert!(result.is_err());
+}
+
+#[test]
+fn two_resting_orders_on_one_token_are_rejected_instead_of_double_consuming_a_print() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-one-order", "one-order-token"));
+    sim.apply_snapshot(&snapshot("one-order-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    let order = |order_id: &str| OrderIntent {
+        order_id: order_id.to_string(),
+        condition_id: "c-one-order".to_string(),
+        token_id: "one-order-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    };
+    sim.submit_order(order("first")).expect("first order");
+    let error = sim
+        .submit_order(order("second"))
+        .expect_err("a second resting order on the same token must not share one print");
+    assert!(error
+        .to_string()
+        .contains("one resting simulated order per token"));
 }
 
 #[test]
@@ -3079,6 +3184,7 @@ fn execution_rejects_unknown_configured_queue_model_instead_of_using_default() {
 fn denominator_policy() -> ReadinessPolicy {
     ReadinessPolicy {
         pilot_min_hours: 24,
+        max_catalog_gap_seconds: 120,
         full_min_days: 7,
         full_min_active_events: 20,
         full_min_public_trades: 500,
@@ -3122,6 +3228,9 @@ fn denominator_facts() -> CoverageFacts {
         replay_pass: true,
         replay_fidelity_pass: true,
         membership_monotonic: true,
+        catalog_complete: true,
+        catalog_max_gap_ms: 10_000,
+        resolution_evidence_complete: true,
         storage: Some(StorageMetrics {
             logical_bytes: 1_000_000,
             compressed_bytes: 250_000,
@@ -3495,8 +3604,8 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
     // visible queue ahead, so an early print would otherwise fill immediately.
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c1", "yes-token"));
-    // Bids 0.40/0.39, asks 0.45/0.46. A buy at 0.38 has nothing at or above it
-    // except 0.39 and 0.40, so use a book with a single bid below the order.
+    // Bids 0.40/0.39, asks 0.45/0.46. A buy at 0.38 has no visible quantity at
+    // its own price, so use a book with a single bid below the order.
     let flat = BookSnapshot {
         token_id: "yes-token".to_string(),
         exchange_ts_ms: 1_000,
@@ -3514,7 +3623,7 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
         min_order_size: Some(d("5")),
     };
     sim.apply_snapshot(&flat, 0, 1, 1_000).expect("book");
-    // Buy at 0.38: no bid is at or above 0.38, so queue_ahead == 0.
+    // Buy at 0.38: no bid shares the order's price, so queue_ahead == 0.
     sim.submit_order(OrderIntent {
         order_id: "o-latency".to_string(),
         condition_id: "c1".to_string(),
@@ -3560,6 +3669,308 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
 }
 
 #[test]
+fn queue_ahead_counts_only_the_buy_orders_price_level() {
+    // Better-priced bids have exchange priority, but a trade print at the
+    // order's price does not consume them. Counting them as queue ahead at the
+    // order price makes the conservative model systematically underfill.
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    let book = BookSnapshot {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_000,
+        sequence: Some(1),
+        hash: Some("queue-level-buy".to_string()),
+        bids: vec![
+            Level {
+                price: d("0.40"),
+                size: d("100"),
+            },
+            Level {
+                price: d("0.38"),
+                size: d("2"),
+            },
+        ],
+        asks: vec![Level {
+            price: d("0.45"),
+            size: d("100"),
+        }],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    };
+    sim.apply_snapshot(&book, 1_000, 1, 1).expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "buy-queue-level".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Buy,
+        price: d("0.38"),
+        size: d("10"),
+        created_at_ms: 1_000,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    let trade = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_100,
+        price: d("0.38"),
+        size: d("5"),
+        side: Side::Sell,
+        trade_id: Some("trade-at-order-level".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    let fills = sim.on_public_trade(&trade, 1_100).expect("trade");
+    assert_eq!(
+        fills.len(),
+        1,
+        "the trade should exhaust the 0.38 queue and fill"
+    );
+    assert_eq!(fills[0].size, d("3"));
+    assert_eq!(fills[0].queue_ahead_consumed, d("2"));
+}
+
+#[test]
+fn queue_ahead_counts_only_the_sell_orders_price_level() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c1", "yes-token"));
+    let book = BookSnapshot {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_000,
+        sequence: Some(1),
+        hash: Some("queue-level-sell".to_string()),
+        bids: vec![Level {
+            price: d("0.40"),
+            size: d("100"),
+        }],
+        asks: vec![
+            Level {
+                price: d("0.45"),
+                size: d("100"),
+            },
+            Level {
+                price: d("0.46"),
+                size: d("2"),
+            },
+        ],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+    };
+    sim.apply_snapshot(&book, 1_000, 1, 1).expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "sell-queue-level".to_string(),
+        condition_id: "c1".to_string(),
+        token_id: "yes-token".to_string(),
+        side: Side::Sell,
+        price: d("0.46"),
+        size: d("10"),
+        created_at_ms: 1_000,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order accepted");
+
+    let trade = PublicTrade {
+        token_id: "yes-token".to_string(),
+        exchange_ts_ms: 1_100,
+        price: d("0.46"),
+        size: d("5"),
+        side: Side::Buy,
+        trade_id: Some("trade-at-sell-level".to_string()),
+        source: polyweather_collector::model::PublicTradeSource::DataApi,
+    };
+    let fills = sim.on_public_trade(&trade, 1_100).expect("trade");
+    assert_eq!(
+        fills.len(),
+        1,
+        "the trade should exhaust the 0.46 queue and fill"
+    );
+    assert_eq!(fills[0].size, d("3"));
+    assert_eq!(fills[0].queue_ahead_consumed, d("2"));
+}
+
+#[test]
+fn queue_participation_must_be_a_probability() {
+    let error = simulate_records_with_queue_model(
+        SimulationSpec {
+            records: &[],
+            token_id: "unused-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1.1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        "public_l2_touch_conservative_v1",
+    )
+    .expect_err("a participation above one must not create fills larger than the public trade");
+    assert!(
+        error.to_string().contains("participation"),
+        "the error must identify the queue model input: {error}"
+    );
+
+    let error = simulate_records_with_queue_model(
+        SimulationSpec {
+            records: &[],
+            token_id: "unused-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("-0.1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        "public_l2_touch_conservative_v1",
+    )
+    .expect_err("negative participation is not a valid queue model");
+    assert!(error.to_string().contains("participation"));
+}
+
+#[test]
+fn execution_replay_fails_instead_of_ignoring_an_invalid_book_delta() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("invalid-delta.jsonl");
+    let session = "invalid-delta";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c1", "yes-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("yes-token", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(BookDelta {
+                token_id: "yes-token".to_string(),
+                exchange_ts_ms: 1_100,
+                sequence: Some(2),
+                hash: None,
+                best_bid: None,
+                best_ask: None,
+                changes: vec![LevelChange {
+                    price: d("1.01"),
+                    size: d("1"),
+                    side: Side::Buy,
+                }],
+            }),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("invalid delta");
+    writer.finish("test").expect("finish");
+    let records = read_journal(&path).expect("read");
+
+    let error = simulate_records_with_queue_model(
+        SimulationSpec {
+            records: &records,
+            token_id: "yes-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        "public_l2_touch_conservative_v1",
+    )
+    .expect_err("an invalid delta must fail the execution replay");
+    assert!(
+        error.to_string().contains("price"),
+        "the execution error must identify the invalid level: {error}"
+    );
+}
+
+#[test]
+fn execution_replay_fails_instead_of_ignoring_an_invalid_tick_change() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("invalid-tick.jsonl");
+    let session = "invalid-tick";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("c1", "yes-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("yes-token", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::TickSizeChange(TickSizeChange {
+                token_id: "yes-token".to_string(),
+                exchange_ts_ms: 1_100,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("1.01"),
+            }),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("invalid tick");
+    writer.finish("test").expect("finish");
+    let records = read_journal(&path).expect("read");
+
+    let error = simulate_records_with_queue_model(
+        SimulationSpec {
+            records: &records,
+            token_id: "yes-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        "public_l2_touch_conservative_v1",
+    )
+    .expect_err("an invalid tick change must fail the execution replay");
+    assert!(
+        error.to_string().contains("tick"),
+        "the execution error must identify the invalid tick: {error}"
+    );
+    let replay_error = replay_records(ReplayClock::Receive, &records)
+        .expect_err("invalid tick changes must also fail the event-time replay");
+    assert!(
+        replay_error.to_string().contains("tick"),
+        "the replay error must identify the invalid tick: {replay_error}"
+    );
+}
+
+#[test]
 fn replace_moves_a_resting_order_and_recomputes_queue_position() {
     // cancel/replace is core MM behaviour: the strategy reprices a resting
     // order. A replace that kept the old queue position at a new price would
@@ -3582,15 +3993,15 @@ fn replace_moves_a_resting_order_and_recomputes_queue_position() {
     })
     .expect("order accepted");
 
-    // Reprice down to 0.39. Queue ahead for a buy is every visible bid at or
-    // above the order price: 0.40 (5) + 0.39 (7) = 12. At the original 0.40 it
-    // was 5. So the replace must raise the queue ahead from 5 to 12; inheriting
-    // the old 5 would invent queue priority the venue never grants.
+    // Reprice down to 0.39. A buy's queue ahead is only the visible size at its
+    // own price: 0.39 (7). The better-priced 0.40 bid has exchange priority but
+    // does not consume the 0.39 queue. At the original 0.40 the queue was 5, so
+    // the replace must raise it to 7; inheriting 5 would invent priority.
     sim.replace_order("o-replace", d("0.39"), d("10"), 1_020)
         .expect("replace accepted");
 
     // A size-7 print must NOT fill: it is fully absorbed by the recomputed
-    // queue of 12. If the replace had inherited the old queue of 5, this print
+    // queue of 7. If the replace had inherited the old queue of 5, this print
     // would leave 2 available and produce a fill, so this assertion is what
     // distinguishes recomputed from inherited queue position.
     let inherited_probe = PublicTrade {
@@ -3606,11 +4017,10 @@ fn replace_moves_a_resting_order_and_recomputes_queue_position() {
         sim.on_public_trade(&inherited_probe, 1_025)
             .expect("inherited probe")
             .is_empty(),
-        "an inherited queue of 5 would have filled here; the queue must be 12"
+        "an inherited queue of 5 would have filled here; the queue must be 7"
     );
 
-    // The inherited probe consumed 7 of the 12, leaving 5 ahead. A size-5 print
-    // drains exactly that remainder and still must not fill.
+    // The queue is now empty, so a further print fills at the replaced price.
     let probe = PublicTrade {
         token_id: "yes-token".to_string(),
         exchange_ts_ms: 1_030,
@@ -3620,21 +4030,7 @@ fn replace_moves_a_resting_order_and_recomputes_queue_position() {
         trade_id: Some("probe".to_string()),
         source: polyweather_collector::model::PublicTradeSource::DataApi,
     };
-    assert!(
-        sim.on_public_trade(&probe, 1_030)
-            .expect("probe")
-            .is_empty(),
-        "replaced order must re-enter behind all visible size at or above the new price"
-    );
-
-    // A further print now fills, at the replaced price.
-    let next = PublicTrade {
-        exchange_ts_ms: 1_040,
-        size: d("4"),
-        trade_id: Some("next".to_string()),
-        ..probe
-    };
-    let fills = sim.on_public_trade(&next, 1_040).expect("next");
+    let fills = sim.on_public_trade(&probe, 1_030).expect("probe");
     assert_eq!(
         fills.len(),
         1,

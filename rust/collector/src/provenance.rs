@@ -28,6 +28,10 @@ pub struct Provenance {
     pub binary_version: &'static str,
     /// Commit the binary was built from, or `"unknown"`. Never fabricated.
     pub git_sha: &'static str,
+    /// SHA-256 of the executable currently producing this report. Hashing the
+    /// running image (about 11 MB) binds evidence to the exact scanner bytes,
+    /// which an embedded build-time SHA cannot do.
+    pub binary_sha256: String,
     /// Size on disk of the scanned journal, when a single journal file was
     /// scanned. Cheap: one `stat`, no read.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,6 +54,7 @@ impl Provenance {
         Self {
             binary_version: env!("CARGO_PKG_VERSION"),
             git_sha: option_env!("POLYWEATHER_GIT_SHA").unwrap_or("unknown"),
+            binary_sha256: current_binary_sha256(),
             journal_bytes: None,
             journal_sha256: None,
         }
@@ -94,6 +99,17 @@ pub fn first_session_id(path: &Path) -> Result<String, crate::journal::JournalEr
             path.display()
         ))),
     }
+}
+
+fn current_binary_sha256() -> String {
+    use sha2::{Digest, Sha256};
+    let Ok(path) = std::env::current_exe() else {
+        return "unknown".to_string();
+    };
+    let Ok(bytes) = std::fs::read(path) else {
+        return "unknown".to_string();
+    };
+    hex::encode(Sha256::digest(bytes))
 }
 
 #[cfg(test)]

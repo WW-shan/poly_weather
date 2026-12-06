@@ -19,25 +19,35 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses | readiness unit tests; coverage reports | implemented; 24h v4 is `DATA_COMPLETE`; 7d run in progress |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy | readiness unit tests; coverage reports | implemented; 24h v4 is `DATA_COMPLETE`; v2 stopped as historical; v3 pending launch |
+| Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
+| Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
 | Post-run boundary resolutions | `resolution-sweep`, separate `postrun=true` evidence, session-bound coverage merge | postrun unit tests and public smoke evidence | implemented; never backdated into replay |
 | Rust migration state | `MIGRATION_ANALYZE.json`, `MAP.md`, `DESIGN.md` | rust-anything map; Python collector kept as differential oracle | new-app path accepted; whole-app port rejected |
 
 ## Readiness milestones
 
+- Post-audit state (2026-12-06): v2 was stopped because its pre-audit binary
+  lacks catalog-poll journaling and cannot prove catalog completeness; it is
+  historical `DATA_INCOMPLETE`. A clean-build v3 seven-day run is required.
+  The catalog observation standard is at least one complete poll and a maximum
+  gap of 120 seconds between complete polls (with 30-second polling in the
+  weather profile). A transient failure inside that bound is tolerated; a
+  persistent quarantine or an empty page is not.
 - 24h pilot (`df16ff5b45364a08b6af073ca71beab4`): v4 release at
   `git_sha=47b2ec2` returns `DATA_COMPLETE` / `pilot_pass=true`, with the only
   reason `full duration 86475003ms is below 7d`. `mm_pass=false`,
   `pnl_status=PNL_PENDING`, `production=NO-GO`.
-- 7d full window (corrective v2): session
-  `127b81dec8e94ca3b5a36cf7a0f49083` is running (PID 25894, output
-  `data/rust/full-v2`, expected end 2026-12-13 12:07:12 CST). The first
-  attempt `6932bf6122014a95992324a1f452120d` was interrupted at 11h51m by the
-  ADR-059 all-or-nothing `/books` repair defect and is retained as historical
-  evidence, not a completed window. Until v2 closes with a `SessionEnd`, a
-  fresh denominator-sweep, coverage, and launch decision, the full window
-  remains not evaluated.
+- 7d full window: v2 session `127b81dec8e94ca3b5a36cf7a0f49083` was stopped
+  at 3h36m and is historical `DATA_INCOMPLETE` because its binary predates
+  `CatalogPollEvent`. The first attempt
+  `6932bf6122014a95992324a1f452120d` was interrupted at 11h51m by the ADR-059
+  all-or-nothing `/books` repair defect and is also historical. A fresh v3
+  run from the clean post-audit commit is the only candidate full window; until
+  it closes with `SessionEnd`, a fresh denominator-sweep, final coverage,
+  arbitrary-leg replay, and portfolio evidence, `MM_BACKTEST_READY` is not
+  claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
   typed denominators, replay admission/deferred ordering, final-mismatch
   fidelity, catalog admission failure isolation, live-snapshot labeling,
@@ -110,12 +120,12 @@ coverage evaluator against a completed window.
   `data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
   (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
   Both remain point-in-time, not readiness claims.
-- The full-window contract is `rust/FULL_WINDOW.md` and is now active for the
-  corrective seven-day session `127b81dec8e94ca3b5a36cf7a0f49083` (output
-  `data/rust/full-v2`). The interrupted first session
-  `6932bf6122014a95992324a1f452120d` and its 11h51m evidence are historical
+- The full-window contract is `rust/FULL_WINDOW.md` and is pre-registered for
+  the v3 seven-day run. The corrective v2 session
+  `127b81dec8e94ca3b5a36cf7a0f49083` (output `data/rust/full-v2`) and the
+  interrupted first session `6932bf6122014a95992324a1f452120d` are historical
   pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
-  seven-day journal that passes every gate.
+  seven-day v3 journal that passes every gate.
 
 ## Blocked boundaries
 

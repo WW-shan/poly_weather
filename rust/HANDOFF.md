@@ -5,59 +5,44 @@ Status date: 2026-12-06.
 ## Current state
 
 The generic public Rust collector is implemented and tested: profile-driven
-Gamma catalog, append-only membership, full-depth public CLOB books, REST
-`/books` repair, condition-scoped public trade sweeps, exact Gamma settlement
-polling, durable compressed WAL with a hash chain and `SessionEnd`, streaming
-ordered replay, single-leg and multi-leg execution simulation, and a
-coverage/readiness evaluator.
+Gamma catalog, durable catalog-poll facts, append-only membership, full-depth
+public CLOB books, REST `/books` repair, condition-scoped public trade sweeps,
+exact Gamma settlement polling, durable compressed WAL with a hash chain and
+`SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
+simulation, and a coverage/readiness evaluator.
 
-**A corrective seven-day collection is running now** (not a dry run):
+**v3 seven-day collection: pending launch.** The v2 run
+(`127b81dec8e94ca3b5a36cf7a0f49083`, output `data/rust/full-v2`) was stopped
+on 2026-12-06 at 15:43 CST after 3h36m because its pre-audit binary predates
+`CatalogPollEvent`; even a corrected evaluator cannot prove its catalog
+completeness. v2 has no `SessionEnd` and is historical `DATA_INCOMPLETE`.
+The fresh v3 run will be built from the clean post-audit commit, use
+`data/rust/full-v3`, and apply the 30-second catalog poll / 120-second
+maximum catalog observation gap contract in `FULL_WINDOW.md`. Its session id,
+binary SHA-256, and launch provenance will be appended here immediately after
+launch; until then no completed-window claim exists.
 
-- Session: `127b81dec8e94ca3b5a36cf7a0f49083`
-- Collector PID: `25894`; `caffeinate` PID: `25895`
-- tmux: `polyweather-full-7d-v2`; monitor: `polyweather-monitor-7d-v2`
-- Started: epoch `1796530032` (2026-12-06 12:07:12 CST)
-- Expected end: epoch `1797134832` (2026-12-13 12:07:12 CST)
-- Journal: `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/events.jsonl.gz`
-- Status: `data/rust/full-v2/weather/127b81dec8e94ca3b5a36cf7a0f49083/status.json`
-- Launch summary: `data/rust/full-v2/launch-summary.json`
-- Monitor log: `data/rust/full-v2-snapshots/monitor-run.log`
-- Source: code commit `7741327`; release rebuilt 2026-12-06 11:59 CST
-  with ADR-049 through ADR-059; the unknown-sha launch is the sole ADR-061
-  provenance exception
-- Binary: SHA-256
-  `fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`;
-  it reports `git_sha=unknown` because it was built from the uncommitted
-  ADR-059 worktree before commit `7741327` landed at 12:00:48 CST
-- Launch provenance:
-  `data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
-  (SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`)
+Do not start any other collector or monitor. The only processes that should
+exist are the v3 collector and its single monitor.
 
-Do not kill this process while it is collecting. At the 2026-12-06 12:09 CST
-startup check: `append_errors=0`, `parse_errors=0`, 250,206 events, 4,652
-ready / 4,652 registered tokens, ~20 MB gzip, and 279 GiB free disk (well above
-the 40 GiB reserve). `registered_tokens` is the session-cumulative set of every
-admitted leg; it does not shrink when a condition closes or a book becomes
-unusable. `ready_tokens` now preserves an already-ready book when a periodic
-`/books` response omits that token (ADR-055).
+## Historical v2 (superseded by ADR-066)
 
-A hash-bound smoke checkpoint at 2026-12-06 12:39 CST scanned a 464,720,156
-byte clone 32 minutes into the run. It is `DATA_INCOMPLETE` only for duration,
-independent-denominator, lifecycle, and settled-leg reasons (not
-`DATA_BLOCKED`): 4,652/4,652 admitted/metadata-complete legs, no unready
-tokens, no never-ready legs, 100 disconnected gaps / 1 reconnect, a 2-second
-maximum gap, and zero cross-shard unmatched deltas. An arbitrary-leg
-receive-time replay of the same clone scanned 4,487,931 records and ended with
-a ready full-depth book (13 asks / 1 bid, version 1623, no token gap). Evidence:
+The v2 session ran from 2026-12-06 12:07:12 CST with binary SHA-256
+`fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982` and
+`git_sha=unknown` (the ADR-061 dirty-tree exception). It used code commit
+`7741327` and output `data/rust/full-v2`. At stop the journal was 3.87 GB and
+its status file still said `running`; there is no `SessionEnd` or manifest.
+Launch provenance:
+`data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
+(SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
+The 32-minute smoke checkpoint remains point-in-time evidence:
 `data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
 (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
-This is a point-in-time smoke test, not a completed-window claim.
-
-The daily monitor is alive (`monitor_full_7d.sh`, PID 26000); its first
-snapshot is due at the 24-hour boundary (2026-12-07 12:07 CST).
-`window_snapshot.sh` labels live APFS-clone scans `IN_PROGRESS_NOT_COMPLETE`
-and passes `--allow-unverified-journal`. A 2,000-record fixture covers the
-live-clone flag path.
+It reported 4,652/4,652 admitted/metadata-complete legs, no unready tokens,
+100 disconnected gaps / one reconnect, a 2-second maximum gap, and an
+arbitrary-leg replay that ended with a ready full-depth book. Those facts do
+not prove catalog completeness and must not be presented as a completed MM
+window.
 
 The prior supervised attempt is historical, not part of the v2 window:
 session `6932bf6122014a95992324a1f452120d` (output `data/rust/full`, old
@@ -198,94 +183,71 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **v2 seven-day evidence.** The v2 run must finish with a terminal
-   `SessionEnd`, then a `denominator-sweep` must produce its own attested
-   denominators, and a coverage scan + launch decision must be generated.
-   Without those, the seven-day window remains unverified and
-   `MM_BACKTEST_READY` is not claimed.
-2. **Day-1 checkpoint.** At 2026-12-07 12:07 CST the monitor writes
-   `data/rust/full-v2-snapshots/day-1.json`; review ready coverage, gap
-   duration, repair state, trade-sweep completeness, resolution progress, and
-   storage growth. It remains `IN_PROGRESS_NOT_COMPLETE`.
+1. **v3 seven-day evidence.** Launch v3 from the clean post-audit release,
+   record the session id and binary SHA-256 here and in `STATUS.md`, and let it
+   run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+   equivalent explicit stages: post-run resolution sweep, pre-denominator
+   coverage, independent `denominator-sweep`, attested-denominator coverage,
+   arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
+   those exist, `MM_BACKTEST_READY` is not claimed.
+2. **Day-1 checkpoint.** At the 24-hour boundary, review
+   `data/rust/full-v3-snapshots/day-1.json`: catalog complete-poll count and
+   max gap, ready coverage, gap duration, repair state, trade-sweep
+   completeness, resolution progress, storage growth/compression, and disk
+   reserve. It remains `IN_PROGRESS_NOT_COMPLETE`.
 3. **Late-arriving closed-leg gaps.** Coverage intervals are receive-order
    based and closed at exchange time. A gap observed after a close but with an
    exchange timestamp inside the window is counted in
    `diagnostics.late_gaps_after_close`; it cannot be back-applied to the
    interval set. This is a documented residual, not a silent pass.
-4. **Private boundary.** Exact own queue, private order lifecycle,
+4. **Diagnostic `--at_ms` cost.** `replay --at-ms` currently materializes the
+   journal for a diagnostic point-in-time view. It must not be used as the
+   arbitrary-leg evidence path on a 7-day journal; use the streaming
+   receive-clock replay without `--at-ms`.
+5. **Private boundary.** Exact own queue, private order lifecycle,
    cancel/replace confirmations, private fee receipts, and PnL remain
    `DATA_BLOCKED`, `PNL_PENDING`, and `NO-GO`.
 
 ## Post-run commands
 
+The finalizer requires a prebuilt immutable binary; it does not build from a
+dirty worktree. Set `POLYWEATHER_COLLECTOR_BIN` to the release that collected
+the journal (or to the reviewed scanner), and run:
+
 ```bash
-cargo build --release --manifest-path rust/collector/Cargo.toml
+SESSION=<v3-session-id>
+RAW=data/rust/full-v3/weather/$SESSION
+BIN=rust/collector/target/release/polyweather-collector
 
-SESSION=127b81dec8e94ca3b5a36cf7a0f49083
-RAW=data/rust/full-v2/weather/$SESSION
+rust/collector/scripts/finalize_full_window.sh \
+  "$RAW/events.jsonl.gz" "$SESSION" data/rust/full-v3-final \
+  '<token-a>:sell:<maker-price>:<size>' \
+  '<token-b>:buy:<maker-price>:<size>' \
+  "$RAW/postrun-resolutions.json"
 
-./rust/collector/target/release/polyweather-collector resolution-sweep \
-  --events "$RAW/events.jsonl.gz" \
-  --out "$RAW/postrun-resolutions.json" \
-  --proxy socks5://127.0.0.1:10808
-
-./rust/collector/target/release/polyweather-collector coverage \
-  --events "$RAW/events.jsonl.gz" \
+# Or run the explicit stages:
+$BIN resolution-sweep --events "$RAW/events.jsonl.gz" \
+  --out "$RAW/postrun-resolutions.json" --proxy socks5://127.0.0.1:10808
+$BIN coverage --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
   --resolutions "$RAW/postrun-resolutions.json" \
   > "$RAW/coverage-pre-denominator.json"
-```
-
-The pre-denominator coverage report supplies the exact session window needed by
-`denominator-sweep`:
-
-```bash
-./rust/collector/target/release/polyweather-collector denominator-sweep \
-  --events "$RAW/events.jsonl.gz" \
+$BIN denominator-sweep --events "$RAW/events.jsonl.gz" \
   --coverage "$RAW/coverage-pre-denominator.json" \
   --postrun "$RAW/postrun-resolutions.json" \
   --out-export "$RAW/denominator-trade-export.json" \
-  --out-attested data/research/rust_collector/full_7d_v2_attested_denominators.json \
+  --out-attested data/research/rust_collector/full_7d_v3_attested_denominators.json \
   --proxy socks5://127.0.0.1:10808
-
-./rust/collector/target/release/polyweather-collector coverage \
-  --events "$RAW/events.jsonl.gz" \
+$BIN coverage --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --denominators data/research/rust_collector/full_7d_v2_attested_denominators.json \
+  --denominators data/research/rust_collector/full_7d_v3_attested_denominators.json \
   --resolutions "$RAW/postrun-resolutions.json" \
-  > data/research/rust_collector/2026-12-13_full_7d_v2_coverage.json
-
-./rust/collector/target/release/polyweather-collector launch-decision \
-  --coverage data/research/rust_collector/2026-12-13_full_7d_v2_coverage.json \
-  --out data/research/rust_collector/2026-12-13_full_7d_v2_launch_decision.json
+  > data/research/rust_collector/full_7d_v3_coverage.json
 ```
 
-Replay and portfolio evidence are separate required artifacts. Choose two
-non-marketable maker orders after the window closes (the simulator refuses
-marketable taker orders), then run:
-
-```bash
-TOKEN=<outcome-token-id>
-rust/collector/scripts/select_maker_orders.sh \
-  "$RAW/events.jsonl.gz" <seven-day-end-epoch-ms> > "$RAW/maker-orders.txt"
-
-./rust/collector/target/release/polyweather-collector replay \
-  --events "$RAW/events.jsonl.gz" --token "$TOKEN" --clock receive \
-  > data/research/rust_collector/2026-12-13_full_7d_v2_replay.json
-
-./rust/collector/target/release/polyweather-collector simulate-portfolio \
-  --events "$RAW/events.jsonl.gz" \
-  --order "$(sed -n '1p' "$RAW/maker-orders.txt")" \
-  --order "$(sed -n '2p' "$RAW/maker-orders.txt")" \
-  --participation 1 --latency-ms 0 \
-  > data/research/rust_collector/2026-12-13_full_7d_v2_portfolio.json
-```
-
-Alternatively, `finalize_full_window.sh` runs coverage, replay, and portfolio
-with the capability preflight; it does not replace the independent
-`denominator-sweep` or the final attested-denominator coverage above. Every
-portfolio fill must remain `own_fill_exact=false` and PnL must remain
-`PNL_PENDING`.
+Every fill must remain `own_fill_exact=false`; the execution report's `cash`
+is gross proceeds, not equity; PnL remains `PNL_PENDING` and production
+remains `NO-GO`.
 
 Keep the raw journal and denominator export under `data/rust/`; they are not
 committed. A `DATA_COMPLETE` or `MM_BACKTEST_READY` badge is emitted only by

@@ -1846,3 +1846,178 @@ sha, but its final evidence carries a documented provenance limitation.
 Reports may not attribute the v2 run to a different source revision, and a
 zero-unknown provenance requirement would require a fresh clean-build run rather
 than retroactively relabeling v2.
+
+## ADR-062: Journal every catalog poll and admit every active condition
+
+Status: accepted (2026-12-06)
+
+Context: the running v2 collector journaled membership but not the catalog
+observations that produced it. A skipped, truncated, quarantined, or failed
+catalog poll was therefore invisible to final coverage: the journal could
+contain every condition it had admitted while proving nothing about the
+conditions it never saw. A live Gamma probe also showed `active=true` rows
+with `acceptingOrders=false`. The parser dropped them even though a paused
+condition can reopen and its membership must remain append-only.
+
+Decision: add `CatalogPollEvent` to the session WAL and append one at startup
+and after every periodic catalog fetch. The event records observation time,
+source hash, admitted market/leg counts, conflicting-condition count,
+truncation, an optional transport/decode error, and `complete`. A poll is
+complete only when the page fetched, parsed without quarantine, was not
+truncated by an operator market limit, and was non-empty. Catalog admission
+now depends only on the profile's `active`/`closed` policy; `acceptingOrders`
+is retained as point-in-time execution state and never suppresses membership.
+
+Consequences: a missing or failed catalog observation is durable evidence.
+A transient fetch error is visible and can be bounded by observation gaps; a
+persistent quarantine or an empty page can never masquerade as a complete
+catalog. Paused-but-active conditions are admitted even if they are not
+currently executable; execution remains disabled until `accepting_orders=true`.
+
+## ADR-063: Bound catalog observation gaps instead of requiring zero failed polls
+
+Status: accepted (2026-12-06)
+
+Context: a seven-day window at a 30-second cadence performs about 20,160
+catalog polls. Requiring zero failed polls makes the readiness gate depend on
+one transient public-API error over an entire week, while allowing unlimited
+failures hides a real universe hole. What matters to an MM backtest is the
+longest interval in which the collector could not observe the complete active
+catalog, not the raw failure count.
+
+Decision: add `max_catalog_gap_seconds` to the profile and readiness policy
+(default 120 seconds; must be at least `catalog_poll_seconds`). Coverage
+records every complete and incomplete poll and computes the maximum gap
+between complete observations, including the session-start and session-end
+boundaries. `catalog_complete` means at least one complete poll was recorded;
+the readiness gate additionally requires the maximum gap to be at most the
+policy bound. Incomplete polls remain counted and reported.
+
+Consequences: one or two transient public-API failures are tolerated because
+the next complete poll closes the gap within the bound. A persistent conflict,
+an empty page, a systematic HTTP failure, or a polling outage longer than two
+minutes fails `DATA_INCOMPLETE`. The exact poll counts and maximum gap remain
+in every coverage report.
+
+## ADR-064: Queue-ahead is same-price visible depth; participation is bounded
+
+Status: accepted (2026-12-06)
+
+Context: the simulator counted all visible quantity at better prices as queue
+ahead of a resting order. For a bid at price P, better bids are at higher
+prices; a public trade at P has already consumed the higher levels. Counting
+them again overstates queue ahead and understates fills. The participation
+parameter was also accepted outside `[0,1]`, which could produce impossible
+fill sizes.
+
+Decision: queue ahead is the visible aggregated size at the order's own price
+only. A public trade at or through the quote price consumes that same-price
+queue before the simulated order fills; `participation` must be in `[0,1]`.
+Every fill remains marked `own_fill_exact=false`; the model is still an
+explicit public-L2 proxy, not a claim of private queue position.
+
+Consequences: fill simulation no longer double-counts better price levels and
+cannot be configured to fill more than the visible queue allows. The queue
+model remains conservative and documented; exact own queue/fill stays
+`DATA_BLOCKED`.
+
+## ADR-065: Fail closed on mixed sessions, malformed replay events, and bad post-run evidence
+
+Status: accepted (2026-12-06)
+
+Context: an audit found three independent silent-degradation paths. Coverage
+could merge journals from different sessions into one synthetic report.
+Replay and execution ignored invalid snapshot/delta/tick-size errors. Post-run
+resolution evidence counted `Missing`/`Invalid` condition rows as if they were
+non-events. Any of these could let an incomplete dataset retain a passing
+readiness label.
+
+Decision: `JournalReader` and the coverage scanner reject any record whose
+session differs from the first session. Replay and execution propagate every
+snapshot/delta/tick-size error instead of silently skipping it. Post-run
+evidence exposes `resolution_health()`; any missing or self-inconsistent row
+is counted, makes `resolution_evidence_complete=false`, and causes
+`denominator-sweep` to refuse attestation. An unverified journal (no terminal
+`SessionEnd`) is downgraded from `MM_BACKTEST_READY` and cannot retain that
+label.
+
+Consequences: a mixed-session file, a corrupt journal, or a post-run sweep
+that could not resolve every admitted condition produces `DATA_INCOMPLETE` or
+an explicit error, never a synthetic pass. The finalizer's independent
+denominator and final coverage stages consume only consistent evidence.
+
+## ADR-066: Start the v3 seven-day window after the catalog/readiness audit
+
+Status: accepted (2026-12-06)
+
+Context: v2 (`127b81dec8e94ca3b5a36cf7a0f49083`) was built from the
+pre-audit dirty worktree and its binary predates `CatalogPollEvent`. Even with
+the corrected evaluator, v2 cannot prove that its catalog observations were
+complete: it has no catalog-poll records, and the old parser dropped
+active-but-not-accepting rows. Continuing it would produce a large journal
+that is permanently `DATA_INCOMPLETE` on catalog evidence.
+
+Decision: stop v2 (preserving its journal and checkpoint evidence as
+historical, never as a completed MM window) and start a fresh seven-day run,
+v3, from a clean-worktree release built at the post-audit commit. v3 uses the
+weather profile with 30-second catalog polling and a 120-second maximum
+catalog observation gap. The first 24 hours of v3 are the pilot checkpoint:
+storage growth, compression, catalog gap, leg readiness, replay, and trade
+sweeps are measured before the remaining five days are accepted. v2 is not
+resumed.
+
+Consequences: only v3 can become the candidate completed MM window. v2
+remains hash-bound historical evidence with `DATA_INCOMPLETE`; no report may
+relabel it. The fresh run costs seven days from launch and must still pass the
+independent denominator, post-run resolution, arbitrary-leg replay, and
+multi-leg portfolio stages before `MM_BACKTEST_READY` can be claimed.
+
+## ADR-067: Bind finalization to bytes and close the remaining audit gaps
+
+Status: accepted (2026-12-06)
+
+Context: the post-audit review found evidence-integrity paths that could
+mislabel or overstate an otherwise green test suite: multi-journal replay and
+simulation concatenated different sessions; the finalizer rebuilt its scanner
+from a mutable worktree and committed pre-scan journal bytes to the report;
+replay/simulation accepted two resting orders on one token and applied one
+public print to both; an unverified pilot could still be `DATA_COMPLETE`;
+malformed fee schedules could produce negative fees; and `SIGTERM` killed the
+collector without a terminal `SessionEnd` or manifest.
+
+Decision:
+- `load_records` rejects multiple journals with different session ids or a
+  non-continuous sequence/hash chain. Coverage already rejects mixed sessions.
+- `finalize_full_window.sh` no longer builds a binary. It requires a prebuilt
+  executable, records its SHA-256, hashes the journal before and after every
+  scan, and writes `FINAL_SCAN_FAILED` if size or SHA-256 changed. It also
+  refuses an existing `final-report.json` unless
+  `POLYWEATHER_ALLOW_OVERWRITE=1`, and validates an existing post-run file's
+  schema, `postrun=true`, and session id.
+- `Provenance` records the running binary's SHA-256, not only the build-time
+  git SHA. `launch-decision` rejects a coverage report whose
+  `journal_verified` is false; an explicit operator exception can still be
+  recorded for a documented unverified pilot, but it is visible in the launch
+  decision.
+- Replay and simulation reject a second resting order on the same token
+  because one public print cannot be allocated across multiple own orders.
+  The execution report labels `cash` as gross cash proceeds, not equity, and
+  marks collateral as an unmodeled public-L2 proxy.
+- The trade sweep includes an in-window trade whose exchange timestamp is
+  below the checkpoint-derived overlap floor, so a late Data API row is
+  deduplicated by identity rather than discarded as pre-window. The
+  `dropped_below_since_ms` counter now means rows before the session start.
+- The collector handles `SIGTERM` as `interrupted` and completes the same
+  terminal path as `SIGINT`: stop tasks, append a final heartbeat, write a
+  `SessionEnd`, and write the manifest/status. Journal and status/manifest
+  writes sync file data and make a best-effort parent-directory fsync.
+- Public fee schedules reject negative rates/rebates and non-integral
+  exponents; `feesEnabled=false` remains an explicit zero schedule.
+
+Consequences: finalization evidence names the exact scanner bytes and proves
+the journal bytes were stable during the scan. Multi-session replay and
+same-token multi-order simulation fail closed. A `SIGTERM` stop is now a
+verified, terminal stop rather than an unmarked truncation. Residual limits
+remain explicit: exchange-clock replay is diagnostic (`pit_safe=false`),
+`--at_ms` still materializes a journal for diagnostic use, and exact private
+queue/fill, collateral, PnL, and production claims remain blocked.

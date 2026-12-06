@@ -3,12 +3,12 @@ use polyweather_collector::coverage::{
     IndependentDenominators, TradeDenominatorBasis,
 };
 use polyweather_collector::denominators::DenominatorWindow;
-use polyweather_collector::journal::{EventPayload, JournalWriter};
+use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
-    BookSnapshot, FeeSchedule, Gap, Level, LifecycleEvent, LifecycleState, MarketMetadata,
-    OutcomeLeg, PublicTrade, PublicTradeSource, SettlementEvent, Side, TickSizeChange, TimestampMs,
-    TradeSweepEvent,
+    BookSnapshot, CatalogPollEvent, FeeSchedule, Gap, Heartbeat, Level, LifecycleEvent,
+    LifecycleState, MarketMetadata, OutcomeLeg, PublicTrade, PublicTradeSource, SettlementEvent,
+    Side, TickSizeChange, TimestampMs, TradeSweepEvent,
 };
 use polyweather_collector::postrun::{
     PostrunResolution, PostrunResolutionEvidence, PostrunResolutionStatus, POSTRUN_SCHEMA,
@@ -1124,6 +1124,133 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
+}
+
+#[test]
+fn incomplete_postrun_evidence_is_refused() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-incomplete.jsonl");
+    let mut writer = JournalWriter::create(&path, "postrun-incomplete-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-incomplete-session", 1_000)
+        .append(1_000, None, None, MembershipReason::Startup, vec![market()])
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 2,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-incomplete-session".to_string(),
+        postrun: true,
+        conditions: Vec::new(),
+        note: "incomplete".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 0,
+        sweep_complete: false,
+    };
+    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
+        .expect_err("incomplete post-run evidence must be refused");
+    assert!(
+        error.to_string().contains("incomplete or inconsistent"),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn postrun_evidence_must_cover_the_journals_full_admitted_condition_set() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("postrun-subset.jsonl");
+    let mut other = market();
+    other.condition_id = "condition-2".to_string();
+    other.outcomes = vec![
+        OutcomeLeg {
+            token_id: "token-3".to_string(),
+            outcome_index: 0,
+            label: "YES".to_string(),
+        },
+        OutcomeLeg {
+            token_id: "token-4".to_string(),
+            outcome_index: 1,
+            label: "NO".to_string(),
+        },
+    ];
+    let mut writer = JournalWriter::create(&path, "postrun-subset-session").expect("writer");
+    let epoch = MembershipJournal::new("postrun-subset-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market(), other],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::Heartbeat(polyweather_collector::model::Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 4,
+                ready_tokens: 0,
+            }),
+            10_000,
+            10_000,
+            None,
+            0,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = polyweather_collector::journal::read_journal(&path).expect("read");
+    let postrun = PostrunResolutionEvidence {
+        schema: POSTRUN_SCHEMA.to_string(),
+        generated_at_ms: 20_000,
+        source_journal: path.to_string_lossy().to_string(),
+        session_id: "postrun-subset-session".to_string(),
+        postrun: true,
+        conditions: vec![PostrunResolution {
+            condition_id: "condition-1".to_string(),
+            slug: None,
+            token_ids: vec!["token-1".to_string(), "token-2".to_string()],
+            status: PostrunResolutionStatus::Closed,
+            closed: true,
+            closed_time_ms: Some(5_000),
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 20_000,
+            source: "gamma_postrun".to_string(),
+            note: None,
+        }],
+        note: "subset".to_string(),
+        admitted_conditions: 1,
+        swept_conditions: 1,
+        sweep_complete: true,
+    };
+    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
+        .expect_err("post-run subset must not be accepted");
+    assert!(
+        error.to_string().contains("journal membership has 2"),
+        "unexpected error: {error}"
+    );
 }
 
 #[test]
@@ -4234,5 +4361,102 @@ fn a_gap_observed_after_close_with_in_window_exchange_time_is_counted_as_a_limit
     assert_eq!(
         scan.late_gaps_after_close, 1,
         "a gap detected after close but with an in-window exchange time must be visible as a limitation"
+    );
+}
+
+#[test]
+fn mixed_session_records_are_rejected_instead_of_merged() {
+    let dir = tempdir().expect("tempdir");
+    let path_a = dir.path().join("session-a.jsonl");
+    let path_b = dir.path().join("session-b.jsonl");
+    let mut writer_a = JournalWriter::create(&path_a, "session-a").expect("writer a");
+    writer_a
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 1_000,
+                registered_tokens: 0,
+                ready_tokens: 0,
+            }),
+            1_000,
+            1_000,
+            None,
+            1,
+        )
+        .expect("heartbeat a");
+    writer_a.finish("test").expect("finish a");
+    let mut writer_b = JournalWriter::create(&path_b, "session-b").expect("writer b");
+    writer_b
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 2_000,
+                registered_tokens: 0,
+                ready_tokens: 0,
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("heartbeat b");
+    writer_b.finish("test").expect("finish b");
+
+    let mut records = read_journal(&path_a).expect("read a");
+    records.extend(read_journal(&path_b).expect("read b"));
+    let error = scan_journal(&records, None, None)
+        .expect_err("mixed session records must not produce a synthetic coverage report");
+    assert!(
+        error.to_string().contains("session"),
+        "the error must identify the session mismatch: {error}"
+    );
+}
+
+#[test]
+fn an_incomplete_catalog_poll_survives_into_coverage_facts() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("catalog-incomplete.jsonl");
+    let session = "catalog-incomplete";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    writer
+        .append(
+            EventPayload::CatalogPoll(CatalogPollEvent {
+                observed_at_ms: 100,
+                source_sha256: Some("catalog-sha".to_string()),
+                admitted_markets: 1,
+                admitted_legs: 2,
+                conflicting_conditions: 1,
+                truncated: false,
+                error: None,
+                complete: false,
+            }),
+            100,
+            100,
+            None,
+            1,
+        )
+        .expect("catalog poll");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 200,
+                registered_tokens: 0,
+                ready_tokens: 0,
+            }),
+            200,
+            200,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+
+    assert_eq!(scan.catalog_polls, 1);
+    assert_eq!(scan.catalog_incomplete_polls, 1);
+    assert!(!scan.facts.catalog_complete);
+    assert_eq!(
+        scan.event_types.get("catalog_poll"),
+        Some(&1),
+        "catalog polling must be visible in the event inventory"
     );
 }

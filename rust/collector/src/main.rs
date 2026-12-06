@@ -310,6 +310,7 @@ async fn main() -> Result<()> {
                 "source_sha256": page.source_sha256,
                 "market_count": page.markets.len(),
                 "leg_count": page.markets.iter().map(|m| m.outcomes.len()).sum::<usize>(),
+                "conflicting_conditions": page.conflicting_conditions,
                 "markets": page.markets,
             });
             write_or_print(out.as_deref(), &value, allow_overwrite)?;
@@ -521,11 +522,31 @@ async fn main() -> Result<()> {
                     postrun_evidence.session_id
                 );
             }
+            if !same_file_path(&postrun_evidence.source_journal, &events) {
+                bail!(
+                    "post-run evidence source journal {} does not match {}",
+                    postrun_evidence.source_journal,
+                    events.display()
+                );
+            }
+            if postrun_evidence.admitted_conditions != markets.len() {
+                bail!(
+                    "post-run evidence admitted {} condition(s), but the journal membership has {}",
+                    postrun_evidence.admitted_conditions,
+                    markets.len()
+                );
+            }
             if !postrun_evidence.sweep_complete {
                 bail!(
                     "post-run Gamma evidence is incomplete: admitted={} swept={}",
                     postrun_evidence.admitted_conditions,
                     postrun_evidence.swept_conditions
+                );
+            }
+            let (missing, invalid) = postrun_evidence.resolution_health();
+            if missing != 0 || invalid != 0 {
+                bail!(
+                    "post-run Gamma evidence contains {missing} missing and {invalid} inconsistent condition row(s); refusing to attest denominators"
                 );
             }
             let client = PublicClient::new(proxy.as_deref())?;
@@ -683,8 +704,14 @@ async fn main() -> Result<()> {
                     (token.clone(), view)
                 })
                 .collect::<serde_json::Map<_, _>>();
+            let clock_name = match clock {
+                ClockArg::Receive => "receive",
+                ClockArg::Exchange => "exchange",
+            };
             let value = json!({
                 "schema": "polyweather.replay_report.v1",
+                "clock": clock_name,
+                "pit_safe": matches!(clock, ClockArg::Receive),
                 "records": input_records,
                 "summary": {
                     "records": engine.summary().records,
@@ -786,6 +813,18 @@ async fn main() -> Result<()> {
                 .as_deref()
                 .map(PostrunResolutionEvidence::load)
                 .transpose()?;
+            if let Some(postrun) = &postrun {
+                if events.len() == 1
+                    && events[0].is_file()
+                    && !same_file_path(&postrun.source_journal, &events[0])
+                {
+                    bail!(
+                        "post-run evidence source journal {} does not match {}",
+                        postrun.source_journal,
+                        events[0].display()
+                    );
+                }
+            }
             let mut scan = if events.len() == 1 && events[0].is_file() {
                 scan_journal_path_with_postrun(
                     &events[0],
@@ -836,7 +875,10 @@ async fn main() -> Result<()> {
                 };
             }
             let policy = ReadinessPolicy::from_profile(&profile);
-            let readiness = evaluate_readiness(&policy, &scan.facts);
+            let mut readiness = evaluate_readiness(&policy, &scan.facts);
+            if cli.allow_unverified_journal {
+                readiness = downgrade_unverified_readiness(readiness);
+            }
             // An unclosed journal may be truncated, so its numbers are not
             // evidence of completeness and must be labelled.
             let journal_verified = !cli.allow_unverified_journal;
@@ -848,6 +890,16 @@ async fn main() -> Result<()> {
             let value = json!({
                 "schema": "polyweather.coverage_report.v1",
                 "membership_epochs": scan.membership_epochs,
+                "catalog_polls": scan.catalog_polls,
+                "catalog_incomplete_polls": scan.catalog_incomplete_polls,
+                "catalog_complete": scan.facts.catalog_complete,
+                "catalog_complete_polls": scan.catalog_complete_polls,
+                "catalog_max_gap_ms": scan.catalog_max_gap_ms,
+                "postrun_missing_conditions": scan.postrun_missing_conditions,
+                "postrun_invalid_conditions": scan.postrun_invalid_conditions,
+                "resolution_evidence_complete": scan.facts.resolution_evidence_complete,
+                "rest_repair_events": scan.rest_repair_events,
+                "rest_repair_failed_events": scan.rest_repair_failed_events,
                 "event_types": scan.event_types,
                 "max_gap": {
                     "token_id": scan.max_gap_token,
@@ -1044,11 +1096,11 @@ async fn main() -> Result<()> {
                 .get("readiness")
                 .or_else(|| report.get("scan").and_then(|scan| scan.get("readiness")))
                 .ok_or_else(|| anyhow::anyhow!("coverage report has no readiness section"))?;
-            let pilot_pass = readiness
+            let mut pilot_pass = readiness
                 .get("pilot_pass")
                 .and_then(serde_json::Value::as_bool)
                 .ok_or_else(|| anyhow::anyhow!("coverage report has no readiness.pilot_pass"))?;
-            let reasons = readiness
+            let mut reasons = readiness
                 .get("reasons")
                 .and_then(serde_json::Value::as_array)
                 .map(|values| {
@@ -1059,6 +1111,21 @@ async fn main() -> Result<()> {
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
+            let journal_verified = report
+                .get("journal_verified")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false);
+            if !journal_verified
+                && !reasons
+                    .iter()
+                    .any(|reason| reason.starts_with("journal has no terminal SessionEnd"))
+            {
+                reasons.push(
+                    "journal has no terminal SessionEnd; unverified pilot evidence cannot authorize a full window"
+                        .to_string(),
+                );
+                pilot_pass = false;
+            }
             let decision =
                 polyweather_collector::launch::decide_launch(pilot_pass, &reasons, allow_exception);
             let doc = serde_json::json!({
@@ -1134,9 +1201,44 @@ fn load_profile(path: &Path) -> Result<ProfileSpec> {
 }
 
 fn load_records(paths: &[PathBuf]) -> Result<Vec<JournalRecord>> {
-    let mut records = Vec::new();
+    let mut records: Vec<JournalRecord> = Vec::new();
+    let mut session_id: Option<String> = None;
+    let mut previous_hash: Option<String> = None;
     for path in paths {
-        records.extend(read_journal(path).with_context(|| format!("read {}", path.display()))?);
+        let chunk = read_journal(path).with_context(|| format!("read {}", path.display()))?;
+        for record in &chunk {
+            match &session_id {
+                Some(expected) if expected != &record.session_id => {
+                    bail!(
+                        "refusing to merge journals from different sessions: expected {expected}, got {} in {}",
+                        record.session_id,
+                        path.display()
+                    );
+                }
+                None => session_id = Some(record.session_id.clone()),
+                Some(_) => {}
+            }
+        }
+        if let (Some(previous), Some(first)) = (previous_hash.as_ref(), chunk.first()) {
+            if let Some(expected_sequence) = records.last().map(|record| record.sequence + 1) {
+                if first.sequence != expected_sequence {
+                    bail!(
+                        "journal files are not one continuous sequence: expected {}, got {} in {}",
+                        expected_sequence,
+                        first.sequence,
+                        path.display()
+                    );
+                }
+            }
+            if first.prev_hash.as_ref() != Some(previous) {
+                bail!(
+                    "journal files do not share one hash chain at {}",
+                    path.display()
+                );
+            }
+        }
+        previous_hash = chunk.last().map(|record| record.record_hash.clone());
+        records.extend(chunk);
     }
     Ok(records)
 }
@@ -1173,6 +1275,25 @@ fn journal_session_id(events: &[PathBuf]) -> (Option<String>, Option<String>) {
         return (None, Some("no journal paths supplied".to_string()));
     }
     (resolved, None)
+}
+
+/// An unclosed journal cannot prove that no records were lost after its last
+/// readable byte. It may still be useful for pilot diagnostics, but it must
+/// never retain an MM-ready claim.
+fn downgrade_unverified_readiness(
+    mut readiness: polyweather_collector::readiness::ReadinessReport,
+) -> polyweather_collector::readiness::ReadinessReport {
+    if readiness.pilot_pass || readiness.mm_pass {
+        use polyweather_collector::readiness::ReadinessStatus;
+        readiness.status = ReadinessStatus::DataIncomplete;
+        readiness.pilot_pass = false;
+        readiness.mm_pass = false;
+        readiness.reasons.push(
+            "journal has no terminal SessionEnd; unverified data cannot satisfy a pilot or MM readiness claim"
+                .to_string(),
+        );
+    }
+    readiness
 }
 
 fn filter_records(
@@ -1226,8 +1347,14 @@ fn write_or_print(
         }
         ensure_overwrite_allowed(path, allow_overwrite)?;
         let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
-        std::fs::write(&tmp, format!("{text}\n"))?;
-        std::fs::rename(tmp, path)?;
+        {
+            use std::io::Write;
+            let mut file = std::fs::File::create(&tmp)?;
+            file.write_all(format!("{text}\n").as_bytes())?;
+            file.sync_all()?;
+        }
+        std::fs::rename(&tmp, path)?;
+        let _ = polyweather_collector::journal::sync_parent_dir(path);
     } else {
         println!("{text}");
     }
@@ -1361,6 +1488,17 @@ fn validate_attested_scope(
     Ok(())
 }
 
+/// Compare a recorded source-journal path with the journal selected for a
+/// scan. Canonicalization handles relative paths and symlinks when both paths
+/// exist; otherwise the literal paths must match.
+fn same_file_path(recorded: &str, selected: &Path) -> bool {
+    let recorded = Path::new(recorded);
+    match (recorded.canonicalize(), selected.canonicalize()) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => recorded == selected,
+    }
+}
+
 /// Truncate the admitted condition list to `max_conditions` (0 means no limit)
 /// and return how many conditions the sweep will actually query. Keeping this
 /// pure makes the truncation decision testable without a live Gamma sweep.
@@ -1385,8 +1523,8 @@ fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
 mod tests {
     use super::{apply_max_conditions, sweep_is_complete, write_or_print};
     use super::{
-        attested_source_sha256, load_attested_denominators, validate_attested_scope,
-        ATTESTED_DENOMINATORS_SCHEMA,
+        attested_source_sha256, downgrade_unverified_readiness, load_attested_denominators,
+        validate_attested_scope, ATTESTED_DENOMINATORS_SCHEMA,
     };
     use super::{collect_exit_is_success, filter_records, ClockArg};
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
@@ -1395,6 +1533,30 @@ mod tests {
         BookSnapshot, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata,
     };
     use tempfile::tempdir;
+
+    #[test]
+    fn an_unverified_journal_cannot_keep_an_mm_ready_claim() {
+        let report = polyweather_collector::readiness::ReadinessReport {
+            status: polyweather_collector::readiness::ReadinessStatus::MmBacktestReady,
+            pilot_pass: true,
+            mm_pass: true,
+            reasons: Vec::new(),
+            pnl_status: "PNL_PENDING".to_string(),
+            production: "NO-GO".to_string(),
+        };
+
+        let report = downgrade_unverified_readiness(report);
+
+        assert_eq!(
+            report.status,
+            polyweather_collector::readiness::ReadinessStatus::DataIncomplete
+        );
+        assert!(!report.mm_pass);
+        assert!(report
+            .reasons
+            .iter()
+            .any(|reason| reason.contains("SessionEnd")));
+    }
 
     fn write_test_attestation(
         path: &std::path::Path,

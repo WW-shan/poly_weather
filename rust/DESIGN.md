@@ -43,6 +43,12 @@ the same result from the same journal regardless of wall-clock timing.
 - `MembershipEpoch`: append-only observation of newly admitted conditions with
   `observed_at_ms`, source timestamp/hash, and source reason. A later catalog
   cannot rewrite an earlier membership.
+- `CatalogPollEvent`: point-in-time evidence that a complete catalog page was
+  fetched, its source hash, admitted market/leg counts, quarantine/truncation
+  status, and any fetch error. A poll is complete only when the page parsed
+  without quarantine, was not operator-truncated, and was non-empty. Readiness
+  bounds the maximum gap between complete polls rather than requiring every
+  individual poll to succeed.
 - `JournalRecord`: sequence, session, shard/generation, exchange timestamp,
   local receive timestamp, payload, and a deterministic record hash.
 - `BookSnapshot` / `BookDelta`: complete aggregated L2 depth, not only touch.
@@ -103,10 +109,10 @@ the same result from the same journal regardless of wall-clock timing.
 
 `queue_model = public_l2_touch_conservative_v1`:
 
-1. At quote arrival, queue ahead is the visible aggregated size at the quote
-   price.
+1. At quote arrival, queue ahead is the visible aggregated size at the order's
+   own price only; better-price levels are not added to the same-price queue.
 2. A hypothetical resting order is eligible only after an opposing public
-   trade at or through the quote price consumes that visible queue.
+   trade at or through the quote price consumes that same-price queue.
 3. The fill fraction is explicit (`participation`), and every fill is marked
    `own_fill_exact = false` because public L2 has no private order id.
 4. Arrival latency is applied before the order can be filled.

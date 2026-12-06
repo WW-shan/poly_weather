@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReadinessPolicy {
     pub pilot_min_hours: u64,
+    pub max_catalog_gap_seconds: u64,
     pub full_min_days: u64,
     pub full_min_active_events: u64,
     pub full_min_public_trades: u64,
@@ -35,6 +36,7 @@ impl ReadinessPolicy {
     pub fn from_profile(profile: &ProfileSpec) -> Self {
         Self {
             pilot_min_hours: profile.pilot_min_hours,
+            max_catalog_gap_seconds: profile.max_catalog_gap_seconds,
             full_min_days: profile.full_min_days,
             full_min_active_events: profile.full_min_active_events,
             full_min_public_trades: profile.full_min_public_trades,
@@ -113,6 +115,17 @@ pub struct CoverageFacts {
     /// can actually be replayed leg by leg at event time.
     pub replay_fidelity_pass: bool,
     pub membership_monotonic: bool,
+    /// At least one durable catalog poll observed a complete, untruncated
+    /// page with no quarantined/conflicting market rows.
+    pub catalog_complete: bool,
+    /// Longest gap between complete catalog observations (including the
+    /// session boundaries). A failed poll is tolerated only inside this bound.
+    pub catalog_max_gap_ms: u64,
+    /// Post-run resolution evidence, when supplied, contains no missing or
+    /// self-inconsistent condition rows. A sweep that queried every condition
+    /// is not the same thing as one that resolved every condition it could
+    /// see.
+    pub resolution_evidence_complete: bool,
     pub storage: Option<StorageMetrics>,
     /// Where the public-trade denominator came from. A denominator derived
     /// from this same journal makes `trade_coverage` 1.0 by construction and
@@ -179,6 +192,20 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         Decimal::from(facts.lifecycle_closes_observed)
             / Decimal::from(facts.lifecycle_closes_expected)
     };
+    // An independent denominator is only useful if it is at least as large as
+    // the observed population. A ratio above 1.0 means the denominator missed
+    // conditions, legs, or closes; treating that as a pass would invert the
+    // gate and let an under-counted denominator authorize MM readiness.
+    if trade_coverage > Decimal::ONE {
+        reasons.push(format!(
+            "public trade coverage {trade_coverage} exceeds 1.0; the independent denominator is under-counted"
+        ));
+    }
+    if lifecycle_coverage > Decimal::ONE {
+        reasons.push(format!(
+            "lifecycle coverage {lifecycle_coverage} exceeds 1.0; the independent denominator is under-counted"
+        ));
+    }
     // Ready time is a subset of active time. A ratio above 1 means the
     // accounting is wrong, so it must be reported rather than silently
     // producing a ready fraction above 100%.
@@ -204,6 +231,21 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     }
     if !facts.membership_monotonic {
         reasons.push("membership journal is not monotonic".to_string());
+    }
+    if !facts.catalog_complete {
+        reasons.push("no complete catalog observation was recorded".to_string());
+    }
+    if facts.catalog_max_gap_ms > policy.max_catalog_gap_seconds.saturating_mul(1_000) {
+        reasons.push(format!(
+            "maximum catalog observation gap {}ms exceeds {}s",
+            facts.catalog_max_gap_ms, policy.max_catalog_gap_seconds
+        ));
+    }
+    if !facts.resolution_evidence_complete {
+        reasons.push(
+            "post-run resolution evidence contains missing or inconsistent condition rows"
+                .to_string(),
+        );
     }
     if !facts.replay_pass {
         reasons.push("replay gate failed".to_string());
@@ -295,11 +337,16 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     let pilot_pass = duration_ms >= pilot_min_ms
         && metadata_coverage >= Decimal::ONE
         && facts.membership_monotonic
+        && facts.catalog_complete
+        && facts.catalog_max_gap_ms <= policy.max_catalog_gap_seconds.saturating_mul(1_000)
+        && facts.resolution_evidence_complete
         && facts.replay_pass
         && facts.replay_fidelity_pass
         && facts.leg_ready_ms <= facts.leg_active_ms
         && facts.minimum_leg_ready_fraction >= policy.min_leg_ready_fraction
         && facts.max_startup_latency_ms <= policy.max_startup_latency_seconds.saturating_mul(1_000)
+        && facts.max_short_leg_unready_ms
+            <= policy.max_short_leg_unready_seconds.saturating_mul(1_000)
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && facts.book_delta_events > 0
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
@@ -308,9 +355,11 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.expected_public_trades > 0
         && facts.trade_denominator_basis == TradeDenominatorBasis::IndependentSupplied
         && trade_coverage >= policy.min_trade_coverage
+        && trade_coverage <= Decimal::ONE
         && facts.lifecycle_closes_expected > 0
         && facts.lifecycle_denominator_basis == LifecycleDenominatorBasis::IndependentSupplied
         && lifecycle_coverage >= Decimal::ONE
+        && lifecycle_coverage <= Decimal::ONE
         && facts.storage.is_some();
 
     if duration_ms < full_min_ms {

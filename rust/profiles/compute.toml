@@ -17,7 +17,8 @@ include_closed = false
 # Admits every active compute condition, including both/all outcome legs.
 # Volume is recorded but is not an admission gate.
 min_volume_24h = "0"
-catalog_poll_seconds = 10
+catalog_poll_seconds = 30
+max_catalog_gap_seconds = 120
 # Pause after a complete condition-scoped Data API trade sweep.
 trade_poll_seconds = 30
 trade_sweep_workers = 4

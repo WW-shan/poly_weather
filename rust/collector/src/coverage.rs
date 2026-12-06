@@ -69,6 +69,14 @@ pub struct CoverageScan {
     pub facts: CoverageFacts,
     pub replay: ReplaySummary,
     pub membership_epochs: usize,
+    pub catalog_polls: u64,
+    pub catalog_incomplete_polls: u64,
+    pub catalog_complete_polls: u64,
+    pub catalog_max_gap_ms: u64,
+    pub postrun_missing_conditions: u64,
+    pub postrun_invalid_conditions: u64,
+    pub rest_repair_events: u64,
+    pub rest_repair_failed_events: u64,
     pub event_types: BTreeMap<String, u64>,
     pub max_gap_token: Option<String>,
     pub max_gap_reason: Option<String>,
@@ -689,17 +697,59 @@ where
                 "post-run evidence must carry postrun=true".to_string(),
             ));
         }
+        if postrun.schema != crate::postrun::POSTRUN_SCHEMA {
+            return Err(CoverageError::Message(format!(
+                "post-run evidence schema {} does not match {}",
+                postrun.schema,
+                crate::postrun::POSTRUN_SCHEMA
+            )));
+        }
         if postrun.session_id != session_id {
             return Err(CoverageError::Message(format!(
                 "post-run evidence session {} does not match journal session {session_id}",
                 postrun.session_id
             )));
         }
+        if !postrun.sweep_complete
+            || postrun.admitted_conditions != postrun.swept_conditions
+            || postrun.conditions.len() != postrun.swept_conditions
+        {
+            return Err(CoverageError::Message(format!(
+                "post-run evidence is incomplete or inconsistent: admitted={} swept={} conditions={} sweep_complete={}",
+                postrun.admitted_conditions,
+                postrun.swept_conditions,
+                postrun.conditions.len(),
+                postrun.sweep_complete
+            )));
+        }
+        let unique_conditions = postrun
+            .conditions
+            .iter()
+            .map(|condition| condition.condition_id.as_str())
+            .collect::<BTreeSet<_>>();
+        if unique_conditions.len() != postrun.conditions.len() {
+            return Err(CoverageError::Message(
+                "post-run evidence contains duplicate condition ids".to_string(),
+            ));
+        }
+        let (missing, invalid) = postrun.resolution_health();
+        if missing != 0 || invalid != 0 {
+            tracing::warn!(
+                missing,
+                invalid,
+                "post-run resolution evidence contains unusable condition rows"
+            );
+        }
     }
+    let (postrun_missing_conditions, postrun_invalid_conditions) = postrun
+        .map(PostrunResolutionEvidence::resolution_health)
+        .unwrap_or((0, 0));
+    let resolution_evidence_complete =
+        postrun_missing_conditions == 0 && postrun_invalid_conditions == 0;
     let mut ended_at_ms = started_at_ms;
     let mut record_count = 0u64;
 
-    let mut membership = MembershipJournal::new(session_id, started_at_ms);
+    let mut membership = MembershipJournal::new(session_id.clone(), started_at_ms);
     let mut markets_by_token: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut token_coverage: BTreeMap<String, TokenCoverage> = BTreeMap::new();
     let mut books = BookCache::new(10_000);
@@ -739,9 +789,20 @@ where
     let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
     let mut membership_epochs = 0usize;
     let mut late_gaps_after_close = 0u64;
+    let mut catalog_polls = 0u64;
+    let mut catalog_incomplete_polls = 0u64;
+    let mut catalog_complete_timestamps: Vec<TimestampMs> = Vec::new();
+    let mut rest_repair_events = 0u64;
+    let mut rest_repair_failed_events = 0u64;
 
     for item in records {
         let record = item.map_err(|error| CoverageError::Message(error.to_string()))?;
+        if record.session_id != session_id {
+            return Err(CoverageError::Message(format!(
+                "journal contains records from multiple sessions: expected {session_id}, got {}",
+                record.session_id
+            )));
+        }
         record_count += 1;
         ended_at_ms = ended_at_ms.max(record.received_at_ms);
         let kind = payload_kind(&record.payload).to_string();
@@ -781,6 +842,14 @@ where
                             market.fee_schedule.clone(),
                         );
                     }
+                }
+            }
+            EventPayload::CatalogPoll(poll) => {
+                catalog_polls = catalog_polls.saturating_add(1);
+                if poll.complete {
+                    catalog_complete_timestamps.push(poll.observed_at_ms);
+                } else {
+                    catalog_incomplete_polls = catalog_incomplete_polls.saturating_add(1);
                 }
             }
             EventPayload::MarketMetadata(market) => {
@@ -1072,7 +1141,12 @@ where
             EventPayload::Reconnect(_) => {
                 reconnects += 1;
             }
-            EventPayload::RestRepair(_) => {}
+            EventPayload::RestRepair(repair) => {
+                rest_repair_events = rest_repair_events.saturating_add(1);
+                if !repair.ok {
+                    rest_repair_failed_events = rest_repair_failed_events.saturating_add(1);
+                }
+            }
             EventPayload::Heartbeat(_) => {}
             EventPayload::SessionEnd(_) => {}
             EventPayload::TickSizeChange(change) => {
@@ -1397,6 +1471,33 @@ where
                 0
             }
         });
+    catalog_complete_timestamps.sort_unstable();
+    let mut catalog_max_gap_ms = 0u64;
+    let mut previous_complete = Some(started_at_ms);
+    for observed in &catalog_complete_timestamps {
+        if let Some(previous) = previous_complete {
+            catalog_max_gap_ms =
+                catalog_max_gap_ms.max(observed.saturating_sub(previous).max(0) as u64);
+        }
+        previous_complete = Some(*observed);
+    }
+    if let Some(previous) = previous_complete {
+        catalog_max_gap_ms =
+            catalog_max_gap_ms.max(ended_at_ms.saturating_sub(previous).max(0) as u64);
+    }
+    let admitted_condition_count = markets_by_token
+        .values()
+        .map(|market| market.condition_id.as_str())
+        .collect::<BTreeSet<_>>()
+        .len();
+    if let Some(postrun) = postrun {
+        if postrun.admitted_conditions != admitted_condition_count {
+            return Err(CoverageError::Message(format!(
+                "post-run evidence admitted {} condition(s), but the journal membership has {}",
+                postrun.admitted_conditions, admitted_condition_count
+            )));
+        }
+    }
     let settled_legs = markets_by_token
         .values()
         .filter(|market| settled_conditions.contains(&market.condition_id))
@@ -1454,12 +1555,23 @@ where
             replay_pass,
             replay_fidelity_pass,
             membership_monotonic,
+            catalog_complete: !catalog_complete_timestamps.is_empty(),
+            catalog_max_gap_ms,
+            resolution_evidence_complete,
             storage,
             trade_denominator_basis,
             lifecycle_denominator_basis,
         },
         replay,
         membership_epochs,
+        catalog_polls,
+        catalog_incomplete_polls,
+        catalog_complete_polls: catalog_complete_timestamps.len() as u64,
+        catalog_max_gap_ms,
+        postrun_missing_conditions,
+        postrun_invalid_conditions,
+        rest_repair_events,
+        rest_repair_failed_events,
         event_types,
         max_gap_token,
         max_gap_reason,
@@ -1516,12 +1628,23 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             replay_pass: false,
             replay_fidelity_pass: false,
             membership_monotonic: false,
+            catalog_complete: false,
+            catalog_max_gap_ms: 0,
+            resolution_evidence_complete: false,
             storage,
             trade_denominator_basis: TradeDenominatorBasis::Missing,
             lifecycle_denominator_basis: LifecycleDenominatorBasis::Missing,
         },
         replay: ReplaySummary::default(),
         membership_epochs: 0,
+        catalog_polls: 0,
+        catalog_incomplete_polls: 0,
+        catalog_complete_polls: 0,
+        catalog_max_gap_ms: 0,
+        postrun_missing_conditions: 0,
+        postrun_invalid_conditions: 0,
+        rest_repair_events: 0,
+        rest_repair_failed_events: 0,
         event_types: BTreeMap::new(),
         max_gap_token: None,
         max_gap_reason: None,
@@ -1581,6 +1704,7 @@ fn close_condition_coverage(
 fn payload_kind(payload: &EventPayload) -> &'static str {
     match payload {
         EventPayload::Membership(_) => "membership",
+        EventPayload::CatalogPoll(_) => "catalog_poll",
         EventPayload::MarketMetadata(_) => "market_metadata",
         EventPayload::BookSnapshot(_) => "book_snapshot",
         EventPayload::BookDelta(_) => "book_delta",

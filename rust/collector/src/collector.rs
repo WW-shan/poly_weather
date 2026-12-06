@@ -3,9 +3,9 @@ use crate::clob::{parse_market_frame, ParsedMarketEvent};
 use crate::journal::{EventPayload, JournalError, JournalWriter};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
-    trade_identity_key, trade_occurrence_key, trade_payload_key, BookSnapshot, Gap, Heartbeat,
-    LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, Reconnect, RestRepair,
-    SettlementEvent, TimestampMs, TradeSweepEvent,
+    trade_identity_key, trade_occurrence_key, trade_payload_key, BookSnapshot, CatalogPollEvent,
+    Gap, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, Reconnect,
+    RestRepair, SettlementEvent, TimestampMs, TradeSweepEvent,
 };
 use crate::public_api::{GammaMarketResolution, PublicApiError};
 use futures_util::{SinkExt, StreamExt};
@@ -170,7 +170,12 @@ impl From<JournalError> for CollectorError {
 fn end_of_window_drain(resync: Option<Duration>) -> Option<Duration> {
     resync
         .filter(|interval| !interval.is_zero())
-        .map(|interval| interval + Duration::from_secs(30))
+        // One full resync interval gets the last periodic repair to start;
+        // the repair path can make three 30-second `/books` attempts with
+        // short backoffs. A 120-second grace ensures that a tick which lands
+        // just after the deadline can finish instead of being aborted mid-
+        // repair and failing the final replay-fidelity gate.
+        .map(|interval| interval + Duration::from_secs(120))
 }
 
 pub fn disk_reserve_breached(free_bytes: u64, reserve_bytes: u64) -> bool {
@@ -314,8 +319,11 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
 
     let market_limit = options.max_markets;
     let mut initial_catalog = client.fetch_catalog(&profile, started_at_ms).await?;
+    let mut initial_truncated = false;
     if let Some(limit) = market_limit {
+        let original_markets = initial_catalog.markets.len();
         initial_catalog.markets.truncate(limit);
+        initial_truncated = original_markets > initial_catalog.markets.len();
     }
     enrich_missing_catalog_metadata(&client, &mut initial_catalog.markets, &BTreeMap::new()).await;
     if initial_catalog.markets.is_empty() {
@@ -371,9 +379,36 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         None,
         1,
     )?;
+    writer.append(
+        EventPayload::CatalogPoll(catalog_poll_event(
+            &initial_catalog,
+            initial_observed_at_ms,
+            initial_truncated,
+        )),
+        initial_observed_at_ms,
+        initial_observed_at_ms,
+        None,
+        1,
+    )?;
     let writer = Arc::new(Mutex::new(writer));
     let stop = Arc::new(AtomicBool::new(false));
-    let event_count = Arc::new(AtomicU64::new(1));
+    let shutdown_reason: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
+    #[cfg(unix)]
+    {
+        let stop = Arc::clone(&stop);
+        let shutdown_reason = Arc::clone(&shutdown_reason);
+        tokio::spawn(async move {
+            let Ok(mut signal) =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            else {
+                return;
+            };
+            signal.recv().await;
+            *shutdown_reason.lock().await = Some("interrupted".to_string());
+            stop.store(true, Ordering::SeqCst);
+        });
+    }
+    let event_count = Arc::new(AtomicU64::new(2));
     let append_errors = Arc::new(AtomicU64::new(0));
     let parse_errors = Arc::new(AtomicU64::new(0));
     let ready_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
@@ -481,6 +516,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let deadline = options
         .duration
         .map(|duration| tokio::time::Instant::now() + duration);
+    let mut drain_deadline: Option<tokio::time::Instant> = None;
     let mut final_reason = "stopped".to_string();
     loop {
         tokio::select! {
@@ -490,25 +526,30 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 break;
             }
             _ = async {
-                if let Some(deadline) = deadline {
-                    tokio::time::sleep_until(deadline).await;
-                } else {
-                    std::future::pending::<()>().await;
+                match (deadline, drain_deadline) {
+                    (Some(deadline), None) => tokio::time::sleep_until(deadline).await,
+                    _ => std::future::pending::<()>().await,
                 }
-            } => {
+            }, if drain_deadline.is_none() => {
                 final_reason = "duration_complete".to_string();
                 if let Some(drain) = end_of_window_drain(shard_runtime.book_resync) {
                     tracing::info!(
                         drain_seconds = drain.as_secs(),
-                        "planned stop: draining one full REST resync cycle before closing the journal"
+                        "planned stop: draining one full REST resync cycle plus repair grace before closing the journal"
                     );
-                    tokio::select! {
-                        _ = tokio::time::sleep(drain) => {}
-                        _ = tokio::signal::ctrl_c() => {
-                            final_reason = "interrupted".to_string();
-                        }
-                    }
+                    drain_deadline = Some(tokio::time::Instant::now() + drain);
+                } else {
+                    stop.store(true, Ordering::SeqCst);
+                    break;
                 }
+            }
+            _ = async {
+                if let Some(deadline) = drain_deadline {
+                    tokio::time::sleep_until(deadline).await;
+                } else {
+                    std::future::pending::<()>().await;
+                }
+            }, if drain_deadline.is_some() => {
                 stop.store(true, Ordering::SeqCst);
                 break;
             }
@@ -542,12 +583,33 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             )
                             .await;
                         }
+                        let mut truncated = false;
                         if let Some(limit) = market_limit {
+                            let original_markets = page.markets.len();
                             page.markets.truncate(limit);
+                            truncated = original_markets > page.markets.len();
                         }
                         let known = latest_markets.read().await.clone();
                         enrich_missing_catalog_metadata(&client, &mut page.markets, &known).await;
                         let observed = now_ms();
+                        let catalog_poll = catalog_poll_event(&page, observed, truncated);
+                        if append_checked(
+                            &writer,
+                            &append_errors,
+                            &last_error,
+                            "catalog poll journal append",
+                            EventPayload::CatalogPoll(catalog_poll),
+                            observed,
+                            observed,
+                            None,
+                            1,
+                        )
+                        .await
+                        .is_err()
+                        {
+                            continue;
+                        }
+                        event_count.fetch_add(1, Ordering::SeqCst);
                         let membership_before_catalog = membership.clone();
                         let active = active_tokens.read().await.clone();
                         let commit = commit_catalog_membership(
@@ -620,7 +682,25 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         }
                     }
                     Err(error) => {
-                        record_last_error(&last_error, error.to_string()).await;
+                        let error = error.to_string();
+                        record_last_error(&last_error, error.clone()).await;
+                        let observed = now_ms();
+                        if append_checked(
+                            &writer,
+                            &append_errors,
+                            &last_error,
+                            "failed catalog poll journal append",
+                            EventPayload::CatalogPoll(failed_catalog_poll_event(observed, error)),
+                            observed,
+                            observed,
+                            None,
+                            1,
+                        )
+                        .await
+                        .is_ok()
+                        {
+                            event_count.fetch_add(1, Ordering::SeqCst);
+                        }
                     }
                 }
             }
@@ -676,6 +756,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             stop.store(true, Ordering::SeqCst);
         }
         if stop.load(Ordering::SeqCst) {
+            if let Some(reason) = shutdown_reason.lock().await.clone() {
+                final_reason = reason;
+            }
             break;
         }
     }
@@ -2119,6 +2202,7 @@ async fn trade_loop(
                         condition_id,
                         tokens,
                         since_ms,
+                        session_start_ms,
                         options.page_limit,
                         max_pages,
                     )
@@ -2283,7 +2367,7 @@ async fn trade_loop(
         if pass_dropped_below_since_ms > 0 {
             tracing::warn!(
                 dropped = pass_dropped_below_since_ms,
-                "trade sweep dropped trades below the since_ms checkpoint"
+                "trade sweep excluded rows below the since_ms checkpoint"
             );
             // The durable journal record carries `dropped_below_since_ms` too.
             // Surfacing it here keeps the operator status channel honest even
@@ -2292,7 +2376,7 @@ async fn trade_loop(
             // pagination, so forcing every such sweep incomplete would erase
             // that signal.
             pass_notes.push(format!(
-                "trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were dropped"
+                "trade sweep: {pass_dropped_below_since_ms} trade(s) arrived below the since_ms checkpoint and were excluded from this pass"
             ));
         }
         for note in pass_notes {
@@ -2347,6 +2431,7 @@ async fn sweep_condition_trades(
     condition_id: String,
     tokens: BTreeSet<String>,
     since_ms: TimestampMs,
+    session_start_ms: TimestampMs,
     page_limit: u32,
     max_pages: usize,
 ) -> Result<TradeSweepResult, String> {
@@ -2361,6 +2446,11 @@ async fn sweep_condition_trades(
     let mut out_of_scope_token_ids: Vec<String> = Vec::new();
     let mut reached_boundary = false;
     let mut interrupted = false;
+    // Never treat an in-window late arrival as a pre-window row. The
+    // checkpoint-derived `since_ms` may be later than the session start; scan
+    // back to the session boundary so a delayed Data API row with an earlier
+    // exchange timestamp is still journaled and deduplicated by identity.
+    let floor_ms = since_ms.min(session_start_ms);
     for _page in 0..max_pages.max(1) {
         if stop.load(Ordering::SeqCst) {
             interrupted = true;
@@ -2398,7 +2488,7 @@ async fn sweep_condition_trades(
                     current.max(trade.exchange_ts_ms)
                 }),
             );
-            if trade.exchange_ts_ms >= since_ms {
+            if trade.exchange_ts_ms >= floor_ms {
                 if trade.trade_id.is_none() {
                     ambiguous_identity_rows = ambiguous_identity_rows.saturating_add(1);
                 }
@@ -2407,7 +2497,7 @@ async fn sweep_condition_trades(
                 dropped_below_since_ms = dropped_below_since_ms.saturating_add(1);
             }
         }
-        if !page.has_more || oldest_ts.is_some_and(|oldest| oldest < since_ms) {
+        if !page.has_more || oldest_ts.is_some_and(|oldest| oldest < floor_ms) {
             reached_boundary = true;
             break;
         }
@@ -2499,6 +2589,14 @@ async fn enrich_missing_catalog_metadata(
             .await
         {
             Ok(metadata) => {
+                if metadata.condition_id != market.condition_id {
+                    tracing::warn!(
+                        expected = %market.condition_id,
+                        got = %metadata.condition_id,
+                        "CLOB metadata response condition id does not match the requested market"
+                    );
+                    continue;
+                }
                 if market.tick_size.is_none() {
                     market.tick_size = metadata.minimum_tick_size;
                 }
@@ -2713,6 +2811,41 @@ fn all_tokens(markets: &[crate::model::MarketMetadata]) -> Vec<String> {
     tokens.into_iter().collect()
 }
 
+fn catalog_poll_event(
+    page: &crate::catalog::CatalogPage,
+    observed_at_ms: TimestampMs,
+    truncated: bool,
+) -> CatalogPollEvent {
+    let conflicting_conditions = page.conflicting_conditions.len();
+    CatalogPollEvent {
+        observed_at_ms,
+        source_sha256: page.source_sha256.clone(),
+        admitted_markets: page.markets.len(),
+        admitted_legs: page
+            .markets
+            .iter()
+            .map(|market| market.outcomes.len())
+            .sum(),
+        conflicting_conditions,
+        truncated,
+        error: None,
+        complete: !truncated && conflicting_conditions == 0 && !page.markets.is_empty(),
+    }
+}
+
+fn failed_catalog_poll_event(observed_at_ms: TimestampMs, error: String) -> CatalogPollEvent {
+    CatalogPollEvent {
+        observed_at_ms,
+        source_sha256: None,
+        admitted_markets: 0,
+        admitted_legs: 0,
+        conflicting_conditions: 0,
+        truncated: false,
+        error: Some(error),
+        complete: false,
+    }
+}
+
 fn now_ms() -> TimestampMs {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -2766,20 +2899,30 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
     let tmp = path.with_extension(format!("tmp-{}", std::process::id()));
     let bytes =
         serde_json::to_vec_pretty(value).map_err(|error| CollectorError::Io(error.to_string()))?;
-    std::fs::write(&tmp, bytes).map_err(|error| CollectorError::Io(error.to_string()))?;
+    {
+        let mut file =
+            std::fs::File::create(&tmp).map_err(|error| CollectorError::Io(error.to_string()))?;
+        use std::io::Write;
+        file.write_all(&bytes)
+            .map_err(|error| CollectorError::Io(error.to_string()))?;
+        file.sync_all()
+            .map_err(|error| CollectorError::Io(error.to_string()))?;
+    }
     std::fs::rename(&tmp, path).map_err(|error| CollectorError::Io(error.to_string()))?;
+    let _ = crate::journal::sync_parent_dir(path);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_repair_books, end_of_window_drain, event_is_for_shard,
-        fill_missing_metadata_from_known, last_error_report, mark_settled,
-        queue_catalog_resolution_candidates, queue_resolution_candidate, reconcile_catalog,
-        record_last_error, resolution_matches_market, select_resolution_batch, shard_loop,
-        sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate, RequestPacer,
-        ShardRuntime, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+        apply_repair_books, catalog_poll_event, end_of_window_drain, event_is_for_shard,
+        failed_catalog_poll_event, fill_missing_metadata_from_known, last_error_report,
+        mark_settled, queue_catalog_resolution_candidates, queue_resolution_candidate,
+        reconcile_catalog, record_last_error, resolution_matches_market, select_resolution_batch,
+        shard_loop, sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate,
+        RequestPacer, ShardRuntime, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT,
+        OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -2810,12 +2953,12 @@ mod tests {
     use std::collections::VecDeque;
 
     #[test]
-    fn a_planned_stop_drains_one_full_resync_cycle() {
+    fn a_planned_stop_drains_one_full_resync_cycle_plus_repair_grace() {
         assert_eq!(end_of_window_drain(None), None);
         assert_eq!(end_of_window_drain(Some(Duration::ZERO)), None);
         assert_eq!(
             end_of_window_drain(Some(Duration::from_secs(240))),
-            Some(Duration::from_secs(270))
+            Some(Duration::from_secs(360))
         );
     }
 
@@ -3576,6 +3719,7 @@ mod tests {
             "condition-count".to_string(),
             BTreeSet::from(["token".to_string()]),
             10_000,
+            10_000,
             10,
             5,
         )
@@ -3639,6 +3783,7 @@ mod tests {
             Arc::new(AtomicBool::new(false)),
             "condition-sample".to_string(),
             BTreeSet::from(["token".to_string()]),
+            10_000,
             10_000,
             20,
             5,
@@ -3853,6 +3998,51 @@ mod tests {
         // live trade sweep for that condition.
         assert!(latest[&market.condition_id].active);
         assert!(!latest[&market.condition_id].closed);
+    }
+
+    #[test]
+    fn catalog_poll_event_marks_conflicts_and_truncation_incomplete() {
+        let market = test_market("0xcatalog");
+        let page = crate::catalog::CatalogPage {
+            observed_at_ms: 1_000,
+            source_sha256: Some("sha".to_string()),
+            markets: vec![market],
+            conflicting_conditions: vec!["0xbad: malformed row".to_string()],
+        };
+        let conflicted = catalog_poll_event(&page, 1_000, false);
+        assert!(!conflicted.complete);
+        assert_eq!(conflicted.conflicting_conditions, 1);
+        assert_eq!(conflicted.admitted_markets, 1);
+        assert_eq!(conflicted.admitted_legs, 1);
+
+        let clean_page = crate::catalog::CatalogPage {
+            conflicting_conditions: Vec::new(),
+            ..page
+        };
+        let truncated = catalog_poll_event(&clean_page, 1_000, true);
+        assert!(!truncated.complete);
+        assert!(truncated.truncated);
+        assert!(catalog_poll_event(&clean_page, 1_000, false).complete);
+
+        let empty_page = crate::catalog::CatalogPage {
+            markets: Vec::new(),
+            conflicting_conditions: Vec::new(),
+            ..clean_page.clone()
+        };
+        assert!(
+            !catalog_poll_event(&empty_page, 1_000, false).complete,
+            "a periodic empty catalog page cannot prove the active universe"
+        );
+    }
+
+    #[test]
+    fn failed_catalog_poll_is_incomplete_and_carries_the_error() {
+        let failed = failed_catalog_poll_event(1_234, "catalog timeout".to_string());
+        assert!(!failed.complete);
+        assert_eq!(failed.observed_at_ms, 1_234);
+        assert_eq!(failed.admitted_markets, 0);
+        assert_eq!(failed.admitted_legs, 0);
+        assert_eq!(failed.error.as_deref(), Some("catalog timeout"));
     }
 
     #[test]
@@ -5018,6 +5208,7 @@ mod tests {
             "condition".to_string(),
             BTreeSet::from(["token".to_string()]),
             10_000,
+            10_000,
             10,
             5,
         )
@@ -5066,6 +5257,7 @@ mod tests {
             Arc::new(AtomicBool::new(false)),
             "condition".to_string(),
             BTreeSet::from(["token".to_string()]),
+            10_000,
             10_000,
             10,
             1,

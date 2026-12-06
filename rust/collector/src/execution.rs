@@ -66,7 +66,13 @@ pub struct Fill {
 pub struct ExecutionReport {
     pub fills: Vec<Fill>,
     pub inventory: BTreeMap<String, Decimal>,
+    /// Gross sale receipts minus purchase payments. This is not equity: the
+    /// simulator does not yet model initial cash, complete-set collateral, or
+    /// mint/redeem mechanics, so a negative inventory can coexist with
+    /// positive gross cash.
     pub cash: Decimal,
+    pub cash_basis: String,
+    pub collateral_status: String,
     pub fees: Decimal,
     pub unresolved_positions: usize,
     pub pnl_status: String,
@@ -141,11 +147,10 @@ impl ExecutionSimulator {
         received_ts_ms: TimestampMs,
         shard: u32,
         generation: u64,
-    ) -> Result<(), ExecutionError> {
+    ) -> Result<crate::book::ApplyResult, ExecutionError> {
         self.book
             .apply_snapshot(snapshot, received_ts_ms, shard, generation)
-            .map_err(|error| ExecutionError::Message(error.to_string()))?;
-        Ok(())
+            .map_err(|error| ExecutionError::Message(error.to_string()))
     }
 
     pub fn apply_delta(
@@ -169,6 +174,14 @@ impl ExecutionSimulator {
         if order.price < Decimal::ZERO || order.price > Decimal::ONE {
             return Err(ExecutionError::Message(
                 "order price must be within [0, 1]".to_string(),
+            ));
+        }
+        if self.orders.values().any(|existing| {
+            existing.intent.token_id == order.token_id && existing.intent.order_id != order.order_id
+        }) {
+            return Err(ExecutionError::Message(
+                "only one resting simulated order per token is supported; public L2 cannot allocate one print across multiple own orders"
+                    .to_string(),
             ));
         }
         let market = self
@@ -257,13 +270,13 @@ impl ExecutionSimulator {
             Side::Buy => view
                 .bids
                 .iter()
-                .filter(|level| level.price >= order.price)
+                .filter(|level| level.price == order.price)
                 .map(|level| level.size)
                 .sum(),
             Side::Sell => view
                 .asks
                 .iter()
-                .filter(|level| level.price <= order.price)
+                .filter(|level| level.price == order.price)
                 .map(|level| level.size)
                 .sum(),
         };
@@ -511,11 +524,10 @@ impl ExecutionSimulator {
         received_ts_ms: TimestampMs,
         shard: u32,
         generation: u64,
-    ) -> Result<(), ExecutionError> {
+    ) -> Result<crate::book::ApplyResult, ExecutionError> {
         self.book
             .apply_tick_size_change(change, received_ts_ms, shard, generation)
-            .map_err(|error| ExecutionError::Message(error.to_string()))?;
-        Ok(())
+            .map_err(|error| ExecutionError::Message(error.to_string()))
     }
 
     pub fn invalidate_token(&mut self, token_id: &str, reason: &str) {
@@ -537,6 +549,8 @@ impl ExecutionSimulator {
             fills: self.fills.clone(),
             inventory: self.inventory.clone(),
             cash: self.cash,
+            cash_basis: "gross_cash_proceeds_not_equity".to_string(),
+            collateral_status: "unmodeled_public_l2_proxy".to_string(),
             fees: self.fees,
             unresolved_positions: self
                 .inventory
@@ -746,6 +760,11 @@ where
     I: IntoIterator<Item = Result<JournalRecord, E>>,
     E: std::fmt::Display,
 {
+    if participation < Decimal::ZERO || participation > Decimal::ONE {
+        return Err(ExecutionError::Message(
+            "queue participation must be within [0, 1]".to_string(),
+        ));
+    }
     let queue_model = QueueModel::from_name(queue_model, participation).ok_or_else(|| {
         ExecutionError::Message(format!(
             "unsupported queue_model {queue_model:?}; expected {PUBLIC_L2_TOUCH_CONSERVATIVE_V1}"
@@ -830,12 +849,18 @@ where
                 if !target_tokens.contains(&snapshot.token_id) {
                     continue;
                 }
-                let _ = simulator.apply_snapshot(
+                let result = simulator.apply_snapshot(
                     snapshot,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
-                );
+                )?;
+                if result.gap.is_some() {
+                    simulator.invalidate_token(
+                        &snapshot.token_id,
+                        result.reason.as_deref().unwrap_or("snapshot_gap"),
+                    );
+                }
                 if entry_at_ms.is_none_or(|entry| record.received_at_ms >= entry) {
                     let eligible = orders
                         .iter()
@@ -873,23 +898,22 @@ where
                 if !target_tokens.contains(&delta.token_id) {
                     continue;
                 }
-                if let Ok(result) = simulator.apply_delta(
+                let result = simulator.apply_delta(
                     delta,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
-                ) {
-                    if result.gap.is_some() {
-                        simulator.invalidate_token(
-                            &delta.token_id,
-                            result.reason.as_deref().unwrap_or("delta_gap"),
-                        );
-                    }
+                )?;
+                if result.gap.is_some() {
+                    simulator.invalidate_token(
+                        &delta.token_id,
+                        result.reason.as_deref().unwrap_or("delta_gap"),
+                    );
                 }
             }
             EventPayload::PublicTrade(trade) => {
                 if target_tokens.contains(&trade.token_id) {
-                    let _ = simulator.on_public_trade(trade, record.received_at_ms)?;
+                    simulator.on_public_trade(trade, record.received_at_ms)?;
                 }
             }
             EventPayload::Gap(gap) => {
@@ -899,12 +923,18 @@ where
             }
             EventPayload::TickSizeChange(change) => {
                 if target_tokens.contains(&change.token_id) {
-                    let _ = simulator.apply_tick_size_change(
+                    let result = simulator.apply_tick_size_change(
                         change,
                         record.received_at_ms,
                         record.shard.unwrap_or(0),
                         record.generation,
-                    );
+                    )?;
+                    if result.gap.is_some() {
+                        simulator.invalidate_token(
+                            &change.token_id,
+                            result.reason.as_deref().unwrap_or("tick_size_gap"),
+                        );
+                    }
                 }
             }
             EventPayload::Settlement(settlement)
@@ -925,7 +955,7 @@ where
                     simulator.register_market(&market);
                 }
                 simulator.cancel_condition_orders(&settlement.condition_id);
-                let _ = simulator.settle(settlement);
+                simulator.settle(settlement)?;
             }
             _ => {}
         }

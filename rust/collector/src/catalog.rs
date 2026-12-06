@@ -17,6 +17,11 @@ pub struct ProfileSpec {
     pub include_closed: bool,
     pub min_volume_24h: rust_decimal::Decimal,
     pub catalog_poll_seconds: u64,
+    /// Maximum tolerated gap between complete catalog observations. A failed
+    /// poll is a delayed observation, not automatically a lost condition; a
+    /// persistent quarantine produces no complete poll and fails this bound.
+    #[serde(default = "default_max_catalog_gap_seconds")]
+    pub max_catalog_gap_seconds: u64,
     pub trade_poll_seconds: u64,
     #[serde(default = "default_trade_sweep_workers")]
     pub trade_sweep_workers: usize,
@@ -49,6 +54,10 @@ pub struct ProfileSpec {
     #[serde(default = "default_max_touch_mismatch_fraction")]
     pub max_touch_mismatch_fraction: rust_decimal::Decimal,
     pub queue_model: String,
+}
+
+fn default_max_catalog_gap_seconds() -> u64 {
+    120
 }
 
 fn default_trade_sweep_workers() -> usize {
@@ -100,6 +109,21 @@ impl ProfileSpec {
     }
 
     fn validate(&self) -> Result<(), CatalogError> {
+        if self.max_catalog_gap_seconds == 0 {
+            return Err(CatalogError::Profile(
+                "max_catalog_gap_seconds must be positive".to_string(),
+            ));
+        }
+        if self.catalog_poll_seconds == 0 {
+            return Err(CatalogError::Profile(
+                "catalog_poll_seconds must be positive".to_string(),
+            ));
+        }
+        if self.max_catalog_gap_seconds < self.catalog_poll_seconds {
+            return Err(CatalogError::Profile(
+                "max_catalog_gap_seconds must be at least catalog_poll_seconds".to_string(),
+            ));
+        }
         if self.pilot_min_hours == 0
             || self.full_min_days == 0
             || self.full_min_active_events == 0
@@ -167,6 +191,7 @@ pub fn parse_catalog_page(
     let events = catalog_events(page)?;
     let mut by_condition = std::collections::BTreeMap::new();
     let mut conflicting_conditions: Vec<String> = Vec::new();
+    let mut conflicted_conditions = std::collections::BTreeSet::new();
 
     for event in events {
         let event_slug = event
@@ -174,137 +199,61 @@ pub fn parse_catalog_page(
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
             .to_string();
-        let markets = event
-            .get("markets")
-            .and_then(serde_json::Value::as_array)
-            .ok_or_else(|| CatalogError::Catalog("event lacks markets array".to_string()))?;
-        for market in markets {
-            let active = market
-                .get("active")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false);
-            let closed = market
-                .get("closed")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(false);
-            let accepting = market
-                .get("acceptingOrders")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(true);
-            if !market_is_admitted(profile, active, closed, accepting) {
+        let markets = match event.get("markets").and_then(serde_json::Value::as_array) {
+            Some(markets) => markets,
+            None => {
+                conflicting_conditions.push(format!(
+                    "event:{}: missing markets array",
+                    if event_slug.is_empty() {
+                        "<unknown>"
+                    } else {
+                        event_slug.as_str()
+                    }
+                ));
                 continue;
             }
-            let slug = market
-                .get("slug")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            let question = market
-                .get("question")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            if !profile.slug_contains.is_empty()
-                && !profile
-                    .slug_contains
-                    .iter()
-                    .any(|needle| slug.contains(needle))
-            {
-                continue;
-            }
-            if !profile.question_contains.is_empty()
-                && !profile
-                    .question_contains
-                    .iter()
-                    .any(|needle| question.contains(needle))
-            {
-                continue;
-            }
-            let volume = market
-                .get("volume24hr")
-                .and_then(serde_json::Value::as_f64)
-                .unwrap_or(0.0);
-            if profile.min_volume_24h > rust_decimal::Decimal::ZERO
-                && volume
-                    < profile
-                        .min_volume_24h
-                        .to_string()
-                        .parse::<f64>()
-                        .unwrap_or(0.0)
-            {
-                continue;
-            }
-            let condition_id = market
+        };
+        for (index, market) in markets.iter().enumerate() {
+            let condition_label = market
                 .get("conditionId")
                 .and_then(serde_json::Value::as_str)
-                .unwrap_or_default()
-                .trim()
-                .to_ascii_lowercase();
-            if condition_id.is_empty() {
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .map(|value| value.to_ascii_lowercase());
+            if condition_label
+                .as_ref()
+                .is_some_and(|condition_id| conflicted_conditions.contains(condition_id))
+            {
                 continue;
             }
-            let token_ids = parse_string_list(market.get("clobTokenIds"), "clobTokenIds")?;
-            let outcomes = parse_string_list(market.get("outcomes"), "outcomes")?;
-            if token_ids.is_empty() || outcomes.is_empty() || token_ids.len() != outcomes.len() {
-                return Err(CatalogError::Catalog(format!(
-                    "condition {condition_id} has mismatched/empty outcome legs"
-                )));
-            }
-            let mut legs = Vec::with_capacity(token_ids.len());
-            let mut seen_tokens = std::collections::BTreeSet::new();
-            for (index, (token_id, label)) in token_ids.into_iter().zip(outcomes).enumerate() {
-                if !seen_tokens.insert(token_id.clone()) {
-                    return Err(CatalogError::Catalog(format!(
-                        "condition {condition_id} has duplicate token {token_id}"
-                    )));
+            match parse_catalog_market(profile, &event_slug, observed_at_ms, market) {
+                Ok(Some(metadata)) => {
+                    let condition_id = metadata.condition_id.clone();
+                    if conflicted_conditions.contains(&condition_id) {
+                        continue;
+                    }
+                    if let Some(existing) = by_condition.get(&condition_id) {
+                        if *existing == metadata {
+                            continue;
+                        }
+                        conflicting_conditions.push(condition_id.clone());
+                        conflicted_conditions.insert(condition_id.clone());
+                        by_condition.remove(&condition_id);
+                        continue;
+                    }
+                    by_condition.insert(condition_id, metadata);
                 }
-                legs.push(crate::model::OutcomeLeg {
-                    token_id,
-                    outcome_index: index as u32,
-                    label,
-                });
-            }
-            let tick_size = optional_decimal(market.get("orderPriceMinTickSize"))
-                .or_else(|| optional_decimal(market.get("tick")));
-            let min_order_size = optional_decimal(market.get("orderMinSize"))
-                .or_else(|| optional_decimal(market.get("minOrderSize")));
-            let fee_schedule = parse_fee_schedule(market)?;
-            let end_time_ms = market
-                .get("endDate")
-                .and_then(serde_json::Value::as_str)
-                .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
-                .map(|value| value.timestamp_millis());
-            let metadata = MarketMetadata {
-                condition_id: condition_id.clone(),
-                event_slug: event_slug.clone(),
-                slug,
-                question,
-                active,
-                closed,
-                accepting_orders: accepting,
-                end_time_ms,
-                tick_size,
-                min_order_size,
-                fee_schedule,
-                outcomes: legs,
-                observed_at_ms,
-                source: "gamma".to_string(),
-            };
-            // A conflicting duplicate is a per-condition defect, not a
-            // page-level one. Failing the whole page would stop admitting every
-            // other newly listed market and stop detecting absent markets, an
-            // unbounded append-only membership hole that no readiness gate
-            // observes. Quarantine only the conflicting condition and report
-            // it so the skip is never silent.
-            if let Some(existing) = by_condition.get(&condition_id) {
-                if *existing == metadata {
-                    continue;
+                Ok(None) => {}
+                Err(error) => {
+                    let label = condition_label
+                        .clone()
+                        .unwrap_or_else(|| format!("{event_slug}#market{index}"));
+                    if condition_label.is_some() {
+                        conflicted_conditions.insert(label.clone());
+                    }
+                    conflicting_conditions.push(format!("{label}: {error}"));
                 }
-                conflicting_conditions.push(condition_id.clone());
-                by_condition.remove(&condition_id);
-                continue;
             }
-            by_condition.insert(condition_id.clone(), metadata);
         }
     }
 
@@ -318,6 +267,142 @@ pub fn parse_catalog_page(
         markets: by_condition.into_values().collect(),
         conflicting_conditions,
     })
+}
+
+/// Parse one Gamma market row in isolation. A malformed row is returned as an
+/// error so the caller can quarantine just that condition instead of dropping
+/// the entire catalog page.
+fn parse_catalog_market(
+    profile: &ProfileSpec,
+    event_slug: &str,
+    observed_at_ms: TimestampMs,
+    market: &serde_json::Value,
+) -> Result<Option<MarketMetadata>, CatalogError> {
+    let active = market
+        .get("active")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let closed = market
+        .get("closed")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    let accepting = market
+        .get("acceptingOrders")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    if !market_is_admitted(profile, active, closed) {
+        return Ok(None);
+    }
+    let slug = market
+        .get("slug")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let question = market
+        .get("question")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    if !profile.slug_contains.is_empty()
+        && !profile
+            .slug_contains
+            .iter()
+            .any(|needle| slug.contains(needle))
+    {
+        return Ok(None);
+    }
+    if !profile.question_contains.is_empty()
+        && !profile
+            .question_contains
+            .iter()
+            .any(|needle| question.contains(needle))
+    {
+        return Ok(None);
+    }
+    let volume = market
+        .get("volume24hr")
+        .and_then(serde_json::Value::as_f64)
+        .unwrap_or(0.0);
+    if profile.min_volume_24h > rust_decimal::Decimal::ZERO
+        && volume
+            < profile
+                .min_volume_24h
+                .to_string()
+                .parse::<f64>()
+                .unwrap_or(0.0)
+    {
+        return Ok(None);
+    }
+    let condition_id = market
+        .get("conditionId")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    if condition_id.is_empty() {
+        // Gamma retains zombie "active" rows from long-expired events with no
+        // condition id and no CLOB token list. They are not tradeable markets
+        // and must not inflate the universe. A row that carries token ids but
+        // no condition id is a different defect and is quarantined.
+        let has_tokens = market.get("clobTokenIds").is_some_and(|value| match value {
+            serde_json::Value::String(raw) => !raw.trim().is_empty() && raw.trim() != "[]",
+            serde_json::Value::Array(items) => !items.is_empty(),
+            _ => false,
+        });
+        if has_tokens {
+            return Err(CatalogError::Catalog(
+                "active market row lacks conditionId but carries clobTokenIds".to_string(),
+            ));
+        }
+        return Ok(None);
+    }
+    let token_ids = parse_string_list(market.get("clobTokenIds"), "clobTokenIds")?;
+    let outcomes = parse_string_list(market.get("outcomes"), "outcomes")?;
+    if token_ids.is_empty() || outcomes.is_empty() || token_ids.len() != outcomes.len() {
+        return Err(CatalogError::Catalog(format!(
+            "condition {condition_id} has mismatched/empty outcome legs"
+        )));
+    }
+    let mut legs = Vec::with_capacity(token_ids.len());
+    let mut seen_tokens = std::collections::BTreeSet::new();
+    for (index, (token_id, label)) in token_ids.into_iter().zip(outcomes).enumerate() {
+        if !seen_tokens.insert(token_id.clone()) {
+            return Err(CatalogError::Catalog(format!(
+                "condition {condition_id} has duplicate token {token_id}"
+            )));
+        }
+        legs.push(crate::model::OutcomeLeg {
+            token_id,
+            outcome_index: index as u32,
+            label,
+        });
+    }
+    let tick_size = optional_decimal(market.get("orderPriceMinTickSize"))
+        .or_else(|| optional_decimal(market.get("tick")));
+    let min_order_size = optional_decimal(market.get("orderMinSize"))
+        .or_else(|| optional_decimal(market.get("minOrderSize")));
+    let fee_schedule = parse_fee_schedule(market)?;
+    let end_time_ms = market
+        .get("endDate")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+        .map(|value| value.timestamp_millis());
+    Ok(Some(MarketMetadata {
+        condition_id: condition_id.clone(),
+        event_slug: event_slug.to_string(),
+        slug,
+        question,
+        active,
+        closed,
+        accepting_orders: accepting,
+        end_time_ms,
+        tick_size,
+        min_order_size,
+        fee_schedule,
+        outcomes: legs,
+        observed_at_ms,
+        source: "gamma".to_string(),
+    }))
 }
 
 fn catalog_events(page: &serde_json::Value) -> Result<&[serde_json::Value], CatalogError> {
@@ -338,16 +423,15 @@ fn catalog_events(page: &serde_json::Value) -> Result<&[serde_json::Value], Cata
     }
 }
 
-fn market_is_admitted(
-    profile: &ProfileSpec,
-    active: bool,
-    closed: bool,
-    accepting_orders: bool,
-) -> bool {
+fn market_is_admitted(profile: &ProfileSpec, active: bool, closed: bool) -> bool {
     if closed {
         profile.include_closed
     } else {
-        profile.include_active && active && accepting_orders
+        // `acceptingOrders=false` is a point-in-time tradability state, not a
+        // reason to omit an active condition. Dropping it loses both the
+        // universe membership and the metadata transition that must disable
+        // execution until the market resumes accepting orders.
+        profile.include_active && active
     }
 }
 
@@ -421,12 +505,29 @@ fn parse_fee_schedule(
         .get("rate")
         .and_then(|value| optional_decimal(Some(value)))
         .ok_or_else(|| CatalogError::Catalog("feeSchedule.rate is required".to_string()))?;
-    let exponent = raw
+    if !rate.is_sign_positive() && !rate.is_zero() {
+        return Err(CatalogError::Catalog(
+            "feeSchedule.rate must be non-negative".to_string(),
+        ));
+    }
+    if rate > rust_decimal::Decimal::ONE {
+        return Err(CatalogError::Catalog(
+            "feeSchedule.rate must not exceed 1".to_string(),
+        ));
+    }
+    let exponent_decimal = raw
         .get("exponent")
         .and_then(|value| optional_decimal(Some(value)))
-        .and_then(|value| value.trunc().to_i64())
-        .and_then(|value| u32::try_from(value).ok())
         .ok_or_else(|| CatalogError::Catalog("feeSchedule.exponent is required".to_string()))?;
+    if !exponent_decimal.fract().is_zero() {
+        return Err(CatalogError::Catalog(
+            "feeSchedule.exponent must be an integer".to_string(),
+        ));
+    }
+    let exponent = exponent_decimal
+        .to_i64()
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or_else(|| CatalogError::Catalog("feeSchedule.exponent is out of range".to_string()))?;
     let taker_only = raw
         .get("takerOnly")
         .and_then(serde_json::Value::as_bool)
@@ -434,6 +535,13 @@ fn parse_fee_schedule(
     let rebate_rate = raw
         .get("rebateRate")
         .and_then(|value| optional_decimal(Some(value)));
+    if let Some(rebate) = rebate_rate {
+        if rebate.is_sign_negative() || rebate > rust_decimal::Decimal::ONE {
+            return Err(CatalogError::Catalog(
+                "feeSchedule.rebateRate must be within [0, 1]".to_string(),
+            ));
+        }
+    }
     let effective_rate = if enabled == Some(false) {
         rust_decimal::Decimal::ZERO
     } else {
@@ -468,6 +576,7 @@ mod tests {
             include_closed: false,
             min_volume_24h: rust_decimal::Decimal::ZERO,
             catalog_poll_seconds: 10,
+            max_catalog_gap_seconds: 120,
             trade_poll_seconds: 30,
             trade_sweep_workers: 4,
             trade_page_limit: 1000,
@@ -521,7 +630,11 @@ mod tests {
         let page = serde_json::json!([
             event(
                 "event-a",
-                serde_json::json!([market("0xgood", "0.001"), market("0xgood", "0.01"),])
+                serde_json::json!([
+                    market("0xgood", "0.001"),
+                    market("0xgood", "0.01"),
+                    market("0xgood", "0.001"),
+                ])
             ),
             event("event-b", serde_json::json!([market("0xother", "0.001")])),
         ]);
@@ -542,5 +655,122 @@ mod tests {
             !ids.contains(&"0xgood"),
             "the conflicting condition must be excluded rather than guessed"
         );
+        assert!(
+            parsed
+                .conflicting_conditions
+                .iter()
+                .any(|row| row == "0xgood"),
+            "the conflict must be surfaced"
+        );
+    }
+
+    #[test]
+    fn fee_schedule_rejects_negative_rate_and_fractional_exponent() {
+        let negative = serde_json::json!({
+            "feesEnabled": true,
+            "feeSchedule": {"rate": -0.01, "exponent": 1, "takerOnly": true}
+        });
+        assert!(parse_fee_schedule(&negative).is_err());
+
+        let fractional = serde_json::json!({
+            "feesEnabled": true,
+            "feeSchedule": {"rate": 0.01, "exponent": 1.5, "takerOnly": true}
+        });
+        assert!(parse_fee_schedule(&fractional).is_err());
+
+        let negative_rebate = serde_json::json!({
+            "feesEnabled": true,
+            "feeSchedule": {
+                "rate": 0.01, "exponent": 1, "takerOnly": true,
+                "rebateRate": -0.25
+            }
+        });
+        assert!(parse_fee_schedule(&negative_rebate).is_err());
+    }
+
+    #[test]
+    fn a_zombie_active_row_without_condition_or_tokens_is_ignored() {
+        let page = serde_json::json!([event(
+            "event-a",
+            serde_json::json!([
+                market("0xgood", "0.001"),
+                {
+                    "conditionId": "",
+                    "slug": "expired-zombie",
+                    "question": "expired",
+                    "active": true,
+                    "closed": false,
+                    "acceptingOrders": false,
+                    "outcomes": "[\"Yes\",\"No\"]"
+                }
+            ])
+        )]);
+
+        let parsed = parse_catalog_page(&profile(), &page, 1_000, "sha").expect("page parses");
+        assert_eq!(parsed.markets.len(), 1);
+        assert!(parsed.conflicting_conditions.is_empty());
+    }
+
+    #[test]
+    fn a_token_bearing_row_without_condition_id_is_quarantined() {
+        let page = serde_json::json!([event(
+            "event-a",
+            serde_json::json!([
+                {
+                    "conditionId": "",
+                    "slug": "broken",
+                    "question": "broken",
+                    "active": true,
+                    "closed": false,
+                    "acceptingOrders": true,
+                    "clobTokenIds": "[\"t1\",\"t2\"]",
+                    "outcomes": "[\"Yes\",\"No\"]"
+                }
+            ])
+        )]);
+
+        let parsed = parse_catalog_page(&profile(), &page, 1_000, "sha").expect("page parses");
+        assert!(parsed.markets.is_empty());
+        assert_eq!(parsed.conflicting_conditions.len(), 1);
+    }
+
+    #[test]
+    fn malformed_market_row_is_quarantined_without_dropping_the_page() {
+        let page = serde_json::json!([
+            event(
+                "event-a",
+                serde_json::json!([
+                    market("0xgood", "0.001"),
+                    {
+                        "conditionId": "0xbroken",
+                        "slug": "broken",
+                        "question": "broken",
+                        "active": true,
+                        "closed": false,
+                        "acceptingOrders": true,
+                        "orderPriceMinTickSize": "0.01",
+                        "orderMinSize": "5",
+                        "clobTokenIds": "[\"t1\"]",
+                        "outcomes": "[\"Yes\",\"No\"]"
+                    }
+                ])
+            ),
+            event("event-b", serde_json::json!([market("0xother", "0.001")])),
+        ]);
+
+        let parsed = parse_catalog_page(&profile(), &page, 1_000, "sha")
+            .expect("one malformed market must not drop the whole page");
+        let ids = parsed
+            .markets
+            .iter()
+            .map(|m| m.condition_id.as_str())
+            .collect::<Vec<_>>();
+        assert!(ids.contains(&"0xgood"));
+        assert!(ids.contains(&"0xother"));
+        assert!(!ids.contains(&"0xbroken"));
+        assert!(parsed
+            .conflicting_conditions
+            .iter()
+            .any(|row| row.starts_with("0xbroken:")));
     }
 }

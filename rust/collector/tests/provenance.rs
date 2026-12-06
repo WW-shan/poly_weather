@@ -187,6 +187,22 @@ fn assert_provenance(provenance: &serde_json::Value, what: &str) {
         "{what} must record a non-empty provenance.git_sha; \
          \"unknown\" is the honest value when git cannot answer"
     );
+
+    let binary_sha = provenance
+        .get("binary_sha256")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_else(|| {
+            panic!("{what} must record provenance.binary_sha256, got: {provenance}")
+        });
+    assert_eq!(
+        binary_sha.len(),
+        64,
+        "{what} must record a SHA-256 (64 hex chars), got: {binary_sha:?}"
+    );
+    assert!(
+        binary_sha.chars().all(|ch| ch.is_ascii_hexdigit()),
+        "{what} binary_sha256 must be hexadecimal, got: {binary_sha:?}"
+    );
 }
 
 #[test]
@@ -431,7 +447,7 @@ fn replay_report_names_the_journal_session() {
 }
 
 #[test]
-fn coverage_report_does_not_invent_a_session_id_when_journals_disagree() {
+fn coverage_refuses_journals_from_different_sessions() {
     let dir = tempfile::tempdir().expect("tempdir");
     let first = dir.path().join("first.jsonl.gz");
     let second = dir.path().join("second.jsonl.gz");
@@ -452,25 +468,43 @@ fn coverage_report_does_not_invent_a_session_id_when_journals_disagree() {
         .output()
         .expect("run coverage");
     assert!(
-        output.status.success(),
-        "coverage must succeed: {}",
-        String::from_utf8_lossy(&output.stderr)
+        !output.status.success(),
+        "coverage must not merge two sessions into one report"
     );
-
-    let report: serde_json::Value =
-        serde_json::from_slice(&output.stdout).expect("coverage report must be JSON");
-    assert_eq!(
-        report_session_id(&report),
-        None,
-        "two journals from different sessions must not be collapsed to one id; report: {report}"
-    );
-    let note = report
-        .get("session_id_note")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_else(|| panic!("a null session id must carry a note, got: {report}"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        note.contains("multiple journals disagree"),
-        "the note must explain the disagreement, got: {note:?}"
+        stderr.contains("different sessions"),
+        "the refusal must name the session mismatch, got: {stderr}"
+    );
+}
+
+#[test]
+fn replay_refuses_journals_from_different_sessions() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let first = dir.path().join("first.jsonl.gz");
+    let second = dir.path().join("second.jsonl.gz");
+    session_journal(&first, "session-one");
+    session_journal(&second, "session-two");
+
+    let output = bin()
+        .args([
+            "--allow-unverified-journal",
+            "replay",
+            "--events",
+            first.to_str().expect("first journal path"),
+            "--events",
+            second.to_str().expect("second journal path"),
+        ])
+        .output()
+        .expect("run replay");
+    assert!(
+        !output.status.success(),
+        "replay must not merge two sessions into one timeline"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("different sessions"),
+        "the refusal must name the session mismatch, got: {stderr}"
     );
 }
 

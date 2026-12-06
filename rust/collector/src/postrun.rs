@@ -83,6 +83,53 @@ pub enum PostrunError {
 }
 
 impl PostrunResolutionEvidence {
+    /// Count rows that cannot support a resolution claim.
+    ///
+    /// `Missing` means the post-run source had no row at all for an admitted
+    /// condition. Every other status is checked against its own fields so a
+    /// contradictory row (for example `Settled` without a winner or
+    /// `Unresolved` with `closed=true`) is counted as invalid rather than
+    /// silently skipped.
+    pub fn resolution_health(&self) -> (u64, u64) {
+        let mut missing = 0u64;
+        let mut invalid = 0u64;
+        for condition in &self.conditions {
+            match condition.status {
+                PostrunResolutionStatus::Missing => {
+                    missing = missing.saturating_add(1);
+                    continue;
+                }
+                PostrunResolutionStatus::Invalid => {
+                    invalid = invalid.saturating_add(1);
+                    continue;
+                }
+                PostrunResolutionStatus::Settled => {
+                    if !(condition.closed
+                        && condition.closed_time_ms.is_some()
+                        && condition.exact_settlement
+                        && condition.winning_token_id.is_some())
+                    {
+                        invalid = invalid.saturating_add(1);
+                    }
+                }
+                PostrunResolutionStatus::Closed => {
+                    if !(condition.closed
+                        && condition.closed_time_ms.is_some()
+                        && !condition.exact_settlement)
+                    {
+                        invalid = invalid.saturating_add(1);
+                    }
+                }
+                PostrunResolutionStatus::Unresolved => {
+                    if condition.closed {
+                        invalid = invalid.saturating_add(1);
+                    }
+                }
+            }
+        }
+        (missing, invalid)
+    }
+
     pub fn load(path: &Path) -> Result<Self, PostrunError> {
         let bytes = std::fs::read(path).map_err(|error| PostrunError::Io(error.to_string()))?;
         let evidence: Self = serde_json::from_slice(&bytes)
@@ -244,4 +291,61 @@ pub fn read_membership_snapshot(
     let session_id = session_id
         .ok_or_else(|| PostrunError::Json("journal contains no membership record".to_string()))?;
     Ok((session_id, markets))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn resolution(status: PostrunResolutionStatus) -> PostrunResolution {
+        PostrunResolution {
+            condition_id: "condition".to_string(),
+            slug: None,
+            token_ids: vec!["token".to_string()],
+            status,
+            closed: false,
+            closed_time_ms: None,
+            uma_resolution_status: None,
+            exact_settlement: false,
+            winning_token_id: None,
+            observed_at_ms: 1,
+            source: "test".to_string(),
+            note: None,
+        }
+    }
+
+    fn evidence(conditions: Vec<PostrunResolution>) -> PostrunResolutionEvidence {
+        let count = conditions.len();
+        PostrunResolutionEvidence {
+            schema: POSTRUN_SCHEMA.to_string(),
+            generated_at_ms: 1,
+            source_journal: "journal".to_string(),
+            session_id: "session".to_string(),
+            postrun: true,
+            conditions,
+            note: String::new(),
+            admitted_conditions: count,
+            swept_conditions: count,
+            sweep_complete: true,
+        }
+    }
+
+    #[test]
+    fn resolution_health_counts_missing_and_self_inconsistent_rows() {
+        let mut settled_without_winner = resolution(PostrunResolutionStatus::Settled);
+        settled_without_winner.closed = true;
+        settled_without_winner.closed_time_ms = Some(10);
+        settled_without_winner.exact_settlement = true;
+        let mut unresolved_but_closed = resolution(PostrunResolutionStatus::Unresolved);
+        unresolved_but_closed.closed = true;
+        let document = evidence(vec![
+            resolution(PostrunResolutionStatus::Missing),
+            resolution(PostrunResolutionStatus::Invalid),
+            settled_without_winner,
+            unresolved_but_closed,
+            resolution(PostrunResolutionStatus::Unresolved),
+        ]);
+
+        assert_eq!(document.resolution_health(), (1, 3));
+    }
 }

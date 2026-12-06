@@ -115,7 +115,7 @@ fn profile() -> PathBuf {
 fn passing_coverage_report(path: &Path) {
     std::fs::write(
         path,
-        br#"{"schema":"polyweather.coverage_report.v1","readiness":{"status":"pass","pilot_pass":true,"reasons":[]}}"#,
+        br#"{"schema":"polyweather.coverage_report.v1","journal_verified":true,"readiness":{"status":"pass","pilot_pass":true,"reasons":[]}}"#,
     )
     .expect("write coverage report");
 }

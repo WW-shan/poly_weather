@@ -1,30 +1,24 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active (corrective v2 run)**. The 24-hour pilot was scanned by the
-v4 release binary at `git_sha=47b2ec2` and returned `DATA_COMPLETE` for the
-pilot threshold; its only readiness reason was that 86,475,003 ms is below the
-full 7-day window. The first supervised seven-day attempt
+Status: **pre-registered, v3 launch pending**. The 24-hour pilot was scanned
+by the v4 release binary at `git_sha=47b2ec2` and returned `DATA_COMPLETE` for
+the pilot threshold; its only readiness reason was that 86,475,003 ms is below
+the full 7-day window. The first supervised seven-day attempt
 (`6932bf6122014a95992324a1f452120d`, output `data/rust/full`, old binary at
 `git_sha=47b2ec2`) was stopped at 11h51m after six active books stayed in
 `repair_required` because its all-or-nothing `/books` repair discarded every
-returned full-depth book when one requested token was omitted. A public probe
-returned all six books; ADR-059 fixes the client path. That interrupted journal
-is retained as historical raw evidence and is not a completed window.
+returned full-depth book when one requested token was omitted. The corrective
+v2 run (`127b81dec8e94ca3b5a36cf7a0f49083`, output `data/rust/full-v2`) was
+stopped after 3h36m because its pre-audit binary predates `CatalogPollEvent`
+and cannot prove catalog completeness. Both are historical raw evidence, not
+completed windows.
 
-The corrective run started on 2026-12-06 12:07:12 CST in session
-`127b81dec8e94ca3b5a36cf7a0f49083` (expected end 2026-12-13 12:07:12 CST,
-PID 25894, output `data/rust/full-v2`, tmux `polyweather-full-7d-v2`). Its
-running binary is SHA-256
-`fcd6d60c7ea683ea10f687b1b8fe9da5c5287946b3f02a85b9a9aee7ce73e982`
-and reports `git_sha=unknown` because it was built from the uncommitted
-ADR-059 worktree before commit `7741327`; the hash-bound launch provenance is
-`data/research/rust_collector/2026-12-06_full_7d_v2_launch_provenance.json`
-(SHA-256 `c959022b0c48dd10c10f6b255f0f9b0588aa1abcbefef3eb41e7e4afab2fff04`).
-The contract below is frozen for the v2 run. A stricter later audit of the
-historical 24h journal (v5, `git_sha=57c43f2`) found 21,457 cross-shard delta
-contents that never appeared on the owning stream and one active leg ending
-`repair_required`; that historical journal is therefore `DATA_BLOCKED` under
-the strict audit and is not evidence that the v2 run is complete. This is a
+The v3 contract below is frozen before launch. v3 will be built from a clean
+post-audit commit, run for seven days, and write `data/rust/full-v3`. Its
+session id, binary SHA-256, and launch provenance are recorded in
+`HANDOFF.md` and `STATUS.md` after launch. The first 24 hours are the pilot
+checkpoint; the remaining five days continue only if the 24h storage,
+catalog-gap, leg-readiness, replay, and trade-sweep gates pass. This is a
 data-readiness contract, not a PnL or production claim. Amended before
 activation (2026-12-03): settled legs require exact settlement evidence, and
 trade-coverage reports must state whether their denominator is independent or
@@ -48,7 +42,7 @@ below are unchanged.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v2 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v3 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -70,6 +64,13 @@ All of the following must hold on the completed journal:
   fee schedule (or explicit `feesEnabled=false`).
 - Membership epochs are monotonic and append-only; new listings are admitted
   only after catalog fetch/enrichment observation.
+- Every catalog poll is journalled. At least one poll is complete, and the
+  maximum gap between complete catalog observations (including session-start
+  and session-end boundaries) is at most 120 seconds with a 30-second poll
+  cadence. A poll is incomplete if its fetch/parse fails, it quarantines a
+  condition, it is truncated by an operator market limit, or its page is
+  empty. Transient failures inside the 120-second gap are tolerated; a
+  persistent quarantine or a longer observation hole fails readiness.
 - Every admitted leg receives its first usable full-depth snapshot within
   90 seconds of membership observation. For legs with at least four hours of
   post-first-book active time, at least 99.5% of that remaining window must be
@@ -123,15 +124,15 @@ Raw journals remain under ignored `data/rust/` and are never committed.
 
 The pre-registered conservative envelope was 210-224 GB for seven days. The
 2026-12-06 11h51m historical point-in-time scan measured about 20.59 GB/day
-compressed; the v2 startup check is consistent with that rate, so the current
-7-day projection is about 144.15 GB and remains a running estimate. The v2
-journal is the primary artifact. Keep the v2 journal first, the completed
-24-hour pilot second, and the interrupted historical full journal last, only
-if they fit with the configured 40 GiB reserve. If free space is below the
-reserve, preserve compact coverage/replay evidence and a hash-bound sample
-first, then remove the interrupted historical full journal before the 24-hour
-pilot or the v2 journal. Never prune silently and never delete the
-research/execution/settlement code or reports.
+compressed; the v2 3h36m journal grew to 3.87 GB, consistent with that rate.
+The v3 7-day projection is therefore about 144-170 GB and remains a running
+estimate. v3 is the primary artifact once launched. Keep v3 first; keep v2
+and the completed 24-hour pilot as historical evidence while they fit with the
+configured 40 GiB reserve. If free space is below the reserve, preserve
+compact coverage/replay evidence and a hash-bound sample first, then remove the
+interrupted historical full journal before v2 or the 24-hour pilot. Never
+prune silently and never delete the research/execution/settlement code or
+reports.
 
 ## Blocked and pending facts
 

@@ -155,7 +155,10 @@ fn admission_honours_include_active_and_include_closed_independently() {
 }
 
 #[test]
-fn an_active_market_that_is_not_accepting_orders_is_not_admitted_as_active() {
+fn an_active_market_that_is_not_accepting_orders_is_still_admitted() {
+    // `acceptingOrders` is point-in-time tradability metadata, not membership.
+    // Dropping a paused active market creates both a universe hole and an
+    // invisible transition when it stops or resumes accepting orders.
     let page = json!({
         "events": [event(json!([market("0xpaused", "paused", true, false, false)]))],
         "next_cursor": null,
@@ -164,7 +167,10 @@ fn an_active_market_that_is_not_accepting_orders_is_not_admitted_as_active() {
     let parsed = parse_catalog_page(&profile(true, true), &page, 1_000, "sha")
         .expect("paused market page parses");
 
-    assert!(parsed.markets.is_empty());
+    assert_eq!(condition_ids(&parsed), vec!["0xpaused"]);
+    assert!(parsed.markets[0].active);
+    assert!(!parsed.markets[0].closed);
+    assert!(!parsed.markets[0].accepting_orders);
 }
 
 #[test]
