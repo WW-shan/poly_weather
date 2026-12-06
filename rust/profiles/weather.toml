@@ -28,6 +28,13 @@ trade_requests_per_second = 8
 # puts the busiest shard near 40 frames/s. 240 concurrent connections from
 # this host were verified to connect and stream.
 shard_size = 25
+# Activity ceiling per websocket shard over the rebalance window. A shard whose
+# measured websocket book frames exceed this is re-planned (ADR-069): the
+# heaviest tokens are spread across shards instead of being packed together.
+# 24,000 frames per 600 s is about 40 frames/s, under half the measured
+# per-connection limit of about 90 frames/s.
+shard_activity_limit = 24000
+rebalance_seconds = 600
 # Bound the connection ramp; healthy shards remain connected after the permit
 # is released. Reconnects pass through the same gate.
 connect_concurrency = 4

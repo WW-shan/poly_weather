@@ -1,5 +1,6 @@
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub type TimestampMs = i64;
 
@@ -216,6 +217,32 @@ pub struct RestRepair {
     /// hashes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub returned_token_ids: Vec<String>,
+}
+
+/// A reassignment of tokens to websocket shards while the session runs.
+///
+/// Shards are planned from measured per-token activity (ADR-069): a
+/// connection that carries more than the per-connection throughput limit
+/// falls into a backlog that reconnecting cannot clear, and traffic is
+/// concentrated in a few markets, so equal-count shards still overload. This
+/// record makes a reassignment visible in replay: the tokens that moved and
+/// the plan that moved them, with the shard ids that were retired and
+/// created. The gap and repair records that follow are the ordinary cost.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShardRebalance {
+    pub observed_at_ms: TimestampMs,
+    /// Per-token activity weight (websocket frames over the measurement
+    /// window) that produced the plan.
+    pub token_weights: BTreeMap<String, u64>,
+    /// Weight ceiling the plan was built against.
+    pub max_weight_per_shard: u64,
+    /// Shard ids retired by this rebalance. Their connections are stopped;
+    /// each records its own gap and reconnect/repair.
+    pub retired_shards: Vec<u32>,
+    /// Shard ids created by this rebalance, in plan order.
+    pub created_shards: Vec<u32>,
+    /// The plan itself: one entry per created shard, each listing its tokens.
+    pub plan: Vec<Vec<String>>,
 }
 
 /// One point-in-time catalog observation. This is deliberately separate from

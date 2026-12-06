@@ -27,6 +27,10 @@ trade_max_pages_per_condition = 10
 trade_overlap_seconds = 120
 trade_requests_per_second = 8
 shard_size = 100
+# See weather.toml and ADR-069: shards are re-planned when a shard's measured
+# activity exceeds this many frames per rebalance window.
+shard_activity_limit = 24000
+rebalance_seconds = 600
 # Bound the connection ramp; healthy shards remain connected after the permit
 # is released. Reconnects pass through the same gate.
 connect_concurrency = 4

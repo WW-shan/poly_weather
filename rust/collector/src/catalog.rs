@@ -48,6 +48,16 @@ pub struct ProfileSpec {
     /// backlog state whose latency grows without bound until reconnect.
     #[serde(default = "default_latency_watchdog_ms")]
     pub latency_watchdog_ms: u64,
+    /// Target ceiling on measured websocket book frames per token over the
+    /// rebalance measurement window. Shards are packed so that no shard's
+    /// tokens sum above it (ADR-069). Tokens below it are chunked by
+    /// `shard_size` as before.
+    #[serde(default = "default_shard_activity_limit")]
+    pub shard_activity_limit: u64,
+    /// How often the live shard layout is compared with measured activity
+    /// and rebalanced when a shard is over the ceiling. Zero disables it.
+    #[serde(default = "default_rebalance_seconds")]
+    pub rebalance_seconds: u64,
     #[serde(default = "default_latency_watchdog_dwell_ms")]
     pub latency_watchdog_dwell_ms: u64,
     pub ready_timeout_seconds: u64,
@@ -119,6 +129,14 @@ fn default_latency_watchdog_ms() -> u64 {
 
 fn default_latency_watchdog_dwell_ms() -> u64 {
     60_000
+}
+
+fn default_shard_activity_limit() -> u64 {
+    24_000
+}
+
+fn default_rebalance_seconds() -> u64 {
+    600
 }
 
 fn default_book_resync_seconds() -> u64 {
@@ -590,11 +608,11 @@ fn parse_fee_schedule(
     }))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn profile() -> ProfileSpec {
+impl ProfileSpec {
+    /// A structurally valid profile for tests that need one without parsing
+    /// a file. Values are placeholders; tests override what they assert on.
+    #[cfg(test)]
+    pub(crate) fn for_test() -> Self {
         ProfileSpec {
             name: "test".to_string(),
             category: "test".to_string(),
@@ -616,6 +634,8 @@ mod tests {
             connect_concurrency: 4,
             latency_watchdog_ms: 0,
             latency_watchdog_dwell_ms: 0,
+            shard_activity_limit: 24_000,
+            rebalance_seconds: 0,
             connect_stagger_ms: 100,
             resolution_poll_seconds: 10,
             book_resync_seconds: 240,
@@ -633,6 +653,15 @@ mod tests {
             max_delivery_ge_60s_fraction: rust_decimal::Decimal::new(1, 3),
             queue_model: "public_l2_touch_conservative_v1".to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile() -> ProfileSpec {
+        ProfileSpec::for_test()
     }
 
     fn event(slug: &str, markets: serde_json::Value) -> serde_json::Value {

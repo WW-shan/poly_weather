@@ -287,7 +287,7 @@ impl ReplayEngine {
             EventPayload::Reconnect(_) => {
                 self.summary.reconnects += 1;
             }
-            EventPayload::RestRepair(_) => {}
+            EventPayload::RestRepair(_) | EventPayload::ShardRebalance(_) => {}
             EventPayload::TradeSweep(_) => {
                 // Trades are appended before the pass summary; the summary
                 // closes one writer pass and ordinals restart for the next.
@@ -555,6 +555,7 @@ pub fn replay_journal_path_for_tokens(
             EventPayload::Settlement(event) => target_conditions.contains(&event.condition_id),
             EventPayload::Gap(gap) => target_tokens.contains(&gap.token_id),
             EventPayload::Reconnect(_) | EventPayload::RestRepair(_) => true,
+            EventPayload::ShardRebalance(_) => false,
             EventPayload::TradeSweep(_) => true,
             EventPayload::Heartbeat(_) => false,
             EventPayload::SessionEnd(_) => true,

@@ -2138,3 +2138,39 @@ this ADR is the reference for that comparison. If activity rises so that
 25-token shards approach the limit again, the profile must split further, not
 the gate must loosen. Private queue/fill, collateral, PnL and production remain
 blocked.
+
+## ADR-070: Re-plan shards from measured per-token activity
+
+Status: accepted (2026-12-06)
+
+Context: 25-token shards (ADR-069) cut the median delivery latency from 0.5-1.5 s
+to 0.29 s, but v10 still had nine connections above 90 frames/s (105-149
+frames/s, 19-70% of their frames late). The reason is that websocket traffic is
+concentrated in a few markets: in the busiest v10 shards one market's two
+outcome legs produced 22,000-43,000 of the shard's frames while its other 23
+tokens were almost silent. Equal-count shards therefore still pack two heavy
+markets together, and no fixed chunk size can prevent that.
+
+Decision:
+- `plan_shards_by_weight` packs tokens largest-first into shards whose summed
+  measured frames stay within `shard_activity_limit` (24,000 frames per
+  600 s window, about 40 frames/s, under half the per-connection limit), with
+  `shard_size` as the token-count cap. A single token above the limit gets a
+  shard of its own; the latency watchdog remains its backstop.
+- Every websocket book frame is counted per token in a shared table. Every
+  `rebalance_seconds` (600) the collector compares each live shard's load with
+  the ceiling; shards over it are retired (their stop flag is set, so they take
+  the ordinary gap/reconnect/repair path) and their tokens are re-planned into
+  new shards. The decision is journalled as a `ShardRebalance` record with the
+  weights, ceiling, retired and created shard ids, and the plan, so replay can
+  explain the gaps that follow. A shard with a single over-limit token is never
+  retired because splitting cannot help it. The first launch still uses
+  equal-count chunks until a measurement exists.
+
+Consequences: a heavy market is isolated from other heavy markets instead of
+sharing a connection with them, at the cost of one recorded gap and repair per
+retired shard per rebalance. The v11 run must confirm by measurement that no
+connection stays above the limit after the first rebalance and that the
+delivery-latency p90 holds inside the 5 s gate; if activity still concentrates
+beyond the ceiling, the ceiling or the window is lowered rather than the gate.
+Private queue/fill, collateral, PnL and production remain blocked.

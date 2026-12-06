@@ -33,6 +33,7 @@ pub enum EventPayload {
     Gap(Gap),
     Reconnect(Reconnect),
     RestRepair(crate::model::RestRepair),
+    ShardRebalance(crate::model::ShardRebalance),
     Heartbeat(crate::model::Heartbeat),
     /// Explicit terminal marker. A journal without one was never closed
     /// cleanly, so a truncated or crashed journal can never be mistaken for a

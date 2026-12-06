@@ -19,8 +19,8 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v8 stopped as historical; v9 running |
-| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v9 |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v9 stopped as historical; v10 running |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v10 |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
@@ -47,8 +47,9 @@ coverage evaluator against a completed window.
   all-or-nothing `/books` repair defect, v3/v4 were stopped around the
   delivery-latency audit (ADR-068), and v5 ran the first watchdog build that
   missed binary frames, v6 was blind to string timestamps, v7 to the object
-  frame shape, and v8 counted the initial book dump; all are historical. The
-  v9 run from clean commit `2ca6ec0a` is the only candidate full window; until it closes with
+  frame shape, v8 counted the initial book dump, and v9 used 100-token shards
+  over the per-connection limit; all are historical. The v10 run from clean
+  commit `c44d1fdb` is the only candidate full window; until it closes with
   `SessionEnd`, a fresh denominator-sweep, final coverage, arbitrary-leg
   replay, and portfolio evidence, `MM_BACKTEST_READY` is not claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
@@ -61,11 +62,11 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v9 is running in session `6bd84c294b5c448e99ecbe841b6a4c01` (output
-  `data/rust/full-v9`, start 2026-12-06 19:53:22 CST, expected end
-  2026-12-13 19:53:22 CST). The clean-build binary SHA-256 is
-  `1da3c224d1b67db1aa4cf1ccbd83c40fc112fca95db991b315d496b99976e02f`
-  from commit `2ca6ec0a`. It carries the ADR-068 latency watchdog on both
+- v10 is running in session `c7ef5e10a27f4680a9e9eb4293cebd90` (output
+  `data/rust/full-v10`, start 2026-12-06 20:21:01 CST, expected end
+  2026-12-13 20:21:01 CST). The clean-build binary SHA-256 is
+  `a041930e7304219efe5181def6902bda5a2f4660846c01c88ee8684e2676ca06`
+  from commit `c44d1fdb`. It carries the ADR-068 latency watchdog on both
   websocket frame arms with the live object/string wire shape, and the
   delivery-latency readiness gates. This is a
   running collection, not a readiness verdict.
@@ -76,7 +77,7 @@ coverage evaluator against a completed window.
   watchdog build observed only text frames), v6 `7d69c994...` (12 min, second
   build read only numeric timestamps), v7 `0e465939...` (10 min, third build
   read only array frames), v8 `ad4f51b8...` (13 min, initial-dump reconnect
-  storm). All have clean interrupted
+  storm), v9 `6bd84c29...` (27 min, shards over the per-connection limit). All have clean interrupted
   `SessionEnd` records and are historical `DATA_INCOMPLETE`.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
@@ -141,11 +142,11 @@ coverage evaluator against a completed window.
   (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
   Both remain point-in-time, not readiness claims.
 - The full-window contract is `rust/FULL_WINDOW.md` and is pre-registered for
-  the v9 seven-day run. The corrective v2 session
+  the v10 seven-day run. The corrective v2 session
   `127b81dec8e94ca3b5a36cf7a0f49083` (output `data/rust/full-v2`) and the
   interrupted first session `6932bf6122014a95992324a1f452120d` are historical
   pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
-  seven-day v9 journal that passes every gate.
+  seven-day v10 journal that passes every gate.
 
 ## Blocked boundaries
 

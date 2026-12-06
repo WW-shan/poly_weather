@@ -1244,7 +1244,7 @@ where
                     rest_repair_failed_events = rest_repair_failed_events.saturating_add(1);
                 }
             }
-            EventPayload::Heartbeat(_) => {}
+            EventPayload::Heartbeat(_) | EventPayload::ShardRebalance(_) => {}
             EventPayload::SessionEnd(_) => {}
             EventPayload::TickSizeChange(change) => {
                 if let Some(coverage) = token_coverage.get_mut(&change.token_id) {
@@ -1815,6 +1815,7 @@ fn payload_kind(payload: &EventPayload) -> &'static str {
         EventPayload::Gap(_) => "gap",
         EventPayload::Reconnect(_) => "reconnect",
         EventPayload::RestRepair(_) => "rest_repair",
+        EventPayload::ShardRebalance(_) => "shard_rebalance",
         EventPayload::Heartbeat(_) => "heartbeat",
         EventPayload::SessionEnd(_) => "session_end",
     }
