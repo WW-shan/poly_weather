@@ -19,7 +19,15 @@ trade_page_limit = 1000
 trade_max_pages_per_condition = 10
 trade_overlap_seconds = 120
 trade_requests_per_second = 8
-shard_size = 100
+# Tokens per websocket connection. Measured 2026-12-06 through the local
+# proxy: a connection delivering more than about 60 KB/s (~90 price_change
+# frames/s) falls into a per-connection backlog that grows until the
+# connection is replaced, and replacing it does not help because the new
+# connection is over the same limit (ADR-069). With 100 tokens the busiest
+# shard ran at 102-165 frames/s and 25-100% of its frames were late; 25 tokens
+# puts the busiest shard near 40 frames/s. 240 concurrent connections from
+# this host were verified to connect and stream.
+shard_size = 25
 # Bound the connection ramp; healthy shards remain connected after the permit
 # is released. Reconnects pass through the same gate.
 connect_concurrency = 4
@@ -37,9 +45,10 @@ book_resync_seconds = 240
 # never reconnected; 261 s on one v4 connection). A shard whose frames keep
 # arriving at least `latency_watchdog_ms` late for `latency_watchdog_dwell_ms`
 # is reconnected; the cost is one journaled `latency_watchdog` gap plus a REST
-# repair, which is already modelled, instead of silently stale books.
-latency_watchdog_ms = 10000
-latency_watchdog_dwell_ms = 60000
+# repair, which is already modelled, instead of silently stale books. With
+# small shards this is a backstop, not the primary control.
+latency_watchdog_ms = 5000
+latency_watchdog_dwell_ms = 30000
 ready_timeout_seconds = 90
 pilot_min_hours = 24
 full_min_days = 7

@@ -2,7 +2,7 @@
 
 Status date: 2026-12-06.
 
-## Current verdict (v8 running, 2026-12-06)
+## Current verdict (v9 running, 2026-12-06)
 
 - **Audit outcome:** the audit that produced `CatalogPollEvent`, mixed-session
   rejection, fail-closed replay/tick handling, the corrected short-leg gate,
@@ -30,21 +30,21 @@ Status date: 2026-12-06.
   distribution in constant memory, and readiness now requires p90 <= 5 s and
   a >=60 s share <= 0.1%. Under these gates v3 scans `DATA_BLOCKED` (74.25%
   within 5 s, 7.76% at least 60 s late); that is the correct verdict for it.
-- **v8:** running since 2026-12-06 19:40:25 CST in session
-  `ad4f51b8d22145678435faf1d0b2f35e`, output `data/rust/full-v8`; expected end
-  2026-12-13 19:40:25 CST. PID `11116`, tmux `polyweather-full-7d-v8`,
-  monitor `polyweather-monitor-7d-v8`. The binary SHA-256 is
-  `d4288f3490fa111068a8ef2f5cf5d7e32f20bb4d6ed02046be238e68665f65f7`, built
-  from clean commit `f472b32d`, preserved under
-  `data/rust/bin/f472b32d-d4288f34/polyweather-collector`. At launch the live
-  catalog admitted 5,884 legs. Three earlier watchdog builds were blind on
-  live traffic: `36af7aa` watched only text frames (v5), `ccaf1542` read
-  `timestamp` only as a JSON number (v6), and `7be4dae7` read only the array
-  frame shape while a live `price_change` is a single JSON object (v7). Each
-  passed tests written against a hand-made shape the feed never sends.
-  `f472b32d` handles the live shape and its tests use it. v8 is the only
-  candidate MM window; its 24-hour checkpoint and the final gates decide
-  whether the watchdog holds the latency distribution inside the gates.
+- **v9:** running since 2026-12-06 19:53:22 CST in session
+  `6bd84c294b5c448e99ecbe841b6a4c01`, output `data/rust/full-v9`; expected end
+  2026-12-13 19:53:22 CST. PID `12256`, tmux `polyweather-full-7d-v9`,
+  monitor `polyweather-monitor-7d-v9`. The binary SHA-256 is
+  `1da3c224d1b67db1aa4cf1ccbd83c40fc112fca95db991b315d496b99976e02f`, built
+  from clean commit `2ca6ec0a`, preserved under
+  `data/rust/bin/2ca6ec0a-1da3c224/polyweather-collector`. At launch the live
+  catalog admitted 5,864 legs. The watchdog needed four live corrections
+  (ADR-068): text-only frames (v5), numeric-only timestamps (v6), array-only
+  frame shape (v7), and counting the initial book dump, whose timestamp is the
+  book's last change, which produced a reconnect storm (v8: three shards
+  reconnected 34-57 times in eight minutes). `2ca6ec0a` observes only
+  `price_change` frames. v9 is the only candidate MM window; its 24-hour
+  checkpoint and the final gates decide whether the watchdog holds the
+  latency distribution inside the gates.
 - **Superseded sessions:** v3 (`7d8afc63a6c24607b5bfb7e45d2f4d8c`, 43m46s,
   7.32 M records) ended with a clean `SessionEnd(reason=interrupted)` when the
   host was restarted; it scanned `journal_verified=true` but `DATA_BLOCKED`
@@ -56,8 +56,10 @@ Status date: 2026-12-06.
   18 min, binary `cad77315...`) was stopped for the binary-frame watchdog fix,
   and v6 (`7d69c994c34049089e3c1568c8cc55f9`, 12 min, binary `011d559b...`)
   for the string-timestamp fix, and v7 (`0e4659399f6d4c18aceace5af788b761`,
-  10 min, binary `548cac46...`) for the object-frame fix; all ended cleanly.
-  All are historical `DATA_INCOMPLETE` evidence and never MM windows.
+  10 min, binary `548cac46...`) for the object-frame fix, and v8
+  (`ad4f51b8d22145678435faf1d0b2f35e`, 13 min, binary `d4288f34...`) for the
+  initial-dump reconnect storm; all ended cleanly. All are historical
+  `DATA_INCOMPLETE` evidence and never MM windows.
 - **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v5 is
   collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
@@ -512,7 +514,7 @@ point-in-time evidence, not a completeness proof.
   `2026-12-05_pilot_24h_launch_decision.json` are retained as history. Their
   `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts and 0.8447 worst-leg figures
   are superseded and must not be cited as current.
-- **Delivery-latency verification of v8.** The watchdog prediction (p90
+- **Delivery-latency verification of v9.** The watchdog prediction (p90
   2.5-4.6 s, >=60 s share <= 0.003%) comes from replaying v3/v4 streams through
   the policy; only the v5 journal itself can confirm it. Review the
   distribution at the 24-hour checkpoint and at the end of the window, and
@@ -522,8 +524,8 @@ point-in-time evidence, not a completeness proof.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** v2-v7 were stopped as historical
-  `DATA_INCOMPLETE`; v8 is the only candidate window and is running.
+- **Seven-day completion and attestation.** v2-v8 were stopped as historical
+  `DATA_INCOMPLETE`; v9 is the only candidate window and is running.
   It must finish with a terminal `SessionEnd`, then generate its own
   `denominator-sweep` export and attested file, coverage report, arbitrary-leg
   replay, and multi-leg portfolio evidence. Until then the full window is

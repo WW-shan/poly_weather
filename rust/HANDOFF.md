@@ -11,17 +11,17 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 `SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
 simulation, and a coverage/readiness evaluator.
 
-**v8 seven-day collection is running.** Session
-`7d69c994c34049089e3c1568c8cc55f9`, output `data/rust/full-v8`, started
+**v9 seven-day collection is running.** Session
+`7d69c994c34049089e3c1568c8cc55f9`, output `data/rust/full-v9`, started
 2026-12-06 19:30:25 CST, expected end 2026-12-13 19:30:25 CST. PID `9171`,
-tmux `polyweather-full-7d-v8`, monitor `polyweather-monitor-7d-v8`. The
+tmux `polyweather-full-7d-v9`, monitor `polyweather-monitor-7d-v9`. The
 release binary SHA-256 is
-`d4288f3490fa111068a8ef2f5cf5d7e32f20bb4d6ed02046be238e68665f65f7`
-(built from clean commit `f472b32d`, embedded `git_sha=f472b32d`),
-preserved under `data/rust/bin/f472b32d-d4288f34/polyweather-collector`.
-At launch the live catalog admitted 5,884 legs.
+`1da3c224d1b67db1aa4cf1ccbd83c40fc112fca95db991b315d496b99976e02f`
+(built from clean commit `2ca6ec0a`, embedded `git_sha=2ca6ec0a`),
+preserved under `data/rust/bin/2ca6ec0a-1da3c224/polyweather-collector`.
+At launch the live catalog admitted 5,864 legs.
 
-Why v8 exists (ADR-068): an independent audit of the v3 journal found websocket
+Why v9 exists (ADR-068): an independent audit of the v3 journal found websocket
 book deltas arriving with p90 44.5 s and 7.8% at least 60 s late, growing on
 connections that were never replaced. The delay is in the proxy/upstream path,
 not the collector (idle process, sub-second REST, an independent Python probe
@@ -36,15 +36,18 @@ arms but read `timestamp` only as a JSON number while the live feed sends a
 string; v6 ran 12 minutes without a trip. The third (`7be4dae7`) accepted both
 timestamp forms but read only the array frame shape, while a live
 `price_change` is a single JSON object; v7 ran 10 minutes without a trip.
-`f472b32d` handles the live shape and is what v8 runs.
+The fourth (`f472b32d`) read the live shape but also counted the initial book
+dump, whose timestamp is the book's last change; a fresh connection therefore
+looked backlogged and v8 reconnected three shards 34-57 times in eight
+minutes. `2ca6ec0a` observes only `price_change` frames and is what v9 runs.
 
-The v8 watchdog must be verified on the live journal, not assumed: look for
+The v9 watchdog must be verified on the live journal, not assumed: look for
 `gap_reason_counts.latency_watchdog` and reconnects named `latency_watchdog`
 in the 24-hour snapshot, together with `facts.delivery_latency`. A watchdog
 that never trips while p90 is high means it is not seeing the backlog.
 
 Do not start any other collector or monitor. The only processes that should
-exist are the v8 collector and its single monitor.
+exist are the v9 collector and its single monitor.
 
 ## Historical v2 (superseded by ADR-066)
 
@@ -204,13 +207,13 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **v8 seven-day evidence.** Let v8 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+1. **v9 seven-day evidence.** Let v9 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
    equivalent explicit stages: post-run resolution sweep, pre-denominator
    coverage, independent `denominator-sweep`, attested-denominator coverage,
    arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
    those exist, `MM_BACKTEST_READY` is not claimed.
 2. **Day-1 checkpoint.** At the 24-hour boundary, review
-   `data/rust/full-v8-snapshots/day-1.json`: catalog complete-poll count and
+   `data/rust/full-v9-snapshots/day-1.json`: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
    completeness, resolution progress, storage growth/compression, disk
    reserve, and the delivery-latency distribution with its watchdog trip
@@ -236,7 +239,7 @@ the journal (or to the reviewed scanner), and run:
 
 ```bash
 SESSION=<v7-session-id>
-RAW=data/rust/full-v8/weather/$SESSION
+RAW=data/rust/full-v9/weather/$SESSION
 BIN=rust/collector/target/release/polyweather-collector
 
 rust/collector/scripts/finalize_full_window.sh \
@@ -256,13 +259,13 @@ $BIN denominator-sweep --events "$RAW/events.jsonl.gz" \
   --coverage "$RAW/coverage-pre-denominator.json" \
   --postrun "$RAW/postrun-resolutions.json" \
   --out-export "$RAW/denominator-trade-export.json" \
-  --out-attested data/research/rust_collector/full_7d_v8_attested_denominators.json \
+  --out-attested data/research/rust_collector/full_7d_v9_attested_denominators.json \
   --proxy socks5://127.0.0.1:10808
 $BIN coverage --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --denominators data/research/rust_collector/full_7d_v8_attested_denominators.json \
+  --denominators data/research/rust_collector/full_7d_v9_attested_denominators.json \
   --resolutions "$RAW/postrun-resolutions.json" \
-  > data/research/rust_collector/full_7d_v8_coverage.json
+  > data/research/rust_collector/full_7d_v9_coverage.json
 ```
 
 Every fill must remain `own_fill_exact=false`; the execution report's `cash`

@@ -38,8 +38,8 @@ resolution_poll_seconds = 10
 # remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
 book_resync_seconds = 240
 # Delivery-latency watchdog (ADR-068); see weather.toml for the measurement.
-latency_watchdog_ms = 10000
-latency_watchdog_dwell_ms = 60000
+latency_watchdog_ms = 5000
+latency_watchdog_dwell_ms = 30000
 ready_timeout_seconds = 90
 pilot_min_hours = 24
 full_min_days = 7

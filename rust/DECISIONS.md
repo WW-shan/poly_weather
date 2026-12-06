@@ -2086,7 +2086,55 @@ produces. `7be4dae7` accepted both timestamp forms, but its frame probe still re
 only the array shape used by the initial book dump, while a live
 `price_change` is a single JSON object; v7 ran 10 minutes without a trip.
 `f472b32d` handles the object and array shapes and both timestamp forms, and
-the tests use binary frames in the live object shape with a string timestamp. The lesson is recorded as a rule: a
+the tests use binary frames in the live object shape with a string timestamp.
+A fourth live defect then appeared: the watchdog also observed the initial
+`book` dump, whose `timestamp` is the book's last change rather than a send
+time, so a fresh connection looked backlogged by its quietest book and v8
+reconnected three shards 34-57 times in eight minutes. `2ca6ec0a` observes
+only `price_change` frames; the integration test now sends an hour-old
+initial dump before the live-shaped updates and requires no trip on it. The lesson is recorded as a rule: a
 watchdog must be verified by observing it trip on real traffic, and a test
 fixture must use the wire shape observed in the journal, not a hand-written
 approximation.
+
+## ADR-069: Keep every websocket connection under the measured per-connection throughput limit
+
+Status: accepted (2026-12-06)
+
+Context: with the watchdog finally observing live traffic (v9, 25-token work
+deferred), the delivery-latency distribution still failed the p90 gate in most
+minutes (p90 3-20 s) although the >=60 s share had fallen to zero. Sorting
+every connection by its frame rate explained why. Connections delivering up to
+about 85 frames/s (about 57 KB/s) had 0-5% of their frames at least 5 s late;
+connections above about 95 frames/s (about 63 KB/s) had 25-100% late. The three
+worst shards (23, 51, 5) were also the three busiest (81,000-93,000 frames in
+eleven minutes). Reconnecting did not help them: every generation of shard 23
+ran at 102-165 frames/s and every generation was backlogged (late share
+0.85-1.00). The limit is per connection, on the proxy/upstream path, and it is
+a property of the traffic a connection carries, not of the connection's age.
+
+Decision:
+- `shard_size` in the weather profile drops from 100 to 25 tokens per
+  websocket connection. The busiest shard then runs near 40 frames/s, under
+  half the measured limit. 240 concurrent connections from this host were
+  verified to connect and stream (240/240 connected, none dropped) while the
+  58-connection collector was itself running.
+- The latency watchdog stays as a backstop and tightens to 5 s for 30 s
+  (20-sample minimum), so a connection that does start to fall behind is
+  replaced before its latency reaches the p90 gate.
+- `/books` repair requests share one process-wide gate: at most 8 in flight and
+  at least 50 ms between starts. With about 240 shards a reconnect wave or a
+  periodic resync is several hundred requests; unthrottled that is a burst the
+  public endpoint may answer with 429s, which would turn a latency fix into
+  failed repairs. A mutation check confirms the gate test fails without the
+  gate (24 requests in flight) and passes with it.
+
+Consequences: connection count rises from about 58 to about 240 and each
+periodic resync issues about four times as many small `/books` requests, paced
+by the gate to a sustained ceiling near 20 requests/s. The v10 run must confirm
+by measurement that the per-connection frame rate stays under the limit and the
+delivery-latency p90 holds inside the 5 s gate; the frame-rate/latency table in
+this ADR is the reference for that comparison. If activity rises so that
+25-token shards approach the limit again, the profile must split further, not
+the gate must loosen. Private queue/fill, collateral, PnL and production remain
+blocked.

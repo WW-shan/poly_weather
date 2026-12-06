@@ -463,3 +463,97 @@ async fn duplicate_books_in_one_rest_response_are_reported_not_silently_dropped(
         repairs[0].error
     );
 }
+
+/// `/books` repair requests from every shard share one gate. With 25-token
+/// shards a reconnect wave or a periodic resync issues several hundred
+/// requests at once; unthrottled, that is a burst the public endpoint may
+/// answer with 429s, which would turn a latency fix into a repair failure.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn books_requests_share_a_global_concurrency_and_rate_gate() {
+    use std::sync::Mutex as StdMutex;
+    use std::time::Instant;
+
+    let in_flight = Arc::new(AtomicU64::new(0));
+    let max_in_flight = Arc::new(AtomicU64::new(0));
+    let arrivals = Arc::new(StdMutex::new(Vec::<Instant>::new()));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind throttle fixture");
+    let address = listener.local_addr().expect("fixture address");
+    let server = tokio::spawn({
+        let in_flight = Arc::clone(&in_flight);
+        let max_in_flight = Arc::clone(&max_in_flight);
+        let arrivals = Arc::clone(&arrivals);
+        async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    return;
+                };
+                let in_flight = Arc::clone(&in_flight);
+                let max_in_flight = Arc::clone(&max_in_flight);
+                let arrivals = Arc::clone(&arrivals);
+                tokio::spawn(async move {
+                    arrivals.lock().expect("arrivals").push(Instant::now());
+                    let now = in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+                    max_in_flight.fetch_max(now, Ordering::SeqCst);
+                    let mut buf = [0u8; 4096];
+                    let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+                    tokio::time::sleep(Duration::from_millis(80)).await;
+                    let body = "[]";
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ =
+                        tokio::io::AsyncWriteExt::write_all(&mut stream, response.as_bytes()).await;
+                    let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
+                    in_flight.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        }
+    });
+
+    let client = PublicClient::with_base_urls(
+        None,
+        Url::parse("http://127.0.0.1:9/").expect("gamma fixture"),
+        Url::parse(&format!("http://{address}/")).expect("clob fixture"),
+        Url::parse("http://127.0.0.1:9/").expect("data fixture"),
+    )
+    .expect("fixture client")
+    .with_books_gate(4, Duration::from_millis(25));
+    let tokens = tokens();
+    let mut tasks = Vec::new();
+    for _ in 0..24 {
+        let client = client.clone();
+        let tokens = tokens.clone();
+        tasks.push(tokio::spawn(async move {
+            client.fetch_books_partial(&tokens).await.expect("books")
+        }));
+    }
+    for task in tasks {
+        task.await.expect("join");
+    }
+    server.abort();
+
+    let observed_max = max_in_flight.load(Ordering::SeqCst);
+    assert!(
+        observed_max <= 4,
+        "no more than four /books requests may be in flight, saw {observed_max}"
+    );
+    let mut arrival_times = arrivals.lock().expect("arrivals").clone();
+    arrival_times.sort();
+    let gaps: Vec<u128> = arrival_times
+        .iter()
+        .zip(arrival_times.iter().skip(1))
+        .map(|(a, b)| b.duration_since(*a).as_millis())
+        .collect();
+    // A token-bucket style minimum spacing cannot be sub-millisecond tight
+    // under a loaded test runner; require that the bursts are gone, i.e. the
+    // mean spacing is close to the configured minimum.
+    let mean = gaps.iter().sum::<u128>() as f64 / gaps.len().max(1) as f64;
+    assert!(
+        mean >= 20.0,
+        "mean inter-request spacing {mean:.1}ms is below the configured 25ms gate"
+    );
+}

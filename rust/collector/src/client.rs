@@ -8,6 +8,7 @@ use reqwest::Client;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::Duration;
 use url::Url;
 
@@ -33,6 +34,38 @@ pub struct PublicClient {
     gamma_base: Url,
     clob_base: Url,
     data_base: Url,
+    books_gate: Option<Arc<BooksGate>>,
+}
+
+/// Process-wide gate on CLOB `/books` repair requests.
+///
+/// Every websocket shard issues its own repair after a reconnect and on each
+/// periodic resync. With 25-token shards a reconnect wave or a resync tick is
+/// several hundred requests at once. The gate bounds how many are in flight
+/// and spaces their starts, so a repair burst cannot be answered with 429s
+/// that would turn a latency fix into failed repairs.
+#[derive(Debug)]
+struct BooksGate {
+    slots: tokio::sync::Semaphore,
+    next_start: tokio::sync::Mutex<tokio::time::Instant>,
+    spacing: Duration,
+}
+
+impl BooksGate {
+    async fn acquire(&self) -> tokio::sync::SemaphorePermit<'_> {
+        let permit = self
+            .slots
+            .acquire()
+            .await
+            .expect("books gate is never closed");
+        let mut next_start = self.next_start.lock().await;
+        let now = tokio::time::Instant::now();
+        let start_at = (*next_start).max(now);
+        *next_start = start_at + self.spacing;
+        drop(next_start);
+        tokio::time::sleep_until(start_at).await;
+        permit
+    }
 }
 
 impl PublicClient {
@@ -69,7 +102,23 @@ impl PublicClient {
             gamma_base,
             clob_base,
             data_base,
+            books_gate: None,
         })
+    }
+
+    /// Install a process-wide gate on `/books` requests shared by every clone
+    /// of this client: at most `concurrency` in flight and at least `spacing`
+    /// between request starts. A zero concurrency leaves the gate off.
+    #[doc(hidden)]
+    pub fn with_books_gate(mut self, concurrency: usize, spacing: Duration) -> Self {
+        self.books_gate = (concurrency > 0).then(|| {
+            Arc::new(BooksGate {
+                slots: tokio::sync::Semaphore::new(concurrency),
+                next_start: tokio::sync::Mutex::new(tokio::time::Instant::now()),
+                spacing,
+            })
+        });
+        self
     }
 
     pub fn from_env() -> Result<Self, PublicApiError> {
@@ -265,6 +314,10 @@ impl PublicClient {
             .iter()
             .map(|token| serde_json::json!({"token_id": token}))
             .collect::<Vec<_>>();
+        let _permit = match &self.books_gate {
+            Some(gate) => Some(gate.acquire().await),
+            None => None,
+        };
         let response = self
             .http
             .post(url)
