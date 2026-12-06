@@ -21,6 +21,12 @@ const CATALOG_PAGE_LIMIT: usize = 100;
 // still failing loudly instead of spinning forever.
 const CATALOG_MAX_PAGES: usize = 1_000;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BookBatch {
+    pub books: Vec<BookSnapshot>,
+    pub missing_token_ids: Vec<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct PublicClient {
     http: Client,
@@ -193,6 +199,30 @@ impl PublicClient {
         &self,
         tokens: &[String],
     ) -> Result<Vec<BookSnapshot>, PublicApiError> {
+        let batch = self.fetch_books_partial(tokens).await?;
+        if !batch.missing_token_ids.is_empty() {
+            return Err(PublicApiError::IncompleteBooks {
+                returned_token_ids: batch
+                    .books
+                    .iter()
+                    .map(|book| book.token_id.clone())
+                    .collect(),
+                missing_token_ids: batch.missing_token_ids,
+            });
+        }
+        Ok(batch.books)
+    }
+
+    /// Fetch a batch while preserving the books that the endpoint did return.
+    ///
+    /// The public `/books` endpoint can omit illiquid or recently closed
+    /// tokens. A single omission must not discard the other returned
+    /// full-depth snapshots; the repair caller applies the returned books and
+    /// reports the missing token IDs separately.
+    pub async fn fetch_books_partial(
+        &self,
+        tokens: &[String],
+    ) -> Result<BookBatch, PublicApiError> {
         let url = self
             .clob_base
             .join("/books")
@@ -219,12 +249,9 @@ impl PublicClient {
             .await
             .map_err(|error| PublicApiError::Json(error.to_string()))?;
         let books = parse_books_response(&payload)?;
-        let mut returned_token_ids = Vec::new();
         let mut returned = HashSet::new();
         for book in &books {
-            if returned.insert(book.token_id.clone()) {
-                returned_token_ids.push(book.token_id.clone());
-            }
+            returned.insert(book.token_id.clone());
         }
         let mut missing_token_ids = Vec::new();
         let mut missing = HashSet::new();
@@ -233,13 +260,10 @@ impl PublicClient {
                 missing_token_ids.push(token.clone());
             }
         }
-        if !missing_token_ids.is_empty() {
-            return Err(PublicApiError::IncompleteBooks {
-                returned_token_ids,
-                missing_token_ids,
-            });
-        }
-        Ok(books)
+        Ok(BookBatch {
+            books,
+            missing_token_ids,
+        })
     }
 
     pub async fn fetch_clob_market_metadata(

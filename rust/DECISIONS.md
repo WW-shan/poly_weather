@@ -1765,3 +1765,28 @@ correctly. The already-running collector binary cannot emit those live
 settlements, but the finalization sweep with the rebuilt binary can, and the
 evidence remains postrun rather than backdated into event-time replay. A test
 covers the current field shape and the legacy test remains green.
+
+## ADR-059: Partial `/books` responses apply returned full-depth books
+
+Status: accepted (2026-12-06)
+
+Context: the public `/books` endpoint returns one row per requested token, but
+can omit closed, illiquid, or otherwise unavailable tokens. The collector used
+an all-or-nothing client call: one omitted row made the whole shard repair
+fail, so none of the returned full-depth snapshots were journaled or applied.
+On the live seven-day journal this left six active books (Miami, Etna, Denver)
+in `repair_required` even though a later public `/books` probe returned all six
+books. The old process could not clear those repair flags.
+
+Decision: add `fetch_books_partial`, which returns the books that were observed
+plus the missing token IDs. The repair path applies and journals every
+returned book; only tokens that were already unready are treated as errors
+when missing. A failed snapshot append still removes that token from readiness.
+`fetch_books` keeps its all-or-nothing contract for callers that need it.
+
+Consequences: one unavailable token can no longer poison a whole shard
+repair. Returned books become durable immediately, while missing unready
+tokens remain visibly unresolved. The already-running collector image still
+uses the old all-or-nothing path; a fresh run with this binary is required to
+give the final window the repair behavior it needs. Tests cover partial
+application, empty responses, missing readiness, and append failure.

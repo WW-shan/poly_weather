@@ -1599,8 +1599,9 @@ async fn repair_tokens_with_history(
     let mut last_failure = None;
     let mut last_returned_token_ids = Vec::new();
     for attempt in 0..attempts {
-        match client.fetch_books(tokens).await {
-            Ok(books) => {
+        match client.fetch_books_partial(tokens).await {
+            Ok(batch) => {
+                let books = batch.books;
                 let now = now_ms();
                 let application = {
                     let mut writer = writer.lock().await;

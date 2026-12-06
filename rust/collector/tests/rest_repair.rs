@@ -211,7 +211,7 @@ async fn partial_repair_is_recorded_as_failed_and_clears_readiness() {
     let writer = Arc::new(Mutex::new(
         JournalWriter::create(&journal_path, "rest-repair-partial").expect("journal"),
     ));
-    let ready = Arc::new(RwLock::new(tokens().into_iter().collect::<BTreeSet<_>>()));
+    let ready = Arc::new(RwLock::new(BTreeSet::new()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
     let append_errors = Arc::new(AtomicU64::new(0));
@@ -231,9 +231,10 @@ async fn partial_repair_is_recorded_as_failed_and_clears_readiness() {
     )
     .await;
 
-    assert!(
-        ready.read().await.is_empty(),
-        "a failed repair must remove the requested tokens from readiness"
+    assert_eq!(
+        ready.read().await.clone(),
+        BTreeSet::from(["token-a".to_string()]),
+        "a partial repair must journal the returned book and leave only the missing token unready"
     );
     writer
         .lock()
@@ -255,11 +256,17 @@ async fn partial_repair_is_recorded_as_failed_and_clears_readiness() {
         "the failure must identify the omitted requested token: {:?}",
         repair.error
     );
-    assert!(
-        !records
-            .iter()
-            .any(|record| matches!(record.payload, EventPayload::BookSnapshot(_))),
-        "a failed batch must not journal a snapshot as a completed repair"
+    let repaired_tokens = records
+        .iter()
+        .filter_map(|record| match &record.payload {
+            EventPayload::BookSnapshot(snapshot) => Some(snapshot.token_id.clone()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        repaired_tokens,
+        vec!["token-a".to_string()],
+        "a partial repair must journal only the returned full-depth book"
     );
 }
 
@@ -271,7 +278,7 @@ async fn empty_repair_response_is_recorded_as_failed_and_clears_readiness() {
     let writer = Arc::new(Mutex::new(
         JournalWriter::create(&journal_path, "rest-repair-empty").expect("journal"),
     ));
-    let ready = Arc::new(RwLock::new(tokens().into_iter().collect::<BTreeSet<_>>()));
+    let ready = Arc::new(RwLock::new(BTreeSet::new()));
     let last_error = Arc::new(Mutex::new(None));
     let event_count = Arc::new(AtomicU64::new(0));
     let append_errors = Arc::new(AtomicU64::new(0));
