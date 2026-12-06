@@ -49,6 +49,12 @@ struct BooksGate {
     slots: tokio::sync::Semaphore,
     next_start: tokio::sync::Mutex<tokio::time::Instant>,
     spacing: Duration,
+    /// Start spacing during the initial subscription burst. Every shard asks
+    /// for its first full-depth book at once, so pacing 240 requests at the
+    /// steady-state 50 ms would leave the last shards' first snapshot ~90 s
+    /// after membership and fail the startup-latency gate on timing alone.
+    warmup_spacing: Duration,
+    warmup_until: tokio::time::Instant,
 }
 
 impl BooksGate {
@@ -60,8 +66,13 @@ impl BooksGate {
             .expect("books gate is never closed");
         let mut next_start = self.next_start.lock().await;
         let now = tokio::time::Instant::now();
+        let spacing = if now < self.warmup_until {
+            self.warmup_spacing
+        } else {
+            self.spacing
+        };
         let start_at = (*next_start).max(now);
-        *next_start = start_at + self.spacing;
+        *next_start = start_at + spacing;
         drop(next_start);
         tokio::time::sleep_until(start_at).await;
         permit
@@ -110,12 +121,27 @@ impl PublicClient {
     /// of this client: at most `concurrency` in flight and at least `spacing`
     /// between request starts. A zero concurrency leaves the gate off.
     #[doc(hidden)]
-    pub fn with_books_gate(mut self, concurrency: usize, spacing: Duration) -> Self {
+    pub fn with_books_gate(self, concurrency: usize, spacing: Duration) -> Self {
+        self.with_books_gate_and_warmup(concurrency, spacing, spacing, Duration::ZERO)
+    }
+
+    /// Same as [`Self::with_books_gate`], with a faster start spacing for the
+    /// first `warmup` of the process, when every shard needs its first book.
+    #[doc(hidden)]
+    pub fn with_books_gate_and_warmup(
+        mut self,
+        concurrency: usize,
+        spacing: Duration,
+        warmup_spacing: Duration,
+        warmup: Duration,
+    ) -> Self {
         self.books_gate = (concurrency > 0).then(|| {
             Arc::new(BooksGate {
                 slots: tokio::sync::Semaphore::new(concurrency),
                 next_start: tokio::sync::Mutex::new(tokio::time::Instant::now()),
                 spacing,
+                warmup_spacing,
+                warmup_until: tokio::time::Instant::now() + warmup,
             })
         });
         self

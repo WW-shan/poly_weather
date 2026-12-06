@@ -557,3 +557,59 @@ async fn books_requests_share_a_global_concurrency_and_rate_gate() {
         "mean inter-request spacing {mean:.1}ms is below the configured 25ms gate"
     );
 }
+
+/// The first-book burst at startup is paced faster than the steady state so
+/// the last shard's first snapshot is not delayed by the repair queue.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn books_gate_warms_up_before_settling_to_the_steady_spacing() {
+    // The gate is internal; its behaviour is observed through the public
+    // request path against a fixture that answers immediately. Requests issued
+    // inside the warmup window must complete well inside the steady spacing.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind warmup fixture");
+    let address = listener.local_addr().expect("fixture address");
+    let server = tokio::spawn(async move {
+        loop {
+            let Ok((mut stream, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut buf = [0u8; 4096];
+                let _ = tokio::io::AsyncReadExt::read(&mut stream, &mut buf).await;
+                let body = "[]";
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = tokio::io::AsyncWriteExt::write_all(&mut stream, response.as_bytes()).await;
+                let _ = tokio::io::AsyncWriteExt::shutdown(&mut stream).await;
+            });
+        }
+    });
+    let client = PublicClient::with_base_urls(
+        None,
+        Url::parse("http://127.0.0.1:9/").expect("gamma fixture"),
+        Url::parse(&format!("http://{address}/")).expect("clob fixture"),
+        Url::parse("http://127.0.0.1:9/").expect("data fixture"),
+    )
+    .expect("fixture client")
+    .with_books_gate_and_warmup(
+        1,
+        Duration::from_millis(200),
+        Duration::from_millis(5),
+        Duration::from_secs(5),
+    );
+    let tokens = tokens();
+    let started = std::time::Instant::now();
+    for _ in 0..3 {
+        let _ = client.fetch_books_partial(&tokens).await.expect("books");
+    }
+    let warm = started.elapsed();
+    assert!(
+        warm < Duration::from_millis(300),
+        "three warmup requests must not wait on the 200ms steady spacing, took {warm:?}"
+    );
+    server.abort();
+}

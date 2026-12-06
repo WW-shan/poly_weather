@@ -2174,3 +2174,12 @@ connection stays above the limit after the first rebalance and that the
 delivery-latency p90 holds inside the 5 s gate; if activity still concentrates
 beyond the ceiling, the ceiling or the window is lowered rather than the gate.
 Private queue/fill, collateral, PnL and production remain blocked.
+
+Startup pacing amendment (2026-12-06): the v11 15-minute scan showed a
+93.4 s maximum startup latency against the 90 s gate. With about 240 shards
+every one requests its first full-depth book at launch, and the steady-state
+`/books` spacing of 50 ms serialised that burst into ~90 s for the last shard.
+The gate now uses a 10 ms start spacing for the first 120 seconds of the
+process and 50 ms afterwards, so the first-book burst is paced by concurrency
+rather than by the steady-state queue, while repair bursts later in the run
+keep the conservative spacing. The startup gate itself is unchanged.

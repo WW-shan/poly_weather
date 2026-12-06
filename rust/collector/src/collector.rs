@@ -366,7 +366,12 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     // and at least 50 ms between starts, i.e. a sustained ceiling of about
     // 20 requests/s, so a reconnect wave across ~240 small shards is paced
     // instead of arriving as a burst (ADR-069).
-    let client = PublicClient::new(proxy.as_deref())?.with_books_gate(8, Duration::from_millis(50));
+    let client = PublicClient::new(proxy.as_deref())?.with_books_gate_and_warmup(
+        8,
+        Duration::from_millis(50),
+        Duration::from_millis(10),
+        Duration::from_secs(120),
+    );
     let started_at_ms = now_ms();
     let session_id = Uuid::new_v4().simple().to_string();
     let session_dir = options.output_root.join(&profile.name).join(&session_id);
