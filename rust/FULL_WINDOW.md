@@ -54,6 +54,9 @@ below are unchanged.
 
 - The launch binary must be rebuilt from the current source after the 24-hour
   pilot scan. The old 24-hour pilot binary must not be reused.
+- Build from a clean worktree. `build.rs` refuses to attribute a dirty tracked
+  tree to a commit and writes `git_sha=unknown`; commit the source before the
+  release build and record the executable SHA-256 in launch provenance.
 
 ## Data gates
 

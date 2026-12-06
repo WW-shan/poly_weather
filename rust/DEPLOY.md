@@ -64,7 +64,8 @@ tmux new-session -d -s polyweather-full-7d \
 The fixed release uses O(1) finalization (record count and logical bytes are
 tracked by the writer) and stops with `stop_reason=disk_reserve` instead of
 exhausting the filesystem. Do not reuse the 24-hour pilot binary for this
-window.
+window. Build from a clean worktree: `build.rs` writes `git_sha=unknown` for a
+dirty tracked tree, which weakens launch provenance.
 
 ## systemd example
 
