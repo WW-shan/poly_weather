@@ -19,7 +19,8 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy | readiness unit tests; coverage reports | implemented; 24h v4 is `DATA_COMPLETE`; v2 stopped as historical; v3 pending launch |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v6 stopped as historical; v7 running |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v7 |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
@@ -30,7 +31,7 @@ coverage evaluator against a completed window.
 
 - Post-audit state (2026-12-06): v2 was stopped because its pre-audit binary
   lacks catalog-poll journaling and cannot prove catalog completeness; it is
-  historical `DATA_INCOMPLETE`. A clean-build v3 seven-day run is required.
+  historical `DATA_INCOMPLETE`. A clean-build seven-day run is required.
   The catalog observation standard is at least one complete poll and a maximum
   gap of 120 seconds between complete polls (with 30-second polling in the
   weather profile). A transient failure inside that bound is tolerated; a
@@ -43,11 +44,13 @@ coverage evaluator against a completed window.
   at 3h36m and is historical `DATA_INCOMPLETE` because its binary predates
   `CatalogPollEvent`. The first attempt
   `6932bf6122014a95992324a1f452120d` was interrupted at 11h51m by the ADR-059
-  all-or-nothing `/books` repair defect and is also historical. A fresh v3
-  run from the clean post-audit commit is the only candidate full window; until
-  it closes with `SessionEnd`, a fresh denominator-sweep, final coverage,
-  arbitrary-leg replay, and portfolio evidence, `MM_BACKTEST_READY` is not
-  claimed.
+  all-or-nothing `/books` repair defect, v3/v4 were stopped around the
+  delivery-latency audit (ADR-068), and v5 ran the first watchdog build that
+  missed binary frames and v6 was blind to string timestamps; all are
+  historical. The v7 run from clean commit `7be4dae7` is the only candidate
+  full window; until it closes with
+  `SessionEnd`, a fresh denominator-sweep, final coverage, arbitrary-leg
+  replay, and portfolio evidence, `MM_BACKTEST_READY` is not claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
   typed denominators, replay admission/deferred ordering, final-mismatch
   fidelity, catalog admission failure isolation, live-snapshot labeling,
@@ -58,27 +61,21 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v3 is running in session `7d8afc63a6c24607b5bfb7e45d2f4d8c` (output
-  `data/rust/full-v3`, start 2026-12-06 16:27:16 CST, expected end
-  2026-12-13 16:27:16 CST). The clean-build binary SHA-256 is
-  `6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`
-  from commit `a87120f171357d010290229b1f6848ccf123ba84`; launch provenance
-  is `data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
-  (SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
-  At launch: 2,857 markets / 5,714 legs, zero catalog conflicts, complete
-  catalog polls, 5,714/5,714 registered/ready tokens. A 5.7-minute smoke scan
-  (`data/research/rust_collector/2026-12-06_v3_initial_smoke.json`, SHA-256
-  `ea9db79b853459fbe8ffe8f4f206c37fadcb3f45ca1905c37cac02c8eda29543`)
-  reports 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
-  maximum catalog gap, 5,714/5,714 metadata-complete legs, no never-ready or
-  unready-at-end legs, and replay pass/fidelity true. Its reasons are only
-  duration, missing independent denominators, and early trade/settled counts.
-  An arbitrary-leg receive-time replay of the same smoke clone scanned
-  1,266,955 records with zero gaps/out-of-scope events and ended with a ready
-  full-depth book; evidence
-  `data/research/rust_collector/2026-12-06_v3_initial_replay.json` (SHA-256
-  `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`). This
-  is a running collection, not a readiness verdict.
+- v7 is running in session `0e4659399f6d4c18aceace5af788b761` (output
+  `data/rust/full-v7`, start 2026-12-06 19:30:25 CST, expected end
+  2026-12-13 19:30:25 CST). The clean-build binary SHA-256 is
+  `548cac46a08ff24830c9102320113fea2bb4a4c1404ca2d5a58c00975524f8fb`
+  from commit `7be4dae7`. It carries the ADR-068 latency watchdog on both
+  websocket frame arms with the live string-timestamp shape, and the
+  delivery-latency readiness gates. This is a
+  running collection, not a readiness verdict.
+- Superseded sessions: v3 `7d8afc63...` (43m46s, interrupted by a host
+  restart; scans `DATA_BLOCKED` under the delivery-latency gates with 74.25%
+  of deltas within 5 s and 7.76% at least 60 s late), v4 `61e6cfd4...`
+  (1h40m, stopped after the latency audit), v5 `73ca5c37...` (18 min, first
+  watchdog build observed only text frames), v6 `7d69c994...` (12 min, second
+  build read only numeric timestamps). All have clean interrupted
+  `SessionEnd` records and are historical `DATA_INCOMPLETE`.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
   `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,
@@ -142,11 +139,11 @@ coverage evaluator against a completed window.
   (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
   Both remain point-in-time, not readiness claims.
 - The full-window contract is `rust/FULL_WINDOW.md` and is pre-registered for
-  the v3 seven-day run. The corrective v2 session
+  the v7 seven-day run. The corrective v2 session
   `127b81dec8e94ca3b5a36cf7a0f49083` (output `data/rust/full-v2`) and the
   interrupted first session `6932bf6122014a95992324a1f452120d` are historical
   pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
-  seven-day v3 journal that passes every gate.
+  seven-day v7 journal that passes every gate.
 
 ## Blocked boundaries
 

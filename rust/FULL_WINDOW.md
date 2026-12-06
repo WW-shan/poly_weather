@@ -1,36 +1,27 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active, v3 running** (session `7d8afc63a6c24607b5bfb7e45d2f4d8c`,
-started 2026-12-06 16:27:16 CST, expected end 2026-12-13 16:27:16 CST). The
-24-hour pilot was scanned
-by the v4 release binary at `git_sha=47b2ec2` and returned `DATA_COMPLETE` for
-the pilot threshold; its only readiness reason was that 86,475,003 ms is below
-the full 7-day window. The first supervised seven-day attempt
-(`6932bf6122014a95992324a1f452120d`, output `data/rust/full`, old binary at
-`git_sha=47b2ec2`) was stopped at 11h51m after six active books stayed in
-`repair_required` because its all-or-nothing `/books` repair discarded every
-returned full-depth book when one requested token was omitted. The corrective
-v2 run (`127b81dec8e94ca3b5a36cf7a0f49083`, output `data/rust/full-v2`) was
-stopped after 3h36m because its pre-audit binary predates `CatalogPollEvent`
-and cannot prove catalog completeness. Both are historical raw evidence, not
-completed windows.
+Status: **active, v7 running** (session `0e4659399f6d4c18aceace5af788b761`,
+started 2026-12-06 19:30:25 CST, expected end 2026-12-13 19:30:25 CST). The
+24-hour pilot was scanned by the v4 release binary at `git_sha=47b2ec2` and
+returned `DATA_COMPLETE` for the pilot threshold. The earlier full-window
+attempts are historical only: `6932bf61...` (11h51m, all-or-nothing `/books`
+repair defect), v2 `127b81de...` (3h36m, binary predates `CatalogPollEvent`),
+v3 `7d8afc63...` (43m46s, interrupted by a host restart; its journal also
+fails the delivery-latency gates with p90 44.5 s and 7.8% of deltas at least
+60 s late), v4 `61e6cfd4...` (1h40m, stopped after the latency audit) and v5
+`73ca5c37...` (18 min, the first watchdog build only observed text frames
+while the live feed sends binary frames). None is a completed window.
 
-The v3 contract below was frozen before launch. v3 is built from clean commit
-`a87120f171357d010290229b1f6848ccf123ba84` with binary SHA-256
-`6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`
-and writes `data/rust/full-v3`. Its launch provenance is
-`data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
-(SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
-The first 24 hours are the pilot checkpoint; the remaining five days continue
-only if the 24h storage, catalog-gap, leg-readiness, replay, and trade-sweep
-gates pass. This is a data-readiness contract, not a PnL or production claim. Amended before
+The v7 contract is the v3 contract plus the delivery-latency gates of
+ADR-068. v7 is built from clean commit `7be4dae7` with binary SHA-256
+`548cac46a08ff24830c9102320113fea2bb4a4c1404ca2d5a58c00975524f8fb`
+and writes `data/rust/full-v7`. The first 24 hours are the pilot checkpoint;
+the remaining five days continue only if the 24h storage, catalog-gap,
+leg-readiness, delivery-latency, replay, and trade-sweep gates pass. This is a
+data-readiness contract, not a PnL or production claim. Amended before
 activation (2026-12-03): settled legs require exact settlement evidence, and
 trade-coverage reports must state whether their denominator is independent or
-a self-audit estimate. A 24-hour pilot may be scanned as `DATA_INCOMPLETE`
-because it was collected by the old non-rotating resolution worker; the launch
-decision may record a documented exception and still start this 7-day window
-with the fixed binary. The pilot is never relabeled complete and the gates
-below are unchanged.
+a self-audit estimate.
 
 ## Window
 
@@ -46,7 +37,7 @@ below are unchanged.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v3 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v7 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -100,6 +91,11 @@ All of the following must hold on the completed journal:
   exact-settled outcome legs (exact Gamma `closedTime` plus UMA resolved 0/1;
   a Closed lifecycle alone does not count).
 - Replay pass is true for the whole journal.
+- Websocket book-delta delivery latency (`received_at_ms - exchange_ts_ms`)
+  has p90 at most 5 s and at most 0.1% of deltas delivered at least 60 s late
+  (ADR-068). The collector reconnects a shard whose latency stays at or above
+  10 s for 60 s; those reconnects appear as `latency_watchdog` gaps and are
+  part of the honest cost of keeping the distribution inside the gate.
 - Storage is measured from the actual compressed journal, with 7-day
   projection and free-space headroom recorded.
 
@@ -130,9 +126,10 @@ The pre-registered conservative envelope was 210-224 GB for seven days. The
 2026-12-06 11h51m historical point-in-time scan measured about 20.59 GB/day
 compressed; the v2 3h36m journal grew to 3.87 GB, consistent with that rate.
 The v3 7-day projection is therefore about 144-170 GB and remains a running
-estimate. v3 is the primary artifact once launched. Keep v3 first; keep v2
-and the completed 24-hour pilot as historical evidence while they fit with the
-configured 40 GiB reserve. If free space is below the reserve, preserve
+estimate. v7 is the primary artifact once launched. Keep v7 first; keep the
+completed 24-hour pilot as historical evidence while it fits with the
+configured 40 GiB reserve, and remove interrupted full-window journals (v2
+through v6) only under the rule below when space requires it. If free space is below the reserve, preserve
 compact coverage/replay evidence and a hash-bound sample first, then remove the
 interrupted historical full journal before v2 or the 24-hour pilot. Never
 prune silently and never delete the research/execution/settlement code or

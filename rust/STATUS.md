@@ -2,7 +2,7 @@
 
 Status date: 2026-12-06.
 
-## Current verdict (post-audit, v3 pending launch)
+## Current verdict (v7 running, 2026-12-06)
 
 - **Audit outcome:** the audit that produced `CatalogPollEvent`, mixed-session
   rejection, fail-closed replay/tick handling, the corrected short-leg gate,
@@ -13,34 +13,50 @@ Status date: 2026-12-06.
   point-in-time evidence only and must be scanned with
   `--allow-unverified-journal`. It is `DATA_INCOMPLETE` and never a completed
   seven-day window.
-- **v3:** running since 2026-12-06 16:27:16 CST in session
-  `7d8afc63a6c24607b5bfb7e45d2f4d8c`, output `data/rust/full-v3`; expected end
-  2026-12-13 16:27:16 CST. PID `61988`, tmux `polyweather-full-7d-v3`,
-  monitor `polyweather-monitor-7d-v3`. The binary SHA-256 is
-  `6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825`,
-  built from clean commit `a87120f171357d010290229b1f6848ccf123ba84`
-  (`build.rs` embedded `git_sha=a87120f`). Launch provenance:
-  `data/research/rust_collector/2026-12-06_v3_launch_provenance.json`
-  (SHA-256 `6d4b1fc71c529e0f51fa3b810006f9cd821d6a390b0e4556405da5dc3f2774f9`).
-  At launch the live catalog had 2,857 markets / 5,714 legs, 19 fee-disabled
-  markets, zero conflicts, and a complete catalog poll with source hash
-  `3e8caeed96c761ecf8852c55262f460d54c1b99a5e11e5cce43748e9b0b612d7`;
-  the first two journaled catalog polls were complete and the collector had
-  5,714/5,714 registered/ready tokens. A 5.7-minute point-in-time smoke scan
-  (`data/research/rust_collector/2026-12-06_v3_initial_smoke.json`, SHA-256
-  `ea9db79b853459fbe8ffe8f4f206c37fadcb3f45ca1905c37cac02c8eda29543`)
-  reported 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
-  maximum catalog gap, 5,714/5,714 metadata-complete legs, zero never-ready or
-  unready-at-end legs, `replay_pass=true`, and `replay_fidelity_pass=true`.
-  Its only readiness reasons were duration, missing independent trade/lifecycle
-  denominators, and low early trade/settled counts. An arbitrary-leg
-  receive-time replay of the same clone scanned 1,266,955 records with zero
-  gaps/out-of-scope events and ended with a ready full-depth book; evidence
-  `data/research/rust_collector/2026-12-06_v3_initial_replay.json` (SHA-256
-  `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`). The
-  first 24 hours are the pilot checkpoint; the remaining five days continue
-  only if the pilot gates pass.
-- **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v3 is
+- **Delivery-latency defect (ADR-068):** an independent audit of the v3
+  journal found websocket book deltas arriving with p90 44.5 s, p99 385 s and
+  7.8% at least 60 s late. The backlog is per connection and grows until that
+  connection is replaced; v3 never reconnected and drifted to 538 s, while a
+  reconnect storm in v4 cleared every backlogged connection. The collector was
+  idle throughout, single REST requests took 0.5-1 s, and an independent
+  Python websocket probe through the same proxy saw the same latency, so the
+  delay is in the proxy/upstream delivery path, not in the collector. A
+  receive-time replay applies a frame when it arrives, so this was a material
+  defect for MM replay.
+- **Fix (commit `36af7aa`, ADR-068):** each websocket shard now carries a
+  latency watchdog that drops a connection whose frames keep arriving at least
+  10 s late for 60 s (at least 20 samples), journalling a `latency_watchdog`
+  gap and reconnect. The coverage scan measures the delivery-latency
+  distribution in constant memory, and readiness now requires p90 <= 5 s and
+  a >=60 s share <= 0.1%. Under these gates v3 scans `DATA_BLOCKED` (74.25%
+  within 5 s, 7.76% at least 60 s late); that is the correct verdict for it.
+- **v7:** running since 2026-12-06 19:30:25 CST in session
+  `0e4659399f6d4c18aceace5af788b761`, output `data/rust/full-v7`; expected end
+  2026-12-13 19:30:25 CST. PID `10174`, tmux `polyweather-full-7d-v7`,
+  monitor `polyweather-monitor-7d-v7`. The binary SHA-256 is
+  `548cac46a08ff24830c9102320113fea2bb4a4c1404ca2d5a58c00975524f8fb`, built
+  from clean commit `7be4dae7`, preserved under
+  `data/rust/bin/7be4dae7-548cac46/polyweather-collector`. At launch the live
+  catalog admitted 5,906 legs. Two earlier watchdog builds were blind on live
+  traffic: `36af7aa` watched only text frames while the feed sends binary
+  frames (v5, 18 min, no trip), and `ccaf1542` read `timestamp` only as a JSON
+  number while the feed sends a string (v6, 12 min, no trip). `7be4dae7`
+  handles both and its tests use the live wire shape. v7 is the only
+  candidate MM window; its 24-hour checkpoint and the final gates decide
+  whether the watchdog holds the latency distribution inside the gates.
+- **Superseded sessions:** v3 (`7d8afc63a6c24607b5bfb7e45d2f4d8c`, 43m46s,
+  7.32 M records) ended with a clean `SessionEnd(reason=interrupted)` when the
+  host was restarted; it scanned `journal_verified=true` but `DATA_BLOCKED`
+  (two legs unready at the interrupted stop, and the delivery-latency gates).
+  v4 (`61e6cfd491f140f7b56527af2f86f764`, 1h40m, 16.1 M records, binary
+  `6254c97c...`) was stopped deliberately after the latency audit showed
+  backlogged connections (p90 58 s, three connections at 54-261 s); it also
+  has a clean interrupted `SessionEnd`; v5 (`73ca5c3748ce43ca811de81ed1475110`,
+  18 min, binary `cad77315...`) was stopped for the binary-frame watchdog fix,
+  and v6 (`7d69c994c34049089e3c1568c8cc55f9`, 12 min, binary `011d559b...`)
+  for the string-timestamp fix; both ended cleanly. All are historical
+  `DATA_INCOMPLETE` evidence and never MM windows.
+- **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v5 is
   collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
 - **Historical v2:** the earlier corrective v2 run is now superseded by
@@ -272,7 +288,7 @@ Status date: 2026-12-06.
   and applies all returned books; only tokens that were already unready are
   errors when missing. A failed snapshot append still removes that token from
   readiness. The historical interrupted run used the old all-or-nothing path;
-  the v3 run uses the fixed path.
+  every later run, including v7, uses the fixed path.
 - Evidence integrity (ADR-036): coverage and replay reports now emit a
   top-level `session_id` resolved from the first journal record (honest `null`
   plus `session_id_note` on disagreement or read failure); every evidence
@@ -494,12 +510,19 @@ point-in-time evidence, not a completeness proof.
   `2026-12-05_pilot_24h_launch_decision.json` are retained as history. Their
   `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts and 0.8447 worst-leg figures
   are superseded and must not be cited as current.
+- **Delivery-latency verification of v7.** The watchdog prediction (p90
+  2.5-4.6 s, >=60 s share <= 0.003%) comes from replaying v3/v4 streams through
+  the policy; only the v5 journal itself can confirm it. Review the
+  distribution at the 24-hour checkpoint and at the end of the window, and
+  read `gap_reason_counts.latency_watchdog` alongside it: a watchdog that
+  never trips while the p90 is high would mean the watchdog is not seeing the
+  backlog, not that the backlog is absent.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** v2 was stopped as historical
-  `DATA_INCOMPLETE`; v3 is the only candidate window and is pending launch. It
-  must finish with a terminal `SessionEnd`, then generate its own
+- **Seven-day completion and attestation.** v2-v6 were stopped as historical
+  `DATA_INCOMPLETE`; v7 is the only candidate window and is running.
+  It must finish with a terminal `SessionEnd`, then generate its own
   `denominator-sweep` export and attested file, coverage report, arbitrary-leg
   replay, and multi-leg portfolio evidence. Until then the full window is
   unverified and `MM_BACKTEST_READY` is not claimed.

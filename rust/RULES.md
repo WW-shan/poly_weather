@@ -15,3 +15,9 @@
   are committed.
 - Use explicit `git add` paths; never `git add -A`, `git add .`, `git commit -a`,
   or `git clean -fd`.
+- A test fixture for a live protocol path must use the wire shape observed in
+  the real journal (frame type and JSON field types), and a watchdog or
+  detector must be verified by observing it act on real traffic before its
+  absence of alarms is believed (ADR-068: binary frames and string timestamps
+  each silently disabled the latency watchdog while text/number fixtures
+  passed).

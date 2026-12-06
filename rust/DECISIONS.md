@@ -2073,3 +2073,17 @@ inside the new gates; this is a prediction that the v5 run must confirm by
 measurement. The watchdog cannot create data that the upstream never delivered;
 a persistently slow proxy still fails the delivery gates honestly. Private
 queue/fill, collateral, PnL and production remain blocked.
+
+Implementation corrections found by live verification (2026-12-06): the first
+build (`36af7aa`) wired the watchdog into the text websocket arm only, while
+the public feed delivers JSON as binary frames; v5 ran 18 minutes with three
+connections backlogged and no trip. The second build (`ccaf1542`) covered
+both arms, but its cheap frame probe read `timestamp` only as a JSON number
+while the live feed sends it as a string of milliseconds; v6 ran 12 minutes
+with the same silent blindness. Both defects were invisible to tests that
+used a text frame with a numeric timestamp, i.e. a shape the live feed never
+produces. `7be4dae7` accepts both forms, and the tests now use binary frames
+with the live string timestamp shape. The lesson is recorded as a rule: a
+watchdog must be verified by observing it trip on real traffic, and a test
+fixture must use the wire shape observed in the journal, not a hand-written
+approximation.

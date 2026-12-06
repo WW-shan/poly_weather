@@ -1561,7 +1561,14 @@ async fn latency_watchdog_trips(
 /// by the regular path afterwards.
 fn frame_max_latency_ms(text: &str, received_ms: TimestampMs) -> Option<TimestampMs> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    let events = value.as_array()?;
+    // The live feed sends a `price_change` as one JSON object and the initial
+    // `book` dump as an array of objects. Reading only the array form left the
+    // watchdog blind to every incremental frame.
+    let events: Vec<&serde_json::Value> = match &value {
+        serde_json::Value::Array(items) => items.iter().collect(),
+        single @ serde_json::Value::Object(_) => vec![single],
+        _ => return None,
+    };
     let mut max_latency = None;
     for event in events {
         if !matches!(
@@ -3155,6 +3162,9 @@ mod tests {
                         {"event_type":"subscriptions","timestamp":"1000"},
                         {"event_type":"book","timestamp":2500}]"#;
         assert_eq!(super::frame_max_latency_ms(frame, 5_000), Some(4_000));
+        // Live `price_change` wire shape: a single object, string timestamp.
+        let live = r#"{"market":"0xm","price_changes":[{"asset_id":"t","price":"0.5","size":"1","side":"BUY"}],"timestamp":"7000","event_type":"price_change"}"#;
+        assert_eq!(super::frame_max_latency_ms(live, 9_000), Some(2_000));
         // Numeric timestamps and frames without a market event are handled
         // the same way as the frame parser.
         assert_eq!(
@@ -5345,7 +5355,10 @@ mod tests {
                 let lag_ms: i64 = if connections == 1 { 20_000 } else { 0 };
                 for i in 0..200u64 {
                     let now = crate::collector::now_ms();
-                    let frame = serde_json::json!([{
+                    // Live wire shape: one JSON object per price_change,
+                    // delivered as a binary websocket frame, with the
+                    // timestamp as a string of milliseconds.
+                    let frame = serde_json::json!({
                         "event_type": "price_change",
                         "market": "0xmarket",
                         "timestamp": (now - lag_ms).to_string(),
@@ -5358,7 +5371,7 @@ mod tests {
                             "best_bid": "0.50",
                             "best_ask": "0.52",
                         }],
-                    }]);
+                    });
                     // The public feed sends JSON as binary frames; use the
                     // same framing so the test covers the live path.
                     if socket
