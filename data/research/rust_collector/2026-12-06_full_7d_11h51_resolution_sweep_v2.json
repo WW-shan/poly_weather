@@ -1,0 +1,32 @@
+{
+  "counts": {
+    "closed_total": 572,
+    "closed_within_window": 561,
+    "exact_settlements_total": 572,
+    "exact_settlements_within_window": 561,
+    "invalid_gamma_rows": 0,
+    "missing_conditions": 2348
+  },
+  "generated_at_ms": 1796528252688,
+  "note": "All 561 conditions closed inside the 11h51 journal window now have exact public Gamma settlement evidence. This is postrun evidence, not backdated event-time data, and it is not a completed 7-day verdict.",
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "schema": "polyweather.postrun_resolution_summary.v2",
+  "schema_note": "ADR-058 accepts Gamma resolutionStatus as well as legacy umaResolutionStatus; exact settlement still requires closedTime and an exact one-1/rest-0 outcome vector. The earlier v1 summary undercounted settlements because it only read the legacy field.",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "source_evidence": {
+    "admitted_conditions": 2920,
+    "bytes": 1855151,
+    "path": "data/rust/full/weather/6932bf6122014a95992324a1f452120d/postrun-resolutions-12h-v2.json",
+    "postrun": true,
+    "sha256": "d52c84431ffbf9fb09cb9005764f25336376229b698264354e80268214085e8d",
+    "sweep_complete": true,
+    "swept_conditions": 2920
+  },
+  "status": "IN_PROGRESS_NOT_COMPLETE",
+  "window": {
+    "ended_at_ms": 1796525259139,
+    "started_at_ms": 1796482574355
+  }
+}

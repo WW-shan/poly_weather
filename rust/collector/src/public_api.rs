@@ -165,12 +165,21 @@ fn parse_gamma_resolution_row(
         .get("closedTime")
         .and_then(Value::as_str)
         .and_then(parse_gamma_timestamp_ms);
-    let uma_resolution_status = object
-        .get("umaResolutionStatus")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase());
+    // Gamma's current market rows expose the public resolution state as
+    // `resolutionStatus` and may carry an empty `umaResolutionStatuses`
+    // array. Older rows exposed the singular `umaResolutionStatus`. Accept
+    // both, but still require an exact 0/1 outcome vector below.
+    let uma_resolution_status =
+        ["umaResolutionStatus", "resolutionStatus"]
+            .iter()
+            .find_map(|key| {
+                object
+                    .get(*key)
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(|value| value.to_ascii_lowercase())
+            });
 
     let winning = if closed
         && closed_time_ms.is_some()

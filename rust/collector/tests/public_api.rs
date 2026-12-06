@@ -135,6 +135,27 @@ fn gamma_resolution_requires_closed_time_uma_and_exact_one_zero_settlement() {
 }
 
 #[test]
+fn gamma_resolution_accepts_the_current_resolution_status_field() {
+    let payload = json!([{
+        "conditionId": "0xcurrent",
+        "closed": true,
+        "closedTime": "2026-12-05 19:41:56.826475+00",
+        "resolutionStatus": "resolved",
+        "resolutionMechanism": "oracle",
+        "automaticallyResolved": true,
+        "umaResolutionStatuses": [],
+        "outcomes": "[\"Yes\", \"No\"]",
+        "outcomePrices": "[\"1\", \"0\"]",
+        "clobTokenIds": "[\"yes-token\", \"no-token\"]"
+    }]);
+    let page = parse_gamma_resolution_page(&payload).expect("resolution page");
+    let row = &page.rows[0];
+    assert_eq!(row.uma_resolution_status.as_deref(), Some("resolved"));
+    assert_eq!(row.winning_token_id.as_deref(), Some("yes-token"));
+    assert!(row.exact_settlement);
+}
+
+#[test]
 fn public_trade_identity_includes_participant_and_order_when_available() {
     let payload = json!({
         "data": [

@@ -264,9 +264,10 @@ resolution sweep at 11h00m (SHA-256
 underlying 1.77 MB evidence at SHA-256
 `758fb67bb3f6bc0416d712640f43227866bdbfe74ae777c5682750c29648eeaf` covered
 all 2,920/2,920 admitted conditions with `sweep_complete=true`: 561 are
-closed, 2,359 are missing, and zero have exact UMA resolved 0/1 settlements
-yet. The absence of settlements is public resolution latency/pending data, not
-a claim that a completed window has failed.
+closed, 2,359 are missing, and its legacy parser reported zero exact UMA
+settlements. This v1 summary predates ADR-058 and is retained as evidence of
+the Gamma schema mismatch; its zero-settlement field is not current. The v2
+summary below supersedes the settlement count.
 
 `2026-12-06_full_7d_11h51_independent_denominator_check.json` records the first
 end-to-end independent denominator check against the 11h51m scan (SHA-256
@@ -277,6 +278,20 @@ hash-bound attestation `2026-12-06_full_7d_11h51_attested_denominators.json`
 2,920-condition public Data API re-sweep and the 2,920/2,920 Gamma post-run
 evidence. It reports 22,378 independent expected public trades versus 22,256
 observed (`0.9945482169988381446063097685`, above the 0.95 profile threshold)
-and 561/561 independent lifecycle closes. The same in-progress window still has
-zero exact UMA settlements and six transient active `repair_required` legs, so
-it is not a completed 7-day or `MM_BACKTEST_READY` claim.
+and 561/561 independent lifecycle closes. The check's trade and lifecycle
+counts remain valid; its settlement field predates ADR-058 and is superseded by
+the v2 summary below. It is still an in-progress window with six transient
+active `repair_required` legs, not a completed 7-day or `MM_BACKTEST_READY`
+claim.
+
+`2026-12-06_full_7d_11h51_resolution_sweep_v2.json` corrects the earlier v1
+resolution summary after ADR-058 (SHA-256
+`3bbb1a38e93d2700245289f273ab7ed14f53fcb899e8d5181c5475bcff0842a1`). The
+underlying 1.86 MB postrun evidence is at SHA-256
+`d52c84431ffbf9fb09cb9005764f25336376229b698264354e80268214085e8d`. Gamma's
+current rows expose `resolutionStatus` rather than the legacy singular
+`umaResolutionStatus`; the v1 summary therefore undercounted settlements. The
+v2 sweep covers 2,920/2,920 conditions and finds 561/561 closed conditions
+inside the 11h51 journal window with exact `closedTime` + one-1/rest-0
+settlement; 572/572 total closed conditions are exact when 11 post-window
+closes are included. This is postrun evidence, not event-time replay data.

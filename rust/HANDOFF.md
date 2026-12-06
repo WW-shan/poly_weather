@@ -66,9 +66,12 @@ A same-day catalog reconciliation found the live active Gamma catalog has
 for each of the 561 lifecycle closes; all current catalog legs are present in
 append-only membership. Evidence:
 `data/research/rust_collector/2026-12-06_full_7d_11h51_catalog_reconciliation.json`.
-An independent Gamma resolution sweep covered 2,920/2,920 admitted conditions:
-561 are closed and none has exact UMA resolved 0/1 settlement yet, so
-`settled_legs=0` remains pending.
+An independent Gamma resolution sweep covered 2,920/2,920 admitted conditions.
+The event-time snapshot still reports `settled_legs=0` because it did not load
+postrun evidence; the rebuilt ADR-058 sweep now finds 561/561 in-window closed
+conditions with exact Gamma settlement (572/572 including 11 closes after the
+snapshot window). The final event-time scan with postrun evidence will count
+those legs; until then this remains `IN_PROGRESS_NOT_COMPLETE`.
 
 The status counter bug behind the apparent 5,840/3,258 gap is also fixed for
 future collector starts: `apply_repair_books` used to clear every requested

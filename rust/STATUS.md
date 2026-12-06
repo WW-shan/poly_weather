@@ -59,10 +59,13 @@ Status date: 2026-12-06.
   4,718 legs, exactly the 5,840 admitted legs minus two legs for each of the
   561 closed conditions; all current legs are present in append-only
   membership.
-  An independent Gamma resolution sweep covered all 2,920 admitted
-  conditions: 561 are closed, but none has exact UMA resolved 0/1 settlement
-  yet (`settled_legs=0`), so this remains `DATA_BLOCKED`/pending rather than
-  an MM-ready claim.
+  The event-time snapshot still shows `settled_legs=0` because it did not
+  load postrun evidence. The rebuilt ADR-058 resolution sweep covers all
+  2,920 admitted conditions and now finds **561/561 in-window closed
+  conditions with exact Gamma settlement** (572/572 including 11 closes after
+  the snapshot window); the final event-time scan with postrun evidence will
+  count those legs. Until that completed-window scan, this remains
+  `IN_PROGRESS_NOT_COMPLETE` rather than an MM-ready claim.
 - **Badges:** private lifecycle/queue/fees `DATA_BLOCKED`, PnL
   `PNL_PENDING`, production `NO-GO`. `MM_BACKTEST_READY` is not claimed.
 
@@ -194,7 +197,7 @@ Status date: 2026-12-06.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 287 Rust tests across core, transport, public API, post-run resolution,
+- 288 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.

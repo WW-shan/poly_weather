@@ -1739,3 +1739,29 @@ The fake-binary argument probe confirms both paths.
 
 Consequences: the final seven-day scan cannot silently downgrade itself, while
 interrupted-run evidence remains readable and correctly labelled.
+
+## ADR-058: Accept Gamma's current `resolutionStatus` field
+
+Status: accepted (2026-12-06)
+
+Context: a live Gamma market row for a closed weather condition exposed
+`closedTime`, `resolutionStatus="resolved"`, `outcomePrices=["1","0"]`, and an
+empty `umaResolutionStatuses` array. It did not expose the legacy singular
+`umaResolutionStatus` field. The parser required that legacy field, so a
+2,920-condition post-run sweep reported all 561 closed conditions as lacking
+exact settlement even when their outcome vector was an exact 0/1 winner. This
+would make the final seven-day `settled_legs` gate fail for a parser/schema
+reason, not a data-availability reason.
+
+Decision: read `umaResolutionStatus` first for old rows, then fall back to
+`resolutionStatus` for the current Gamma schema. Preserve the selected value in
+the existing `uma_resolution_status` output field. Exact settlement still
+requires `closed=true`, a parseable `closedTime`, a resolved status, and exactly
+one 1 / remaining 0 outcome price vector; no title or last-price inference is
+allowed.
+
+Consequences: the final post-run sweep can count current-schema settlements
+correctly. The already-running collector binary cannot emit those live
+settlements, but the finalization sweep with the rebuilt binary can, and the
+evidence remains postrun rather than backdated into event-time replay. A test
+covers the current field shape and the legacy test remains green.

@@ -13,7 +13,7 @@ coverage evaluator against a completed window.
 | Gaps, reconnect, sequence, REST repair | journal `Gap`/`Reconnect`/`RestRepair`; collector repair loop | gap/reconnect/repair tests; live diagnostics | implemented |
 | Exchange and local receive timestamps | `JournalRecord.exchange_ts_ms` and `received_at_ms` | journal/replay tests | implemented |
 | Public trades | condition-scoped Data API sweeps; WebSocket trade signal retained separately | trade sweep, dedup, coverage, execution tests; live pilot sweeps | implemented |
-| Lifecycle and exact settlement | rotating Gamma resolver; exact `closedTime` + UMA 0/1 | public API, resolver, settlement, and coverage tests | implemented |
+| Lifecycle and exact settlement | rotating Gamma resolver; exact `closedTime` + current `resolutionStatus` / legacy UMA 0/1 | public API, resolver, settlement, and coverage tests; ADR-058 live-schema test | implemented |
 | Tick size, minimum size, public fee schedule | catalog enrichment; metadata-change records; fee curve | profile, metadata, execution-fee, and readiness tests | implemented; missing values remain unknown |
 | Arbitrary-leg replay | `replay --token`, streaming token filter | replay tests; historical arbitrary-leg probe | implemented |
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
@@ -83,6 +83,11 @@ coverage evaluator against a completed window.
   expected public trades / 22,256 observed (`0.9945482170`) and 561/561
   lifecycle closes. This validates the denominator path above threshold but
   remains an in-progress window, not the final 7-day verdict.
+- The ADR-058 rebuilt post-run resolution sweep covers 2,920/2,920 admitted
+  conditions and finds 561/561 in-window closed conditions with exact
+  `closedTime` + one-1/rest-0 settlement (572/572 including post-window
+  closes). The event-time snapshot still reports `settled_legs=0` because it
+  did not load postrun evidence; the final scan must apply it.
 - `2026-12-06_full_7d_catalog_reconciliation.json` shows the live active
   catalog (2,691 conditions / 5,382 legs) is fully present in append-only
   membership; the 229 membership conditions / 458 legs absent from the active
