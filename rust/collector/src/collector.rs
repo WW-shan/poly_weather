@@ -1571,10 +1571,12 @@ fn frame_max_latency_ms(text: &str, received_ms: TimestampMs) -> Option<Timestam
     };
     let mut max_latency = None;
     for event in events {
-        if !matches!(
-            event.get("event_type").and_then(serde_json::Value::as_str),
-            Some("book" | "price_change" | "tick_size_change" | "last_trade_price")
-        ) {
+        // Only `price_change` carries the send time of an incremental update.
+        // The initial `book` dump is stamped with the book's last change, so
+        // a freshly subscribed connection would look backlogged by the age of
+        // its quietest book and the watchdog would trip seconds after every
+        // reconnect, which is exactly the reconnect storm seen in v8.
+        if event.get("event_type").and_then(serde_json::Value::as_str) != Some("price_change") {
             continue;
         }
         // The live feed sends `timestamp` as a JSON string of milliseconds;
@@ -3161,14 +3163,27 @@ mod tests {
         let frame = r#"[{"event_type":"price_change","asset_id":"t","timestamp":"1000"},
                         {"event_type":"subscriptions","timestamp":"1000"},
                         {"event_type":"book","timestamp":2500}]"#;
-        assert_eq!(super::frame_max_latency_ms(frame, 5_000), Some(4_000));
+        assert_eq!(
+            super::frame_max_latency_ms(frame, 5_000),
+            Some(4_000),
+            "only the price_change item is a latency sample"
+        );
+        // A fresh connection's initial book dump is stamped with the book's
+        // last change, not with a send time; it must never count.
+        assert_eq!(
+            super::frame_max_latency_ms(r#"[{"event_type":"book","timestamp":1000}]"#, 900_000),
+            None
+        );
         // Live `price_change` wire shape: a single object, string timestamp.
         let live = r#"{"market":"0xm","price_changes":[{"asset_id":"t","price":"0.5","size":"1","side":"BUY"}],"timestamp":"7000","event_type":"price_change"}"#;
         assert_eq!(super::frame_max_latency_ms(live, 9_000), Some(2_000));
         // Numeric timestamps and frames without a market event are handled
         // the same way as the frame parser.
         assert_eq!(
-            super::frame_max_latency_ms(r#"[{"event_type":"book","timestamp":3000}]"#, 3_500),
+            super::frame_max_latency_ms(
+                r#"[{"event_type":"price_change","timestamp":3000}]"#,
+                3_500
+            ),
             Some(500)
         );
         assert_eq!(
@@ -5353,6 +5368,19 @@ mod tests {
                 // watchdog sees a sustained backlog. Second connection: frames
                 // are fresh, so the shard stays attached.
                 let lag_ms: i64 = if connections == 1 { 20_000 } else { 0 };
+                // The initial dump uses the book's last-change timestamp,
+                // which is old on a quiet book; it must not trip the watchdog.
+                let dump = serde_json::json!([{
+                    "event_type": "book",
+                    "asset_id": "token-1",
+                    "timestamp": (crate::collector::now_ms() - 3_600_000).to_string(),
+                    "bids": [{"price": "0.49", "size": "5"}],
+                    "asks": [{"price": "0.51", "size": "5"}],
+                    "hash": "dump-hash",
+                }]);
+                let _ = socket
+                    .send(Message::Binary(dump.to_string().into_bytes().into()))
+                    .await;
                 for i in 0..200u64 {
                     let now = crate::collector::now_ms();
                     // Live wire shape: one JSON object per price_change,

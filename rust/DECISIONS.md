@@ -2082,8 +2082,11 @@ both arms, but its cheap frame probe read `timestamp` only as a JSON number
 while the live feed sends it as a string of milliseconds; v6 ran 12 minutes
 with the same silent blindness. Both defects were invisible to tests that
 used a text frame with a numeric timestamp, i.e. a shape the live feed never
-produces. `7be4dae7` accepts both forms, and the tests now use binary frames
-with the live string timestamp shape. The lesson is recorded as a rule: a
+produces. `7be4dae7` accepted both timestamp forms, but its frame probe still read
+only the array shape used by the initial book dump, while a live
+`price_change` is a single JSON object; v7 ran 10 minutes without a trip.
+`f472b32d` handles the object and array shapes and both timestamp forms, and
+the tests use binary frames in the live object shape with a string timestamp. The lesson is recorded as a rule: a
 watchdog must be verified by observing it trip on real traffic, and a test
 fixture must use the wire shape observed in the journal, not a hand-written
 approximation.

@@ -19,8 +19,8 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v6 stopped as historical; v7 running |
-| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v7 |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v7 stopped as historical; v8 running |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v8 |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
@@ -46,9 +46,9 @@ coverage evaluator against a completed window.
   `6932bf6122014a95992324a1f452120d` was interrupted at 11h51m by the ADR-059
   all-or-nothing `/books` repair defect, v3/v4 were stopped around the
   delivery-latency audit (ADR-068), and v5 ran the first watchdog build that
-  missed binary frames and v6 was blind to string timestamps; all are
-  historical. The v7 run from clean commit `7be4dae7` is the only candidate
-  full window; until it closes with
+  missed binary frames, v6 was blind to string timestamps and v7 to the object
+  frame shape; all are historical. The v8 run from clean commit `f472b32d` is
+  the only candidate full window; until it closes with
   `SessionEnd`, a fresh denominator-sweep, final coverage, arbitrary-leg
   replay, and portfolio evidence, `MM_BACKTEST_READY` is not claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
@@ -61,12 +61,12 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v7 is running in session `0e4659399f6d4c18aceace5af788b761` (output
-  `data/rust/full-v7`, start 2026-12-06 19:30:25 CST, expected end
-  2026-12-13 19:30:25 CST). The clean-build binary SHA-256 is
-  `548cac46a08ff24830c9102320113fea2bb4a4c1404ca2d5a58c00975524f8fb`
-  from commit `7be4dae7`. It carries the ADR-068 latency watchdog on both
-  websocket frame arms with the live string-timestamp shape, and the
+- v8 is running in session `ad4f51b8d22145678435faf1d0b2f35e` (output
+  `data/rust/full-v8`, start 2026-12-06 19:40:25 CST, expected end
+  2026-12-13 19:40:25 CST). The clean-build binary SHA-256 is
+  `d4288f3490fa111068a8ef2f5cf5d7e32f20bb4d6ed02046be238e68665f65f7`
+  from commit `f472b32d`. It carries the ADR-068 latency watchdog on both
+  websocket frame arms with the live object/string wire shape, and the
   delivery-latency readiness gates. This is a
   running collection, not a readiness verdict.
 - Superseded sessions: v3 `7d8afc63...` (43m46s, interrupted by a host
@@ -74,7 +74,8 @@ coverage evaluator against a completed window.
   of deltas within 5 s and 7.76% at least 60 s late), v4 `61e6cfd4...`
   (1h40m, stopped after the latency audit), v5 `73ca5c37...` (18 min, first
   watchdog build observed only text frames), v6 `7d69c994...` (12 min, second
-  build read only numeric timestamps). All have clean interrupted
+  build read only numeric timestamps), v7 `0e465939...` (10 min, third build
+  read only array frames). All have clean interrupted
   `SessionEnd` records and are historical `DATA_INCOMPLETE`.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
@@ -139,11 +140,11 @@ coverage evaluator against a completed window.
   (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
   Both remain point-in-time, not readiness claims.
 - The full-window contract is `rust/FULL_WINDOW.md` and is pre-registered for
-  the v7 seven-day run. The corrective v2 session
+  the v8 seven-day run. The corrective v2 session
   `127b81dec8e94ca3b5a36cf7a0f49083` (output `data/rust/full-v2`) and the
   interrupted first session `6932bf6122014a95992324a1f452120d` are historical
   pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
-  seven-day v7 journal that passes every gate.
+  seven-day v8 journal that passes every gate.
 
 ## Blocked boundaries
 
