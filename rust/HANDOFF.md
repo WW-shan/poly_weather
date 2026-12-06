@@ -39,6 +39,11 @@ counts. An arbitrary-leg receive-time replay of the same smoke clone scanned
 a ready full-depth book (3 bids / 1 ask). Evidence:
 `data/research/rust_collector/2026-12-06_v3_initial_replay.json`
 (SHA-256 `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`).
+The live `last_error` channel may report a large pre-session trade-row
+exclusion count; ADR-067 makes clear these rows predate the session, and the
+independent denominator sweep is the in-window trade authority. Do not treat
+that status string as an in-window data-loss signal.
+
 Do not start any other collector or monitor. The only processes that should
 exist are the v3 collector and its single monitor.
 

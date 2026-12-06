@@ -47,6 +47,11 @@ Status date: 2026-12-06.
   ADR-066. Its smoke and 83-minute checkpoints remain evidence that the
   pipeline can scan and replay a live journal, not evidence of catalog
   completeness or MM readiness.
+- **Operational note:** the live `last_error` channel can show a large
+  `dropped_below_since_ms` count from a trade sweep. After ADR-067 these are
+  rows before the session start, not in-window trade loss; the independent
+  denominator sweep is the authority for in-window trade coverage. The status
+  field remains bounded history and is not itself a readiness gate.
 
 ## Historical detailed verdict
 
