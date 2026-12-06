@@ -1,0 +1,67 @@
+{
+  "clock": "receive",
+  "pit_safe": true,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "provenance": {
+    "binary_sha256": "6254c97ce5275d657fb98560690932f412d52acbc7ec4943723795fdd01cc825",
+    "binary_version": "0.1.0",
+    "git_sha": "a87120f171357d010290229b1f6848ccf123ba84",
+    "journal_bytes": 132492172
+  },
+  "records": 1266955,
+  "schema": "polyweather.replay_report.v1",
+  "session_id": "7d8afc63a6c24607b5bfb7e45d2f4d8c",
+  "session_id_note": null,
+  "snapshots": {
+    "462841552344010107060995809651958944680476697325691274544196528734117822465": {
+      "asks": [
+        {
+          "price": "0.999",
+          "size": "120"
+        }
+      ],
+      "best_ask": "0.999",
+      "best_bid": "0.09",
+      "bids": [
+        {
+          "price": "0.09",
+          "size": "15"
+        },
+        {
+          "price": "0.01",
+          "size": "20"
+        },
+        {
+          "price": "0.001",
+          "size": "150.09"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796545528021,
+      "generation": 1,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796545911168,
+      "repair_required": false,
+      "shard": 43,
+      "tick_size": "0.001",
+      "token_id": "462841552344010107060995809651958944680476697325691274544196528734117822465",
+      "version": 2
+    }
+  },
+  "summary": {
+    "canonical_public_trades": 0,
+    "duplicate_public_trades": 0,
+    "future_observed_events": 0,
+    "gaps": 0,
+    "last_received_at_ms": 1796545923145,
+    "lifecycle_conditions": 0,
+    "out_of_scope_events": 0,
+    "ready_tokens": 1,
+    "reconnects": 0,
+    "records": 61,
+    "settlements": 0,
+    "touch_mismatches": 0
+  }
+}

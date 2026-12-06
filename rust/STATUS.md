@@ -33,9 +33,13 @@ Status date: 2026-12-06.
   maximum catalog gap, 5,714/5,714 metadata-complete legs, zero never-ready or
   unready-at-end legs, `replay_pass=true`, and `replay_fidelity_pass=true`.
   Its only readiness reasons were duration, missing independent trade/lifecycle
-  denominators, and low early trade/settled counts. The first 24 hours are the
-  pilot checkpoint; the remaining five days continue only if the pilot gates
-  pass.
+  denominators, and low early trade/settled counts. An arbitrary-leg
+  receive-time replay of the same clone scanned 1,266,955 records with zero
+  gaps/out-of-scope events and ended with a ready full-depth book; evidence
+  `data/research/rust_collector/2026-12-06_v3_initial_replay.json` (SHA-256
+  `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`). The
+  first 24 hours are the pilot checkpoint; the remaining five days continue
+  only if the pilot gates pass.
 - **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v3 is
   collecting, not complete. Private lifecycle/queue/fees remain
   `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.

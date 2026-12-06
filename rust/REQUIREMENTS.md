@@ -73,7 +73,12 @@ coverage evaluator against a completed window.
   maximum catalog gap, 5,714/5,714 metadata-complete legs, no never-ready or
   unready-at-end legs, and replay pass/fidelity true. Its reasons are only
   duration, missing independent denominators, and early trade/settled counts.
-  This is a running collection, not a readiness verdict.
+  An arbitrary-leg receive-time replay of the same smoke clone scanned
+  1,266,955 records with zero gaps/out-of-scope events and ended with a ready
+  full-depth book; evidence
+  `data/research/rust_collector/2026-12-06_v3_initial_replay.json` (SHA-256
+  `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`). This
+  is a running collection, not a readiness verdict.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
   `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,

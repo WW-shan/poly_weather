@@ -34,8 +34,13 @@ reported 11/11 complete catalog polls, `catalog_complete=true`, a 48.6s
 maximum catalog gap, 5,714/5,714 metadata-complete legs, zero never-ready or
 unready-at-end legs, and replay pass/fidelity true. It is `DATA_INCOMPLETE`
 only for duration, missing independent denominators, and early trade/settled
-counts. Do not start any other collector or monitor. The only processes that
-should exist are the v3 collector and its single monitor.
+counts. An arbitrary-leg receive-time replay of the same smoke clone scanned
+1,266,955 records, had zero gaps and zero out-of-scope events, and ended with
+a ready full-depth book (3 bids / 1 ask). Evidence:
+`data/research/rust_collector/2026-12-06_v3_initial_replay.json`
+(SHA-256 `e9d40a3c67b4eddacba2140d9f1be69a5869c7d2b068bc5d92674992a7a74382`).
+Do not start any other collector or monitor. The only processes that should
+exist are the v3 collector and its single monitor.
 
 ## Historical v2 (superseded by ADR-066)
 
