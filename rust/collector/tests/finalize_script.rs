@@ -270,9 +270,11 @@ JSON
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "malformed" ]; then
       printf '%s\n' '{not-json'
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "empty" ]; then
-      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"summary":{"records":0},"snapshots":{}}'
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":0},"snapshots":{}}'
+    elif [ "${FAKE_REPLAY_MODE:-complete}" = "unverified" ]; then
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":false,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
     else
-      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
     fi
     ;;
   simulate-portfolio)
@@ -440,6 +442,14 @@ esac
             failure_reasons(&fixture.report("empty-replay"))
                 .contains(&"replay-evidence-incomplete"),
             "a replay with no records or usable target snapshot must be refused"
+        );
+        let unverified_replay =
+            fixture.run("unverified-replay", &[("FAKE_REPLAY_MODE", "unverified")]);
+        assert!(!unverified_replay.status.success());
+        assert!(
+            failure_reasons(&fixture.report("unverified-replay"))
+                .contains(&"replay-evidence-incomplete"),
+            "an unverified replay journal must be refused as final evidence"
         );
 
         let no_capacity = fixture.run("no-capacity", &[("FAKE_COVERAGE_MODE", "no-capacity")]);

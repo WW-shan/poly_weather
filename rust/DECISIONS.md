@@ -2863,8 +2863,9 @@ Decision:
   A contradictory complete poll is counted as invalid, fails replay integrity,
   and cannot create a complete catalog observation.
 - `finalize_full_window.sh` verifies that its arbitrary-leg replay is
-  receive-clock PIT-safe, processes records, and ends with an execution-ready
-  target snapshot; a zero-record or unusable replay fails the finalizer.
+  receive-clock PIT-safe, has a verified terminal journal, processes records,
+  and ends with an execution-ready target snapshot; a zero-record, unverified,
+  or unusable replay fails the finalizer.
 
 Consequences: these are still public-data, conservative checks. They do not
 prove private queue position or exact own fills, and they do not make an

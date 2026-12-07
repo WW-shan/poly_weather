@@ -609,6 +609,15 @@ def replay_evidence_failure(result, artifact_name, token):
             "artifact": str(out / artifact_name),
             "artifact_error": "receive-clock replay must be PIT-safe",
         }
+    if result.get("journal_verified") is not True:
+        return {
+            "stage": "replay",
+            "reason": "replay-evidence-incomplete",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay journal must be verified with a terminal SessionEnd",
+        }
     summary = result.get("summary")
     try:
         records = int(summary["records"]) if isinstance(summary, dict) else 0
