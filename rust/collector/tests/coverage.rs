@@ -1,6 +1,6 @@
 use polyweather_collector::coverage::{
     measure_storage, scan_journal, scan_journal_path, scan_journal_with_postrun,
-    IndependentDenominators, TradeDenominatorBasis,
+    scan_journal_with_postrun_and_policy, IndependentDenominators, TradeDenominatorBasis,
 };
 use polyweather_collector::denominators::DenominatorWindow;
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
@@ -4809,4 +4809,66 @@ fn an_incomplete_catalog_poll_survives_into_coverage_facts() {
         Some(&1),
         "catalog polling must be visible in the event inventory"
     );
+}
+
+#[test]
+fn coverage_hash_policy_marks_unverified_books_unusable() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("strict-policy.jsonl");
+    let mut writer = JournalWriter::create(&path, "strict-policy").expect("writer");
+    let mut membership = MembershipJournal::new("strict-policy", 1_000);
+    let epoch = membership
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![one_leg_market("condition-1", "event-1", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 2_000)),
+            2_000,
+            2_000,
+            Some(1),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 10_000,
+                registered_tokens: 1,
+                ready_tokens: 1,
+            }),
+            10_000,
+            10_000,
+            Some(1),
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+    let records = read_journal(&path).expect("read");
+    let default_scan = scan_journal(&records, None, None).expect("default scan");
+    let strict_scan = scan_journal_with_postrun_and_policy(&records, None, None, None, true)
+        .expect("strict scan");
+    assert!(
+        default_scan.facts.leg_ready_ms > 0,
+        "default diagnostic scanning preserves data-readability"
+    );
+    assert_eq!(
+        strict_scan.facts.leg_ready_ms, default_scan.facts.leg_ready_ms,
+        "ready-time accounting measures full-depth presence, not execution eligibility"
+    );
+    assert_eq!(default_scan.facts.unready_at_end_legs, 0);
+    assert_eq!(
+        strict_scan.facts.unready_at_end_legs, 1,
+        "public hash policy must make an unverified book fail replay fidelity"
+    );
+    assert!(!strict_scan.facts.replay_fidelity_pass);
 }

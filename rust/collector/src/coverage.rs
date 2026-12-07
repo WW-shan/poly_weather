@@ -850,13 +850,24 @@ pub fn scan_journal_with_postrun(
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError> {
+    scan_journal_with_postrun_and_policy(records, denominators, storage, postrun, false)
+}
+
+pub fn scan_journal_with_postrun_and_policy(
+    records: &[JournalRecord],
+    denominators: Option<&IndependentDenominators>,
+    storage: Option<StorageMetrics>,
+    postrun: Option<&PostrunResolutionEvidence>,
+    require_hash_verification: bool,
+) -> Result<CoverageScan, CoverageError> {
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
-    scan_journal_iter_with_postrun(
+    scan_journal_iter_with_postrun_and_policy(
         ordered.into_iter().map(Ok::<_, JournalError>),
         denominators,
         storage,
         postrun,
+        require_hash_verification,
     )
 }
 
@@ -876,9 +887,33 @@ pub fn scan_journal_path_with_postrun(
     max_buffer: usize,
     postrun: Option<&PostrunResolutionEvidence>,
 ) -> Result<CoverageScan, CoverageError> {
+    scan_journal_path_with_postrun_and_policy(
+        path,
+        denominators,
+        storage,
+        max_buffer,
+        postrun,
+        false,
+    )
+}
+
+pub fn scan_journal_path_with_postrun_and_policy(
+    path: &std::path::Path,
+    denominators: Option<&IndependentDenominators>,
+    storage: Option<StorageMetrics>,
+    max_buffer: usize,
+    postrun: Option<&PostrunResolutionEvidence>,
+    require_hash_verification: bool,
+) -> Result<CoverageScan, CoverageError> {
     let mut reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
         .map_err(|error| CoverageError::Message(error.to_string()))?;
-    let mut scan = scan_journal_iter_with_postrun(&mut reader, denominators, storage, postrun)?;
+    let mut scan = scan_journal_iter_with_postrun_and_policy(
+        &mut reader,
+        denominators,
+        storage,
+        postrun,
+        require_hash_verification,
+    )?;
     scan.logical_bytes = reader.logical_bytes();
     Ok(scan)
 }
@@ -1020,6 +1055,19 @@ pub fn scan_journal_iter_with_postrun<I>(
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
 {
+    scan_journal_iter_with_postrun_and_policy(records, denominators, storage, postrun, false)
+}
+
+pub fn scan_journal_iter_with_postrun_and_policy<I>(
+    records: I,
+    denominators: Option<&IndependentDenominators>,
+    storage: Option<StorageMetrics>,
+    postrun: Option<&PostrunResolutionEvidence>,
+    require_hash_verification: bool,
+) -> Result<CoverageScan, CoverageError>
+where
+    I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
+{
     let mut records = records.into_iter().peekable();
     let Some(first) = records.peek() else {
         if denominators.is_some() {
@@ -1108,6 +1156,7 @@ where
     let mut markets_by_token: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut token_coverage: BTreeMap<String, TokenCoverage> = BTreeMap::new();
     let mut books = BookCache::new(10_000);
+    books.set_require_hash_verification(require_hash_verification);
     let mut membership_monotonic = true;
     let mut replay_ok = true;
     let mut trade_count = 0u64;

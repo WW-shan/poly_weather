@@ -6,8 +6,8 @@ use polyweather_collector::catalog::{ProfileSpec, ShardCapacity};
 use polyweather_collector::client::PublicClient;
 use polyweather_collector::collector::{run_collector, CollectorOptions};
 use polyweather_collector::coverage::{
-    measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
-    IndependentDenominators,
+    measure_storage, scan_journal_path_with_postrun_and_policy,
+    scan_journal_with_postrun_and_policy, IndependentDenominators,
 };
 use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
@@ -884,6 +884,8 @@ async fn main() -> Result<()> {
             let profile_path = profile.clone();
             let profile_sha256 = sha256_file(&profile_path)?;
             let profile = load_profile(&profile)?;
+            let require_hash_verification =
+                profile.continuity_policy == "public_hash_bbo_resync_v1";
             let postrun = resolutions
                 .as_deref()
                 .map(PostrunResolutionEvidence::load)
@@ -902,12 +904,13 @@ async fn main() -> Result<()> {
                 verify_postrun_journal_binding(postrun, &events[0])?;
             }
             let mut scan = if events.len() == 1 && events[0].is_file() {
-                scan_journal_path_with_postrun(
+                scan_journal_path_with_postrun_and_policy(
                     &events[0],
                     independent.as_ref(),
                     None,
                     100_000,
                     postrun.as_ref(),
+                    require_hash_verification,
                 )?
             } else {
                 let records = load_records(&events)?;
@@ -925,11 +928,12 @@ async fn main() -> Result<()> {
                     )
                     .max(0) as u64;
                 let storage = measure_storage(&events, records.len() as u64, duration_ms).ok();
-                scan_journal_with_postrun(
+                scan_journal_with_postrun_and_policy(
                     &records,
                     independent.as_ref(),
                     storage,
                     postrun.as_ref(),
+                    require_hash_verification,
                 )?
             };
             if let Some(first) = events.first() {

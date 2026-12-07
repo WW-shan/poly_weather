@@ -2769,10 +2769,10 @@ Decision:
 - `RestRepair` records both `returned_token_ids` and `applied_token_ids`.
   Readiness and the finalizer require at least one successful repair that
   returned and durably applied a full-depth snapshot; `ok=true` with an empty
-  response is not resync evidence. Applied IDs must be backed by a matching
-  same-timestamp full-depth snapshot record, and at least one applied repair
-  must use a non-initial trigger so a single startup anchor cannot prove
-  ongoing reconciliation.
+  response is not resync evidence. Applied IDs must be backed by a recent
+  matching full-depth snapshot record in the journal, and at least one applied
+  repair must use a non-initial trigger so a single startup anchor cannot
+  prove ongoing reconciliation.
 - Before consuming the first websocket frame on a shard, the collector runs an
   `initial_anchor` REST repair and retries it after a reconnect for tokens that
   still lack a full-depth anchor. The resulting full-depth snapshots carry
@@ -2782,8 +2782,9 @@ Decision:
 - `BookCache::set_require_hash_verification(true)` treats an unverified or
   missing exchange hash as not execution-ready. `ExecutionSimulator` and the
   CLI `simulate`/`simulate-portfolio` paths enable it when the profile selects
-  `public_hash_bbo_resync_v1`. The public L2 queue model still does not claim
-  exact own queue position or exact own fills.
+  `public_hash_bbo_resync_v1`, and the coverage scanner applies the same
+  policy to replay-fidelity accounting. The public L2 queue model still does
+  not claim exact own queue position or exact own fills.
 - Each applied tick-size change or metadata change to tick size, minimum size,
   or neg-risk sets a pending-verification flag. The flag is cleared only by a
   later hash-verified snapshot or delta; readiness and the finalizer reject a
