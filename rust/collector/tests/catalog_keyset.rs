@@ -448,6 +448,54 @@ async fn catalog_fetch_uses_closed_any_when_both_admission_flags_are_enabled() {
 }
 
 #[tokio::test]
+async fn catalog_fetch_rejects_has_more_without_a_cursor() {
+    let server = FixtureServer::start(|_, _request| {
+        json!({
+            "events": [event(json!([market("0xtruncated", "truncated", true, false, true)]))],
+            "has_more": true,
+            "next_cursor": null,
+        })
+    });
+
+    let error = client(&server)
+        .fetch_catalog(&profile(true, false), 1_000)
+        .await
+        .expect_err("has_more=true without a cursor is a truncated catalog page");
+    assert!(error.to_string().contains("next_cursor"));
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn catalog_fetch_rejects_a_repeated_page_with_a_new_cursor() {
+    let server = FixtureServer::start(|index, _request| match index {
+        0 => json!({
+            "events": [event(json!([market("0xduplicate", "duplicate", true, false, true)]))],
+            "next_cursor": "cursor-1",
+        }),
+        1 => json!({
+            "events": [event(json!([market("0xduplicate", "duplicate", true, false, true)]))],
+            "next_cursor": null,
+        }),
+        _ => panic!("unexpected extra catalog request"),
+    });
+
+    let error = client(&server)
+        .fetch_catalog(&profile(true, false), 1_000)
+        .await
+        .expect_err("a repeated page with a new cursor must fail closed");
+
+    assert!(
+        error.to_string().contains("repeated page"),
+        "error must identify repeated page content: {error}"
+    );
+    assert_eq!(
+        server.requests().len(),
+        2,
+        "the loop must stop after detecting a repeated page"
+    );
+}
+
+#[tokio::test]
 async fn catalog_fetch_fails_on_a_repeated_next_cursor() {
     let server = FixtureServer::start(|_, _request| {
         json!({

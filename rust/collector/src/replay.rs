@@ -3,6 +3,7 @@ use crate::journal::{EventPayload, JournalOrder, JournalRecord, OrderedJournalRe
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
     LifecycleEvent, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent, TimestampMs,
+    EXACT_PUBLIC_SETTLEMENT_SOURCE,
 };
 use std::collections::{BTreeMap, HashSet};
 use thiserror::Error;
@@ -51,6 +52,10 @@ pub struct ReplayEngine {
     ambiguous_high_water: BTreeMap<String, u64>,
     sweep_occurrences: BTreeMap<String, u64>,
     lifecycle: BTreeMap<String, LifecycleEvent>,
+    /// Latest accepted exchange-time transition and terminal state per
+    /// condition. Receive-order journals can contain a stale catalog Active
+    /// after a real close; that record must not reopen replay scope.
+    lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge>,
     settlements: Vec<SettlementEvent>,
     markets_by_token: BTreeMap<String, MarketMetadata>,
     /// Tokens admitted by append-only Membership. Metadata, lifecycle, and
@@ -65,6 +70,55 @@ pub struct ReplayEngine {
     shard_rebalances: u64,
     last_shard_rebalance_observed_at_ms: Option<TimestampMs>,
     summary: ReplaySummary,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct LifecycleKnowledge {
+    latest_exchange_ts_ms: Option<TimestampMs>,
+    terminal_at_ms: Option<TimestampMs>,
+    settled: bool,
+}
+
+impl LifecycleKnowledge {
+    pub(crate) fn observe_lifecycle(&mut self, event: &LifecycleEvent) -> bool {
+        if self
+            .latest_exchange_ts_ms
+            .is_some_and(|latest| event.exchange_ts_ms < latest)
+        {
+            return false;
+        }
+        if event.state == LifecycleState::Active {
+            if self.settled
+                || self
+                    .terminal_at_ms
+                    .is_some_and(|terminal| event.exchange_ts_ms <= terminal)
+            {
+                return false;
+            }
+            self.latest_exchange_ts_ms = Some(event.exchange_ts_ms);
+            return true;
+        }
+        self.latest_exchange_ts_ms = Some(event.exchange_ts_ms);
+        self.terminal_at_ms = Some(
+            self.terminal_at_ms
+                .map_or(event.exchange_ts_ms, |terminal| {
+                    terminal.max(event.exchange_ts_ms)
+                }),
+        );
+        true
+    }
+
+    pub(crate) fn observe_settlement(&mut self, resolved_at_ms: TimestampMs) {
+        self.latest_exchange_ts_ms = Some(
+            self.latest_exchange_ts_ms
+                .map_or(resolved_at_ms, |latest| latest.max(resolved_at_ms)),
+        );
+        self.terminal_at_ms = Some(
+            self.terminal_at_ms
+                .map_or(resolved_at_ms, |terminal| terminal.max(resolved_at_ms)),
+        );
+        self.settled = true;
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -99,6 +153,7 @@ impl ReplayEngine {
             ambiguous_high_water: BTreeMap::new(),
             sweep_occurrences: BTreeMap::new(),
             lifecycle: BTreeMap::new(),
+            lifecycle_knowledge: BTreeMap::new(),
             settlements: Vec::new(),
             markets_by_token: BTreeMap::new(),
             admitted_tokens: std::collections::BTreeSet::new(),
@@ -134,19 +189,18 @@ impl ReplayEngine {
 
         match &record.payload {
             EventPayload::Membership(epoch) => {
+                if epoch.observed_at_ms > record.received_at_ms {
+                    return Err(ReplayError::Message(format!(
+                        "membership observation {} exceeds local receipt {} for session {}",
+                        epoch.observed_at_ms, record.received_at_ms, record.session_id
+                    )));
+                }
                 if self.membership.session_id.is_empty() {
                     self.membership =
                         MembershipJournal::new(record.session_id.clone(), epoch.observed_at_ms);
                 }
-                let _ = self
-                    .membership
-                    .append(
-                        epoch.observed_at_ms,
-                        epoch.source_ts_ms,
-                        epoch.source_sha256.clone(),
-                        epoch.reason,
-                        epoch.markets.clone(),
-                    )
+                self.membership
+                    .apply_epoch(epoch)
                     .map_err(|error| ReplayError::Message(error.to_string()))?;
                 for market in &epoch.markets {
                     for leg in &market.outcomes {
@@ -155,6 +209,7 @@ impl ReplayEngine {
                     }
                     self.register_market(market, record.shard.unwrap_or(0), record.generation);
                 }
+                self.scope_cache = None;
                 // A terminal record can sort before the membership record that
                 // admits its condition under exchange-clock replay. Retry due
                 // deferrals now that this epoch has made the condition visible;
@@ -259,6 +314,12 @@ impl ReplayEngine {
                 self.trades.push(trade.clone());
             }
             EventPayload::Lifecycle(event) => {
+                if event.exchange_ts_ms > record.received_at_ms {
+                    return Err(ReplayError::Message(format!(
+                        "future lifecycle timestamp {} exceeds local receipt {} for condition {}",
+                        event.exchange_ts_ms, record.received_at_ms, event.condition_id
+                    )));
+                }
                 let admitted = self.condition_is_admitted(&event.condition_id);
                 let future_observed = record.received_at_ms > decision_time;
                 if self.clock == ReplayClock::Exchange && future_observed {
@@ -285,6 +346,12 @@ impl ReplayEngine {
                 self.apply_lifecycle_event(event);
             }
             EventPayload::Settlement(settlement) => {
+                if settlement.resolved_at_ms > record.received_at_ms {
+                    return Err(ReplayError::Message(format!(
+                        "future settlement timestamp {} exceeds local receipt {} for condition {}",
+                        settlement.resolved_at_ms, record.received_at_ms, settlement.condition_id
+                    )));
+                }
                 let admitted = self.condition_is_admitted(&settlement.condition_id);
                 let future_observed = record.received_at_ms > decision_time;
                 if self.clock == ReplayClock::Exchange && future_observed {
@@ -307,7 +374,7 @@ impl ReplayEngine {
             }
             EventPayload::Gap(gap) => {
                 if self.in_scope(&gap.token_id, decision_time) {
-                    let _ = self.books.invalidate(&gap.token_id, &gap.reason);
+                    let _ = self.books.invalidate_gap(gap);
                 }
                 self.summary.gaps += 1;
             }
@@ -456,6 +523,14 @@ impl ReplayEngine {
     }
 
     fn apply_lifecycle_event(&mut self, event: &LifecycleEvent) {
+        let accepted = self
+            .lifecycle_knowledge
+            .entry(event.condition_id.clone())
+            .or_default()
+            .observe_lifecycle(event);
+        if !accepted {
+            return;
+        }
         self.lifecycle
             .insert(event.condition_id.clone(), event.clone());
         if event.state == LifecycleState::Active {
@@ -497,6 +572,12 @@ impl ReplayEngine {
     }
 
     fn apply_settlement_event(&mut self, settlement: &SettlementEvent) -> Result<(), ReplayError> {
+        if settlement.source != EXACT_PUBLIC_SETTLEMENT_SOURCE {
+            return Err(ReplayError::Message(format!(
+                "settlement requires exact public source {EXACT_PUBLIC_SETTLEMENT_SOURCE}; got {}",
+                settlement.source
+            )));
+        }
         let winner_is_outcome = self
             .markets_by_token
             .get(&settlement.winning_token_id)
@@ -508,6 +589,10 @@ impl ReplayEngine {
                 settlement.winning_token_id, settlement.condition_id
             )));
         }
+        self.lifecycle_knowledge
+            .entry(settlement.condition_id.clone())
+            .or_default()
+            .observe_settlement(settlement.resolved_at_ms);
         self.settlements.push(settlement.clone());
         // An exact settlement is terminal: the condition's legs stop being
         // tradable and leave replay scope, exactly as they do on a lifecycle

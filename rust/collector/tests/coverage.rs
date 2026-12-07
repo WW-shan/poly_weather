@@ -869,14 +869,17 @@ fn coverage_reports_the_delivery_latency_distribution() {
     assert_eq!(latency.samples, 5);
     assert_eq!(latency.negative, 1);
     assert_eq!(latency.max_ms, 20_000);
-    assert_eq!(latency.le_100ms, 1, "the negative sample is within 100 ms");
-    assert_eq!(latency.le_500ms, 2);
-    assert_eq!(latency.le_1s, 3);
-    assert_eq!(latency.le_5s, 4);
+    assert_eq!(
+        latency.le_100ms, 0,
+        "invalid negative latency is not a fast delivery"
+    );
+    assert_eq!(latency.le_500ms, 1);
+    assert_eq!(latency.le_1s, 2);
+    assert_eq!(latency.le_5s, 3);
     assert_eq!(latency.ge_1s, 2);
     assert_eq!(latency.ge_10s, 1);
     assert_eq!(latency.ge_60s, 0);
-    assert_eq!(latency.within_fraction(1_000), d("0.6"));
+    assert_eq!(latency.within_fraction(1_000), d("0.4"));
     assert_eq!(latency.at_least_fraction(10_000), d("0.2"));
 }
 

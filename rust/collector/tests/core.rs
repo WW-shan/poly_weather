@@ -1612,7 +1612,8 @@ fn replay_never_uses_future_membership() {
     let path = dir.path().join("replay.jsonl");
     let mut writer = JournalWriter::create(&path, "session-replay").expect("create wal");
     let first = market("c1", "t1");
-    let epoch = MembershipJournal::new("session-replay", 100)
+    let mut membership = MembershipJournal::new("session-replay", 100);
+    let epoch = membership
         .append(110, None, None, MembershipReason::Startup, vec![first])
         .expect("epoch")
         .expect("new");
@@ -1629,7 +1630,7 @@ fn replay_never_uses_future_membership() {
         )
         .expect("book before future membership");
     let future = market("c2", "t2");
-    let future_epoch = MembershipJournal::new("session-replay", 100)
+    let future_epoch = membership
         .append(
             2_000,
             None,
@@ -2180,6 +2181,22 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         .iter()
         .any(|reason| reason.contains("delivery latency p90 exceeds 5000ms")));
 
+    // A frame stamped ahead of its local receipt is invalid clock evidence,
+    // not a zero-latency success.
+    let mut negative_latency = DeliveryLatency::default();
+    negative_latency.observe(-10);
+    let negative_latency = CoverageFacts {
+        book_delta_events: 1,
+        delivery_latency: negative_latency,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &negative_latency);
+    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("negative delivery latency")));
+
     // Exactly 90% within the bound passes the p90 gate, and a share of
     // >=60 s frames at the limit passes the second gate.
     let mut at_limit = DeliveryLatency::default();
@@ -2644,7 +2661,7 @@ fn execution_uses_only_authoritative_data_api_prints() {
 }
 
 #[test]
-fn settlement_only_clears_inventory_with_an_exact_public_event() {
+fn settlement_requires_an_exact_public_source_before_clearing_inventory() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c-settle", "settle-token"));
     sim.apply_snapshot(&snapshot("settle-token", 1_000, Some(1)), 1_000, 0, 1)
@@ -2678,13 +2695,24 @@ fn settlement_only_clears_inventory_with_an_exact_public_event() {
     assert_eq!(fills.len(), 1);
     assert_eq!(sim.report().unresolved_positions, 1);
 
+    let error = sim
+        .settle(&SettlementEvent {
+            condition_id: "c-settle".to_string(),
+            winning_token_id: "settle-token".to_string(),
+            resolved_at_ms: 2_000,
+            source: "gamma".to_string(),
+        })
+        .expect_err("a non-exact public source must not clear inventory");
+    assert!(error.to_string().contains("exact public"), "{error}");
+    assert_eq!(sim.inventory("settle-token"), d("5"));
+
     sim.settle(&SettlementEvent {
         condition_id: "c-settle".to_string(),
         winning_token_id: "settle-token".to_string(),
         resolved_at_ms: 2_000,
-        source: "gamma".to_string(),
+        source: "gamma_closedTime_uma_resolved".to_string(),
     })
-    .expect("settlement");
+    .expect("exact public settlement");
     assert_eq!(sim.inventory("settle-token"), Decimal::ZERO);
     assert_eq!(sim.report().unresolved_positions, 0);
     assert_eq!(sim.report().pnl_status, "PNL_PENDING");
@@ -2736,7 +2764,7 @@ fn multi_leg_inventory_is_carried_then_cleared_by_exact_settlement() {
         condition_id: "c-multi".to_string(),
         winning_token_id: "yes-token".to_string(),
         resolved_at_ms: 2_000,
-        source: "gamma".to_string(),
+        source: "gamma_closedTime_uma_resolved".to_string(),
     })
     .expect("settlement");
     let report = sim.report();
@@ -2877,7 +2905,7 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
                 condition_id: "condition-1".to_string(),
                 winning_token_id: "token-1".to_string(),
                 resolved_at_ms: 200_000,
-                source: "test".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             200_000,
             200_000,
@@ -3186,6 +3214,207 @@ fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
     assert_eq!(report.fills[0].size, d("5"));
     assert_eq!(report.inventory.get("yes-token").copied(), Some(d("5")));
     assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn execution_replay_rejects_metadata_only_target_without_membership_admission() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("metadata-only-execution.jsonl");
+    let session = "metadata-only-execution";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+
+    writer
+        .append(
+            EventPayload::MarketMetadata(market("c-phantom", "phantom-token")),
+            500,
+            500,
+            None,
+            1,
+        )
+        .expect("metadata-only market");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("phantom-token", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(delta("phantom-token", 1_100, Some(2))),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("delta");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "phantom-token".to_string(),
+                exchange_ts_ms: 1_200,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("phantom-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            1_200,
+            1_200,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer
+        .append(
+            EventPayload::TickSizeChange(TickSizeChange {
+                token_id: "phantom-token".to_string(),
+                exchange_ts_ms: 1_300,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.005"),
+            }),
+            1_300,
+            1_300,
+            Some(0),
+            1,
+        )
+        .expect("tick change");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "c-phantom".to_string(),
+                winning_token_id: "phantom-token".to_string(),
+                resolved_at_ms: 1_400,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            1_400,
+            1_400,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let error = simulate_records(SimulationSpec {
+        records: &records,
+        token_id: "phantom-token",
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        participation: d("1"),
+        latency_ms: 0,
+        entry_at_ms: None,
+    })
+    .expect_err("metadata without a membership epoch must not create an executable target");
+    assert!(
+        error.to_string().contains("phantom-token"),
+        "the rejection must identify the unadmitted target: {error}"
+    );
+}
+
+#[test]
+fn execution_replay_accepts_membership_admitted_target_events() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("membership-admitted-execution.jsonl");
+    let session = "membership-admitted-execution";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_replay_membership(&mut writer, session, "c-admitted", "admitted-token");
+
+    writer
+        .append(
+            EventPayload::MarketMetadata(market("c-admitted", "admitted-token")),
+            500,
+            500,
+            None,
+            1,
+        )
+        .expect("metadata");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("admitted-token", 1_000, Some(1))),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(delta("admitted-token", 1_100, Some(2))),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("delta");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "admitted-token".to_string(),
+                exchange_ts_ms: 1_200,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("admitted-trade".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            1_200,
+            1_200,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer
+        .append(
+            EventPayload::TickSizeChange(TickSizeChange {
+                token_id: "admitted-token".to_string(),
+                exchange_ts_ms: 1_300,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.005"),
+            }),
+            1_300,
+            1_300,
+            Some(0),
+            1,
+        )
+        .expect("tick change");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "c-admitted".to_string(),
+                winning_token_id: "admitted-token".to_string(),
+                resolved_at_ms: 1_400,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            1_400,
+            1_400,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let report = simulate_records(SimulationSpec {
+        records: &records,
+        token_id: "admitted-token",
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        participation: d("1"),
+        latency_ms: 0,
+        entry_at_ms: None,
+    })
+    .expect("membership-admitted target remains executable");
+    assert_eq!(report.fills.len(), 1);
+    assert_eq!(report.fills[0].token_id, "admitted-token");
+    assert_eq!(
+        report.inventory.get("admitted-token").copied(),
+        Some(Decimal::ZERO)
+    );
 }
 
 #[test]
@@ -5068,4 +5297,322 @@ fn token_filtered_replay_keeps_trade_sweep_boundaries_for_ambiguous_dedup() {
         "a duplicate ambiguous row in an overlapping sweep must be suppressed"
     );
     assert_eq!(engine.summary().duplicate_public_trades, 1);
+}
+
+#[test]
+fn a_sequence_gap_cannot_be_repaired_by_an_older_sequence_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "sequence-repair-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("sequence-repair-token", 1_000, Some(10)),
+            1_000,
+            0,
+            1,
+        )
+        .expect("initial snapshot");
+    let gap = cache
+        .apply_delta(
+            &delta("sequence-repair-token", 1_013, Some(13)),
+            1_013,
+            0,
+            1,
+        )
+        .expect("sequence gap");
+    assert!(gap.gap.is_some());
+
+    let stale_repair = cache
+        .apply_snapshot(
+            &snapshot("sequence-repair-token", 1_010, Some(10)),
+            1_020,
+            0,
+            1,
+        )
+        .expect("stale repair attempt");
+    assert!(
+        !stale_repair.applied,
+        "a snapshot at an already-applied sequence cannot fill sequences 11..=13"
+    );
+    let view = cache.snapshot("sequence-repair-token").expect("view");
+    assert!(
+        view.repair_required,
+        "the cached book must remain execution-blocked until a later sequence snapshot arrives"
+    );
+
+    let repaired = cache
+        .apply_snapshot(
+            &snapshot("sequence-repair-token", 1_014, Some(14)),
+            1_030,
+            0,
+            1,
+        )
+        .expect("sequence repair");
+    assert!(repaired.applied);
+    assert!(
+        !cache
+            .snapshot("sequence-repair-token")
+            .expect("view")
+            .repair_required
+    );
+}
+
+#[test]
+fn a_rejected_membership_epoch_does_not_poison_later_valid_state() {
+    let mut source = MembershipJournal::new("membership-atomicity", 100);
+    let first = source
+        .append(
+            110,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-one", "token-one")],
+        )
+        .expect("first epoch")
+        .expect("new market");
+    let second = source
+        .append(
+            120,
+            None,
+            None,
+            MembershipReason::CatalogNew,
+            vec![market("condition-two", "token-two")],
+        )
+        .expect("second epoch")
+        .expect("new market");
+
+    let mut mixed = second.clone();
+    mixed.markets.push(first.markets[0].clone());
+
+    let mut replay = MembershipJournal::new("membership-atomicity", 100);
+    replay.apply_epoch(&first).expect("valid first epoch");
+    let error = replay
+        .apply_epoch(&mixed)
+        .expect_err("an epoch must contain exactly the newly changed markets");
+    assert!(error.to_string().contains("inconsistent"), "{error}");
+    replay
+        .apply_epoch(&second)
+        .expect("a rejected epoch must not mutate later market state");
+    assert_eq!(
+        replay.conditions_at(120),
+        vec!["condition-one".to_string(), "condition-two".to_string()]
+    );
+}
+
+#[test]
+fn portfolio_execution_rejects_a_settlement_timestamp_ahead_of_its_receipt() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("future-settlement-execution.jsonl");
+    let session = "future-settlement-execution";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut membership = MembershipJournal::new(session, 100);
+    let epoch = membership
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-future", "token-future")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token-future", 110, Some(1))),
+            110,
+            110,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition-future".to_string(),
+                winning_token_id: "token-future".to_string(),
+                resolved_at_ms: 900,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            200,
+            900,
+            None,
+            1,
+        )
+        .expect("future settlement");
+    writer.finish("test").expect("finish");
+
+    let orders = [polyweather_collector::execution::SimulationOrderSpec {
+        order_id: "future-settlement-order".to_string(),
+        token_id: "token-future".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+    }];
+    let error = polyweather_collector::execution::simulate_journal_path_orders(
+        &path,
+        &orders,
+        d("1"),
+        0,
+        None,
+    )
+    .expect_err("execution cannot observe a terminal before its local receipt");
+    assert!(error.to_string().contains("future settlement"), "{error}");
+}
+
+#[test]
+fn portfolio_execution_rejects_a_lifecycle_timestamp_ahead_of_its_receipt() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("future-lifecycle-execution.jsonl");
+    let session = "future-lifecycle-execution";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut membership = MembershipJournal::new(session, 100);
+    let epoch = membership
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-future", "token-future")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token-future", 110, Some(1))),
+            110,
+            110,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-future".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 900,
+                source: "gamma_closedTime".to_string(),
+            }),
+            200,
+            900,
+            None,
+            1,
+        )
+        .expect("future lifecycle");
+    writer.finish("test").expect("finish");
+
+    let orders = [polyweather_collector::execution::SimulationOrderSpec {
+        order_id: "future-lifecycle-order".to_string(),
+        token_id: "token-future".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+    }];
+    let error = polyweather_collector::execution::simulate_journal_path_orders(
+        &path,
+        &orders,
+        d("1"),
+        0,
+        None,
+    )
+    .expect_err("execution cannot observe a lifecycle before its local receipt");
+    assert!(error.to_string().contains("future lifecycle"), "{error}");
+}
+
+#[test]
+fn book_rejects_invalid_snapshot_tick_and_minimum_sizes() {
+    let mut cache = BookCache::new(8);
+    cache.register("metadata-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    let mut invalid_tick = snapshot("metadata-token", 1_000, Some(1));
+    invalid_tick.tick_size = Some(Decimal::ZERO);
+    let error = cache
+        .apply_snapshot(&invalid_tick, 1_000, 0, 1)
+        .expect_err("zero tick size must not become a ready book");
+    assert!(error.to_string().contains("tick"), "{error}");
+
+    let mut invalid_minimum = snapshot("metadata-token", 1_000, Some(1));
+    invalid_minimum.min_order_size = Some(d("-1"));
+    let error = cache
+        .apply_snapshot(&invalid_minimum, 1_000, 0, 1)
+        .expect_err("negative minimum size must not become a ready book");
+    assert!(error.to_string().contains("minimum"), "{error}");
+}
+
+#[test]
+fn tick_change_rejects_an_old_tick_that_does_not_match_the_book() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "tick-consistency-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("tick-consistency-token", 1_000, Some(1)),
+            1_000,
+            0,
+            1,
+        )
+        .expect("initial snapshot");
+    let error = cache
+        .apply_tick_size_change(
+            &TickSizeChange {
+                token_id: "tick-consistency-token".to_string(),
+                exchange_ts_ms: 1_100,
+                old_tick_size: Some(d("0.001")),
+                new_tick_size: d("0.005"),
+            },
+            1_100,
+            0,
+            1,
+        )
+        .expect_err("a tick transition must chain from the current public tick");
+    assert!(error.to_string().contains("old tick"), "{error}");
+    assert_eq!(
+        cache
+            .snapshot("tick-consistency-token")
+            .expect("view")
+            .tick_size,
+        Some(d("0.01"))
+    );
+}
+
+#[test]
+fn execution_report_exposes_orders_that_remain_resting() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-open", "open-token"));
+    sim.apply_snapshot(&snapshot("open-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("book");
+    sim.submit_order(OrderIntent {
+        order_id: "open-order".to_string(),
+        condition_id: "c-open".to_string(),
+        token_id: "open-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("order");
+    let report = sim.report();
+    assert_eq!(report.open_orders.len(), 1);
+    assert_eq!(report.open_orders[0].order_id, "open-order");
+    assert_eq!(report.open_orders[0].remaining, d("5"));
+    assert!(!report.execution_complete);
 }

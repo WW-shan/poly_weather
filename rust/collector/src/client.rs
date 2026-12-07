@@ -277,6 +277,7 @@ impl PublicClient {
         let mut all_events = Vec::new();
         let mut after_cursor: Option<String> = None;
         let mut seen_cursors = HashSet::new();
+        let mut seen_page_hashes = HashSet::new();
         let mut reached_terminal_page = false;
 
         for _ in 0..CATALOG_MAX_PAGES {
@@ -313,6 +314,15 @@ impl PublicClient {
                 .await
                 .map_err(|error| PublicApiError::Json(error.to_string()))?;
             let events = Self::catalog_page_events(&page)?;
+            let page_bytes = serde_json::to_vec(events)
+                .map_err(|error| PublicApiError::Json(error.to_string()))?;
+            let page_hash = hex::encode(Sha256::digest(&page_bytes));
+            if !seen_page_hashes.insert(page_hash) {
+                let cursor = after_cursor.as_deref().unwrap_or("<first page>");
+                return Err(PublicApiError::Protocol(format!(
+                    "Gamma keyset pagination repeated page content at cursor {cursor:?}; refusing to claim a complete catalog"
+                )));
+            }
             all_events.extend(events.iter().cloned());
 
             match Self::catalog_next_cursor(&page)? {
@@ -465,14 +475,31 @@ impl PublicClient {
     }
 
     fn catalog_next_cursor(page: &Value) -> Result<Option<String>, PublicApiError> {
-        match page.get("next_cursor") {
-            None | Some(Value::Null) => Ok(None),
-            Some(Value::String(cursor)) if cursor.trim().is_empty() => Ok(None),
-            Some(Value::String(cursor)) => Ok(Some(cursor.clone())),
-            Some(_) => Err(PublicApiError::Protocol(
-                "Gamma keyset next_cursor must be a string or null".to_string(),
-            )),
+        let has_more = match page.get("has_more") {
+            None => None,
+            Some(Value::Bool(value)) => Some(*value),
+            Some(_) => {
+                return Err(PublicApiError::Protocol(
+                    "Gamma keyset has_more must be a boolean".to_string(),
+                ))
+            }
+        };
+        let cursor = match page.get("next_cursor") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(cursor)) if cursor.trim().is_empty() => None,
+            Some(Value::String(cursor)) => Some(cursor.clone()),
+            Some(_) => {
+                return Err(PublicApiError::Protocol(
+                    "Gamma keyset next_cursor must be a string or null".to_string(),
+                ))
+            }
+        };
+        if has_more == Some(true) && cursor.is_none() {
+            return Err(PublicApiError::Protocol(
+                "Gamma keyset has_more=true requires a non-empty next_cursor".to_string(),
+            ));
         }
+        Ok(cursor)
     }
 
     pub async fn fetch_books(

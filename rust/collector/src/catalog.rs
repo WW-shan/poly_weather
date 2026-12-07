@@ -34,6 +34,11 @@ pub struct ProfileSpec {
     #[serde(default = "default_trade_requests_per_second")]
     pub trade_requests_per_second: u64,
     pub shard_size: usize,
+    /// Hard upper bound on concurrently maintained public websocket shards.
+    /// Activity rebalancing may not grow the live connection count past the
+    /// connection budget measured for this host and proxy.
+    #[serde(default = "default_max_websocket_shards")]
+    pub max_websocket_shards: usize,
     #[serde(default = "default_connect_concurrency")]
     pub connect_concurrency: usize,
     #[serde(default = "default_connect_stagger_ms")]
@@ -116,6 +121,10 @@ fn default_trade_requests_per_second() -> u64 {
     8
 }
 
+fn default_max_websocket_shards() -> usize {
+    240
+}
+
 fn default_connect_concurrency() -> usize {
     4
 }
@@ -173,6 +182,11 @@ impl ProfileSpec {
         if self.catalog_poll_seconds == 0 {
             return Err(CatalogError::Profile(
                 "catalog_poll_seconds must be positive".to_string(),
+            ));
+        }
+        if self.shard_size == 0 || self.max_websocket_shards == 0 {
+            return Err(CatalogError::Profile(
+                "shard_size and max_websocket_shards must be positive".to_string(),
             ));
         }
         if self.max_catalog_gap_seconds < self.catalog_poll_seconds {
@@ -462,8 +476,20 @@ fn parse_catalog_market(
     }
     let tick_size = optional_decimal(market.get("orderPriceMinTickSize"))
         .or_else(|| optional_decimal(market.get("tick")));
+    if tick_size.is_some_and(|tick| {
+        tick <= rust_decimal::Decimal::ZERO || tick > rust_decimal::Decimal::ONE
+    }) {
+        return Err(CatalogError::Catalog(
+            "orderPriceMinTickSize must be within (0, 1]".to_string(),
+        ));
+    }
     let min_order_size = optional_decimal(market.get("orderMinSize"))
         .or_else(|| optional_decimal(market.get("minOrderSize")));
+    if min_order_size.is_some_and(|minimum| minimum < rust_decimal::Decimal::ZERO) {
+        return Err(CatalogError::Catalog(
+            "orderMinSize must be non-negative".to_string(),
+        ));
+    }
     let fee_schedule = parse_fee_schedule(market)?;
     let end_time_ms = market
         .get("endDate")
@@ -667,6 +693,7 @@ impl ProfileSpec {
             trade_overlap_seconds: 120,
             trade_requests_per_second: 8,
             shard_size: 100,
+            max_websocket_shards: 240,
             connect_concurrency: 4,
             latency_watchdog_ms: 0,
             latency_watchdog_dwell_ms: 0,
@@ -761,6 +788,31 @@ mod tests {
                 .any(|row| row == "0xgood"),
             "the conflict must be surfaced"
         );
+    }
+
+    #[test]
+    fn catalog_quarantines_invalid_tick_and_minimum_size_metadata() {
+        let zero_tick = market("0xzero-tick", "0");
+        let mut too_large_tick = market("0xlarge-tick", "1.5");
+        let mut negative_minimum = market("0xnegative-minimum", "0.01");
+        negative_minimum["orderMinSize"] = serde_json::json!("-1");
+        too_large_tick["orderMinSize"] = serde_json::json!("5");
+        let page = serde_json::json!([event(
+            "event-a",
+            serde_json::json!([zero_tick, too_large_tick, negative_minimum,])
+        )]);
+
+        let parsed = parse_catalog_page(&profile(), &page, 1_000, "sha")
+            .expect("invalid rows are quarantined, not a whole-page parse failure");
+        assert!(parsed.markets.is_empty());
+        assert_eq!(parsed.conflicting_conditions.len(), 3);
+    }
+
+    #[test]
+    fn profile_rejects_a_zero_websocket_shard_budget() {
+        let mut invalid = profile();
+        invalid.max_websocket_shards = 0;
+        assert!(invalid.validate().is_err());
     }
 
     #[test]

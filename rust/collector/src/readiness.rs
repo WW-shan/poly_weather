@@ -256,6 +256,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             >= Decimal::new(9, 1)
     };
     let delivery_ge_60s_fraction = facts.delivery_latency.at_least_fraction(60_000);
+    let negative_delivery_ok = facts.delivery_latency.negative == 0;
 
     if facts.admitted_legs == 0 {
         reasons.push("no admitted outcome legs".to_string());
@@ -388,6 +389,12 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             facts.delivery_latency.ge_60s
         ));
     }
+    if !negative_delivery_ok {
+        reasons.push(format!(
+            "negative delivery latency: {} of {} book-delta samples have an exchange timestamp ahead of local receipt",
+            facts.delivery_latency.negative, facts.delivery_latency.samples
+        ));
+    }
     if delivery_ge_60s_fraction > policy.max_delivery_ge_60s_fraction {
         reasons.push(format!(
             "delivery latency: {delivery_ge_60s_fraction} of book deltas arrived at least 60s late, above {}",
@@ -414,6 +421,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
         && delivery_p90_ok
         && delivery_ge_60s_fraction <= policy.max_delivery_ge_60s_fraction
+        && negative_delivery_ok
         && facts.out_of_scope_events == 0
         && facts.trade_sweeps_complete > 0
         && facts.expected_public_trades > 0

@@ -1,8 +1,8 @@
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
-    BookSnapshot, FeeSchedule, Level, LifecycleEvent, LifecycleState, MarketMetadata, OutcomeLeg,
-    SettlementEvent, ShardRebalance,
+    BookSnapshot, FeeSchedule, Gap, Level, LifecycleEvent, LifecycleState, MarketMetadata,
+    OutcomeLeg, SettlementEvent, ShardRebalance,
 };
 use polyweather_collector::replay::{
     replay_journal_path, replay_journal_path_for_tokens, ReplayClock, ReplayEngine,
@@ -146,7 +146,7 @@ fn run_terminal_before_membership(scoped: bool) {
                 condition_id: "condition".to_string(),
                 winning_token_id: "token".to_string(),
                 resolved_at_ms: 600,
-                source: "gamma".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             950,
             600,
@@ -295,4 +295,354 @@ fn replay_rejects_a_settlement_winner_outside_the_admitted_condition() {
         .expect("a settlement winner outside the admitted condition must fail replay");
     assert!(error.to_string().contains("winner"), "{error}");
     assert!(engine.settlements().is_empty());
+}
+
+#[test]
+fn stale_active_lifecycle_cannot_reopen_a_closed_condition() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("stale-active.jsonl");
+    let session = "stale-active";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_membership_after_terminal(&mut writer, session, "condition", "token");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_100)),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_200,
+                source: "gamma_closedTime".to_string(),
+            }),
+            1_200,
+            1_200,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Active,
+                exchange_ts_ms: 1_100,
+                source: "stale-catalog".to_string(),
+            }),
+            1_300,
+            1_100,
+            None,
+            1,
+        )
+        .expect("stale active");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_400)),
+            1_400,
+            1_400,
+            Some(0),
+            1,
+        )
+        .expect("post-close snapshot");
+    writer.finish("test").expect("finish");
+
+    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    assert!(
+        engine.snapshot("token").is_none(),
+        "a stale Active record carries an exchange time before the confirmed close and must not reopen the book"
+    );
+}
+
+#[test]
+fn a_terminal_timestamp_ahead_of_its_local_observation_is_rejected() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("future-terminal.jsonl");
+    let session = "future-terminal";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_membership_after_terminal(&mut writer, session, "condition", "token");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 9_000,
+                source: "bad-clock".to_string(),
+            }),
+            2_000,
+            9_000,
+            None,
+            1,
+        )
+        .expect("future lifecycle");
+    writer.finish("test").expect("finish");
+
+    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
+        .expect_err("a close stamped ahead of its local receipt must fail replay closed");
+    assert!(error.to_string().contains("future"));
+}
+
+#[test]
+fn replay_rejects_a_nonexact_public_settlement_source() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("nonexact-settlement.jsonl");
+    let session = "nonexact-settlement";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100)
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition", "token")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_000)),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition".to_string(),
+                winning_token_id: "token".to_string(),
+                resolved_at_ms: 2_000,
+                source: "gamma".to_string(),
+            }),
+            2_000,
+            2_000,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.finish("test").expect("finish");
+
+    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
+        .expect_err("only exact public settlement evidence may terminate replay");
+    assert!(error.to_string().contains("exact public"), "{error}");
+}
+
+#[test]
+fn equal_timestamp_active_lifecycle_cannot_reopen_a_closed_condition() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("equal-active.jsonl");
+    let session = "equal-active";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut membership = MembershipJournal::new(session, 100);
+    let epoch = membership
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition", "token")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_100)),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_200,
+                source: "gamma_closedTime".to_string(),
+            }),
+            1_200,
+            1_200,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Active,
+                exchange_ts_ms: 1_200,
+                source: "stale-catalog".to_string(),
+            }),
+            1_300,
+            1_200,
+            None,
+            1,
+        )
+        .expect("equal timestamp active");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_400)),
+            1_400,
+            1_400,
+            Some(0),
+            1,
+        )
+        .expect("post-close snapshot");
+    writer.finish("test").expect("finish");
+
+    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    assert!(
+        engine.snapshot("token").is_none(),
+        "an Active record at the terminal timestamp cannot reopen the condition"
+    );
+}
+
+#[test]
+fn replay_gap_payload_preserves_the_sequence_repair_floor() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("journal-sequence-gap.jsonl");
+    let session = "journal-sequence-gap";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut membership = MembershipJournal::new(session, 100);
+    let epoch = membership
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition", "token")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    let mut initial = snapshot("token", 1_000);
+    initial.sequence = Some(10);
+    writer
+        .append(
+            EventPayload::BookSnapshot(initial),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("initial snapshot");
+    writer
+        .append(
+            EventPayload::Gap(Gap {
+                token_id: "token".to_string(),
+                shard: 0,
+                generation: 1,
+                reason: "sequence_gap".to_string(),
+                exchange_ts_ms: 1_013,
+                expected_sequence: Some(11),
+                observed_sequence: Some(13),
+            }),
+            1_013,
+            1_013,
+            Some(0),
+            1,
+        )
+        .expect("sequence gap");
+    let mut stale_repair = snapshot("token", 1_010);
+    stale_repair.sequence = Some(10);
+    writer
+        .append(
+            EventPayload::BookSnapshot(stale_repair),
+            1_020,
+            1_010,
+            Some(0),
+            1,
+        )
+        .expect("stale repair snapshot");
+    writer.finish("test").expect("finish");
+
+    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    assert!(
+        engine.snapshot("token").is_none(),
+        "a snapshot at the already-applied sequence cannot recover the journalled missing range"
+    );
+}
+
+#[test]
+fn exchange_replay_clears_its_scope_cache_after_membership() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("scope-cache-membership.jsonl");
+    let session = "scope-cache-membership";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut before = snapshot("token", 100);
+    before.sequence = Some(1);
+    writer
+        .append(EventPayload::BookSnapshot(before), 90, 100, Some(0), 1)
+        .expect("pre-membership snapshot");
+
+    let mut membership = MembershipJournal::new(session, 1);
+    let epoch = membership
+        .append(
+            100,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition", "token")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+
+    let mut after = snapshot("token", 100);
+    after.sequence = Some(2);
+    writer
+        .append(EventPayload::BookSnapshot(after), 101, 100, Some(0), 1)
+        .expect("post-membership snapshot");
+    writer.finish("test").expect("finish");
+
+    let engine = replay_journal_path(ReplayClock::Exchange, &path, 100).expect("exchange replay");
+    assert!(
+        engine.snapshot("token").is_some(),
+        "membership must invalidate an exchange-time scope cache built before admission"
+    );
+}
+
+#[test]
+fn replay_rejects_a_membership_observation_ahead_of_its_journal_record() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("future-membership.jsonl");
+    let session = "future-membership";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let mut membership = MembershipJournal::new(session, 1);
+    let epoch = membership
+        .append(
+            2_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition", "token")],
+        )
+        .expect("membership")
+        .expect("new condition");
+    writer
+        .append(EventPayload::Membership(epoch), 1_900, 1_900, None, 1)
+        .expect("membership record");
+    writer.finish("test").expect("finish");
+
+    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
+        .expect_err("membership cannot be observed after the local record that carries it");
+    assert!(error.to_string().contains("membership"), "{error}");
 }

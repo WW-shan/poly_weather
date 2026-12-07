@@ -312,6 +312,10 @@ pub struct LifecycleEvent {
     pub source: String,
 }
 
+/// The only public event that may clear simulated inventory as an exact
+/// settlement. A generic "gamma" or test label is not sufficient authority.
+pub const EXACT_PUBLIC_SETTLEMENT_SOURCE: &str = "gamma_closedTime_uma_resolved";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SettlementEvent {
     pub condition_id: String,

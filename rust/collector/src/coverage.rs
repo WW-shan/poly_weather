@@ -4,10 +4,10 @@ use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
 };
 use crate::membership::MembershipJournal;
-use crate::model::{LifecycleState, MarketMetadata, TimestampMs};
+use crate::model::{LifecycleState, MarketMetadata, TimestampMs, EXACT_PUBLIC_SETTLEMENT_SOURCE};
 use crate::postrun::{PostrunResolutionEvidence, PostrunResolutionStatus};
 use crate::readiness::{CoverageFacts, StorageMetrics};
-use crate::replay::ReplaySummary;
+use crate::replay::{LifecycleKnowledge, ReplaySummary};
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use rust_decimal::Decimal;
@@ -251,6 +251,10 @@ struct TokenCoverage {
     /// Closed `repair_required` spans, clipped on an exchange-time close just
     /// like ready and gap spans.
     repair_intervals: Vec<(TimestampMs, TimestampMs)>,
+    /// True when a leg that had once been usable was not usable at its
+    /// terminal lifecycle boundary. Closing a market must not erase the
+    /// evidence that its final active interval still needed repair.
+    unusable_at_close: bool,
     /// Latest observed `repair_required` flag from the book cache.
     ///
     /// Tracked separately from `ready` because the two answer different
@@ -277,6 +281,7 @@ impl TokenCoverage {
             metadata_complete,
             repair_start_ms: None,
             repair_intervals: Vec::new(),
+            unusable_at_close: false,
             repair_required: false,
         }
     }
@@ -355,15 +360,37 @@ impl TokenCoverage {
     /// that book: a `repair_required` book still proves the hole was filled,
     /// so `unresolved_gap_seconds` stays pointed at real holes instead of
     /// absorbing execution-usability problems.
+    fn add_gap_interval(&mut self, start_ms: TimestampMs, end_ms: TimestampMs, reason: &str) {
+        if end_ms <= start_ms {
+            return;
+        }
+        self.gap_intervals
+            .push((start_ms, end_ms, reason.to_string()));
+        self.gap_intervals
+            .sort_unstable_by_key(|(start, end, _)| (*start, *end));
+        let mut merged: Vec<(TimestampMs, TimestampMs, String)> =
+            Vec::with_capacity(self.gap_intervals.len());
+        for (start, end, reason) in self.gap_intervals.drain(..) {
+            if let Some((_, last_end, _)) = merged.last_mut() {
+                if start <= *last_end {
+                    *last_end = (*last_end).max(end);
+                    continue;
+                }
+            }
+            merged.push((start, end, reason));
+        }
+        self.gap_intervals = merged;
+    }
+
     fn close_open_gap(&mut self, now_ms: TimestampMs) {
         if let Some(gap_start) = self.gap_start_ms.take() {
             let reason = self.gap_reason.take();
             if now_ms > gap_start {
-                self.gap_intervals.push((
+                self.add_gap_interval(
                     gap_start,
                     now_ms,
-                    reason.unwrap_or_else(|| "unknown".to_string()),
-                ));
+                    &reason.unwrap_or_else(|| "unknown".to_string()),
+                );
             }
         }
     }
@@ -463,28 +490,111 @@ impl TokenCoverage {
     ///   window: the cache is no longer ready, or the book is
     ///   `repair_required` and the executor refuses it.
     ///
-    /// The second mode deliberately excludes a *closed* leg. A market that
-    /// resolved is no longer tradable by definition, so its final book state
-    /// says nothing about fidelity inside its active window; `ever_ready()`
-    /// already covers the closed case, including the strict
-    /// `ready_at < closed_at` comparison that keeps a post-close book event
-    /// from rescuing a leg that was never usable while active.
+    /// The second mode also covers a closed leg when its earliest terminal
+    /// boundary cut through a period in which the cache did not hold an
+    /// execution-usable book. A post-close snapshot cannot repair that missing
+    /// active-time evidence. A leg that was continuously usable through its
+    /// close remains replayable.
     fn is_unusable(&self) -> bool {
         if !self.ever_ready() {
             return true;
         }
         if self.is_closed() {
-            return false;
+            return self.unusable_at_close;
         }
         !self.ready || self.repair_required
+    }
+
+    /// Whether the recorded intervals prove a usable book through the first
+    /// observed terminal boundary. Unlike the retrospective tightening query,
+    /// a ready span ending exactly at the close counts as usable, while a
+    /// repair span reaching the close does not.
+    fn was_usable_through(&self, at_ms: TimestampMs) -> bool {
+        if !self
+            .first_ready_at_ms
+            .is_some_and(|ready_at| ready_at < at_ms)
+        {
+            return false;
+        }
+        let ready = self
+            .ready_intervals
+            .iter()
+            .any(|(start, end)| *start < at_ms && at_ms <= *end);
+        let repairing = self
+            .repair_intervals
+            .iter()
+            .any(|(start, end)| *start <= at_ms && at_ms <= *end);
+        ready && !repairing
+    }
+
+    /// Whether the recorded intervals prove an execution-usable book at an
+    /// arbitrary earlier boundary.
+    ///
+    /// Used only when a later terminal observation tightens an existing close
+    /// to an earlier exchange timestamp. Interval ends are treated as
+    /// exclusive for this retrospective question, so an unproven coincidence
+    /// at the exact boundary fails closed rather than rescuing a gap.
+    fn was_usable_at(&self, at_ms: TimestampMs) -> bool {
+        if !self
+            .first_ready_at_ms
+            .is_some_and(|ready_at| ready_at < at_ms)
+        {
+            return false;
+        }
+        let ready = self
+            .ready_intervals
+            .iter()
+            .any(|(start, end)| *start < at_ms && at_ms < *end);
+        let repairing = self
+            .repair_intervals
+            .iter()
+            .any(|(start, end)| *start <= at_ms && at_ms < *end);
+        ready && !repairing
     }
 
     fn is_live_ready_at_end(&self) -> bool {
         !self.is_closed() && self.ready && !self.repair_required
     }
 
+    #[cfg(test)]
     fn mark_gap(&mut self, now_ms: TimestampMs, reason: &str) {
+        self.mark_gap_with_exchange(now_ms, now_ms, reason);
+    }
+
+    /// Record a gap with the exchange evidence timestamp as well as its local
+    /// arrival time. A gap can arrive after a terminal lifecycle while still
+    /// describing a hole inside the now-closed active window. That evidence
+    /// must remain sticky instead of being discarded at the closed guard.
+    fn mark_gap_with_exchange(
+        &mut self,
+        now_ms: TimestampMs,
+        exchange_ts_ms: TimestampMs,
+        reason: &str,
+    ) {
         if self.is_closed() {
+            if let Some(close) = self.active_end_ms {
+                if exchange_ts_ms >= self.active_start_ms && exchange_ts_ms < close {
+                    // The gap arrived after the terminal record, but its
+                    // exchange timestamp proves an in-window hole. Trim any
+                    // ready credit after that hole and end the gap at the
+                    // first later full-depth repair, if one was observed
+                    // before the close.
+                    let repair_start = self
+                        .ready_intervals
+                        .iter()
+                        .filter(|(start, _)| *start > exchange_ts_ms && *start < close)
+                        .map(|(start, _)| *start)
+                        .min();
+                    for (start, end) in &mut self.ready_intervals {
+                        if *start < exchange_ts_ms && *end > exchange_ts_ms {
+                            *end = exchange_ts_ms;
+                        }
+                    }
+                    self.ready_intervals.retain(|(start, end)| end > start);
+                    self.add_gap_interval(exchange_ts_ms, repair_start.unwrap_or(close), reason);
+                    self.unusable_at_close = !self.was_usable_through(close);
+                }
+            }
             self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
             return;
         }
@@ -510,6 +620,7 @@ impl TokenCoverage {
         let reopened_at = now_ms.max(closed_at);
         self.add_inactive_interval(closed_at, reopened_at);
         self.ready = false;
+        self.unusable_at_close = false;
         self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
         true
     }
@@ -542,9 +653,24 @@ impl TokenCoverage {
         // it. Ready, gap and repair time are subsets of the active window by
         // definition, so this keeps all three inside it without discarding the
         // real history before the close.
+        let was_closed = self.active_end_ms;
         self.settle_ready(now_ms);
         self.close_open_gap(now_ms);
         self.close_open_repair(now_ms);
+        let usable_at_close = if was_closed.is_none() {
+            // The first terminal observation may arrive after a post-close
+            // snapshot already cleared the live repair flag. Evaluate the
+            // banked spans at the exchange-time boundary instead of trusting
+            // that later arrival state.
+            self.was_usable_through(now_ms)
+        } else {
+            // A later record can only tighten the close. The live `ready`
+            // flag is already false from the first close, so derive the
+            // earlier state from the immutable intervals instead of treating
+            // the bookkeeping flag as evidence.
+            self.was_usable_at(now_ms)
+        };
+        self.unusable_at_close = !usable_at_close;
         self.ready = false;
         self.active_end_ms = Some(now_ms);
         for interval in &mut self.ready_intervals {
@@ -570,6 +696,9 @@ impl TokenCoverage {
     fn update_repair(&mut self, repair_required: bool, now_ms: TimestampMs) {
         self.repair_required = repair_required;
         if self.is_closed() {
+            if repair_required {
+                self.unusable_at_close = true;
+            }
             return;
         }
         match (self.repair_start_ms, repair_required) {
@@ -755,21 +884,24 @@ pub struct DeliveryLatency {
 impl DeliveryLatency {
     pub fn observe(&mut self, latency_ms: TimestampMs) {
         self.samples = self.samples.saturating_add(1);
-        if latency_ms < 0 {
+        let valid = latency_ms >= 0;
+        if !valid {
             self.negative = self.negative.saturating_add(1);
         }
-        self.max_ms = self.max_ms.max(latency_ms);
-        if latency_ms <= 100 {
-            self.le_100ms = self.le_100ms.saturating_add(1);
-        }
-        if latency_ms <= 500 {
-            self.le_500ms = self.le_500ms.saturating_add(1);
-        }
-        if latency_ms <= 1_000 {
-            self.le_1s = self.le_1s.saturating_add(1);
-        }
-        if latency_ms <= 5_000 {
-            self.le_5s = self.le_5s.saturating_add(1);
+        if valid {
+            self.max_ms = self.max_ms.max(latency_ms);
+            if latency_ms <= 100 {
+                self.le_100ms = self.le_100ms.saturating_add(1);
+            }
+            if latency_ms <= 500 {
+                self.le_500ms = self.le_500ms.saturating_add(1);
+            }
+            if latency_ms <= 1_000 {
+                self.le_1s = self.le_1s.saturating_add(1);
+            }
+            if latency_ms <= 5_000 {
+                self.le_5s = self.le_5s.saturating_add(1);
+            }
         }
         if latency_ms >= 1_000 {
             self.ge_1s = self.ge_1s.saturating_add(1);
@@ -915,7 +1047,7 @@ where
     // they cannot prove that every admitted condition received an independent
     // post-run resolution check after the window. Absence of a post-run
     // sweep is therefore incomplete, not a vacuous pass.
-    let resolution_evidence_complete =
+    let postrun_rows_complete =
         postrun.is_some() && postrun_missing_conditions == 0 && postrun_invalid_conditions == 0;
     let mut ended_at_ms = started_at_ms;
     let mut record_count = 0u64;
@@ -957,6 +1089,7 @@ where
     let mut settled_conditions = BTreeSet::new();
     let mut closed_conditions = BTreeSet::new();
     let mut inactive_conditions = BTreeSet::new();
+    let mut lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge> = BTreeMap::new();
     let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
     let mut membership_epochs = 0usize;
     let mut late_gaps_after_close = 0u64;
@@ -994,20 +1127,18 @@ where
 
         match &record.payload {
             EventPayload::Membership(epoch) => {
-                let before = membership.epochs().len();
-                if let Err(error) = membership.append(
-                    epoch.observed_at_ms,
-                    epoch.source_ts_ms,
-                    epoch.source_sha256.clone(),
-                    epoch.reason,
-                    epoch.markets.clone(),
-                ) {
+                if epoch.observed_at_ms > record.received_at_ms {
+                    membership_monotonic = false;
+                    replay_ok = false;
+                    continue;
+                }
+                if let Err(error) = membership.apply_epoch(epoch) {
                     let _ = error;
                     membership_monotonic = false;
+                    replay_ok = false;
+                    continue;
                 }
-                if membership.epochs().len() > before {
-                    membership_epochs = membership.epochs().len();
-                }
+                membership_epochs = membership.epochs().len();
                 for market in &epoch.markets {
                     for leg in &market.outcomes {
                         let complete = market.tick_size.is_some()
@@ -1089,17 +1220,29 @@ where
                             gaps += 1;
                             let reason = result.reason.as_deref().unwrap_or("snapshot_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
-                            coverage.mark_gap(record.received_at_ms, reason);
+                            coverage.mark_gap_with_exchange(
+                                record.received_at_ms,
+                                snapshot.exchange_ts_ms,
+                                reason,
+                            );
                         } else if !stale {
                             let reason = result.reason.as_deref().unwrap_or("snapshot_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
-                            coverage.mark_gap(record.received_at_ms, reason);
+                            coverage.mark_gap_with_exchange(
+                                record.received_at_ms,
+                                snapshot.exchange_ts_ms,
+                                reason,
+                            );
                         }
                     }
                     Err(_) => {
                         replay_ok = false;
                         note_gap_reason(&mut gap_reason_counts, "snapshot_error");
-                        coverage.mark_gap(record.received_at_ms, "snapshot_error");
+                        coverage.mark_gap_with_exchange(
+                            record.received_at_ms,
+                            snapshot.exchange_ts_ms,
+                            "snapshot_error",
+                        );
                     }
                 }
                 // `mark_book_usable` already observed the applied-snapshot case;
@@ -1146,7 +1289,11 @@ where
                                 );
                             } else {
                                 note_gap_reason(&mut gap_reason_counts, "delta_not_ready");
-                                coverage.mark_gap(record.received_at_ms, "delta_not_ready");
+                                coverage.mark_gap_with_exchange(
+                                    record.received_at_ms,
+                                    delta.exchange_ts_ms,
+                                    "delta_not_ready",
+                                );
                             }
                         }
                     }
@@ -1155,7 +1302,11 @@ where
                             gaps += 1;
                             let reason = result.reason.as_deref().unwrap_or("delta_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
-                            coverage.mark_gap(record.received_at_ms, reason);
+                            coverage.mark_gap_with_exchange(
+                                record.received_at_ms,
+                                delta.exchange_ts_ms,
+                                reason,
+                            );
                         } else if let Some(view) = books.snapshot(&delta.token_id) {
                             // Non-applied, no gap: stale, idempotent,
                             // cross-shard duplicate, or a server-time
@@ -1174,7 +1325,11 @@ where
                     Err(_) => {
                         replay_ok = false;
                         note_gap_reason(&mut gap_reason_counts, "delta_error");
-                        coverage.mark_gap(record.received_at_ms, "delta_error");
+                        coverage.mark_gap_with_exchange(
+                            record.received_at_ms,
+                            delta.exchange_ts_ms,
+                            "delta_error",
+                        );
                     }
                 }
                 let repair_required = books
@@ -1231,8 +1386,19 @@ where
                 }
             }
             EventPayload::Lifecycle(event) => {
+                if event.exchange_ts_ms > record.received_at_ms {
+                    replay_ok = false;
+                    continue;
+                }
                 if !condition_is_admitted(&markets_by_token, &token_coverage, &event.condition_id) {
                     out_of_scope += 1;
+                    continue;
+                }
+                if !lifecycle_knowledge
+                    .entry(event.condition_id.clone())
+                    .or_default()
+                    .observe_lifecycle(event)
+                {
                     continue;
                 }
                 match event.state {
@@ -1294,6 +1460,10 @@ where
                 }
             }
             EventPayload::Settlement(event) => {
+                if event.resolved_at_ms > record.received_at_ms {
+                    replay_ok = false;
+                    continue;
+                }
                 if !condition_is_admitted(&markets_by_token, &token_coverage, &event.condition_id) {
                     out_of_scope += 1;
                     continue;
@@ -1309,6 +1479,10 @@ where
                     replay_ok = false;
                     continue;
                 }
+                lifecycle_knowledge
+                    .entry(event.condition_id.clone())
+                    .or_default()
+                    .observe_settlement(event.resolved_at_ms);
                 inactive_conditions.remove(&event.condition_id);
                 closed_conditions.insert(event.condition_id.clone());
                 settled_conditions.insert(event.condition_id.clone());
@@ -1346,12 +1520,16 @@ where
                         late_gaps_after_close = late_gaps_after_close.saturating_add(1);
                     }
                     note_gap_reason(&mut gap_reason_counts, &gap.reason);
-                    coverage.mark_gap(record.received_at_ms, &gap.reason);
+                    coverage.mark_gap_with_exchange(
+                        record.received_at_ms,
+                        gap.exchange_ts_ms,
+                        &gap.reason,
+                    );
                     // The cache must reflect the gap too. Leaving it `ready`
                     // meant a later delta could re-credit ready time without a
                     // snapshot, and a repair snapshot with a small timestamp
                     // lag was judged against a still-ready book.
-                    let _ = books.invalidate(&gap.token_id, &gap.reason);
+                    let _ = books.invalidate_gap(gap);
                 } else {
                     out_of_scope += 1;
                 }
@@ -1397,7 +1575,11 @@ where
                         Err(_) => {
                             replay_ok = false;
                             note_gap_reason(&mut gap_reason_counts, "tick_size_error");
-                            coverage.mark_gap(record.received_at_ms, "tick_size_error");
+                            coverage.mark_gap_with_exchange(
+                                record.received_at_ms,
+                                change.exchange_ts_ms,
+                                "tick_size_error",
+                            );
                         }
                     }
                     let repair_required = books
@@ -1411,6 +1593,9 @@ where
             }
         }
     }
+
+    let resolution_evidence_complete = postrun_rows_complete
+        && postrun.is_none_or(|evidence| evidence.generated_at_ms >= ended_at_ms);
 
     let mut postrun_closes_applied = 0usize;
     let mut postrun_settlements_applied = 0usize;
@@ -1930,10 +2115,6 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
     }
 }
 
-/// The only journal settlement provenance that carries both Gamma's exact
-/// `closedTime` and UMA's resolved winner. Other labels are not exact
-/// settlement evidence even when they are marked as a settlement payload.
-const EXACT_PUBLIC_SETTLEMENT_SOURCE: &str = "gamma_closedTime_uma_resolved";
 /// Exact post-run Gamma resolution evidence has a separate provenance label
 /// because it is not replayed into event time.
 const EXACT_POSTRUN_SETTLEMENT_SOURCE: &str = "gamma_postrun";
@@ -2210,6 +2391,21 @@ mod coverage_window_tests {
         leg.finish(1_000);
         assert_eq!(leg.gap_ms(), 100);
         assert_eq!(leg.ready_ms(), 100);
+    }
+
+    /// A mismatch promoted only after the debounce expires must still keep a
+    /// closed but formerly usable leg out of the fidelity pass.
+    #[test]
+    fn a_repair_promoted_after_close_is_not_erased() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.repair_required = false;
+        leg.close(200);
+        leg.update_repair(true, 300);
+        assert!(
+            leg.is_unusable(),
+            "a closed leg that becomes repair-required from in-window evidence must stay unready"
+        );
     }
 
     /// The same retroactive clipping must apply to repair time.

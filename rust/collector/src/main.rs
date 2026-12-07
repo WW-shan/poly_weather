@@ -1432,7 +1432,7 @@ fn write_or_print(
             file.sync_all()?;
         }
         std::fs::rename(&tmp, path)?;
-        let _ = polyweather_collector::journal::sync_parent_dir(path);
+        polyweather_collector::journal::sync_parent_dir(path)?;
     } else {
         println!("{text}");
     }

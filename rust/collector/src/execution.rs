@@ -2,10 +2,12 @@ use crate::book::BookCache;
 use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
 };
+use crate::membership::MembershipJournal;
 use crate::model::{
-    BookSnapshot, FeeSchedule, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent, Side,
-    TickSizeChange, TimestampMs,
+    BookSnapshot, FeeSchedule, Gap, LifecycleState, MarketMetadata, PublicTrade, SettlementEvent,
+    Side, TickSizeChange, TimestampMs, EXACT_PUBLIC_SETTLEMENT_SOURCE,
 };
+use crate::replay::LifecycleKnowledge;
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -63,6 +65,20 @@ pub struct Fill {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct OpenOrder {
+    pub order_id: String,
+    pub condition_id: String,
+    pub token_id: String,
+    pub side: Side,
+    pub price: Decimal,
+    pub remaining: Decimal,
+    pub queue_ahead: Decimal,
+    pub created_at_ms: TimestampMs,
+    pub latency_ms: u64,
+    pub cancel_at_ms: Option<TimestampMs>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ExecutionReport {
     pub fills: Vec<Fill>,
     pub inventory: BTreeMap<String, Decimal>,
@@ -75,6 +91,9 @@ pub struct ExecutionReport {
     pub collateral_status: String,
     pub fees: Decimal,
     pub unresolved_positions: usize,
+    pub open_orders: Vec<OpenOrder>,
+    /// False while any simulated maker order remains unfilled or uncancelled.
+    pub execution_complete: bool,
     pub pnl_status: String,
     pub production: String,
     pub private_lifecycle: String,
@@ -533,6 +552,12 @@ impl ExecutionSimulator {
     }
 
     pub fn settle(&mut self, settlement: &SettlementEvent) -> Result<(), ExecutionError> {
+        if settlement.source != EXACT_PUBLIC_SETTLEMENT_SOURCE {
+            return Err(ExecutionError::Message(format!(
+                "settlement requires exact public source {EXACT_PUBLIC_SETTLEMENT_SOURCE}; got {}",
+                settlement.source
+            )));
+        }
         let market = self
             .markets
             .get(&settlement.condition_id)
@@ -574,6 +599,12 @@ impl ExecutionSimulator {
             .map_err(|error| ExecutionError::Message(error.to_string()))
     }
 
+    pub fn invalidate_gap(&mut self, gap: &Gap) {
+        let _ = self.book.invalidate_gap(gap);
+        self.orders
+            .retain(|_, order| order.intent.token_id != gap.token_id);
+    }
+
     pub fn invalidate_token(&mut self, token_id: &str, reason: &str) {
         let _ = self.book.invalidate(token_id, reason);
         self.orders
@@ -589,6 +620,22 @@ impl ExecutionSimulator {
 
     pub fn report(&self) -> ExecutionReport {
         let queue_model = self.queue_model.name().to_string();
+        let open_orders = self
+            .orders
+            .values()
+            .map(|order| OpenOrder {
+                order_id: order.intent.order_id.clone(),
+                condition_id: order.intent.condition_id.clone(),
+                token_id: order.intent.token_id.clone(),
+                side: order.intent.side,
+                price: order.intent.price,
+                remaining: order.remaining,
+                queue_ahead: order.queue_ahead,
+                created_at_ms: order.intent.created_at_ms,
+                latency_ms: order.intent.latency_ms,
+                cancel_at_ms: order.intent.cancel_at_ms,
+            })
+            .collect::<Vec<_>>();
         ExecutionReport {
             fills: self.fills.clone(),
             inventory: self.inventory.clone(),
@@ -601,6 +648,8 @@ impl ExecutionSimulator {
                 .values()
                 .filter(|position| !position.is_zero())
                 .count(),
+            execution_complete: open_orders.is_empty(),
+            open_orders,
             pnl_status: crate::PNL_STATUS.to_string(),
             production: crate::PRODUCTION_STATUS.to_string(),
             private_lifecycle: crate::PRIVATE_LIFECYCLE_STATUS.to_string(),
@@ -826,12 +875,31 @@ where
     let mut simulator = ExecutionSimulator::new(queue_model);
     let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut submitted = std::collections::BTreeSet::new();
+    let mut lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge> = BTreeMap::new();
+    let mut membership = MembershipJournal::new(String::new(), 0);
+    let mut admitted_tokens = std::collections::BTreeSet::new();
 
     for item in records {
         let record = item.map_err(|error| ExecutionError::Message(error.to_string()))?;
         match &record.payload {
             EventPayload::Membership(epoch) => {
+                if epoch.observed_at_ms > record.received_at_ms {
+                    return Err(ExecutionError::Message(format!(
+                        "membership observation {} exceeds local receipt {} for session {}",
+                        epoch.observed_at_ms, record.received_at_ms, record.session_id
+                    )));
+                }
+                if membership.session_id.is_empty() {
+                    membership =
+                        MembershipJournal::new(record.session_id.clone(), epoch.observed_at_ms);
+                }
+                membership
+                    .apply_epoch(epoch)
+                    .map_err(|error| ExecutionError::Message(error.to_string()))?;
                 for market in &epoch.markets {
+                    for leg in &market.outcomes {
+                        admitted_tokens.insert(leg.token_id.clone());
+                    }
                     if market
                         .outcomes
                         .iter()
@@ -845,18 +913,35 @@ where
                 }
             }
             EventPayload::MarketMetadata(market) => {
-                if market
+                let mut admitted_market = market.clone();
+                admitted_market
+                    .outcomes
+                    .retain(|leg| admitted_tokens.contains(&leg.token_id));
+                if admitted_market
                     .outcomes
                     .iter()
                     .any(|leg| target_tokens.contains(&leg.token_id))
                 {
-                    simulator.register_market(market);
-                    for leg in &market.outcomes {
-                        token_markets.insert(leg.token_id.clone(), market.clone());
+                    simulator.register_market(&admitted_market);
+                    for leg in &admitted_market.outcomes {
+                        token_markets.insert(leg.token_id.clone(), admitted_market.clone());
                     }
                 }
             }
             EventPayload::Lifecycle(event) => {
+                if event.exchange_ts_ms > record.received_at_ms {
+                    return Err(ExecutionError::Message(format!(
+                        "future lifecycle timestamp {} exceeds local receipt {} for condition {}",
+                        event.exchange_ts_ms, record.received_at_ms, event.condition_id
+                    )));
+                }
+                let accepted = lifecycle_knowledge
+                    .entry(event.condition_id.clone())
+                    .or_default()
+                    .observe_lifecycle(event);
+                if !accepted {
+                    continue;
+                }
                 let mut updated = Vec::new();
                 for market in token_markets.values_mut() {
                     if market.condition_id != event.condition_id {
@@ -890,7 +975,9 @@ where
                 }
             }
             EventPayload::BookSnapshot(snapshot) => {
-                if !target_tokens.contains(&snapshot.token_id) {
+                if !target_tokens.contains(&snapshot.token_id)
+                    || !admitted_tokens.contains(&snapshot.token_id)
+                {
                     continue;
                 }
                 let result = simulator.apply_snapshot(
@@ -939,7 +1026,9 @@ where
                 }
             }
             EventPayload::BookDelta(delta) => {
-                if !target_tokens.contains(&delta.token_id) {
+                if !target_tokens.contains(&delta.token_id)
+                    || !admitted_tokens.contains(&delta.token_id)
+                {
                     continue;
                 }
                 let result = simulator.apply_delta(
@@ -956,7 +1045,9 @@ where
                 }
             }
             EventPayload::PublicTrade(trade) => {
-                if target_tokens.contains(&trade.token_id) {
+                if target_tokens.contains(&trade.token_id)
+                    && admitted_tokens.contains(&trade.token_id)
+                {
                     simulator.on_public_trade(trade, record.received_at_ms)?;
                 }
             }
@@ -964,12 +1055,15 @@ where
                 simulator.reset_public_trade_sweep();
             }
             EventPayload::Gap(gap) => {
-                if target_tokens.contains(&gap.token_id) {
-                    simulator.invalidate_token(&gap.token_id, &gap.reason);
+                if target_tokens.contains(&gap.token_id) && admitted_tokens.contains(&gap.token_id)
+                {
+                    simulator.invalidate_gap(gap);
                 }
             }
             EventPayload::TickSizeChange(change) => {
-                if target_tokens.contains(&change.token_id) {
+                if target_tokens.contains(&change.token_id)
+                    && admitted_tokens.contains(&change.token_id)
+                {
                     let result = simulator.apply_tick_size_change(
                         change,
                         record.received_at_ms,
@@ -984,11 +1078,24 @@ where
                     }
                 }
             }
-            EventPayload::Settlement(settlement)
-                if token_markets
-                    .values()
-                    .any(|market| market.condition_id == settlement.condition_id) =>
-            {
+            EventPayload::Settlement(settlement) => {
+                let condition_is_admitted = admitted_tokens.contains(&settlement.winning_token_id)
+                    && token_markets
+                        .values()
+                        .any(|market| market.condition_id == settlement.condition_id);
+                if !condition_is_admitted {
+                    continue;
+                }
+                if settlement.resolved_at_ms > record.received_at_ms {
+                    return Err(ExecutionError::Message(format!(
+                        "future settlement timestamp {} exceeds local receipt {} for condition {}",
+                        settlement.resolved_at_ms, record.received_at_ms, settlement.condition_id
+                    )));
+                }
+                lifecycle_knowledge
+                    .entry(settlement.condition_id.clone())
+                    .or_default()
+                    .observe_settlement(settlement.resolved_at_ms);
                 let mut updated = Vec::new();
                 for market in token_markets.values_mut() {
                     if market.condition_id == settlement.condition_id {

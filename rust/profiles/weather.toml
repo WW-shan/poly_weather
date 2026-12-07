@@ -28,6 +28,11 @@ trade_requests_per_second = 8
 # puts the busiest shard near 40 frames/s. 240 concurrent connections from
 # this host were verified to connect and stream.
 shard_size = 25
+# The 2026-12-06 ramp verified 240 concurrent connections from this host and
+# proxy. The activity planner must never grow beyond that measured budget:
+# v17 reached 751 planned shards, only ~25 could stay connected, and readiness
+# collapsed to 98.9% with 242 never-ready legs.
+max_websocket_shards = 240
 # Shard planning is driven by the *peak* ten-second activity bucket, not the
 # average over the rebalance interval (ADR-071). v14 showed that a ten-minute
 # average hid short bursts: a shard could average well under 40 frames/s and

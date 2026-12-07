@@ -535,6 +535,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         &profile,
         &shard_runtime,
         &initial_tokens,
+        profile.max_websocket_shards,
         &mut next_shard_id,
         &mut tasks,
         &mut live_shards,
@@ -768,16 +769,69 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             .await;
                             if !new_tokens.is_empty() {
                                 let new_tokens = new_tokens.into_iter().collect::<Vec<_>>();
-                                active_tokens.write().await.extend(new_tokens.clone());
-                                spawn_shard_tasks(
-                                    &profile,
-                                    &shard_runtime,
-                                    &new_tokens,
-                                    &mut next_shard_id,
-                                    &mut tasks,
-                                    &mut live_shards,
-                                )
-                                .await;
+                                let available_shards = available_shard_slots(
+                                    live_shards.len(),
+                                    0,
+                                    profile.max_websocket_shards,
+                                );
+                                if available_shards > 0 {
+                                    active_tokens.write().await.extend(new_tokens.clone());
+                                    spawn_shard_tasks(
+                                        &profile,
+                                        &shard_runtime,
+                                        &new_tokens,
+                                        available_shards,
+                                        &mut next_shard_id,
+                                        &mut tasks,
+                                        &mut live_shards,
+                                    )
+                                    .await;
+                                } else if let Some(shard_id) =
+                                    shard_to_merge_for_new_tokens(&live_shards)
+                                {
+                                    let weights = shard_runtime
+                                        .token_activity
+                                        .lock()
+                                        .await
+                                        .snapshot(now_ms())
+                                        .unwrap_or_default();
+                                    let applied = rebalance_shards(
+                                        &mut live_shards,
+                                        &[shard_id],
+                                        false,
+                                        &new_tokens,
+                                        &profile,
+                                        &shard_runtime,
+                                        weights,
+                                        &mut next_shard_id,
+                                        &mut tasks,
+                                        &writer,
+                                        &append_errors,
+                                        &last_error,
+                                        &event_count,
+                                    )
+                                    .await;
+                                    if applied {
+                                        active_tokens.write().await.extend(new_tokens);
+                                    } else {
+                                        record_last_error(
+                                            &last_error,
+                                            format!(
+                                                "connection budget exhausted and shard {shard_id} merge failed; stopping without dropping newly admitted legs"
+                                            ),
+                                        )
+                                        .await;
+                                        shard_runtime.stop.store(true, Ordering::SeqCst);
+                                    }
+                                } else {
+                                    record_last_error(
+                                        &last_error,
+                                        "connection budget exhausted with no live shard available for new-token merge"
+                                            .to_string(),
+                                    )
+                                    .await;
+                                    shard_runtime.stop.store(true, Ordering::SeqCst);
+                                }
                             }
                         }
                     }
@@ -858,6 +912,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &mut live_shards,
                                 &latency_over,
                                 true,
+                                &[],
                                 &profile,
                                 &shard_runtime,
                                 weights.clone(),
@@ -877,6 +932,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &mut live_shards,
                                 &activity_over,
                                 false,
+                                &[],
                                 &profile,
                                 &shard_runtime,
                                 weights,
@@ -1280,11 +1336,28 @@ async fn latency_split_shards(
 ///
 /// Tokens absent from `weights` are treated as weight zero and still land in
 /// a shard, so a newly listed market is never dropped by a rebalance.
+#[cfg(test)]
 fn plan_shards_by_weight(
     tokens: &[String],
     weights: &BTreeMap<String, u64>,
     max_weight: u64,
     max_tokens: usize,
+) -> Vec<Vec<String>> {
+    plan_shards_by_weight_capped(tokens, weights, max_weight, max_tokens, usize::MAX)
+}
+
+/// Activity-aware packing with a hard connection-count budget.
+///
+/// The weighted plan may create many tiny shards for bursty tokens. That is
+/// safe only while the host can maintain those websocket connections. Once a
+/// connection budget is exhausted, merge the lowest-weight shards first so hot
+/// tokens keep their isolation and quiet tokens share the remaining slots.
+fn plan_shards_by_weight_capped(
+    tokens: &[String],
+    weights: &BTreeMap<String, u64>,
+    max_weight: u64,
+    max_tokens: usize,
+    max_shards: usize,
 ) -> Vec<Vec<String>> {
     // Pack to a target below the ceiling instead of filling every shard to
     // it: measured per-token activity varies with market interest, and a
@@ -1329,7 +1402,58 @@ fn plan_shards_by_weight(
         })
         .collect();
     shards.sort_by(|a, b| a.first().cmp(&b.first()));
+    cap_shards_to_budget(shards, weights, max_shards)
+}
+
+/// Merge the two lightest shards until the hard shard budget is met.
+fn cap_shards_to_budget(
+    mut shards: Vec<Vec<String>>,
+    weights: &BTreeMap<String, u64>,
+    max_shards: usize,
+) -> Vec<Vec<String>> {
+    let max_shards = max_shards.max(1);
+    while shards.len() > max_shards {
+        shards.sort_by(|a, b| {
+            let a_weight = a
+                .iter()
+                .map(|token| weights.get(token).copied().unwrap_or(0))
+                .sum::<u64>();
+            let b_weight = b
+                .iter()
+                .map(|token| weights.get(token).copied().unwrap_or(0))
+                .sum::<u64>();
+            a_weight
+                .cmp(&b_weight)
+                .then_with(|| a.first().cmp(&b.first()))
+        });
+        let mut first = shards.remove(0);
+        let second = shards.remove(0);
+        first.extend(second);
+        first.sort();
+        first.dedup();
+        shards.push(first);
+    }
+    shards.sort_by(|a, b| a.first().cmp(&b.first()));
     shards
+}
+
+/// Equal-count fallback that still respects the global shard budget.
+fn equal_count_shards(tokens: &[String], max_tokens: usize, max_shards: usize) -> Vec<Vec<String>> {
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let max_shards = max_shards.max(1);
+    let max_tokens = max_tokens.max(1);
+    let natural = tokens.len().div_ceil(max_tokens);
+    let effective_tokens = if natural > max_shards {
+        tokens.len().div_ceil(max_shards).max(max_tokens)
+    } else {
+        max_tokens
+    };
+    tokens
+        .chunks(effective_tokens)
+        .map(<[String]>::to_vec)
+        .collect()
 }
 
 /// Sum of activity weights in the heaviest planned shard.
@@ -1419,6 +1543,7 @@ async fn rebalance_shards(
     live: &mut BTreeMap<u32, ShardHandle>,
     over: &[u32],
     latency_split: bool,
+    additional_tokens: &[String],
     profile: &crate::catalog::ProfileSpec,
     runtime: &ShardRuntime,
     weights: BTreeMap<String, u64>,
@@ -1440,6 +1565,7 @@ async fn rebalance_shards(
             tokens.extend(handle.tokens.iter().cloned());
         }
     }
+    tokens.extend(additional_tokens.iter().cloned());
     tokens.sort();
     tokens.dedup();
     let max_tokens = if latency_split {
@@ -1447,13 +1573,23 @@ async fn rebalance_shards(
     } else {
         profile.shard_size.max(1)
     };
-    let plan = plan_shards_by_weight(&tokens, &weights, profile.shard_activity_limit, max_tokens);
+    let available_shards =
+        available_shard_slots(live.len(), over.len(), profile.max_websocket_shards).max(1);
+    let plan = plan_shards_by_weight_capped(
+        &tokens,
+        &weights,
+        profile.shard_activity_limit,
+        max_tokens,
+        available_shards,
+    );
     let first_new_id = *next_shard_id;
     let created: Vec<u32> = (0..plan.len() as u32)
         .map(|index| first_new_id + index)
         .collect();
     let observed = now_ms();
-    let reason = if latency_split {
+    let reason = if !additional_tokens.is_empty() {
+        "connection_budget"
+    } else if latency_split {
         "latency_split"
     } else {
         "activity"
@@ -1587,7 +1723,10 @@ async fn rebalance_shards(
         profile,
         runtime,
         &tokens,
-        Some(plan),
+        ShardSpawnRequest {
+            plan: Some(plan),
+            max_shards: profile.max_websocket_shards,
+        },
         next_shard_id,
         tasks,
         live,
@@ -1626,6 +1765,20 @@ impl Drop for TaskFinishedGuard {
     }
 }
 
+/// Remaining websocket slots after accounting for shards that will be retired.
+fn available_shard_slots(live_count: usize, retiring: usize, max_shards: usize) -> usize {
+    max_shards.saturating_sub(live_count.saturating_sub(retiring))
+}
+
+/// At a full connection budget, merge newly listed tokens into the existing
+/// shard carrying the fewest tokens. This keeps the hard connection bound
+/// without dropping newly admitted legs from the append-only membership.
+fn shard_to_merge_for_new_tokens(live: &BTreeMap<u32, ShardHandle>) -> Option<u32> {
+    live.iter()
+        .min_by_key(|(shard_id, handle)| (handle.tokens.len(), **shard_id))
+        .map(|(shard_id, _)| *shard_id)
+}
+
 /// Start one websocket shard per planned token group.
 ///
 /// Tokens are first packed by measured activity when weights are available
@@ -1635,11 +1788,29 @@ async fn spawn_shard_tasks(
     profile: &crate::catalog::ProfileSpec,
     runtime: &ShardRuntime,
     tokens: &[String],
+    max_shards: usize,
     next_shard_id: &mut u32,
     tasks: &mut Vec<JoinHandle<()>>,
     live: &mut BTreeMap<u32, ShardHandle>,
 ) {
-    spawn_shard_tasks_with_plan(profile, runtime, tokens, None, next_shard_id, tasks, live).await;
+    spawn_shard_tasks_with_plan(
+        profile,
+        runtime,
+        tokens,
+        ShardSpawnRequest {
+            plan: None,
+            max_shards,
+        },
+        next_shard_id,
+        tasks,
+        live,
+    )
+    .await;
+}
+
+struct ShardSpawnRequest {
+    plan: Option<Vec<Vec<String>>>,
+    max_shards: usize,
 }
 
 /// Start shards, optionally from an explicit plan produced by a rebalance.
@@ -1647,12 +1818,12 @@ async fn spawn_shard_tasks_with_plan(
     profile: &crate::catalog::ProfileSpec,
     runtime: &ShardRuntime,
     tokens: &[String],
-    plan: Option<Vec<Vec<String>>>,
+    request: ShardSpawnRequest,
     next_shard_id: &mut u32,
     tasks: &mut Vec<JoinHandle<()>>,
     live: &mut BTreeMap<u32, ShardHandle>,
 ) {
-    let groups = match plan {
+    let groups = match request.plan {
         Some(plan) => plan,
         None => match runtime.token_activity.lock().await.snapshot(now_ms()) {
             Some(weights) => {
@@ -1665,23 +1836,18 @@ async fn spawn_shard_tasks_with_plan(
                 // is heavy; otherwise keep the deterministic equal-count
                 // layout so a quiet catalog does not reshuffle on every tick.
                 if heaviest_unplanned >= profile.shard_activity_limit {
-                    plan_shards_by_weight(
+                    plan_shards_by_weight_capped(
                         tokens,
                         &weights,
                         profile.shard_activity_limit,
                         profile.shard_size.max(1),
+                        request.max_shards,
                     )
                 } else {
-                    tokens
-                        .chunks(profile.shard_size.max(1))
-                        .map(<[String]>::to_vec)
-                        .collect()
+                    equal_count_shards(tokens, profile.shard_size.max(1), request.max_shards)
                 }
             }
-            None => tokens
-                .chunks(profile.shard_size.max(1))
-                .map(<[String]>::to_vec)
-                .collect(),
+            None => equal_count_shards(tokens, profile.shard_size.max(1), request.max_shards),
         },
     };
     for shard_tokens in groups {
@@ -3919,7 +4085,7 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
             .map_err(|error| CollectorError::Io(error.to_string()))?;
     }
     std::fs::rename(&tmp, path).map_err(|error| CollectorError::Io(error.to_string()))?;
-    let _ = crate::journal::sync_parent_dir(path);
+    crate::journal::sync_parent_dir(path).map_err(|error| CollectorError::Io(error.to_string()))?;
     Ok(())
 }
 
@@ -4265,6 +4431,7 @@ mod tests {
         let profile = crate::catalog::ProfileSpec {
             shard_activity_limit: 1_000,
             shard_size: 25,
+            max_websocket_shards: 240,
             rebalance_seconds: 0,
             ..crate::catalog::ProfileSpec::for_test()
         };
@@ -4310,12 +4477,14 @@ mod tests {
         weights.insert("cold".to_string(), 5);
         let over = shards_over_limit(&live, &weights, 1_000);
         assert_eq!(over, vec![7]);
+        let additional_tokens = vec!["new-cold".to_string()];
         let mut tasks = Vec::new();
         let mut next_shard_id = 8u32;
         let applied = rebalance_shards(
             &mut live,
             &over,
             false,
+            &additional_tokens,
             &profile,
             &runtime,
             weights,
@@ -4348,9 +4517,10 @@ mod tests {
         assert_ne!(hot_a, hot_b, "hot pair must be split: {created:?}");
         let placed: usize = created.iter().map(|t| t.len()).sum();
         assert_eq!(
-            placed, 3,
-            "every retired token must be re-placed: {created:?}"
+            placed, 4,
+            "every retired token and the newly admitted token must be re-placed: {created:?}"
         );
+        assert!(created.iter().any(|t| t.contains(&"new-cold".to_string())));
         for handle in live.values() {
             handle.stop.store(true, Ordering::SeqCst);
         }
@@ -4370,7 +4540,7 @@ mod tests {
         assert_eq!(rebalances[0].retired_shards, vec![7]);
         assert_eq!(rebalances[0].created_shards.len(), 3);
         assert_eq!(rebalances[0].max_weight_per_shard, 1_000);
-        assert_eq!(rebalances[0].reason.as_deref(), Some("activity"));
+        assert_eq!(rebalances[0].reason.as_deref(), Some("connection_budget"));
         assert_eq!(rebalances[0].max_tokens_per_shard, Some(25));
         assert_eq!(
             rebalances[0].activity_bucket_ms,
@@ -4436,6 +4606,7 @@ mod tests {
             &mut live,
             &[7],
             false,
+            &[],
             &profile,
             &runtime,
             weights,
@@ -4505,6 +4676,92 @@ mod tests {
                     |s| s.iter().filter(|t| t.starts_with("hot")).count() == 2 && s.len() == 2
                 )),
             "two hot pairs must not be packed together: {hot_shards:?}"
+        );
+    }
+
+    #[test]
+    fn activity_planning_honors_the_hard_connection_budget() {
+        use super::{heaviest_shard_weight, plan_shards_by_weight_capped};
+        use std::collections::BTreeMap;
+        let mut tokens = Vec::new();
+        let mut weights = BTreeMap::new();
+        for hot in 0..20 {
+            let id = format!("hot-{hot}");
+            weights.insert(id.clone(), 800);
+            tokens.push(id);
+        }
+        for cold in 0..80 {
+            let id = format!("cold-{cold}");
+            weights.insert(id.clone(), 400);
+            tokens.push(id);
+        }
+        let shards = plan_shards_by_weight_capped(&tokens, &weights, 800, 25, 40);
+        assert_eq!(
+            shards.len(),
+            40,
+            "the planner must merge down to the configured websocket budget"
+        );
+        assert_eq!(shards.iter().map(Vec::len).sum::<usize>(), tokens.len());
+        assert!(
+            shards.iter().all(|shard| {
+                shard
+                    .iter()
+                    .filter(|token| token.starts_with("hot-"))
+                    .count()
+                    <= 1
+            }),
+            "hot tokens keep their one-token shards while cold tokens merge first: {shards:?}"
+        );
+        assert!(
+            heaviest_shard_weight(&shards, &weights) >= 800,
+            "a capped plan still records the hot residual rather than dropping it"
+        );
+    }
+
+    #[test]
+    fn connection_budget_accounts_for_retiring_shards_and_never_grants_a_phantom_slot() {
+        use super::available_shard_slots;
+        assert_eq!(available_shard_slots(3, 0, 3), 0);
+        assert_eq!(available_shard_slots(3, 1, 3), 1);
+        assert_eq!(available_shard_slots(1, 0, 3), 2);
+        assert_eq!(available_shard_slots(0, 0, 1), 1);
+    }
+
+    #[tokio::test]
+    async fn full_connection_budget_chooses_the_smallest_shard_for_new_token_merge() {
+        use super::{shard_to_merge_for_new_tokens, ShardHandle};
+        use std::collections::BTreeMap;
+        let mut live = BTreeMap::new();
+        for (id, token_count) in [(9u32, 4usize), (3, 1), (7, 2)] {
+            live.insert(
+                id,
+                ShardHandle {
+                    shard_id: id,
+                    tokens: (0..token_count).map(|i| format!("t{id}-{i}")).collect(),
+                    stop: Arc::new(AtomicBool::new(false)),
+                    wake: Arc::new(Notify::new()),
+                    finished: test_finished_handle(),
+                    abort: test_abort_handle(),
+                },
+            );
+        }
+        assert_eq!(shard_to_merge_for_new_tokens(&live), Some(3));
+    }
+
+    #[test]
+    fn equal_count_startup_respects_the_connection_budget() {
+        use super::equal_count_shards;
+        let tokens: Vec<String> = (0..6_064).map(|i| format!("t{i}")).collect();
+        let shards = equal_count_shards(&tokens, 25, 240);
+        assert!(
+            shards.len() <= 240,
+            "startup cannot budget above 240 shards"
+        );
+        assert_eq!(shards.iter().map(Vec::len).sum::<usize>(), tokens.len());
+        assert_eq!(
+            shards.iter().map(Vec::len).sum::<usize>(),
+            tokens.len(),
+            "the cap may enlarge shards but must never drop a token"
         );
     }
 

@@ -2377,6 +2377,10 @@ Decision:
 - A final heartbeat whose ready-token count is below coverage's live-ready
   count fails replay fidelity. A silent tail cannot extend a stale ready
   interval and still claim a clean recovery.
+- A leg that was usable earlier but loses its book before a terminal
+  lifecycle keeps that tail-unusability in `unready_at_end_legs`; closing a
+  market cannot erase the evidence that its final active interval needed
+  repair.
 - Collector append-error evidence is read from the sibling manifest/status
   file. Missing evidence makes readiness incomplete; a positive count makes
   it `DATA_BLOCKED`. Coverage reports expose the value.
@@ -2402,3 +2406,67 @@ missing post-run sweep, stale heartbeat, or malformed settlement blocks a
 readiness claim even when the journal hash chain is intact. These checks do
 not create private queue/order data, exact own fills, PnL, or production
 authority; `DATA_BLOCKED`, `PNL_PENDING`, and `NO-GO` remain unchanged.
+
+## ADR-075: Make public-data completeness and MM replay evidence fail closed across module boundaries
+
+Status: accepted (2026-12-07)
+
+Context: an independent review found that several individually reasonable
+checks could disagree across catalog, membership, coverage, replay, and
+execution. A complete-looking catalog could hide a truncated keyset page or a
+repeated page under a new cursor. A new listing at the websocket connection
+budget could obtain a phantom extra shard. Membership payloads could be
+accepted without proving the epoch was observable at the journal record time,
+and a rejected payload could mutate later PIT state. Coverage and replay used
+different lifecycle guards, so a stale terminal could truncate coverage while
+replay ignored it. Journal `Gap` records lost their sequence evidence, allowing
+a stale snapshot to clear `repair_required`. Late in-window gaps could leave
+ready-time overcredited. Tick/minimum metadata and exact settlement provenance
+were not enforced consistently, and execution could admit metadata-only legs
+or hide orders that remained resting at the end of a simulation.
+
+Decision:
+
+- Keyset catalog pagination rejects `has_more=true` without a non-empty cursor
+  and rejects repeated page content even when the server supplies a new
+  cursor. Protocol failures do not fall back to the offset path.
+- `max_websocket_shards` is a hard total connection bound. Startup, activity
+  rebalance, and new-listing merge all use the same slot arithmetic. At a full
+  budget, newly admitted legs merge into the smallest existing shard through a
+  journaled `connection_budget` rebalance; failure stops the collector rather
+  than dropping legs or silently creating an extra connection.
+- Membership replay validates session, schema, sequence, record-observation
+  time, duplicate conditions, and exact changed-market payloads before any
+  mutation. Catalog tick size must be inside `(0, 1]`; minimum size must be
+  non-negative. Invalid rows are quarantined and can never satisfy metadata
+  completeness.
+- Coverage and replay share `LifecycleKnowledge`. A transition older than the
+  latest accepted lifecycle state is ignored; an `Active` transition at or
+  before a terminal boundary cannot reopen scope; exact settlement is terminal.
+- A persisted `Gap` is replayed with its exchange timestamp and
+  expected/observed sequence evidence. After a sequence gap, only a full
+  snapshot at or beyond the recorded sequence floor can restore a ready book.
+- A late in-window gap retroactively trims ready intervals and records the gap
+  span, ending at the first later full-depth repair or at the close. A
+  post-close repair cannot erase a tail gap that existed at the exchange-time
+  close.
+- Public trade sweeps remain the execution trade source. Settlement requires
+  the exact source `gamma_closedTime_uma_resolved`, an admitted winning leg,
+  and a terminal timestamp no later than its local receipt. Metadata alone is
+  never admission.
+- Execution reports expose remaining open orders and `execution_complete`, so a
+  no-fill result is distinguishable from an order still resting.
+- Negative websocket delivery latency is invalid clock evidence: it is not
+  credited to fast-delivery buckets and blocks pilot/MM readiness.
+- Manifest, status, and evidence writers propagate parent-directory fsync
+  errors rather than returning success after a rename that may be lost.
+
+Consequences: the current source is stricter than every run launched before
+this decision. The active v17 process remains historical diagnostic evidence
+and cannot become `MM_BACKTEST_READY` even if its clock expires: its binary
+predates the hard shard bound and has already exceeded the measured connection
+budget. A clean rebuild from the post-review commit, followed by a complete
+7-day window, fresh independent denominators, post-run resolutions, arbitrary-
+leg receive-time replay, portfolio replay, and retention evidence is still
+required. Private lifecycle/queue/fee evidence remains `DATA_BLOCKED`, PnL
+remains `PNL_PENDING`, and production remains `NO-GO`.

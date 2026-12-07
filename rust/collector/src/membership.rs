@@ -2,6 +2,8 @@ use crate::model::{MarketMetadata, TimestampMs};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub const MEMBERSHIP_EPOCH_SCHEMA: &str = "polyweather.membership_epoch.v1";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MembershipReason {
@@ -42,6 +44,16 @@ pub enum MembershipError {
     DuplicateCondition(String),
     #[error("membership market lacks condition id")]
     MissingCondition,
+    #[error("membership epoch session {actual} does not match journal session {expected}")]
+    SessionMismatch { expected: String, actual: String },
+    #[error("membership epoch schema {0} is not supported")]
+    SchemaMismatch(String),
+    #[error("membership epoch sequence {actual} does not follow {expected}")]
+    SequenceMismatch { expected: u64, actual: u64 },
+    #[error("membership epoch contains no newly changed market")]
+    EmptyEpoch,
+    #[error("membership epoch payload is inconsistent with its validated append")]
+    EpochMismatch,
 }
 
 impl MembershipJournal {
@@ -57,6 +69,64 @@ impl MembershipJournal {
 
     pub fn epochs(&self) -> &[MembershipEpoch] {
         &self.epochs
+    }
+
+    /// Validate and consume a membership payload exactly as it appeared in the
+    /// journal. Validation completes before any journal state is mutated, so a
+    /// rejected epoch cannot poison later PIT membership.
+    pub fn apply_epoch(&mut self, epoch: &MembershipEpoch) -> Result<(), MembershipError> {
+        if epoch.session_id != self.session_id {
+            return Err(MembershipError::SessionMismatch {
+                expected: self.session_id.clone(),
+                actual: epoch.session_id.clone(),
+            });
+        }
+        if epoch.schema != MEMBERSHIP_EPOCH_SCHEMA {
+            return Err(MembershipError::SchemaMismatch(epoch.schema.clone()));
+        }
+        let expected_sequence = self.epochs.len() as u64 + 1;
+        if epoch.sequence != expected_sequence {
+            return Err(MembershipError::SequenceMismatch {
+                expected: expected_sequence,
+                actual: epoch.sequence,
+            });
+        }
+        if epoch.observed_at_ms < self.started_at_ms {
+            return Err(MembershipError::BeforeStart);
+        }
+        if epoch.observed_at_ms < self.last_observed_at_ms {
+            return Err(MembershipError::TimeRegression);
+        }
+        if epoch.markets.is_empty() {
+            return Err(MembershipError::EmptyEpoch);
+        }
+
+        let mut seen = std::collections::BTreeSet::new();
+        let mut changed = Vec::with_capacity(epoch.markets.len());
+        for market in &epoch.markets {
+            if market.condition_id.trim().is_empty() {
+                return Err(MembershipError::MissingCondition);
+            }
+            let condition = market.condition_id.to_ascii_lowercase();
+            if !seen.insert(condition.clone()) {
+                return Err(MembershipError::DuplicateCondition(condition));
+            }
+            let is_new_or_changed = self
+                .latest_markets
+                .get(&condition)
+                .is_none_or(|previous| previous.outcomes != market.outcomes);
+            if !is_new_or_changed {
+                return Err(MembershipError::EpochMismatch);
+            }
+            changed.push((condition, market.clone()));
+        }
+
+        for (condition, market) in changed {
+            self.latest_markets.insert(condition, market);
+        }
+        self.last_observed_at_ms = epoch.observed_at_ms;
+        self.epochs.push(epoch.clone());
+        Ok(())
     }
 
     pub fn append(
@@ -107,7 +177,7 @@ impl MembershipJournal {
         }
         let sequence = self.epochs.len() as u64 + 1;
         let epoch = MembershipEpoch {
-            schema: "polyweather.membership_epoch.v1".to_string(),
+            schema: MEMBERSHIP_EPOCH_SCHEMA.to_string(),
             session_id: self.session_id.clone(),
             sequence,
             observed_at_ms,

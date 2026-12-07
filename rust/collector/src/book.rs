@@ -121,6 +121,10 @@ struct BookState {
     generation: u64,
     ready: bool,
     repair_required: bool,
+    /// Once a sequence gap is known, only a full snapshot at or beyond the
+    /// observed sequence can prove that the missing range was recovered.
+    repair_sequence_floor: Option<u64>,
+    repair_sequence_gap_ts_ms: Option<TimestampMs>,
     pending_mismatch: Option<PendingMismatch>,
     /// True when the last accepted book state came from a full-depth
     /// snapshot. A delta older than that snapshot is a stale duplicate, not a
@@ -158,6 +162,8 @@ impl BookState {
             generation,
             ready: false,
             repair_required: false,
+            repair_sequence_floor: None,
+            repair_sequence_gap_ts_ms: None,
             pending_mismatch: None,
             last_update_from_snapshot: false,
             applied_delta_keys: VecDeque::new(),
@@ -266,6 +272,22 @@ impl BookCache {
     ) -> Result<ApplyResult, BookError> {
         validate_levels(&snapshot.bids, Side::Buy)?;
         validate_levels(&snapshot.asks, Side::Sell)?;
+        if snapshot
+            .tick_size
+            .is_some_and(|tick| tick <= Decimal::ZERO || tick > Decimal::ONE)
+        {
+            return Err(BookError::Invalid(
+                "snapshot tick size must be within (0, 1]".to_string(),
+            ));
+        }
+        if snapshot
+            .min_order_size
+            .is_some_and(|minimum| minimum < Decimal::ZERO)
+        {
+            return Err(BookError::Invalid(
+                "snapshot minimum order size must be non-negative".to_string(),
+            ));
+        }
         let state = self
             .states
             .get_mut(&snapshot.token_id)
@@ -287,6 +309,27 @@ impl BookCache {
         let timestamp_lag = state.exchange_ts_ms.and_then(|last| {
             (snapshot.exchange_ts_ms < last).then_some(last - snapshot.exchange_ts_ms)
         });
+
+        // A timestamp-only repair is insufficient after a known sequence gap.
+        // The replacement snapshot must either come from the same owner at or
+        // beyond the observed gap sequence, or be from a different owner at a
+        // strictly newer exchange timestamp that proves a later full state.
+        if let Some(floor) = state.repair_sequence_floor {
+            let same_owner_sequence_proves =
+                shard == state.shard && snapshot.sequence.is_some_and(|seq| seq >= floor);
+            let newer_owner_timestamp_proves = shard != state.shard
+                && state
+                    .repair_sequence_gap_ts_ms
+                    .is_some_and(|gap_ts| snapshot.exchange_ts_ms > gap_ts);
+            if !same_owner_sequence_proves && !newer_owner_timestamp_proves {
+                self.stats.stale_updates += 1;
+                return Ok(ApplyResult {
+                    applied: false,
+                    gap: None,
+                    reason: Some("repair_sequence_floor_unmet".to_string()),
+                });
+            }
+        }
 
         // The public market feed can deliver the same asset on more than one
         // connection. A non-owning snapshot that is not newer is a duplicate
@@ -343,6 +386,8 @@ impl BookCache {
         state.min_order_size = snapshot.min_order_size.or(state.min_order_size);
         state.ready = true;
         state.repair_required = false;
+        state.repair_sequence_floor = None;
+        state.repair_sequence_gap_ts_ms = None;
         state.pending_mismatch = None;
         state.last_update_from_snapshot = true;
         state.version += 1;
@@ -719,6 +764,14 @@ impl BookCache {
                 "new tick size must be within (0, 1]".to_string(),
             ));
         }
+        if change
+            .old_tick_size
+            .is_some_and(|tick| tick <= Decimal::ZERO || tick > Decimal::ONE)
+        {
+            return Err(BookError::Invalid(
+                "old tick size must be within (0, 1]".to_string(),
+            ));
+        }
         let state = self
             .states
             .get_mut(&change.token_id)
@@ -729,6 +782,16 @@ impl BookCache {
         // is still delivering, turning genuine owner updates into
         // `stale_delta` drops. The owner receives the same global change, and
         // a repair snapshot carries `tick_size` itself.
+        if change
+            .old_tick_size
+            .zip(state.tick_size)
+            .is_some_and(|(old, current)| old != current)
+        {
+            return Err(BookError::Invalid(format!(
+                "old tick size does not match the current public tick for {}",
+                change.token_id
+            )));
+        }
         if state.shard != shard {
             return Ok(ApplyResult {
                 applied: false,
@@ -804,6 +867,27 @@ impl BookCache {
             }
         }
         promoted
+    }
+
+    /// Invalidate a book from a persisted journal `Gap`, preserving the
+    /// expected/observed sequence evidence needed to reject a stale snapshot
+    /// repair during replay.
+    pub fn invalidate_gap(&mut self, gap: &Gap) -> Result<(), BookError> {
+        let state = self
+            .states
+            .get_mut(&gap.token_id)
+            .ok_or_else(|| BookError::Unregistered(gap.token_id.clone()))?;
+        invalidate_state(
+            &mut self.stats,
+            state,
+            gap.shard,
+            gap.generation,
+            gap.exchange_ts_ms,
+            &gap.reason,
+            gap.expected_sequence,
+            gap.observed_sequence,
+        );
+        Ok(())
     }
 
     pub fn invalidate(&mut self, token_id: &str, reason: &str) -> Result<(), BookError> {
@@ -956,6 +1040,16 @@ fn invalidate_state(
 ) -> Gap {
     state.ready = false;
     state.repair_required = true;
+    if reason == "sequence_gap" {
+        if let Some(evidence_sequence) = observed_sequence.or(expected_sequence) {
+            state.repair_sequence_floor = Some(
+                state
+                    .repair_sequence_floor
+                    .map_or(evidence_sequence, |floor| floor.max(evidence_sequence)),
+            );
+            state.repair_sequence_gap_ts_ms = Some(exchange_ts_ms);
+        }
+    }
     state.pending_mismatch = None;
     state.last_update_from_snapshot = false;
     state.version += 1;
