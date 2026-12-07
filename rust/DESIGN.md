@@ -1,6 +1,7 @@
 # Frozen design — generic public-market collector
 
-Status: accepted for implementation, 2026-12-03.
+Status: accepted for implementation, 2026-12-03; amended through ADR-077 on
+2026-12-07.
 
 ## Why a new app, not a whole-app port
 
@@ -34,8 +35,14 @@ the same result from the same journal regardless of wall-clock timing.
 ## Generic domain model
 
 - `ProfileSpec`: category/tag selectors, optional slug/question filters, polling
-  intervals, shard size, and readiness thresholds. It contains no core
-  weather logic.
+  intervals, shard size, the measured maximum concurrent websocket-shard
+  budget, and readiness thresholds. It contains no core weather logic.
+- `ShardCapacity`: the measured safe budget is
+  `max_websocket_shards * shard_size`. If the active universe exceeds it, the
+  collector still admits every leg and keeps the hard connection bound, but
+  records the effective per-shard token count and `infeasible=true` in every
+  status heartbeat and the final manifest. Coverage treats that as
+  `DATA_BLOCKED`; it never silently drops legs or opens unmeasured connections.
 - `MarketMetadata`: condition, event, question, active/closed/accepting state,
   end time, tick size, minimum order size, point-in-time public fee schedule,
   and every outcome leg (token id, outcome index, label). Binary markets are
@@ -63,21 +70,30 @@ the same result from the same journal regardless of wall-clock timing.
   `endDate`, titles, last price, and partial price vectors are never used to
   infer a winner.
 - `Gap` / `Reconnect` / `RestRepair`: explicit continuity evidence. A replay
-  never carries a stale book across a gap.
+  never carries a stale book across a gap. A `Gap` preserves expected/observed
+  exchange sequence and exchange time so replay can require a full snapshot at
+  or beyond the sequence repair floor.
 
 ## Replay semantics
 
 - Default replay clock is local receive time, because that is the information
   available to a causal strategy at that instant.
-- Exchange time is retained and used for latency, out-of-order diagnostics,
-  and event-time views. A separate `--clock exchange` mode is diagnostic and
-  must not be called PIT-safe when receive order disagrees.
+- PIT-safe replay is receive-clock only. Exchange time is retained and used
+  for latency, out-of-order diagnostics, and diagnostic event-time views. A
+  separate `--clock exchange` mode is always non-PIT diagnostic output and can
+  never satisfy replay, readiness, arbitrary-leg, or MM evidence gates.
 - Records are ordered by `(received_at_ms, sequence)`.
 - Membership is evaluated at the record's receive time. Future catalog epochs
   are never used to admit an earlier event. The membership epoch's
   `observed_at_ms` is captured after the catalog fetch and required public
   metadata enrichment complete, not at request start, so replay cannot backdate
-  admission by the network duration.
+  admission by the network duration. Its session, schema, sequence,
+  record-observation bound, duplicate conditions, and exact changed-market
+  payload are validated atomically.
+- Coverage and replay share lifecycle ordering: an older or equal-time
+  `Active` cannot reopen a terminal boundary, an exact settlement is
+  permanently terminal, and a post-close book event cannot erase in-window
+  unusability or inflate ready time.
 - A delta before a snapshot, a sequence gap, a generation change, or an
   invalidation leaves the token not ready. REST repair must produce a fresh
   snapshot before the token becomes executable again.
@@ -128,11 +144,13 @@ the same result from the same journal regardless of wall-clock timing.
    `repair_required`; the simulator refuses to submit or fill that token until
    the next full-depth REST snapshot clears the flag.
 9. Single-leg and multi-leg execution replay stream the journal in receive
-   order and keep only the target tokens' books and the target condition's
-   settlement. The `simulate-portfolio` command applies the same queue model
-   across repeated `<token>:<buy|sell>:<price>:<size>` orders and reports
-   per-token inventory. Marketable orders that would cross the public touch
-   are rejected because this model only simulates resting maker fills.
+   order, require a validated membership epoch for every target leg, and keep
+   only admitted target books and the target condition's exact settlement.
+   The `simulate-portfolio` command applies the same queue model across
+   repeated `<token>:<buy|sell>:<price>:<size>` orders and reports per-token
+   inventory plus any remaining open orders and `execution_complete=false`.
+   Marketable orders that would cross the public touch are rejected because
+   this model only simulates resting maker fills.
 
 The simulator is a counterfactual research tool. It must not claim an exact own
 fill, exact queue position, or realized PnL.
@@ -158,6 +176,10 @@ Pilot (`pilot`):
   schedule (or explicit `feesEnabled=false`);
 - lifecycle observations are present for all observed closes;
 - replay gate passes;
+- websocket book-delta delivery has no negative-latency clock violations and
+  meets the configured p90/60-second gates;
+- the collector's sibling status/manifest records a feasible shard capacity
+  (`registered_tokens <= max_websocket_shards * shard_size`);
 - storage metrics include bytes, events, compression ratio, and daily growth.
 
 Full MM backtest data (`mm_ready`):
@@ -184,14 +206,22 @@ deduplicated Data API writes they produced; an operator-supplied independent
 count can be passed with `--expected-trades`, and the report must say which
 denominator was used. The lifecycle denominator is the set of observed public
 closure/settlement evidence, not a claim that every vanished catalog row was
-resolved. These are data-audit facts, not private lifecycle or exact exchange
-trade-count claims.
+resolved. Post-run resolution evidence carries the exact source-journal
+SHA-256 and byte count; coverage and denominator-sweep refuse a same-path
+journal replacement. These are data-audit facts, not private lifecycle or
+exact exchange trade-count claims.
 
 ## Storage
 
 - Session journals are append-only record streams with a SHA-256 hash chain.
   The live writer emits gzip level-9 members over bounded uncompressed buffers
-  (256 KiB); readers concatenate members, so replay is identical to plain JSONL.
+  (256 KiB); readers concatenate members inside one file, so replay is
+  identical to plain JSONL. A multi-member gzip file is supported. Coverage
+  and replay can read explicitly ordered same-session segments where only the
+  final part carries `SessionEnd`, with session/sequence/hash continuity
+  checked across parts. `finalize_full_window.sh` and `simulate-portfolio`
+  remain single-file evidence paths; a restarted process is a new session and
+  must not be concatenated silently.
 - A crash loses at most the current unflushed member buffer. Hash-chain and
   sequence validation still fail closed on any damaged member.
 - Runtime output is separate from research reports and is never committed.

@@ -21,6 +21,8 @@
 It reports 16 source files, 7 test files, 12,425 LOC, one blocked unit, and
 `start_here = []`. The report is a migration input, not a completion claim.
 
-`rust-anything map . --json` sees no Rust port units because this is a new app,
-not a whole-app port. The measured implementation state is in
+`rust-anything map . --json` reports no Rust port units because this is a new
+app, not a whole-app port. The repository-wide obligation ledger is likewise
+not an approval mechanism for this new-app path; no cases or approvals are
+fabricated to satisfy it. The measured implementation state is in
 `rust/STATUS.md`; the Python oracle is in `rust/oracle/`.

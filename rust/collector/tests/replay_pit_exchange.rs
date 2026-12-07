@@ -2,7 +2,7 @@ use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
     BookSnapshot, FeeSchedule, Gap, Level, LifecycleEvent, LifecycleState, MarketMetadata,
-    OutcomeLeg, SettlementEvent, ShardRebalance,
+    OutcomeLeg, PublicTrade, PublicTradeSource, SettlementEvent, ShardRebalance, Side,
 };
 use polyweather_collector::replay::{
     replay_journal_path, replay_journal_path_for_tokens, ReplayClock, ReplayEngine,
@@ -617,6 +617,50 @@ fn exchange_replay_clears_its_scope_cache_after_membership() {
     assert!(
         engine.snapshot("token").is_some(),
         "membership must invalidate an exchange-time scope cache built before admission"
+    );
+}
+
+#[test]
+fn replay_rejects_a_public_trade_stamped_after_receipt() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("future-trade.jsonl");
+    let mut writer = JournalWriter::create(&path, "future-trade-session").expect("writer");
+    let epoch = MembershipJournal::new("future-trade-session", 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-trade", "trade-token")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "trade-token".to_string(),
+                exchange_ts_ms: 9_000,
+                price: d("0.50"),
+                size: d("1"),
+                side: Side::Buy,
+                trade_id: None,
+                source: PublicTradeSource::DataApi,
+            }),
+            1_000,
+            9_000,
+            None,
+            1,
+        )
+        .expect("future trade");
+    writer.finish("test").expect("finish");
+    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
+        .expect_err("future public trade must fail replay");
+    assert!(
+        error.to_string().contains("public trade timestamp"),
+        "{error}"
     );
 }
 

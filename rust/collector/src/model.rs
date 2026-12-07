@@ -39,6 +39,78 @@ pub struct MarketMetadata {
     pub source: String,
 }
 
+impl FeeSchedule {
+    /// Validate public fee fields at a journal/API boundary. A malformed
+    /// schedule is unknown, not a zero fee.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.rate < Decimal::ZERO || self.rate > Decimal::ONE {
+            return Err("fee rate must be within [0, 1]".to_string());
+        }
+        if self
+            .rebate_rate
+            .is_some_and(|rebate| rebate < Decimal::ZERO || rebate > Decimal::ONE)
+        {
+            return Err("fee rebate rate must be within [0, 1]".to_string());
+        }
+        if self.source.trim().is_empty() {
+            return Err("fee schedule must name its source".to_string());
+        }
+        Ok(())
+    }
+}
+
+impl MarketMetadata {
+    /// Validate the public market fields that execution and readiness rely on.
+    /// Missing tick/min/fee values remain unknown, but present invalid values
+    /// are rejected before they can be labelled metadata-complete.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.condition_id.trim().is_empty() {
+            return Err("market condition id is empty".to_string());
+        }
+        if self.outcomes.is_empty() {
+            return Err("market has no outcome legs".to_string());
+        }
+        let mut tokens = std::collections::BTreeSet::new();
+        let mut indices = std::collections::BTreeSet::new();
+        for leg in &self.outcomes {
+            if leg.token_id.trim().is_empty() {
+                return Err(format!(
+                    "market {} has an empty outcome token id",
+                    self.condition_id
+                ));
+            }
+            if !tokens.insert(leg.token_id.as_str()) {
+                return Err(format!(
+                    "market {} has duplicate outcome token id {}",
+                    self.condition_id, leg.token_id
+                ));
+            }
+            if !indices.insert(leg.outcome_index) {
+                return Err(format!(
+                    "market {} has duplicate outcome index {}",
+                    self.condition_id, leg.outcome_index
+                ));
+            }
+        }
+        if self
+            .tick_size
+            .is_some_and(|tick| tick <= Decimal::ZERO || tick > Decimal::ONE)
+        {
+            return Err("tick size must be within (0, 1]".to_string());
+        }
+        if self
+            .min_order_size
+            .is_some_and(|minimum| minimum < Decimal::ZERO)
+        {
+            return Err("minimum order size must be non-negative".to_string());
+        }
+        if let Some(fee_schedule) = &self.fee_schedule {
+            fee_schedule.validate()?;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Side {

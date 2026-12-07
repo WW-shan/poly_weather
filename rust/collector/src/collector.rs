@@ -1,3 +1,4 @@
+use crate::catalog::ShardCapacity;
 use crate::client::PublicClient;
 use crate::clob::{parse_market_frame, ParsedMarketEvent};
 use crate::journal::{EventPayload, JournalError, JournalWriter};
@@ -99,6 +100,9 @@ struct ShardRuntime {
     latency_watchdog: Option<(Duration, Duration)>,
     /// Rolling per-token peak book activity used to plan shards (ADR-071).
     token_activity: Arc<Mutex<TokenActivity>>,
+    /// Set when a plan has to overload a shard beyond the token or activity
+    /// ceiling to stay inside the hard connection budget.
+    capacity_infeasible: Arc<AtomicBool>,
     /// Watchdog trips per shard, kept for the latency-split decision.
     watchdog_trips: Arc<Mutex<BTreeMap<u32, VecDeque<TimestampMs>>>>,
     connect_gate: Arc<ConnectGate>,
@@ -126,6 +130,7 @@ pub struct CollectorReport {
     pub membership_epochs: usize,
     pub registered_tokens: usize,
     pub ready_tokens: usize,
+    pub shard_capacity: ShardCapacity,
     pub status: String,
     pub stop_reason: String,
     pub last_error: Option<String>,
@@ -520,6 +525,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 )
             }),
         token_activity: Arc::clone(&token_activity),
+        capacity_infeasible: Arc::new(AtomicBool::new(false)),
         watchdog_trips: Arc::clone(&watchdog_trips),
         connect_gate,
         client: client.clone(),
@@ -984,6 +990,11 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 }
                 let append_error_count = append_errors.load(Ordering::SeqCst);
                 let parse_error_count = parse_errors.load(Ordering::SeqCst);
+                let shard_capacity = profile
+                    .shard_capacity(registered)
+                    .with_activity_infeasible(
+                        shard_runtime.capacity_infeasible.load(Ordering::SeqCst),
+                    );
                 let running_status = if append_error_count == 0 && parse_error_count == 0 {
                     "running"
                 } else {
@@ -995,6 +1006,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                     event_count.load(Ordering::SeqCst),
                     registered,
                     ready,
+                    &shard_capacity,
                     running_status,
                     last_error_snapshot(&last_error).await,
                     append_error_count,
@@ -1082,6 +1094,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     .ok();
     let append_error_count = append_errors.load(Ordering::SeqCst);
     let parse_error_count = parse_errors.load(Ordering::SeqCst);
+    let shard_capacity = profile
+        .shard_capacity(registered_count)
+        .with_activity_infeasible(shard_runtime.capacity_infeasible.load(Ordering::SeqCst));
     let status = collector_status(ready_count, append_error_count, parse_error_count);
     let report = CollectorReport {
         schema: "polyweather.collector_report.v1".to_string(),
@@ -1096,6 +1111,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         membership_epochs: membership.epochs().len(),
         registered_tokens: active_tokens.read().await.len(),
         ready_tokens: ready_count,
+        shard_capacity,
         status: status.to_string(),
         stop_reason: final_reason.clone(),
         last_error: last_error_snapshot(&last_error).await,
@@ -1114,6 +1130,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         "membership_epochs": membership.epochs().len(),
         "registered_tokens": report.registered_tokens,
         "ready_tokens": ready_count,
+        "shard_capacity": shard_capacity,
         "status": report.status,
         "stop_reason": report.stop_reason,
         "last_error": report.last_error,
@@ -1134,6 +1151,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         report.records,
         report.registered_tokens,
         report.ready_tokens,
+        &shard_capacity,
         report.status.as_str(),
         report.last_error.clone(),
         report.append_errors,
@@ -1813,6 +1831,30 @@ struct ShardSpawnRequest {
     max_shards: usize,
 }
 
+/// Whether a concrete shard plan had to exceed a measured per-connection
+/// limit because the connection budget cannot grow. A single over-limit token
+/// is not a capacity-plan failure: it is unsplittable and remains the latency
+/// watchdog's responsibility.
+fn shard_plan_capacity_infeasible(
+    groups: &[Vec<String>],
+    weights: Option<&BTreeMap<String, u64>>,
+    shard_size: usize,
+    activity_limit: u64,
+) -> bool {
+    let token_over = groups.iter().any(|group| group.len() > shard_size);
+    let activity_over = weights.is_some_and(|weights| {
+        groups.iter().any(|group| {
+            group.len() > 1
+                && group
+                    .iter()
+                    .map(|token| weights.get(token).copied().unwrap_or(0))
+                    .sum::<u64>()
+                    > activity_limit
+        })
+    });
+    token_over || activity_over
+}
+
 /// Start shards, optionally from an explicit plan produced by a rebalance.
 async fn spawn_shard_tasks_with_plan(
     profile: &crate::catalog::ProfileSpec,
@@ -1823,9 +1865,10 @@ async fn spawn_shard_tasks_with_plan(
     tasks: &mut Vec<JoinHandle<()>>,
     live: &mut BTreeMap<u32, ShardHandle>,
 ) {
+    let weights = runtime.token_activity.lock().await.snapshot(now_ms());
     let groups = match request.plan {
         Some(plan) => plan,
-        None => match runtime.token_activity.lock().await.snapshot(now_ms()) {
+        None => match &weights {
             Some(weights) => {
                 let heaviest_unplanned = tokens
                     .iter()
@@ -1838,7 +1881,7 @@ async fn spawn_shard_tasks_with_plan(
                 if heaviest_unplanned >= profile.shard_activity_limit {
                     plan_shards_by_weight_capped(
                         tokens,
-                        &weights,
+                        weights,
                         profile.shard_activity_limit,
                         profile.shard_size.max(1),
                         request.max_shards,
@@ -1850,6 +1893,14 @@ async fn spawn_shard_tasks_with_plan(
             None => equal_count_shards(tokens, profile.shard_size.max(1), request.max_shards),
         },
     };
+    if shard_plan_capacity_infeasible(
+        &groups,
+        weights.as_ref(),
+        profile.shard_size.max(1),
+        profile.shard_activity_limit,
+    ) {
+        runtime.capacity_infeasible.store(true, Ordering::SeqCst);
+    }
     for shard_tokens in groups {
         let shard_id = *next_shard_id;
         *next_shard_id = next_shard_id.saturating_add(1);
@@ -2130,6 +2181,7 @@ async fn shard_loop_with_stop(
         parse_errors,
         ready_tokens,
         last_error,
+        ..
     } = runtime;
     let mut watchdog = latency_watchdog.map(|(threshold, dwell)| {
         LatencyWatchdog::new(
@@ -4046,6 +4098,7 @@ fn write_status(
     events: u64,
     registered_tokens: usize,
     ready_tokens: usize,
+    shard_capacity: &ShardCapacity,
     status: &str,
     last_error: Option<String>,
     append_errors: u64,
@@ -4058,6 +4111,7 @@ fn write_status(
         "events": events,
         "registered_tokens": registered_tokens,
         "ready_tokens": ready_tokens,
+        "shard_capacity": shard_capacity,
         "append_errors": append_errors,
         "parse_errors": parse_errors,
         "status": status,
@@ -4454,6 +4508,7 @@ mod tests {
             book_resync: None,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -4580,6 +4635,7 @@ mod tests {
             book_resync: None,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -4719,6 +4775,40 @@ mod tests {
     }
 
     #[test]
+    fn shard_plan_capacity_detects_token_and_activity_overload() {
+        use super::shard_plan_capacity_infeasible;
+        use std::collections::BTreeMap;
+
+        let over_tokens = vec![vec!["a".to_string(), "b".to_string(), "c".to_string()]];
+        assert!(shard_plan_capacity_infeasible(&over_tokens, None, 2, 800));
+
+        let groups = vec![vec!["a".to_string(), "b".to_string()]];
+        let weights = BTreeMap::from([("a".to_string(), 500u64), ("b".to_string(), 400u64)]);
+        assert!(shard_plan_capacity_infeasible(
+            &groups,
+            Some(&weights),
+            25,
+            800
+        ));
+
+        let single_heavy = vec![vec!["hot".to_string()]];
+        let weights = BTreeMap::from([("hot".to_string(), 900u64)]);
+        assert!(
+            !shard_plan_capacity_infeasible(&single_heavy, Some(&weights), 25, 800),
+            "an unsplittable single token is the watchdog's residual, not a plan-capacity failure"
+        );
+
+        let quiet = vec![vec!["a".to_string(), "b".to_string()]];
+        let weights = BTreeMap::from([("a".to_string(), 400u64), ("b".to_string(), 400u64)]);
+        assert!(!shard_plan_capacity_infeasible(
+            &quiet,
+            Some(&weights),
+            25,
+            800
+        ));
+    }
+
+    #[test]
     fn connection_budget_accounts_for_retiring_shards_and_never_grants_a_phantom_slot() {
         use super::available_shard_slots;
         assert_eq!(available_shard_slots(3, 0, 3), 0);
@@ -4834,9 +4924,9 @@ mod tests {
     #[cfg(unix)]
     use super::append_repair_snapshot;
     use super::attach_append_errors;
-    use super::collector_status;
     #[cfg(unix)]
     use super::commit_catalog_reconciliation;
+    use super::{collector_status, write_status, ShardCapacity};
     #[cfg(unix)]
     use super::{commit_catalog_membership, CatalogMembershipCommit};
 
@@ -7009,6 +7099,7 @@ mod tests {
             // 1 s threshold, 1 s dwell, with the 20-sample minimum.
             latency_watchdog: Some((Duration::from_secs(1), Duration::from_secs(1))),
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7151,6 +7242,7 @@ mod tests {
             book_resync: None,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7263,6 +7355,7 @@ mod tests {
             book_resync: None,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7354,6 +7447,33 @@ mod tests {
         assert_eq!(collector_status(1, 1, 0), "degraded");
         assert_eq!(collector_status(1, 0, 1), "degraded");
         assert_eq!(collector_status(0, 0, 0), "degraded");
+    }
+
+    #[test]
+    fn status_surfaces_shard_capacity_evidence() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("status.json");
+        let capacity = ShardCapacity {
+            registered_tokens: 6_372,
+            max_websocket_shards: 240,
+            shard_size: 25,
+            capacity_tokens: 6_000,
+            effective_max_tokens_per_shard: 27,
+            activity_infeasible: false,
+            infeasible: true,
+        };
+        write_status(
+            &path, "session", 43_301_865, 6_372, 5_598, &capacity, "running", None, 0, 0,
+        )
+        .expect("status write");
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(path).expect("read status")).expect("json");
+        assert_eq!(value["shard_capacity"]["infeasible"], true);
+        assert_eq!(value["shard_capacity"]["capacity_tokens"], 6_000);
+        assert_eq!(
+            value["shard_capacity"]["effective_max_tokens_per_shard"],
+            27
+        );
     }
 
     #[test]

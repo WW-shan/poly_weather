@@ -1,0 +1,22 @@
+{
+  "append_errors": 0,
+  "assessment": "DATA_BLOCKED",
+  "assessment_reason": "The active v17 binary predates the hard max_websocket_shards bound; its live status shows far more planned/reconnecting shards than the measured 240-connection budget and repeated HTTP 429 handshakes. This is runtime diagnostic evidence, not a completed-window readiness denominator.",
+  "captured_at_local": "2026-12-07T20:08:03.629+08:00",
+  "collector_status_schema": "polyweather.collector_status.v1",
+  "collector_updated_at_ms": 1796645283629,
+  "events": 43301865,
+  "last_error": "shard 952 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 890 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 691 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 314 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 684 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1050 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 70 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 413 connect: websocket handshake: HTTP error: 429 Too Many Requests",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "ready_tokens": 5598,
+  "registered_tokens": 6372,
+  "schema": "polyweather.live_health_checkpoint.v1",
+  "session_id": "fd40d4262b7f4400bec577a7f28f11af",
+  "source_binary_git_sha": "ed0864e9",
+  "source_binary_sha256": "2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41",
+  "source_path": "data/rust/full-v17/weather/fd40d4262b7f4400bec577a7f28f11af/status.json",
+  "unready_tokens": 774
+}

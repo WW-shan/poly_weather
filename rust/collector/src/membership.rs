@@ -54,6 +54,8 @@ pub enum MembershipError {
     EmptyEpoch,
     #[error("membership epoch payload is inconsistent with its validated append")]
     EpochMismatch,
+    #[error("membership market metadata is invalid: {0}")]
+    InvalidMetadata(String),
 }
 
 impl MembershipJournal {
@@ -107,6 +109,9 @@ impl MembershipJournal {
             if market.condition_id.trim().is_empty() {
                 return Err(MembershipError::MissingCondition);
             }
+            market
+                .validate()
+                .map_err(MembershipError::InvalidMetadata)?;
             let condition = market.condition_id.to_ascii_lowercase();
             if !seen.insert(condition.clone()) {
                 return Err(MembershipError::DuplicateCondition(condition));
@@ -150,6 +155,9 @@ impl MembershipJournal {
             if market.condition_id.trim().is_empty() {
                 return Err(MembershipError::MissingCondition);
             }
+            market
+                .validate()
+                .map_err(MembershipError::InvalidMetadata)?;
             let condition = market.condition_id.to_ascii_lowercase();
             if !seen_in_batch.insert(condition.clone()) {
                 return Err(MembershipError::DuplicateCondition(condition));

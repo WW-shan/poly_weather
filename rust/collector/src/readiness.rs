@@ -151,6 +151,12 @@ pub struct CoverageFacts {
     pub trade_denominator_basis: TradeDenominatorBasis,
     /// Where the lifecycle-close denominator came from, with the same caveat.
     pub lifecycle_denominator_basis: LifecycleDenominatorBasis,
+    /// Whether the collector's recorded websocket shard plan stayed within
+    /// the measured connection budget (`max_websocket_shards * shard_size`).
+    /// A false value means every active leg may still have been admitted, but
+    /// the per-connection load exceeded the measured safe layout; readiness
+    /// must not call that window MM-ready.
+    pub shard_capacity_ok: bool,
     /// Websocket book-delta delivery latency distribution. The evaluator
     /// derives an exact p90 from the cumulative buckets; no sample array is
     /// retained, so a seven-day journal scans in constant memory.
@@ -294,6 +300,12 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
                 .to_string(),
         ),
     }
+    if !facts.shard_capacity_ok {
+        reasons.push(
+            "collector websocket shard capacity was exceeded: registered token count is above max_websocket_shards * shard_size, so the measured per-connection budget was not met"
+                .to_string(),
+        );
+    }
     if !facts.replay_pass {
         reasons.push("replay gate failed".to_string());
     }
@@ -409,6 +421,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.catalog_max_gap_ms <= policy.max_catalog_gap_seconds.saturating_mul(1_000)
         && facts.resolution_evidence_complete
         && facts.collector_append_errors == Some(0)
+        && facts.shard_capacity_ok
         && facts.replay_pass
         && facts.replay_fidelity_pass
         && facts.leg_ready_ms <= facts.leg_active_ms
@@ -472,7 +485,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         || facts.out_of_scope_events > 0
         || facts
             .collector_append_errors
-            .is_some_and(|errors| errors > 0);
+            .is_some_and(|errors| errors > 0)
+        || !facts.shard_capacity_ok;
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

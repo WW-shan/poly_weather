@@ -913,6 +913,12 @@ where
                 }
             }
             EventPayload::MarketMetadata(market) => {
+                market.validate().map_err(|error| {
+                    ExecutionError::Message(format!(
+                        "invalid market metadata for {}: {error}",
+                        market.condition_id
+                    ))
+                })?;
                 let mut admitted_market = market.clone();
                 admitted_market
                     .outcomes
@@ -1045,6 +1051,12 @@ where
                 }
             }
             EventPayload::PublicTrade(trade) => {
+                if trade.exchange_ts_ms > record.received_at_ms {
+                    return Err(ExecutionError::Message(format!(
+                        "public trade timestamp {} exceeds local receipt {} for {}",
+                        trade.exchange_ts_ms, record.received_at_ms, trade.token_id
+                    )));
+                }
                 if target_tokens.contains(&trade.token_id)
                     && admitted_tokens.contains(&trade.token_id)
                 {

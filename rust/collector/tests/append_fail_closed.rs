@@ -1,5 +1,6 @@
 //! Public reporting contract for journal append failures.
 
+use polyweather_collector::catalog::ShardCapacity;
 use polyweather_collector::collector::CollectorReport;
 
 #[test]
@@ -17,6 +18,15 @@ fn append_errors_are_visible_and_degraded_is_not_a_clean_stop() {
         membership_epochs: 1,
         registered_tokens: 4,
         ready_tokens: 4,
+        shard_capacity: ShardCapacity {
+            registered_tokens: 4,
+            max_websocket_shards: 240,
+            shard_size: 25,
+            capacity_tokens: 6_000,
+            effective_max_tokens_per_shard: 25,
+            activity_infeasible: false,
+            infeasible: false,
+        },
         status: "degraded".to_string(),
         stop_reason: "duration_complete".to_string(),
         last_error: Some("final heartbeat append: broken pipe".to_string()),

@@ -879,6 +879,8 @@ fn postrun_evidence_generated_before_the_journal_end_is_not_complete() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: ended - 1,
         source_journal: "stale".to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: SESSION_ID.to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {

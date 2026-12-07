@@ -1,4 +1,5 @@
 use crate::book::BookCache;
+use crate::catalog::ShardCapacity;
 use crate::denominators::DenominatorWindow;
 use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
@@ -68,6 +69,9 @@ impl TradeDenominatorBasis {
 pub struct CoverageScan {
     pub facts: CoverageFacts,
     pub replay: ReplaySummary,
+    /// Collector-recorded shard-capacity evidence from its manifest/status
+    /// sibling files. Library-only scans leave this unknown (`None`).
+    pub shard_capacity: Option<ShardCapacity>,
     pub membership_epochs: usize,
     pub catalog_polls: u64,
     pub catalog_incomplete_polls: u64,
@@ -693,11 +697,26 @@ impl TokenCoverage {
         self.repair_intervals.retain(|(start, end)| end > start);
     }
 
-    fn update_repair(&mut self, repair_required: bool, now_ms: TimestampMs) {
+    fn update_repair(
+        &mut self,
+        repair_required: bool,
+        now_ms: TimestampMs,
+        exchange_ts_ms: Option<TimestampMs>,
+    ) {
         self.repair_required = repair_required;
         if self.is_closed() {
             if repair_required {
-                self.unusable_at_close = true;
+                // A repair promoted from evidence inside the exchange-time
+                // active window is still a real in-window defect. A repair
+                // caused only by a post-close book event must not retroactively
+                // invalidate an otherwise clean active window.
+                let in_window = exchange_ts_ms.is_some_and(|ts| {
+                    self.active_end_ms
+                        .is_some_and(|close| ts >= self.active_start_ms && ts < close)
+                });
+                if in_window {
+                    self.unusable_at_close = true;
+                }
             }
             return;
         }
@@ -1171,6 +1190,10 @@ where
                 }
             }
             EventPayload::MarketMetadata(market) => {
+                if market.validate().is_err() {
+                    replay_ok = false;
+                    continue;
+                }
                 for leg in &market.outcomes {
                     if let Some(coverage) = token_coverage.get_mut(&leg.token_id) {
                         markets_by_token.insert(leg.token_id.clone(), market.clone());
@@ -1252,7 +1275,11 @@ where
                     .snapshot(&snapshot.token_id)
                     .map(|view| view.repair_required)
                     .unwrap_or(false);
-                coverage.update_repair(repair_required, record.received_at_ms);
+                coverage.update_repair(
+                    repair_required,
+                    record.received_at_ms,
+                    Some(record.exchange_ts_ms),
+                );
             }
             EventPayload::BookDelta(delta) => {
                 // Delivery latency is a property of the transport, measured
@@ -1336,9 +1363,17 @@ where
                     .snapshot(&delta.token_id)
                     .map(|view| view.repair_required)
                     .unwrap_or(false);
-                coverage.update_repair(repair_required, record.received_at_ms);
+                coverage.update_repair(
+                    repair_required,
+                    record.received_at_ms,
+                    Some(record.exchange_ts_ms),
+                );
             }
             EventPayload::PublicTrade(trade) => {
+                if trade.exchange_ts_ms > record.received_at_ms {
+                    replay_ok = false;
+                    continue;
+                }
                 if trade.source == crate::model::PublicTradeSource::DataApi {
                     if !token_coverage.contains_key(&trade.token_id) {
                         out_of_scope += 1;
@@ -1586,7 +1621,11 @@ where
                         .snapshot(&change.token_id)
                         .map(|view| view.repair_required)
                         .unwrap_or(false);
-                    coverage.update_repair(repair_required, record.received_at_ms);
+                    coverage.update_repair(
+                        repair_required,
+                        record.received_at_ms,
+                        Some(record.exchange_ts_ms),
+                    );
                 } else {
                     out_of_scope += 1;
                 }
@@ -1699,9 +1738,10 @@ where
     // reading the final book state. The promotion time is when the debounce
     // expired, not the scan end: a silent final mismatch must open a repair
     // interval in `TokenCoverage` exactly as a live event would have.
-    for (token, promoted_at_ms) in books.flush_pending_mismatches(ended_at_ms) {
+    for (token, promoted_at_ms, evidence_exchange_ts) in books.flush_pending_mismatches(ended_at_ms)
+    {
         if let Some(coverage) = token_coverage.get_mut(&token) {
-            coverage.update_repair(true, promoted_at_ms);
+            coverage.update_repair(true, promoted_at_ms, Some(evidence_exchange_ts));
         }
     }
 
@@ -1856,6 +1896,12 @@ where
                 denominators.window.started_at_ms, denominators.window.ended_at_ms
             )));
         }
+        if denominators.observed_at_ms < ended_at_ms {
+            return Err(CoverageError::Message(format!(
+                "independent denominator observed_at_ms {} predates journal end {ended_at_ms}; a pre-window denominator cannot attest a completed window",
+                denominators.observed_at_ms
+            )));
+        }
     }
     let lifecycle_denominator_basis = if denominators.is_some() {
         LifecycleDenominatorBasis::IndependentSupplied
@@ -1990,12 +2036,14 @@ where
                 && catalog_offset_fallback_polls == 0,
             catalog_max_gap_ms,
             resolution_evidence_complete,
+            shard_capacity_ok: true,
             storage,
             trade_denominator_basis,
             lifecycle_denominator_basis,
             delivery_latency,
         },
         replay,
+        shard_capacity: None,
         membership_epochs,
         catalog_polls,
         catalog_incomplete_polls,
@@ -2069,12 +2117,14 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             catalog_complete: false,
             catalog_max_gap_ms: 0,
             resolution_evidence_complete: false,
+            shard_capacity_ok: true,
             storage,
             trade_denominator_basis: TradeDenominatorBasis::Missing,
             lifecycle_denominator_basis: LifecycleDenominatorBasis::Missing,
             delivery_latency: DeliveryLatency::default(),
         },
         replay: ReplaySummary::default(),
+        shard_capacity: None,
         membership_epochs: 0,
         catalog_polls: 0,
         catalog_incomplete_polls: 0,
@@ -2401,10 +2451,23 @@ mod coverage_window_tests {
         leg.mark_ready(100);
         leg.repair_required = false;
         leg.close(200);
-        leg.update_repair(true, 300);
+        leg.update_repair(true, 300, Some(150));
         assert!(
             leg.is_unusable(),
             "a closed leg that becomes repair-required from in-window evidence must stay unready"
+        );
+    }
+
+    #[test]
+    fn a_post_close_repair_event_cannot_invalidate_a_clean_active_window() {
+        let mut leg = leg();
+        leg.mark_ready(100);
+        leg.close(200);
+        assert!(!leg.is_unusable());
+        leg.update_repair(true, 300, Some(250));
+        assert!(
+            !leg.is_unusable(),
+            "a repair caused only by a post-close event must not retroactively fail the leg"
         );
     }
 
@@ -2414,9 +2477,9 @@ mod coverage_window_tests {
         let mut leg = leg();
         leg.mark_ready(100);
         leg.mark_book_usable(true, true, 250);
-        leg.update_repair(true, 250);
+        leg.update_repair(true, 250, Some(250));
         leg.mark_book_usable(true, false, 400);
-        leg.update_repair(false, 400);
+        leg.update_repair(false, 400, Some(400));
         leg.close(300);
         leg.finish(1_000);
         assert_eq!(leg.repair_ms(), 50);

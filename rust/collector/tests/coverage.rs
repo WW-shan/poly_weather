@@ -1113,6 +1113,8 @@ fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1175,6 +1177,8 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 30_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-after-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1233,6 +1237,8 @@ fn incomplete_postrun_evidence_is_refused() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-incomplete-session".to_string(),
         postrun: true,
         conditions: Vec::new(),
@@ -1300,6 +1306,8 @@ fn postrun_evidence_must_cover_the_journals_full_admitted_condition_set() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-subset-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1360,6 +1368,8 @@ fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-non-admitted-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1433,6 +1443,8 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-duplicate-close-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1478,6 +1490,8 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "wrong-session".to_string(),
         postrun: true,
         conditions: vec![],
@@ -1521,6 +1535,8 @@ fn coverage_ignores_postrun_close_without_a_closed_flag() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-not-closed-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -1580,6 +1596,8 @@ fn coverage_ignores_postrun_close_with_an_invalid_status() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-invalid-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -2465,6 +2483,8 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "early-close-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -2561,6 +2581,8 @@ fn a_post_close_book_event_cannot_rescue_a_leg_that_was_never_ready() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 20_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "never-ready-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -3159,7 +3181,7 @@ fn a_server_time_regression_delta_keeps_data_ready() {
                     side: Side::Buy,
                 }],
             }),
-            119_000,
+            120_000,
             120_000,
             Some(0),
             1,
@@ -3503,6 +3525,8 @@ fn postrun_close_tightens_an_event_time_close_that_was_observed_late() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 200_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-tighten-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -3583,6 +3607,8 @@ fn postrun_close_removes_closed_books_from_the_ready_count() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 200_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: "postrun-ready-count-session".to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -4226,6 +4252,8 @@ fn postrun_evidence_with_a_mismatched_token_set_is_rejected() {
         schema: POSTRUN_SCHEMA.to_string(),
         generated_at_ms: 2_000,
         source_journal: path.to_string_lossy().to_string(),
+        source_journal_sha256: None,
+        source_journal_bytes: None,
         session_id: session.to_string(),
         postrun: true,
         conditions: vec![PostrunResolution {
@@ -4369,6 +4397,26 @@ fn independent_denominators_are_typed_and_journal_scoped() {
     let error =
         scan_journal(&records, Some(&wrong_window), None).expect_err("wrong window must fail");
     assert!(error.to_string().contains("window"), "{error}");
+
+    let stale_observed = IndependentDenominators::new(
+        1,
+        0,
+        "independent public Data API condition re-sweep test".to_string(),
+        "a".repeat(64),
+        500,
+        session.to_string(),
+        DenominatorWindow {
+            started_at_ms: 100,
+            ended_at_ms: 1_000,
+        },
+    )
+    .expect("typed denominator with stale observation time");
+    let error = scan_journal(&records, Some(&stale_observed), None)
+        .expect_err("denominator observed before journal end must fail");
+    assert!(
+        error.to_string().contains("predates journal end"),
+        "{error}"
+    );
 }
 
 #[test]

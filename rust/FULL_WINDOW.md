@@ -1,11 +1,20 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active, v17 running** (session `fd40d4262b7f4400bec577a7f28f11af`,
-started 2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST).
-The historical 24-hour pilot was scanned by the v4 release binary and returned
-`DATA_COMPLETE` for the pilot threshold. Earlier full-window attempts are
-historical only: v3, v4, v5 through v12, v13, v14 and v15 all ended before the
-seven-day boundary. The strongest interim measurement is v15 (11h49m):
+Status: **v17 process running, data verdict DATA_BLOCKED**. Session
+`fd40d4262b7f4400bec577a7f28f11af` started 2026-12-07 11:22:03 CST and is
+expected to stop on 2026-12-14 11:22:03 CST, but its binary predates ADR-075's
+hard websocket-shard budget. Live evidence (checkpoint SHA-256
+`75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`) shows
+repeated HTTP 429 handshakes and 774 unready tokens at the 8h45m checkpoint.
+It is not a candidate MM
+window even if it reaches seven calendar days. The post-ADR-075/076/077 source must be rebuilt and manually restarted by the user
+for a new run.
+The historical 24-hour pilot was scanned by the v4 release binary and
+returned `DATA_COMPLETE` for the pilot threshold; its journal has no
+`SessionEnd`, so current-source unverified handling would report
+`DATA_INCOMPLETE` and it is not current pilot or MM evidence. Earlier full-window attempts are
+historical only: v3, v4, v5 through v12, v13, v14, v15 and v16 all ended before
+the seven-day boundary. The strongest interim measurement is v15 (11h49m):
 `leg_ready_fraction=0.9989549`, `minimum_leg_ready_fraction=0.9984677`,
 27.282 s maximum startup latency, 39 s maximum unresolved gap, 0.1862% touch
 mismatch, replay and replay-fidelity pass, 99.8084% of book deltas within 5 s,
@@ -13,10 +22,14 @@ and 0.000703% at least 60 s late. v15 is still `DATA_INCOMPLETE`: it is short,
 it lacks independent trade/lifecycle denominators, and a 24m32s external
 Gamma outage violates the 120 s catalog-observation gate.
 
-The v17 contract is the v3 contract plus the delivery-latency gates of
-ADR-068, the 25-token shard policy of ADR-069, the per-token peak-activity
-planning and latency-split safety of ADR-071, and the widened connection
-ramp. v17 is built from clean commit `ed0864e9` with binary SHA-256
+The current collection contract is the v3 contract plus the delivery-latency
+gates of ADR-068, the 25-token shard policy of ADR-069, the per-token
+peak-activity planning and latency-split safety of ADR-071, the catalog and
+replay fail-closed fixes of ADR-073/074, the hard connection budget and
+cross-module gates of ADR-075, the explicit shard-capacity accounting of
+ADR-076, and the second-review PIT, metadata, provenance, and segment-reader
+fixes of ADR-077. v17 predates ADR-075/076/077 and
+is built from clean commit `ed0864e9` with binary SHA-256
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
 and writes `data/rust/full-v17`. The first 24 hours are the pilot checkpoint;
 the remaining five days continue only if the 24h storage, catalog-gap,
@@ -40,7 +53,7 @@ data-readiness contract, not a PnL or production claim.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v17 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-<new-run-id> --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -93,7 +106,8 @@ All of the following must hold on the completed journal:
 - At least 20 distinct event clusters, 500 public Data API trades, and 100
   exact-settled outcome legs (exact Gamma `closedTime` plus UMA resolved 0/1;
   a Closed lifecycle alone does not count).
-- Replay pass is true for the whole journal.
+- A PIT-safe `--clock receive` replay passes for the whole journal.
+  Exchange-clock output cannot satisfy this gate.
 - Websocket book-delta delivery latency (`received_at_ms - exchange_ts_ms`)
   has p90 at most 5 s and at most 0.1% of deltas delivered at least 60 s late
   (ADR-068). The collector reconnects a shard whose latency stays at or above
@@ -102,6 +116,14 @@ All of the following must hold on the completed journal:
   single outcome leg whose own traffic exceeds the measured per-connection
   budget cannot be split; its latency and reconnect gaps are reported, not
   silently declared fixed.
+- The completed journal's sibling manifest/status must record
+  `shard_capacity.infeasible=false`. The recorded registered-token high-water
+  (append-only membership) must be at most
+  `max_websocket_shards * shard_size`, and no runtime plan may have exceeded
+  the token or activity ceiling. If the active universe exceeds that measured
+  budget, the planner may keep collecting with a larger effective per-shard
+  token count, but the window is `DATA_BLOCKED` and cannot be called MM-ready
+  (ADR-076). Collection never drops newly admitted legs to satisfy this gate.
 - Storage is measured from the actual compressed journal, with 7-day
   projection and free-space headroom recorded.
 
@@ -117,12 +139,23 @@ Store compact reviewed evidence under `data/research/rust_collector/`:
 
 1. final coverage JSON with journal size and SHA-256, optionally augmented by
    separate post-run public Gamma resolution evidence marked `postrun=true`;
+   new post-run evidence must carry `source_journal_sha256` and
+   `source_journal_bytes` matching the exact final journal file;
 2. arbitrary-leg receive-time replay result (token, records, readiness, peak
    RSS);
 3. at least one multi-leg portfolio replay with partial fills, inventory,
-   public fees, and `own_fill_exact=false`;
+   latency, cancel/replace, fees, settlement, and `own_fill_exact=false`; a
+   single filled leg is not a completed two-sided hedge and must say so;
 4. retention decision and measured daily/7-day storage growth;
 5. explicit statement of any denominator or evidence limitation.
+
+All formal finalizer evidence must come from one continuous
+`events.jsonl.gz` with one hash chain and one terminal `SessionEnd`. Coverage
+and replay can read explicitly ordered same-session segments where only the
+final part carries the terminal marker, but `finalize_full_window.sh` and
+`simulate-portfolio` remain single-file paths. A gzip file with multiple
+members is fine; a restart begins a new session and cannot be silently
+concatenated into the same seven-day chain.
 
 Raw journals remain under ignored `data/rust/` and are never committed.
 
@@ -141,6 +174,13 @@ research/execution/settlement/audit code or reports.
 - Authenticated order lifecycle, exact private queue position, private fills,
   cancel/replace confirmations, private fee receipts, and private resolution
   timestamps remain `DATA_BLOCKED`.
+- Exchange-clock replay (`--clock exchange`) remains a diagnostic view. It
+  cannot be labelled PIT-safe when receive order and exchange order disagree;
+  the default MM evidence path is receive-clock replay.
+- A restarted process starts a new journal session. A continuous
+  multi-segment/rotated journal is not currently readable as one logical
+  seven-day window; the run must complete with one terminal `SessionEnd` or be
+  treated as separate historical segments.
 - PnL remains `PNL_PENDING`.
 - Production remains `NO-GO`.
 - No strategy-profitability claim is permitted from this data alone.

@@ -1,7 +1,7 @@
 use crate::model::{MarketMetadata, TimestampMs};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -89,6 +89,34 @@ pub struct ProfileSpec {
     pub queue_model: String,
 }
 
+/// Measured websocket capacity for a profile at a given token count.
+///
+/// The collector may continue admitting every active outcome leg when the
+/// token population exceeds `max_websocket_shards * shard_size`, but it must
+/// not silently claim that the measured per-connection budget was met. The
+/// effective token cap rises only because the hard connection budget cannot
+/// grow; readiness treats that state as blocked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShardCapacity {
+    pub registered_tokens: usize,
+    pub max_websocket_shards: usize,
+    pub shard_size: usize,
+    pub capacity_tokens: usize,
+    pub effective_max_tokens_per_shard: usize,
+    #[serde(default)]
+    pub activity_infeasible: bool,
+    pub infeasible: bool,
+}
+
+impl ShardCapacity {
+    /// Fold runtime activity-planning evidence into the token-budget result.
+    pub fn with_activity_infeasible(mut self, activity_infeasible: bool) -> Self {
+        self.activity_infeasible = activity_infeasible;
+        self.infeasible |= activity_infeasible;
+        self
+    }
+}
+
 fn default_max_delivery_p90_ms() -> u64 {
     5_000
 }
@@ -171,6 +199,32 @@ impl ProfileSpec {
             toml::from_str(raw).map_err(|error| CatalogError::Profile(error.to_string()))?;
         profile.validate()?;
         Ok(profile)
+    }
+
+    /// Compute the per-connection token budget at the current membership size.
+    ///
+    /// `capacity_tokens = max_websocket_shards * shard_size` is the measured
+    /// safe budget. When membership exceeds it, the planner must pack more
+    /// tokens into each allowed connection; `effective_max_tokens_per_shard`
+    /// exposes the resulting overload instead of hiding it in the planner.
+    pub fn shard_capacity(&self, registered_tokens: usize) -> ShardCapacity {
+        let max_shards = self.max_websocket_shards.max(1);
+        let shard_size = self.shard_size.max(1);
+        let capacity_tokens = max_shards.saturating_mul(shard_size);
+        let effective_max_tokens_per_shard = if registered_tokens == 0 {
+            shard_size
+        } else {
+            registered_tokens.div_ceil(max_shards).max(shard_size)
+        };
+        ShardCapacity {
+            registered_tokens,
+            max_websocket_shards: max_shards,
+            shard_size,
+            capacity_tokens,
+            effective_max_tokens_per_shard,
+            activity_infeasible: false,
+            infeasible: registered_tokens > capacity_tokens,
+        }
     }
 
     fn validate(&self) -> Result<(), CatalogError> {
@@ -813,6 +867,24 @@ mod tests {
         let mut invalid = profile();
         invalid.max_websocket_shards = 0;
         assert!(invalid.validate().is_err());
+    }
+
+    #[test]
+    fn shard_capacity_reports_the_hard_budget_boundary() {
+        let profile = profile();
+        let at_limit = profile.shard_capacity(240 * 100);
+        assert!(!at_limit.infeasible);
+        assert_eq!(at_limit.capacity_tokens, 24_000);
+        assert_eq!(at_limit.effective_max_tokens_per_shard, 100);
+
+        let over = profile.shard_capacity(24_001);
+        assert!(over.infeasible);
+        assert_eq!(over.effective_max_tokens_per_shard, 101);
+        assert_eq!(over.capacity_tokens, 24_000);
+
+        let activity_over = at_limit.with_activity_infeasible(true);
+        assert!(activity_over.activity_infeasible);
+        assert!(activity_over.infeasible);
     }
 
     #[test]

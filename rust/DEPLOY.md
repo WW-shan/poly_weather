@@ -49,12 +49,16 @@ the latest `status.json` is the live heartbeat, not a completed pilot report.
 Start only after the 24-hour pilot has been scanned with the latest release
 binary and its measured storage projection fits the volume with the reserve.
 The v2-v5 runs were stopped as historical `DATA_INCOMPLETE` (ADR-066,
-ADR-068). The active seven-day run is v17: session
+ADR-068). The active seven-day process is v17: session
 `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, tmux
 `polyweather-full-7d-v17`, binary
-`data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`. Do not start a second
-collector while it is live. Use a fresh output root and
-a distinct tmux name for any later run:
+`data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`. It is diagnostic
+`DATA_BLOCKED`: the binary predates ADR-075/076/077, live shard IDs exceed the
+measured 240-connection budget, and 6,372 registered tokens exceed the
+`240 * 25 = 6,000` measured capacity. Do not start a second collector while it
+is live, and do not promote it to an MM window. The user will rebuild and
+restart from post-ADR-075/076/077 source. Use a fresh output root and a distinct
+tmux name for any later run:
 
 ```bash
 FULL_OUT=data/rust/full-next

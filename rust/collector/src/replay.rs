@@ -221,6 +221,12 @@ impl ReplayEngine {
                 // Metadata is not admission. It may enrich an already
                 // admitted token or update its tick/min/fee fields, but a
                 // metadata-only condition must never create a replayable book.
+                market.validate().map_err(|error| {
+                    ReplayError::Message(format!(
+                        "invalid market metadata for {}: {error}",
+                        market.condition_id
+                    ))
+                })?;
                 self.register_market(market, record.shard.unwrap_or(0), record.generation);
             }
             EventPayload::BookSnapshot(snapshot) => {
@@ -276,6 +282,12 @@ impl ReplayEngine {
                 }
             }
             EventPayload::PublicTrade(trade) => {
+                if trade.exchange_ts_ms > record.received_at_ms {
+                    return Err(ReplayError::Message(format!(
+                        "public trade timestamp {} exceeds local receipt {} for {}",
+                        trade.exchange_ts_ms, record.received_at_ms, trade.token_id
+                    )));
+                }
                 if trade.source != crate::model::PublicTradeSource::DataApi {
                     return Ok(());
                 }

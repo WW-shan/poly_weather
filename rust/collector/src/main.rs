@@ -2,7 +2,7 @@
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
-use polyweather_collector::catalog::ProfileSpec;
+use polyweather_collector::catalog::{ProfileSpec, ShardCapacity};
 use polyweather_collector::client::PublicClient;
 use polyweather_collector::collector::{run_collector, CollectorOptions};
 use polyweather_collector::coverage::{
@@ -13,7 +13,7 @@ use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
     sweep_public_trade_denominator, DenominatorSweepOptions, DenominatorWindow,
 };
-use polyweather_collector::journal::{read_journal, EventPayload, JournalRecord};
+use polyweather_collector::journal::{read_journal_part, EventPayload, JournalRecord};
 use polyweather_collector::model::MarketMetadata;
 use polyweather_collector::postrun::{
     read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence, POSTRUN_SCHEMA,
@@ -23,6 +23,7 @@ use polyweather_collector::replay::{
     replay_journal_path, replay_journal_path_for_tokens, replay_records, ReplayClock,
 };
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -469,10 +470,16 @@ async fn main() -> Result<()> {
                 }
             }
             let generated_at_ms = now_ms();
+            let source_journal_sha256 = sha256_file(&events)?;
+            let source_journal_bytes = std::fs::metadata(&events)
+                .with_context(|| format!("stat source journal {}", events.display()))?
+                .len();
             let evidence = PostrunResolutionEvidence {
                 schema: POSTRUN_SCHEMA.to_string(),
                 generated_at_ms,
                 source_journal: events.to_string_lossy().to_string(),
+                source_journal_sha256: Some(source_journal_sha256),
+                source_journal_bytes: Some(source_journal_bytes),
                 session_id,
                 postrun: true,
                 conditions,
@@ -529,6 +536,7 @@ async fn main() -> Result<()> {
                     events.display()
                 );
             }
+            verify_postrun_journal_binding(&postrun_evidence, &events)?;
             if postrun_evidence.admitted_conditions != markets.len() {
                 bail!(
                     "post-run evidence admitted {} condition(s), but the journal membership has {}",
@@ -816,16 +824,17 @@ async fn main() -> Result<()> {
                 .map(PostrunResolutionEvidence::load)
                 .transpose()?;
             if let Some(postrun) = &postrun {
-                if events.len() == 1
-                    && events[0].is_file()
-                    && !same_file_path(&postrun.source_journal, &events[0])
-                {
+                if events.len() != 1 || !events[0].is_file() {
+                    bail!("post-run evidence requires exactly one journal file");
+                }
+                if !same_file_path(&postrun.source_journal, &events[0]) {
                     bail!(
                         "post-run evidence source journal {} does not match {}",
                         postrun.source_journal,
                         events[0].display()
                     );
                 }
+                verify_postrun_journal_binding(postrun, &events[0])?;
             }
             let mut scan = if events.len() == 1 && events[0].is_file() {
                 scan_journal_path_with_postrun(
@@ -860,6 +869,10 @@ async fn main() -> Result<()> {
             };
             if let Some(first) = events.first() {
                 scan.facts.collector_append_errors = collector_append_errors_from_siblings(first);
+                if let Some(capacity) = collector_shard_capacity_from_siblings(first) {
+                    scan.facts.shard_capacity_ok = !capacity.infeasible;
+                    scan.shard_capacity = Some(capacity);
+                }
             }
             if scan.facts.storage.is_none() {
                 let duration_ms = scan
@@ -905,6 +918,8 @@ async fn main() -> Result<()> {
                 "postrun_invalid_conditions": scan.postrun_invalid_conditions,
                 "resolution_evidence_complete": scan.facts.resolution_evidence_complete,
                 "collector_append_errors": scan.facts.collector_append_errors,
+                "shard_capacity": scan.shard_capacity,
+                "shard_capacity_ok": scan.facts.shard_capacity_ok,
                 "final_heartbeat_ready_tokens": scan.final_heartbeat_ready_tokens,
                 "heartbeat_ready_mismatch": scan.heartbeat_ready_mismatch,
                 "rest_repair_events": scan.rest_repair_events,
@@ -1227,6 +1242,47 @@ fn load_profile(path: &Path) -> Result<ProfileSpec> {
     ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))
 }
 
+/// Hash a file without loading it into memory. Post-run provenance binds the
+/// evidence to exact journal bytes; a same-path replacement must not pass.
+fn sha256_file(path: &Path) -> Result<String> {
+    let mut file =
+        std::fs::File::open(path).with_context(|| format!("open {} for sha256", path.display()))?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut file, &mut hasher).with_context(|| format!("hash {}", path.display()))?;
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+/// Verify that post-run evidence names this journal by full-file digest and,
+/// when recorded, size. Historical evidence without a digest is refused for
+/// a final attestation; it must be regenerated from the completed journal.
+fn verify_postrun_journal_binding(
+    evidence: &PostrunResolutionEvidence,
+    journal: &Path,
+) -> Result<()> {
+    let Some(expected) = evidence.source_journal_sha256.as_deref() else {
+        bail!(
+            "post-run evidence lacks source_journal_sha256; regenerate it against the completed journal"
+        );
+    };
+    let actual = sha256_file(journal)?;
+    if !actual.eq_ignore_ascii_case(expected) {
+        bail!(
+            "post-run evidence journal sha256 {expected} does not match current journal {actual}"
+        );
+    }
+    if let Some(expected_bytes) = evidence.source_journal_bytes {
+        let actual_bytes = std::fs::metadata(journal)
+            .with_context(|| format!("stat journal {}", journal.display()))?
+            .len();
+        if expected_bytes != actual_bytes {
+            bail!(
+                "post-run evidence journal bytes {expected_bytes} do not match current journal {actual_bytes}"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// Read the collector's own append-error counter from the session directory.
 ///
 /// A hash-valid journal cannot prove that an append the collector intended to
@@ -1259,6 +1315,37 @@ fn collector_append_errors_from_siblings(journal_path: &Path) -> Option<u64> {
     None
 }
 
+/// Read the collector's shard-capacity evidence from its session directory.
+///
+/// The manifest is authoritative after a clean stop; `status.json` is the live
+/// checkpoint used by in-progress scans. Older binaries do not carry this
+/// object, so `None` means the evidence is unavailable rather than a pass.
+fn collector_shard_capacity_from_siblings(journal_path: &Path) -> Option<ShardCapacity> {
+    let parent = journal_path.parent()?;
+    for name in ["manifest.json", "status.json"] {
+        let path = parent.join(name);
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if !schema.starts_with("polyweather.collector_") {
+            continue;
+        }
+        if let Some(capacity) = value.get("shard_capacity") {
+            if let Ok(capacity) = serde_json::from_value::<ShardCapacity>(capacity.clone()) {
+                return Some(capacity);
+            }
+        }
+    }
+    None
+}
+
 fn ensure_no_records_after_terminal(
     previous: &[JournalRecord],
     next_path: &std::path::Path,
@@ -1279,11 +1366,12 @@ fn load_records(paths: &[PathBuf]) -> Result<Vec<JournalRecord>> {
     let mut records: Vec<JournalRecord> = Vec::new();
     let mut session_id: Option<String> = None;
     let mut previous_hash: Option<String> = None;
-    for path in paths {
+    for (index, path) in paths.iter().enumerate() {
         if !records.is_empty() {
             ensure_no_records_after_terminal(&records, path)?;
         }
-        let chunk = read_journal(path).with_context(|| format!("read {}", path.display()))?;
+        let chunk = read_journal_part(path, index + 1 == paths.len())
+            .with_context(|| format!("read {}", path.display()))?;
         for record in &chunk {
             match &session_id {
                 Some(expected) if expected != &record.session_id => {
@@ -1606,7 +1694,8 @@ mod tests {
     };
     use super::{
         collect_exit_is_success, collector_append_errors_from_siblings,
-        ensure_no_records_after_terminal, filter_records, ClockArg,
+        collector_shard_capacity_from_siblings, ensure_no_records_after_terminal, filter_records,
+        sha256_file, verify_postrun_journal_binding, ClockArg,
     };
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -1635,6 +1724,97 @@ mod tests {
             Some(3),
             "coverage must consume the collector's append-error counter"
         );
+    }
+
+    #[test]
+    fn collector_health_reports_shard_capacity() {
+        let dir = tempdir().expect("tempdir");
+        let journal = dir.path().join("events.jsonl.gz");
+        std::fs::write(&journal, b"placeholder").expect("journal placeholder");
+        std::fs::write(
+            dir.path().join("status.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_status.v1",
+                "status": "degraded",
+                "append_errors": 0,
+                "shard_capacity": {
+                    "registered_tokens": 6372,
+                    "max_websocket_shards": 240,
+                    "shard_size": 25,
+                    "capacity_tokens": 6000,
+                    "effective_max_tokens_per_shard": 27,
+                    "infeasible": true
+                }
+            }))
+            .expect("status json"),
+        )
+        .expect("status");
+        let capacity = collector_shard_capacity_from_siblings(&journal)
+            .expect("capacity evidence must be readable");
+        assert!(capacity.infeasible);
+        assert_eq!(capacity.capacity_tokens, 6_000);
+        assert_eq!(capacity.effective_max_tokens_per_shard, 27);
+    }
+
+    #[test]
+    fn postrun_evidence_must_bind_exact_journal_bytes() {
+        let dir = tempdir().expect("tempdir");
+        let journal = dir.path().join("events.jsonl.gz");
+        std::fs::write(&journal, b"journal-bytes").expect("journal");
+        let digest = sha256_file(&journal).expect("digest");
+        let mut evidence = polyweather_collector::postrun::PostrunResolutionEvidence {
+            schema: polyweather_collector::postrun::POSTRUN_SCHEMA.to_string(),
+            generated_at_ms: 2,
+            source_journal: journal.to_string_lossy().to_string(),
+            source_journal_sha256: Some(digest),
+            source_journal_bytes: Some(13),
+            session_id: "session".to_string(),
+            postrun: true,
+            conditions: Vec::new(),
+            note: String::new(),
+            admitted_conditions: 0,
+            swept_conditions: 0,
+            sweep_complete: true,
+        };
+        verify_postrun_journal_binding(&evidence, &journal).expect("matching bytes");
+        std::fs::write(&journal, b"replaced-journal").expect("replace");
+        assert!(
+            verify_postrun_journal_binding(&evidence, &journal).is_err(),
+            "same path with different bytes must not satisfy post-run provenance"
+        );
+        evidence.source_journal_sha256 = None;
+        assert!(
+            verify_postrun_journal_binding(&evidence, &journal).is_err(),
+            "missing digest must not be treated as a pass"
+        );
+    }
+
+    #[test]
+    fn a_nonterminal_journal_part_can_be_read_as_a_segment() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("part-1.jsonl");
+        let mut writer = JournalWriter::create(&path, "segment-session").expect("writer");
+        writer
+            .append(
+                EventPayload::Heartbeat(Heartbeat {
+                    received_at_ms: 1_000,
+                    registered_tokens: 1,
+                    ready_tokens: 1,
+                }),
+                1_000,
+                1_000,
+                None,
+                0,
+            )
+            .expect("heartbeat");
+        drop(writer);
+        assert!(
+            read_journal(&path).is_err(),
+            "a standalone reader must still require a terminal marker"
+        );
+        let records = super::read_journal_part(&path, false).expect("segment read");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].sequence, 1);
     }
 
     #[test]

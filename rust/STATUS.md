@@ -2,7 +2,7 @@
 
 Status date: 2026-12-07.
 
-## Current verdict (v17 running, 2026-12-07)
+## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
 - **v17 is the active seven-day public-data run.** Session
   `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
@@ -14,17 +14,41 @@ Status date: 2026-12-07.
   built from clean commit `ed0864e9` (`git_sha=ed0864e9`). At launch the
   repository HEAD was `a9b7549e`; it contains only documentation/evidence
   commits after the build, so the running binary and its provenance are
-  unchanged. The current source hardening commit is `1da44c28`, but it is not
-  in the running binary until a manual rebuild/restart. It is the only
-  collector running; there is no cron job and no weather LaunchAgent.
+  unchanged. The current source includes ADR-075, ADR-076 and ADR-077 hardening, but
+  it is not in the running binary until a manual rebuild/restart. It is the
+  only collector running; there is no cron job and no weather LaunchAgent.
+  The running binary predates the hard websocket-shard bound, so this v17
+  session is diagnostic `DATA_BLOCKED` evidence and cannot be promoted to
+  `MM_BACKTEST_READY` merely by reaching its scheduled end.
 - **v17 30-minute point-in-time snapshot (`DATA_BLOCKED`, not final):**
   `data/research/rust_collector/2026-12-07_v17_initial_30min_snapshot.json`
-  5,095,235 records / 548,258,877 compressed bytes, 4,634 registered legs,
-  4,568 replay-ready legs, 75 unready at the instant,
-  `leg_ready_fraction=0.994897...`, `minimum_leg_ready_fraction=1`,
-  `replay_fidelity_pass=false`, `journal_verified=false` (APFS clone of a
-  running journal), and readiness `DATA_BLOCKED`. It is diagnostic evidence
-  only, not a completed-window denominator.
+  5,095,235 records / 548,258,877 compressed bytes, 4,634 admitted legs,
+  4,568 tokens holding a replay-cache ready book, and 75 admitted-leg
+  coverage records unusable at the instant (the two counters use different
+  denominators; do not subtract them). `leg_ready_fraction=0.994897...`,
+  `minimum_leg_ready_fraction=1`, `replay_fidelity_pass=false`,
+  `journal_verified=false` (APFS clone of a running journal), and readiness
+  `DATA_BLOCKED`. It is diagnostic evidence only, not a completed-window
+  denominator.
+- **v17 4h30 point-in-time snapshot (`DATA_BLOCKED`, not final):**
+  `data/research/rust_collector/2026-12-07_v17_4h30_inprogress_snapshot.json`
+  (checkpoint SHA-256 `3515c03e1c6eb17e75ab197fdb4c743a3ad7352f7a5cacdfea1a26703feb0312`)
+  is a hash-bound APFS clone of the live journal at 15:56 CST
+  (`source_sha256=ebf4b032...`, 4,640,628,814 bytes). It covers 42,917,816
+  records and 6,064 admitted legs, but 250 admitted legs are unready at the
+  instant and 242 never held a usable book while active;
+  `leg_ready_fraction=0.9890068`, `minimum_leg_ready_fraction=0`,
+  `replay_fidelity_pass=false`. The clone has no `SessionEnd` and was read
+  with `--allow-unverified-journal`; it is diagnostic evidence only.
+- **v17 live health checkpoint (`DATA_BLOCKED`, 20:08 CST):**
+  `data/research/rust_collector/2026-12-07_v17_8h_live_health_checkpoint.json`
+  (SHA-256 `75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`)
+  records 43,301,865 events, 6,372 registered tokens, 5,598 ready tokens,
+  774 unready, zero append/parse errors, and repeated HTTP 429 websocket
+  handshakes from shard IDs far above the measured 240-connection budget.
+  This is the unbounded old planner's failure mode fixed by ADR-075. The same
+  checkpoint also exceeds the measured `240 * 25 = 6,000` token capacity;
+  ADR-076 makes that infeasibility explicit and readiness-blocking.
 - **Live launch checkpoint (2026-12-07 ~14:54 CST):** the active session has
   ~34.9M journalled events, 5,822 registered tokens, 5,815 ready tokens,
   `append_errors=0`, `parse_errors=0`. This is runtime health, not readiness.
@@ -52,10 +76,13 @@ Status date: 2026-12-07.
   120-second catalog-observation gate fails and the verdict is
   `DATA_INCOMPLETE`. Storage measured 20.08 GB/day compressed
   (`projected_7d_bytes=140,589,712,277`). An arbitrary-leg receive-time replay
-  covered all 89,856,057 records and ended `pit_safe=true`; a two-leg Denver
-  portfolio replay produced three partial maker fills (19.84 of 100 shares),
-  queue-ahead consumption, inventory, zero maker fees and
-  `own_fill_exact=false`. Evidence is committed under
+  covered all 89,856,057 records with receive-clock replay and ended
+  `pit_safe=true`; a two-leg Denver
+  portfolio replay submitted two orders but only one leg filled (three partial
+  maker fills, 19.84 of 100 shares), with queue-ahead consumption, inventory,
+  zero maker fees and `own_fill_exact=false`. Cancel/replace and settlement
+  were covered by tests, not exercised by that portfolio command; it is not a
+  completed two-sided hedge. Evidence is committed under
   `data/research/rust_collector/2026-12-07_v15_11h49m_*`.
 - **v14 81m measurement (superseded):** the whole-interval activity plan
   (ADR-070) kept the global latency gates but still produced 71 watchdog
@@ -87,24 +114,36 @@ Status date: 2026-12-07.
   none after 10:42 CST; watchdog reconnects stopped after 00:30 CST. The
   layout eventually carried roughly 500 live shards. The v14 reconnect churn
   (0.88/min) fell to 26 reconnects in 11h49m (0.037/min).
-- **Current-source hardening (ADR-073/074, not in the running v17 binary):**
-  keyset 4xx/protocol/JSON failures no longer fall through to offset
-  pagination; any offset fallback poll makes catalog coverage incomplete;
-  exchange-clock replay defers terminal records until admission/knowledge
-  time and scoped replay retains them; exact settlement source/winner
-  validation and a required post-run sweep fail closed; journal schema v2
-  keeps legacy v1 readable; append-error health, final-heartbeat readiness,
-  task-drop-before-replacement, and execution trade deduplication are covered
-  by the test suite.
+- **Current-source hardening (ADR-073/074/075/076/077, not in the running v17 binary):**
+  catalog keyset truncation and repeated pages fail closed; the measured
+  websocket connection budget is hard, including new-listing merges;
+  membership epochs are schema/session/sequence/observation-time validated and
+  atomic; coverage and replay share lifecycle time rules; persisted gap
+  sequence evidence survives replay; late gaps retroactively trim ready time;
+  tick/minimum metadata and exact settlement provenance are validated;
+  execution requires membership admission and reports resting orders; negative
+  delivery latency blocks readiness; evidence/manifest directory fsync errors
+  propagate; `shard_capacity` records token and activity infeasibility in
+  status/manifest and blocks readiness; any sequence-bearing invalidation
+  records a repair floor; post-close repairs cannot invalidate a clean active
+  window; future feed timestamps are rejected; journal metadata and fee
+  schedules are validated; post-run evidence is bound to exact journal bytes;
+  same-session journal segments can be read when only the final part is
+  terminal. Journal schema v2 keeps legacy v1 readable. Append-error health,
+  final-heartbeat readiness, task-drop-before-replacement, and execution trade
+  deduplication remain covered by tests.
 - **Verification (current source, not the running v17 binary):**
-  `cargo fmt --check`, `cargo test --all-targets` (356 passed, 0 failed),
+  `cargo fmt --check`, `cargo test --all-targets` (403 passed, 0 failed),
   and `cargo clippy --all-targets -- -D warnings` all pass. Historical
   verification at release commit `ed0864e9` was 326 tests.
 - **Remaining truth:** no 24-hour or seven-day window has passed every gate.
-  The v17 run must complete, then receive a fresh independent denominator
-  sweep, post-run Gamma resolution evidence, final coverage, arbitrary-leg
-  replay, multi-leg portfolio replay, and a retention decision. Until then
-  the verdict is `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
+  The active v17 binary cannot qualify; after the user's manual rebuild and
+  restart from post-ADR-075/076/077 source, a new complete seven-day window is needed.
+  It must then receive a fresh independent denominator sweep, post-run Gamma
+  resolution evidence, final coverage, arbitrary-leg receive-time replay,
+  multi-leg portfolio replay, measured storage/retention evidence, and a
+  clean binary provenance check. Until then the verdict is
+  `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
   `MM_BACKTEST_READY`. Private lifecycle, exact queue position, private
   fills, cancel/replace confirmations, private fees and private resolution
   timestamps remain `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production
@@ -112,9 +151,13 @@ Status date: 2026-12-07.
 
 ## Historical detailed verdict
 
-- **24h pilot policy gate (v4):** `df16ff5b45364a08b6af073ca71beab4` scanned
-  by v4 at `git_sha=47b2ec2` -> `DATA_COMPLETE`, `pilot_pass=true`,
-  `mm_pass=false`. The only readiness reason is
+- **24h pilot policy gate (v4, historical output):**
+  `df16ff5b45364a08b6af073ca71beab4` scanned by v4 at `git_sha=47b2ec2`
+  produced `DATA_COMPLETE`, `pilot_pass=true`, `mm_pass=false`. The journal
+  has no `SessionEnd`; current-source `downgrade_unverified_readiness` would
+  reduce it to `DATA_INCOMPLETE`, so this is a historical launch decision,
+  not current pilot or MM evidence. The only readiness reason in that
+  historical output is
   `full duration 86475003ms is below 7d`. Key facts: 7,378
   admitted/metadata-complete legs; `minimum_leg_ready_fraction=0.9989574188`;
   `max_short_leg_unready_ms=37,115`; `max_startup_latency_ms=37,545`;
@@ -261,7 +304,7 @@ Status date: 2026-12-07.
   `SIGINT` and `SIGTERM` both take the terminal path that writes `SessionEnd`
   and the manifest; journal/status renames also sync file data and attempt a
   parent-directory fsync.
-- Streaming ordered journal reader and replay path. A single-leg replay does
+- Streaming ordered journal reader and replay path over one journal file. A single-leg replay does
   not load or process unrelated book deltas.
 - PIT replay by receive time (default) or exchange time (diagnostic), with
   future membership excluded.
@@ -360,7 +403,7 @@ Status date: 2026-12-07.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 288 Rust tests across core, transport, public API, post-run resolution,
+- 403 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -493,9 +536,9 @@ python3 rust/oracle/book_cache_oracle.py
 cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
-Latest verification after ADR-060/061: `cargo fmt --check` PASS, `cargo clippy
---all-targets -- -D warnings` PASS, `cargo test --all-targets` **288 passed, 0
-failed**. The running v2 binary was built before the ADR-060 documentation
+Verification at the current source: `cargo fmt --check` PASS, `cargo clippy
+--all-targets -- -D warnings` PASS, `cargo test --all-targets` **403 passed, 0
+failed**. The historical v2 binary was built before the ADR-060 documentation
 commit; its executable bytes are hash-pinned in the launch provenance.
 
 ## 24h pilot verdict (session df16ff5b45364a08b6af073ca71beab4)
@@ -551,26 +594,48 @@ point-in-time evidence, not a completeness proof.
   `2026-12-05_pilot_24h_launch_decision.json` are retained as history. Their
   `DATA_INCOMPLETE`/`BLOCKED_PILOT_GATE` verdicts and 0.8447 worst-leg figures
   are superseded and must not be cited as current.
-- **Delivery-latency verification of v13.** The prediction (p90
-  2.5-4.6 s, >=60 s share <= 0.003%) comes from replaying v3/v4 streams through
-  the policy; only the v5 journal itself can confirm it. Review the
-  distribution at the 24-hour checkpoint and at the end of the window, and
-  read `gap_reason_counts.latency_watchdog` alongside it: a watchdog that
-  never trips while the p90 is high would mean the watchdog is not seeing the
+- **Delivery-latency evidence.** v15's 11h49m committed coverage is the
+  current full scan: 99.8084% of book deltas within 5 s and 0.000703% at
+  least 60 s late, so both ADR-068 gates pass. v17 is an old-binary
+  diagnostic; a new post-ADR-075/076/077 run must reproduce the distribution and
+  also report `gap_reason_counts.latency_watchdog`. A watchdog that never
+  trips while the p90 is high would mean the watchdog is not seeing the
   backlog, not that the backlog is absent.
 
 ## Deliberately still open
 
-- **Seven-day completion and attestation.** v2-v12 were stopped as historical
-  `DATA_INCOMPLETE`; v13 is the only candidate window and is running.
-  It must finish with a terminal `SessionEnd`, then generate its own
-  `denominator-sweep` export and attested file, coverage report, arbitrary-leg
-  replay, and multi-leg portfolio evidence. Until then the full window is
-  unverified and `MM_BACKTEST_READY` is not claimed.
+- **Seven-day completion and attestation.** v17 is a diagnostic
+  `DATA_BLOCKED` session because its binary predates ADR-075. No current
+  session is a candidate window. After the user's manual rebuild/restart from
+  post-ADR-075/076/077 source, one new session must complete with a terminal
+  `SessionEnd`; it then needs a fresh independent denominator sweep,
+  post-run Gamma resolution evidence, final coverage, arbitrary-leg
+  receive-time replay, multi-leg portfolio replay, measured storage/retention
+  evidence, and a clean binary-provenance check.
+- **Shard capacity at the current weather universe.** The measured profile
+  budget is `240 connections * 25 tokens = 6,000 legs`, while the live v17
+  checkpoint already registered 6,372 legs. ADR-076 now records the effective
+  27-token shard overload and blocks MM readiness instead of hiding it. A new
+  seven-day run under the existing profile will therefore be `DATA_BLOCKED`
+  even if every other gate passes. Before an MM-ready claim, either re-measure
+  and justify a larger per-shard/connection budget for this host, or define a
+  profile whose active-leg count fits the measured budget. Duration alone
+  cannot fix this.
+- **Exchange-clock limitation.** `--clock exchange` is diagnostic only. In a
+  receive-order journal an initial snapshot whose exchange timestamp predates
+  the membership epoch's local observation time can be dropped in that view.
+  Receive-clock replay remains the causal/default MM evidence path; do not
+  label exchange-clock replay `pit_safe=true` under any circumstances; only
+  receive-clock replay is PIT-safe.
+- **Journal segments.** Coverage and replay can read explicitly ordered
+  same-session files when only the final part carries `SessionEnd`, checking
+  the sequence/hash chain across parts. `finalize_full_window.sh` and
+  `simulate-portfolio` remain single-file paths. A restarted process starts a
+  new session and cannot be concatenated into the same seven-day chain.
 - **Strict cross-shard residual.** The historical 24h journal contains
   21,457 cross-shard delta contents that never appear on the owning stream;
   one active leg ends `repair_required`. The v5 strict audit therefore
-  returns `DATA_BLOCKED`. The running 7-day collector does not spawn duplicate
+  returns `DATA_BLOCKED`. The current collector does not spawn duplicate
   per-token shard subscriptions, so its own final scan is the relevant test;
   do not assume the historical residual away.
 - **Historical 24h journal.** The killed journal has no terminal `SessionEnd`;

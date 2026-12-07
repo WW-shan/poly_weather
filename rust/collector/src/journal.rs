@@ -586,17 +586,31 @@ impl Iterator for JournalReader {
     }
 }
 
-pub fn read_journal(path: &Path) -> Result<Vec<JournalRecord>, JournalError> {
-    check_terminal_marker_tail(path)?;
+/// Read one journal file. `require_terminal` is true for a complete
+/// standalone journal and false for a non-final segment whose terminal marker
+/// lives in the next file. The latter still validates sequence, session and
+/// hash-chain continuity within the segment; the caller validates across
+/// segment boundaries.
+pub fn read_journal_part(
+    path: &Path,
+    require_terminal: bool,
+) -> Result<Vec<JournalRecord>, JournalError> {
+    if require_terminal {
+        check_terminal_marker_tail(path)?;
+    }
     let mut reader = JournalReader::open(path)?;
     let records = reader.by_ref().collect::<Result<Vec<_>, _>>()?;
-    if !reader.saw_session_end() && !allow_unverified_journal() {
+    if require_terminal && !reader.saw_session_end() && !allow_unverified_journal() {
         return Err(JournalError::Incomplete(format!(
             "journal {} has no SessionEnd marker; it was interrupted or truncated",
             path.display()
         )));
     }
     Ok(records)
+}
+
+pub fn read_journal(path: &Path) -> Result<Vec<JournalRecord>, JournalError> {
+    read_journal_part(path, true)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

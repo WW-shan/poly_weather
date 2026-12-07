@@ -83,9 +83,11 @@ fn rust_book_cache_matches_python_oracle_normalization() {
         None,
     );
     cache
-        .apply_snapshot(&snapshot, 1_000, 0, 1)
+        .apply_snapshot(&snapshot, snapshot.exchange_ts_ms, 0, 1)
         .expect("snapshot");
-    cache.apply_delta(&delta, 1_001, 0, 1).expect("delta");
+    cache
+        .apply_delta(&delta, delta.exchange_ts_ms, 0, 1)
+        .expect("delta");
     let actual = cache.snapshot(token).expect("snapshot");
 
     assert_eq!(actual.ready, expected["ready"].as_bool().expect("ready"));

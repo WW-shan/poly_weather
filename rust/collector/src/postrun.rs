@@ -55,6 +55,13 @@ pub struct PostrunResolutionEvidence {
     pub schema: String,
     pub generated_at_ms: TimestampMs,
     pub source_journal: String,
+    /// Full-file SHA-256 of the journal this evidence was generated from.
+    /// Required for a new final-window attestation; omitted on historical
+    /// evidence produced before this binding existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_journal_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_journal_bytes: Option<u64>,
     pub session_id: String,
     pub postrun: bool,
     pub conditions: Vec<PostrunResolution>,
@@ -140,6 +147,18 @@ impl PostrunResolutionEvidence {
         if !evidence.postrun {
             return Err(PostrunError::Invalid(
                 "postrun must be true; event-time journals are not post-run evidence".to_string(),
+            ));
+        }
+        if let Some(hash) = &evidence.source_journal_sha256 {
+            if hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+                return Err(PostrunError::Invalid(
+                    "source_journal_sha256 must be a 64-hex digest".to_string(),
+                ));
+            }
+        }
+        if evidence.source_journal_bytes == Some(0) {
+            return Err(PostrunError::Invalid(
+                "source_journal_bytes must be positive when present".to_string(),
             ));
         }
         Ok(evidence)
@@ -320,6 +339,8 @@ mod tests {
             schema: POSTRUN_SCHEMA.to_string(),
             generated_at_ms: 1,
             source_journal: "journal".to_string(),
+            source_journal_sha256: None,
+            source_journal_bytes: None,
             session_id: "session".to_string(),
             postrun: true,
             conditions,

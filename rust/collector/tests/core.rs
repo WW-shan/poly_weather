@@ -865,7 +865,11 @@ fn a_stale_snapshot_from_a_different_shard_cannot_re_ready_an_invalidated_book()
         .expect("stale cross-shard snapshot");
     assert!(!result.applied);
     assert!(result.gap.is_none());
-    assert_eq!(result.reason.as_deref(), Some("stale_snapshot"));
+    assert_eq!(
+        result.reason.as_deref(),
+        Some("repair_sequence_floor_unmet"),
+        "the stale cross-shard snapshot is rejected by the generation repair floor"
+    );
     let view = cache.snapshot("cross-stale-token").expect("view");
     assert!(!view.ready, "a stale snapshot must not restore readiness");
     assert_eq!(view.shard, 40);
@@ -2114,6 +2118,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         catalog_complete: true,
         catalog_max_gap_ms: 10_000,
         resolution_evidence_complete: true,
+        shard_capacity_ok: true,
         storage: Some(storage),
         trade_denominator_basis: TradeDenominatorBasis::IndependentSupplied,
         lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
@@ -2196,6 +2201,19 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("negative delivery latency")));
+
+    // A collector that admitted every leg but exceeded the measured
+    // websocket connection budget must not be labelled MM-ready.
+    let capacity_over_budget = CoverageFacts {
+        shard_capacity_ok: false,
+        ..pilot.clone()
+    };
+    let report = evaluate_readiness(&policy, &capacity_over_budget);
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("websocket shard capacity was exceeded")));
 
     // Exactly 90% within the bound passes the p90 gate, and a share of
     // >=60 s frames at the limit passes the second gate.
@@ -2388,7 +2406,7 @@ fn readiness_policy_serializes_every_configured_gate_for_evidence() {
 fn execution_queue_model_consumes_visible_ahead_before_filling() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c1", "yes-token"));
-    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
     let order = OrderIntent {
         order_id: "o1".to_string(),
@@ -2442,7 +2460,7 @@ fn execution_rejects_orders_for_a_closed_market() {
     let mut closed = market("c-closed", "closed-token");
     closed.closed = true;
     sim.register_market(&closed);
-    sim.apply_snapshot(&snapshot("closed-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("closed-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
     let result = sim.submit_order(OrderIntent {
         order_id: "closed-order".to_string(),
@@ -2465,7 +2483,7 @@ fn execution_rejects_orders_for_a_non_accepting_market() {
     let mut blocked = market("c-blocked", "blocked-token");
     blocked.accepting_orders = false;
     sim.register_market(&blocked);
-    sim.apply_snapshot(&snapshot("blocked-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("blocked-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
     let result = sim.submit_order(OrderIntent {
         order_id: "blocked-order".to_string(),
@@ -3537,6 +3555,7 @@ fn denominator_facts() -> CoverageFacts {
         catalog_complete: true,
         catalog_max_gap_ms: 10_000,
         resolution_evidence_complete: true,
+        shard_capacity_ok: true,
         storage: Some(StorageMetrics {
             logical_bytes: 1_000_000,
             compressed_bytes: 250_000,
@@ -3951,7 +3970,7 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
     };
-    sim.apply_snapshot(&flat, 0, 1, 1_000).expect("book");
+    sim.apply_snapshot(&flat, 1_000, 1, 1_000).expect("book");
     // Buy at 0.38: no bid shares the order's price, so queue_ahead == 0.
     sim.submit_order(OrderIntent {
         order_id: "o-latency".to_string(),
@@ -4307,7 +4326,7 @@ fn replace_moves_a_resting_order_and_recomputes_queue_position() {
     // must be recomputed at the new price.
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c1", "yes-token"));
-    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
     sim.submit_order(OrderIntent {
         order_id: "o-replace".to_string(),
@@ -4377,7 +4396,7 @@ fn replace_moves_a_resting_order_and_recomputes_queue_position() {
 fn replace_rejects_a_marketable_new_price_instead_of_filling_as_a_taker() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c1", "yes-token"));
-    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
     sim.submit_order(OrderIntent {
         order_id: "o-cross".to_string(),
@@ -4407,7 +4426,7 @@ fn replace_rejects_a_marketable_new_price_instead_of_filling_as_a_taker() {
 fn replace_of_an_unknown_order_is_an_error_not_a_silent_no_op() {
     let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
     sim.register_market(&market("c1", "yes-token"));
-    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 0, 1, 1_000)
+    sim.apply_snapshot(&snapshot("yes-token", 1_000, Some(1)), 1_000, 1, 1_000)
         .expect("book");
 
     let error = sim
@@ -4441,7 +4460,7 @@ fn replace_preserves_filled_quantity_and_cannot_resurrect_a_filled_order() {
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
     };
-    sim.apply_snapshot(&flat, 0, 1, 1_000).expect("book");
+    sim.apply_snapshot(&flat, 1_000, 1, 1_000).expect("book");
     sim.submit_order(OrderIntent {
         order_id: "o-partial".to_string(),
         condition_id: "c1".to_string(),
@@ -5030,7 +5049,7 @@ fn deferred_terminal_events_respect_same_receive_time_sequence_order() {
     let mut update = delta("seq-token", 2_500, Some(2_500));
     update.changes[0].size = d("4");
     writer
-        .append(EventPayload::BookDelta(update), 2_000, 2_500, Some(0), 1)
+        .append(EventPayload::BookDelta(update), 2_500, 2_500, Some(0), 1)
         .expect("delta");
 
     // Appended second (higher sequence 4), received at the same instant, but
@@ -5361,6 +5380,167 @@ fn a_sequence_gap_cannot_be_repaired_by_an_older_sequence_snapshot() {
             .expect("view")
             .repair_required
     );
+}
+
+#[test]
+fn a_generation_change_cannot_be_repaired_by_an_older_sequence_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "generation-repair-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("generation-repair-token", 1_000, Some(10)),
+            1_000,
+            0,
+            1,
+        )
+        .expect("initial snapshot");
+    let gap = cache
+        .apply_delta(
+            &delta("generation-repair-token", 1_020, Some(20)),
+            1_020,
+            0,
+            2,
+        )
+        .expect("generation gap");
+    assert!(gap.gap.is_some());
+    let stale = cache
+        .apply_snapshot(
+            &snapshot("generation-repair-token", 1_012, Some(12)),
+            1_030,
+            0,
+            2,
+        )
+        .expect("stale generation repair");
+    assert!(
+        !stale.applied,
+        "a generation change must not accept a snapshot behind its observed sequence"
+    );
+    assert!(
+        cache
+            .snapshot("generation-repair-token")
+            .expect("view")
+            .repair_required
+    );
+    let repaired = cache
+        .apply_snapshot(
+            &snapshot("generation-repair-token", 1_021, Some(20)),
+            1_040,
+            0,
+            2,
+        )
+        .expect("generation repair");
+    assert!(repaired.applied);
+}
+
+#[test]
+fn a_delta_before_snapshot_is_rechecked_after_the_snapshot() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "pre-snapshot-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    let gap = cache
+        .apply_delta(&delta("pre-snapshot-token", 1_020, Some(20)), 1_020, 0, 1)
+        .expect("delta before snapshot");
+    assert!(gap.gap.is_some());
+    let result = cache
+        .apply_snapshot(
+            &snapshot("pre-snapshot-token", 1_012, Some(12)),
+            1_030,
+            0,
+            1,
+        )
+        .expect("snapshot then queued delta");
+    assert!(
+        result.gap.is_some(),
+        "replaying the queued delta after the snapshot must expose the missing 13..=19 sequences"
+    );
+    assert!(
+        cache
+            .snapshot("pre-snapshot-token")
+            .expect("view")
+            .repair_required,
+        "the final book must remain blocked until a sequence-complete snapshot arrives"
+    );
+    let repaired = cache
+        .apply_snapshot(
+            &snapshot("pre-snapshot-token", 1_020, Some(20)),
+            1_040,
+            0,
+            1,
+        )
+        .expect("pre-snapshot repair");
+    assert!(repaired.applied);
+}
+
+#[test]
+fn future_feed_timestamps_are_rejected_before_they_can_move_the_book_clock() {
+    let mut cache = BookCache::new(8);
+    cache.register("future-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    let error = cache
+        .apply_snapshot(&snapshot("future-token", 9_000, Some(1)), 1_000, 0, 1)
+        .expect_err("future snapshot must fail closed");
+    assert!(error.to_string().contains("exceeds local receipt"));
+
+    let error = cache
+        .apply_delta(&delta("future-token", 9_000, Some(2)), 1_000, 0, 1)
+        .expect_err("future delta must fail closed");
+    assert!(error.to_string().contains("exceeds local receipt"));
+
+    let error = cache
+        .apply_tick_size_change(
+            &TickSizeChange {
+                token_id: "future-token".to_string(),
+                exchange_ts_ms: 9_000,
+                old_tick_size: Some(d("0.01")),
+                new_tick_size: d("0.001"),
+            },
+            1_000,
+            0,
+            1,
+        )
+        .expect_err("future tick change must fail closed");
+    assert!(error.to_string().contains("exceeds local receipt"));
+}
+
+#[test]
+fn invalid_journal_metadata_fails_membership_before_mutation() {
+    let mut journal = MembershipJournal::new("metadata-validation", 100);
+    let mut bad_tick = market("bad-tick", "bad-tick-token");
+    bad_tick.tick_size = Some(d("1.5"));
+    let error = journal
+        .append(110, None, None, MembershipReason::Startup, vec![bad_tick])
+        .expect_err("invalid tick in a journal epoch must fail closed");
+    assert!(error.to_string().contains("tick size"), "{error}");
+    assert!(
+        journal.epochs().is_empty(),
+        "a rejected epoch must not mutate membership state"
+    );
+
+    let mut bad_fee = market("bad-fee", "bad-fee-token");
+    bad_fee.fee_schedule = Some(FeeSchedule {
+        rate: d("-0.01"),
+        exponent: 1,
+        taker_only: true,
+        rebate_rate: None,
+        fees_enabled: true,
+        source: "gamma".to_string(),
+    });
+    let error = journal
+        .append(120, None, None, MembershipReason::Startup, vec![bad_fee])
+        .expect_err("invalid fee in a journal epoch must fail closed");
+    assert!(error.to_string().contains("fee rate"), "{error}");
 }
 
 #[test]

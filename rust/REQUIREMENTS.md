@@ -11,20 +11,21 @@ coverage evaluator against a completed window.
 | Append-only point-in-time membership | `MembershipJournal`, membership epoch journal records | membership monotonicity and future-membership tests | implemented |
 | Full aggregated L2 depth | `BookCache` snapshot/delta levels, depth retained | full-depth, snapshot, delta, touch, sequence/generation tests | implemented |
 | Gaps, reconnect, sequence, REST repair | journal `Gap`/`Reconnect`/`RestRepair`; collector repair loop | gap/reconnect/repair tests; live diagnostics | implemented |
-| Exchange and local receive timestamps | `JournalRecord.exchange_ts_ms` and `received_at_ms` | journal/replay tests | implemented |
+| Exchange and local receive timestamps | `JournalRecord.exchange_ts_ms` and `received_at_ms`; receive-clock PIT is the default, exchange-clock is diagnostic only | journal/replay tests; exchange-clock non-PIT limitation documented | implemented |
 | Public trades | condition-scoped Data API sweeps; WebSocket trade signal retained separately | trade sweep, dedup, coverage, execution tests; live pilot sweeps | implemented |
 | Lifecycle and exact settlement | rotating Gamma resolver; exact `closedTime` + current `resolutionStatus` / legacy UMA 0/1 | public API, resolver, settlement, and coverage tests; ADR-058 live-schema test | implemented |
 | Tick size, minimum size, public fee schedule | catalog enrichment; metadata-change records; fee curve | profile, metadata, execution-fee, and readiness tests | implemented; missing values remain unknown |
-| Arbitrary-leg replay | `replay --token`, streaming token filter | replay tests; historical arbitrary-leg probe | implemented |
+| Arbitrary-leg replay | `replay --token`, streaming token filter over one journal file, receive-clock PIT | replay tests; historical arbitrary-leg probe | implemented; exchange-clock is diagnostic only; multi-file final evidence unsupported |
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v16 stopped as historical; v17 running |
-| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; v15 11h49m scan passes both 5 s / 60 s gates; v17 live verification pending |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency and shard-capacity gates | readiness unit tests; coverage reports | implemented; historical v4 pilot output was `DATA_COMPLETE` on an unverified journal; v2-v16 historical; v17 is diagnostic `DATA_BLOCKED` because its binary predates the hard shard budget and the current universe exceeds 6,000 measured tokens |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; v15 11h49m coverage | implemented; v15 passes both 5 s / 60 s gates; v17 old-binary diagnostic, new run pending |
+| Websocket shard capacity | `ProfileSpec::shard_capacity`, hard `max_websocket_shards` planner bound, status/manifest `shard_capacity`, coverage readiness gate | capacity boundary, status-evidence, and readiness tests; v17 live checkpoint 6,372 > 6,000 | implemented; current weather universe is `DATA_BLOCKED` until a measured budget covers it |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
-| Post-run boundary resolutions | `resolution-sweep`, separate `postrun=true` evidence, session-bound coverage merge | postrun unit tests and public smoke evidence | implemented; never backdated into replay |
+| Post-run boundary resolutions | `resolution-sweep`, separate `postrun=true` evidence, exact source-journal SHA-256/byte binding, session-bound coverage merge | postrun unit tests, binding tests, and public smoke evidence | implemented; never backdated into replay; unbound historical evidence cannot authorize a new final attestation |
 | Rust migration state | `MIGRATION_ANALYZE.json`, `MAP.md`, `DESIGN.md` | rust-anything map; Python collector kept as differential oracle | new-app path accepted; whole-app port rejected |
 
 ## Readiness milestones
@@ -37,8 +38,11 @@ coverage evaluator against a completed window.
   weather profile). A transient failure inside that bound is tolerated; a
   persistent quarantine or an empty page is not.
 - 24h pilot (`df16ff5b45364a08b6af073ca71beab4`): v4 release at
-  `git_sha=47b2ec2` returns `DATA_COMPLETE` / `pilot_pass=true`, with the only
-  reason `full duration 86475003ms is below 7d`. `mm_pass=false`,
+  `git_sha=47b2ec2` produced the historical `DATA_COMPLETE` /
+  `pilot_pass=true` launch decision, with the only reason
+  `full duration 86475003ms is below 7d`. The journal has no `SessionEnd`;
+  current-source unverified downgrade would report `DATA_INCOMPLETE`, so this
+  is not current pilot or MM evidence. `mm_pass=false`,
   `pnl_status=PNL_PENDING`, `production=NO-GO`.
 - 7d full window: v2 session `127b81dec8e94ca3b5a36cf7a0f49083` was stopped
   at 3h36m and is historical `DATA_INCOMPLETE` because its binary predates
@@ -50,11 +54,18 @@ coverage evaluator against a completed window.
   frame shape, v8 counted the initial book dump, and v9 used 100-token shards
   over the per-connection limit, v10 still packed heavy markets together, and
   v11/v12 exposed the startup ramp, v13/v14 exposed whole-interval average
-  churn, and v15 validated the peak-activity design over 11h49m but hit an
-  external Gamma catalog outage. The v17 run from clean commit `ed0864e9` is
-  the only candidate full window; until it closes with `SessionEnd`, a fresh
-  denominator-sweep, final coverage, arbitrary-leg replay, and portfolio
-  evidence, `MM_BACKTEST_READY` is not claimed.
+  churn, v15 validated the peak-activity design over 11h49m but hit an
+  external Gamma catalog outage, and v16 exposed the batch `/books` omission
+  fixed by ADR-072. The v17 run from clean commit `ed0864e9`
+  cannot qualify: its binary predates ADR-075's hard connection budget and
+  live evidence already shows 429 handshakes and hundreds of unready legs.
+  The live universe has also reached 6,372 registered tokens against the
+  measured `240 * 25 = 6,000` budget, so ADR-076 records a capacity
+  infeasibility rather than silently overloading connections. A new window
+  from post-ADR-075/076/077 source must first be manually rebuilt, restarted, and
+  completed with a feasible capacity plan; until it closes with `SessionEnd`,
+  a fresh denominator-sweep, final coverage, arbitrary-leg replay, and
+  portfolio evidence, `MM_BACKTEST_READY` is not claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
   typed denominators, replay admission/deferred ordering, final-mismatch
   fidelity, catalog admission failure isolation, live-snapshot labeling,
@@ -66,25 +77,33 @@ coverage evaluator against a completed window.
 ## Current evidence
 
 - v17 is running in session `fd40d4262b7f4400bec577a7f28f11af` (output
-  `data/rust/full-v17`, start 2026-12-07 11:22:03 CST, expected end
-  2026-12-14 11:22:03 CST). The clean-build binary SHA-256 is
+  `data/rust/full-v17`, start 2026-12-07 11:22:03 CST). Its live health is
+  `DATA_BLOCKED`: the old planner has repeatedly hit HTTP 429 handshakes and
+  left 774 tokens unready at the 8h checkpoint. The 8h checkpoint file
+  `2026-12-07_v17_8h_live_health_checkpoint.json` has SHA-256
+  `75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`;
+  the 4h30 snapshot file has SHA-256
+  `3515c03e1c6eb17e75ab197fdb4c743a3ad7352f7a5cacdfea1a26703feb0312`.
+  They are diagnostic evidence, not a candidate completed window. The
+  clean-build binary SHA-256 is
   `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
   from commit `ed0864e9`. It carries the ADR-068 latency watchdog on both
   websocket frame arms, the ADR-071 peak-activity planner and latency-split
   drain, and the delivery-latency readiness gates. This is a running
   collection, not a readiness verdict. The current source additionally has
-  the ADR-073/074 fail-closed fixes below; those are not in the running
+  the ADR-073/074/075 fail-closed fixes below; those are not in the running
   binary until a manual restart/build.
 - **Current source readiness hardening (not in the running v17 binary):**
-  catalog keyset protocol/4xx errors are never masked by offset fallback; any
-  offset fallback poll makes the session catalog incomplete; journal schema
-  v2 is emitted (legacy v1 remains readable); replay defers exchange-clock
-  terminal observations until admission/knowledge time; settlement source and
-  winner are validated; a missing or positive collector append-error record
-  blocks readiness; a final heartbeat with fewer ready tokens than coverage
-  blocks fidelity; offset fallback and `ShardRebalance` evidence are exposed
-  in reports. These are source-level guarantees with tests, not live v17
-  proof.
+  catalog keyset truncation/repeated-page protocol failures are never masked;
+  the measured websocket connection budget is hard, including new-listing
+  merges; membership epochs are session/schema/sequence/observation-time
+  validated and atomic; coverage and replay share lifecycle time rules;
+  persisted gap sequence evidence survives replay; late in-window gaps trim
+  ready credit; tick/minimum metadata and exact settlement provenance are
+  validated; execution requires membership admission and exposes resting
+  orders; negative delivery latency blocks readiness; evidence/manifest
+  directory fsync failures propagate. These are source-level guarantees with
+  403 passing tests, not live v17 proof.
 - v15 (session `677480bdb5f34edaaa64a09740d03fbf`, 11h49m, clean
   interrupted `SessionEnd`) is the strongest interim scan: 5,884 admitted and
   metadata-complete legs, `leg_ready_fraction=0.9989549`,
@@ -169,12 +188,14 @@ coverage evaluator against a completed window.
   `data/research/rust_collector/2026-12-06_full_7d_v2_smoke_evidence.json`
   (SHA-256 `389d4b692ce40dd0d811625f653b5b2a15ee971eee4ec0af3d3c4611d619e9fd`).
   Both remain point-in-time, not readiness claims.
-- The full-window contract is `rust/FULL_WINDOW.md` and is pre-registered for
-  the v13 seven-day run. The corrective v2 session
-  `127b81dec8e94ca3b5a36cf7a0f49083` (output `data/rust/full-v2`) and the
-  interrupted first session `6932bf6122014a95992324a1f452120d` are historical
-  pipeline evidence only. `MM_BACKTEST_READY` remains reserved for a completed
-  seven-day v13 journal that passes every gate.
+- The full-window contract is `rust/FULL_WINDOW.md`; it applies to the next
+  completed post-ADR-075/076/077 seven-day run, not to a pre-bound `vN`. The
+  corrective v2 session `127b81dec8e94ca3b5a36cf7a0f49083` (output
+  `data/rust/full-v2`) and the interrupted first session
+  `6932bf6122014a95992324a1f452120d` are historical pipeline evidence only.
+  `MM_BACKTEST_READY` remains reserved for a completed seven-day journal from
+  the current source that passes every gate, including feasible shard
+  capacity.
 
 ## Blocked boundaries
 

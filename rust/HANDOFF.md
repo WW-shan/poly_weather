@@ -18,7 +18,11 @@ tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`. The
 release binary is
 `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
-built from clean commit `ed0864e9` (`git_sha=ed0864e9`).
+built from clean commit `ed0864e9` (`git_sha=ed0864e9`). **This binary is
+known DATA_BLOCKED:** it predates the hard websocket-shard budget and its live
+status has repeated HTTP 429 handshakes plus hundreds of unready legs. Do not
+promote this session from elapsed time or a clean `SessionEnd`. The user will
+manually rebuild and restart from post-ADR-075/076/077 source.
 
 Do not start any other collector or monitor. The only long-running processes
 should be the v17 collector, its `caffeinate` parent, and its single monitor.
@@ -43,9 +47,12 @@ for the shard design:
 - 1,120 exact-settled legs; 24,961 public trades; 560/560 self-consistent
   lifecycle closes
 - storage 20.08 GB/day compressed; projected 7-day size 140.59 GB
-- arbitrary-leg replay over all 89,856,057 records, `pit_safe=true`
-- two-leg portfolio replay with three partial maker fills, inventory, queue
-  consumption, zero maker fees and `own_fill_exact=false`
+- arbitrary-leg receive-clock replay over all 89,856,057 records, `pit_safe=true`
+- two-leg portfolio replay submitted two orders but only one leg filled
+  (three partial maker fills, 19.84 of 100 shares); inventory, queue
+  consumption, zero maker fees and `own_fill_exact=false` are demonstrated,
+  but cancel/replace and settlement were not exercised by that command and it
+  is not a completed two-sided hedge
 
 v15 is still `DATA_INCOMPLETE`, not `MM_BACKTEST_READY`: it is 11h49m long,
 it has no independent trade or lifecycle denominator, and one external Gamma
@@ -53,7 +60,8 @@ outage (04:59:21-05:23:53 CST, 48 failed polls, maximum complete-poll gap
 1,472,447 ms) violates the 120-second catalog-observation gate. The raw
 journal is retained as measured evidence, but it is not a completed window.
 
-v17 must finish without a >120 s complete-catalog gap and then receive:
+A new post-ADR-075/076/077 run must finish without a >120 s complete-catalog gap,
+must record `shard_capacity.infeasible=false`, and then receive:
 
 1. a point-in-time coverage scan;
 2. a fresh independent trade-denominator sweep and lifecycle-denominator
@@ -130,7 +138,7 @@ condition closes, `never_ready_legs=0`, `unready_at_end_legs=6` (active
 Miami, Etna and Denver legs in `repair_required` at the instant), leg-ready
 fraction `0.9972661095`, `unresolved_gap_seconds=118`, 11,880 disconnect gaps
 / 239 reconnects, and replay fidelity false solely because of those six
-transient states. Replay pass is true. An independent in-progress re-sweep
+transient states. Receive-clock replay pass is true. An independent in-progress re-sweep
 found 22,378 expected public trades against 22,256 observed
 (`trade_coverage=0.9945482170`, above the 0.95 threshold) and 561/561
 independent lifecycle closes. The full 7-day window still requires its own
@@ -250,28 +258,45 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **v17 seven-day evidence.** Let v17 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+1. **Fresh seven-day evidence.** The active v17 run is diagnostic only.
+   After the user's manual rebuild/restart from post-ADR-075/076/077 source, let the new session
+   reach a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
    equivalent explicit stages: post-run resolution sweep, pre-denominator
    coverage, independent `denominator-sweep`, attested-denominator coverage,
    arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
    those exist, `MM_BACKTEST_READY` is not claimed.
-2. **Day-1 checkpoint.** At the 24-hour boundary, review
-   `data/rust/full-v17-snapshots/day-1.json`: catalog complete-poll count and
+2. **Day-1 checkpoint.** At the new run's 24-hour boundary, review its
+   point-in-time snapshot: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
    completeness, resolution progress, storage growth/compression, disk
    reserve, the delivery-latency distribution with its watchdog trip count,
-   and the `shard_rebalance` records (retired/created shards and the heaviest
-   per-connection frame rate afterwards). It remains `IN_PROGRESS_NOT_COMPLETE`.
-3. **Late-arriving closed-leg gaps.** Coverage intervals are receive-order
-   based and closed at exchange time. A gap observed after a close but with an
-   exchange timestamp inside the window is counted in
-   `diagnostics.late_gaps_after_close`; it cannot be back-applied to the
-   interval set. This is a documented residual, not a silent pass.
+   the recorded `shard_capacity` (`registered_tokens`, `capacity_tokens`,
+   `effective_max_tokens_per_shard`, `infeasible`), and the
+   `shard_rebalance` records (retired/created shards and the heaviest
+   per-connection frame rate afterwards). It remains
+   `IN_PROGRESS_NOT_COMPLETE`.
+3. **Late-arriving closed-leg gaps.** ADR-075 now retroactively trims ready
+   intervals and records the gap span when an in-window `Gap` arrives after
+   the exchange-time close. `diagnostics.late_gaps_after_close` remains a
+   counter/evidence surface, not an unhandled accounting exception.
 4. **Diagnostic `--at_ms` cost.** `replay --at-ms` currently materializes the
    journal for a diagnostic point-in-time view. It must not be used as the
    arbitrary-leg evidence path on a 7-day journal; use the streaming
    receive-clock replay without `--at-ms`.
-5. **Private boundary.** Exact own queue, private order lifecycle,
+5. **Shard capacity.** The live v17 checkpoint reached 6,372 registered
+   tokens against a measured budget of `240 * 25 = 6,000`. ADR-076 records
+   the effective 27-token shard overload and blocks MM readiness. A new
+   seven-day run under the current profile will remain `DATA_BLOCKED` until
+   the host/profile has a measured budget that covers the active universe, or
+   the profile is constrained to a universe that fits. Do not hide this by
+   dropping newly admitted legs or adding unmeasured connections.
+6. **Clock and journal-segment limits.** Exchange-clock replay is diagnostic,
+   not PIT-safe; receive-clock replay is the default evidence path. Coverage
+   and replay can read explicitly ordered same-session segments when only the
+   final part carries `SessionEnd`; `finalize_full_window.sh` and
+   `simulate-portfolio` remain single-file paths. A restarted process starts a
+   new session and cannot be concatenated into the same seven-day chain.
+7. **Private boundary.** Exact own queue, private order lifecycle,
    cancel/replace confirmations, private fee receipts, and PnL remain
    `DATA_BLOCKED`, `PNL_PENDING`, and `NO-GO`.
 
@@ -280,6 +305,10 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 The finalizer requires a prebuilt immutable binary; it does not build from a
 dirty worktree. Set `POLYWEATHER_COLLECTOR_BIN` to the release that collected
 the journal (or to the reviewed scanner), and run:
+
+> The paths below are the historical v17 diagnostic commands. They must not be
+> used to issue an `MM_BACKTEST_READY` verdict for v17. Rebuild the finalizer
+> against the new run's immutable binary and session id.
 
 ```bash
 SESSION=fd40d4262b7f4400bec577a7f28f11af

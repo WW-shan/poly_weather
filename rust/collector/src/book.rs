@@ -112,6 +112,7 @@ pub enum BookError {
 #[derive(Debug, Clone)]
 struct PendingMismatch {
     since_ms: TimestampMs,
+    exchange_ts_ms: TimestampMs,
 }
 
 #[derive(Debug, Clone)]
@@ -190,6 +191,7 @@ struct BufferedCrossShardDelta {
 #[derive(Debug, Clone)]
 struct PendingDelta {
     delta: BookDelta,
+    received_ts_ms: TimestampMs,
     shard: u32,
     generation: u64,
 }
@@ -272,6 +274,12 @@ impl BookCache {
     ) -> Result<ApplyResult, BookError> {
         validate_levels(&snapshot.bids, Side::Buy)?;
         validate_levels(&snapshot.asks, Side::Sell)?;
+        if snapshot.exchange_ts_ms > received_ts_ms {
+            return Err(BookError::Invalid(format!(
+                "snapshot exchange timestamp {} exceeds local receipt {} for {}",
+                snapshot.exchange_ts_ms, received_ts_ms, snapshot.token_id
+            )));
+        }
         if snapshot
             .tick_size
             .is_some_and(|tick| tick <= Decimal::ZERO || tick > Decimal::ONE)
@@ -424,7 +432,7 @@ impl BookCache {
             // content identity instead of discarding it blindly.
             let result = self.apply_delta(
                 &delta,
-                received_ts_ms,
+                pending_delta.received_ts_ms,
                 pending_delta.shard,
                 pending_delta.generation,
             )?;
@@ -467,6 +475,12 @@ impl BookCache {
         shard: u32,
         generation: u64,
     ) -> Result<ApplyResult, BookError> {
+        if delta.exchange_ts_ms > received_ts_ms {
+            return Err(BookError::Invalid(format!(
+                "delta exchange timestamp {} exceeds local receipt {} for {}",
+                delta.exchange_ts_ms, received_ts_ms, delta.token_id
+            )));
+        }
         self.expire_cross_shard_for_token(&delta.token_id, received_ts_ms);
         let state = self
             .states
@@ -593,6 +607,7 @@ impl BookCache {
             }
             queue.push_back(PendingDelta {
                 delta: delta.clone(),
+                received_ts_ms,
                 shard,
                 generation,
             });
@@ -722,6 +737,7 @@ impl BookCache {
             } else {
                 state.pending_mismatch = Some(PendingMismatch {
                     since_ms: received_ts_ms,
+                    exchange_ts_ms: delta.exchange_ts_ms,
                 });
             }
         } else {
@@ -759,6 +775,12 @@ impl BookCache {
         shard: u32,
         generation: u64,
     ) -> Result<ApplyResult, BookError> {
+        if change.exchange_ts_ms > received_ts_ms {
+            return Err(BookError::Invalid(format!(
+                "tick change exchange timestamp {} exceeds local receipt {} for {}",
+                change.exchange_ts_ms, received_ts_ms, change.token_id
+            )));
+        }
         if change.new_tick_size <= Decimal::ZERO || change.new_tick_size > Decimal::ONE {
             return Err(BookError::Invalid(
                 "new tick size must be within (0, 1]".to_string(),
@@ -838,31 +860,41 @@ impl BookCache {
     /// state forever. Returns the token and the exact time the debounce
     /// expired, so coverage accounting can open the repair interval at the
     /// correct point rather than at the end of the scan.
-    pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) -> Vec<(String, TimestampMs)> {
+    /// Returns `(token, promotion_time, evidence_exchange_ts)`. The third
+    /// value lets coverage decide whether the promoted defect existed inside
+    /// an exchange-time active window even when promotion itself happens after
+    /// a close.
+    pub fn flush_pending_mismatches(
+        &mut self,
+        now_ms: TimestampMs,
+    ) -> Vec<(String, TimestampMs, TimestampMs)> {
         let mut promoted = Vec::new();
         for state in self.states.values_mut() {
-            let mut earliest_cross_expiry = None;
+            let mut earliest_cross_expiry: Option<(TimestampMs, TimestampMs)> = None;
             while let Some(front) = state.cross_shard_pending.front() {
                 let expires_at = front.received_ts_ms.saturating_add(CROSS_SHARD_REORDER_MS);
                 if now_ms < expires_at {
                     break;
                 }
+                let evidence_exchange_ts = front.delta.exchange_ts_ms;
                 state.cross_shard_pending.pop_front();
                 self.stats.cross_shard_unmatched_deltas += 1;
                 state.repair_required = true;
-                earliest_cross_expiry = Some(
-                    earliest_cross_expiry
-                        .map_or(expires_at, |earliest: TimestampMs| earliest.min(expires_at)),
-                );
+                earliest_cross_expiry = Some(match earliest_cross_expiry {
+                    Some((earliest, _)) if earliest <= expires_at => {
+                        (earliest, earliest_cross_expiry.unwrap().1)
+                    }
+                    _ => (expires_at, evidence_exchange_ts),
+                });
             }
-            if let Some(expires_at) = earliest_cross_expiry {
-                promoted.push((state.token_id.clone(), expires_at));
+            if let Some((expires_at, evidence_exchange_ts)) = earliest_cross_expiry {
+                promoted.push((state.token_id.clone(), expires_at, evidence_exchange_ts));
             }
             if let Some(pending) = &state.pending_mismatch {
                 let promoted_at = pending.since_ms.saturating_add(MISMATCH_DEBOUNCE_MS);
                 if now_ms >= promoted_at {
                     state.repair_required = true;
-                    promoted.push((state.token_id.clone(), promoted_at));
+                    promoted.push((state.token_id.clone(), promoted_at, pending.exchange_ts_ms));
                 }
             }
         }
@@ -1040,15 +1072,13 @@ fn invalidate_state(
 ) -> Gap {
     state.ready = false;
     state.repair_required = true;
-    if reason == "sequence_gap" {
-        if let Some(evidence_sequence) = observed_sequence.or(expected_sequence) {
-            state.repair_sequence_floor = Some(
-                state
-                    .repair_sequence_floor
-                    .map_or(evidence_sequence, |floor| floor.max(evidence_sequence)),
-            );
-            state.repair_sequence_gap_ts_ms = Some(exchange_ts_ms);
-        }
+    if let Some(evidence_sequence) = observed_sequence.or(expected_sequence) {
+        state.repair_sequence_floor = Some(
+            state
+                .repair_sequence_floor
+                .map_or(evidence_sequence, |floor| floor.max(evidence_sequence)),
+        );
+        state.repair_sequence_gap_ts_ms = Some(exchange_ts_ms);
     }
     state.pending_mismatch = None;
     state.last_update_from_snapshot = false;

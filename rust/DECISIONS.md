@@ -2470,3 +2470,97 @@ budget. A clean rebuild from the post-review commit, followed by a complete
 leg receive-time replay, portfolio replay, and retention evidence is still
 required. Private lifecycle/queue/fee evidence remains `DATA_BLOCKED`, PnL
 remains `PNL_PENDING`, and production remains `NO-GO`.
+
+## ADR-076: Record shard-capacity infeasibility instead of silently overloading connections
+
+Status: accepted (2026-12-07)
+
+Context: the profile's measured safe layout is 25 tokens per websocket shard
+with at most 240 concurrent connections, i.e. 6,000 active outcome legs. The
+v17 live checkpoint already holds 6,372 registered tokens. The hard connection
+bound from ADR-075 correctly prevents extra sockets, but the equal-count
+planner can then raise the effective token count per shard (6,372 / 240 = 27)
+without leaving any explicit evidence that the measured per-connection budget
+was exceeded. That is a data-quality event, not a reason to drop newly listed
+legs or open more connections than the host has verified.
+
+Decision:
+
+- `ProfileSpec::shard_capacity(registered_tokens)` computes the measured
+  token capacity (`max_websocket_shards * shard_size`), the effective token
+  cap that the hard budget forces, and an `infeasible` flag. The planner also
+  marks `activity_infeasible=true` when a concrete plan would have to merge a
+  multi-token shard above `shard_activity_limit`; a single unsplittable heavy
+  token remains a latency-watchdog residual, not a plan-capacity failure.
+- The collector writes a nested `shard_capacity` object into every
+  `status.json` heartbeat and into the final manifest/report. Collection keeps
+  admitting all active legs and keeps the hard connection bound; it does not
+  silently drop legs, create phantom connections, or relabel the run as clean.
+- The coverage CLI reads that object from the sibling manifest/status file and
+  exposes `shard_capacity` / `shard_capacity_ok`. An infeasible capacity makes
+  the window `DATA_BLOCKED` and adds an explicit readiness reason. A missing
+  object remains unknown rather than a pass for old binaries.
+- Operational collector status remains `running`/`stopped`; the capacity
+  verdict is a data-readiness fact, not an exit-code signal. This avoids
+  turning a known universe-size limitation into a restart loop while still
+  preventing an `MM_BACKTEST_READY` claim.
+
+Consequences: the post-ADR-075 weather profile must either reduce the active
+leg count, obtain a larger measured connection budget, or accept a
+`DATA_BLOCKED` diagnostic window. A future profile with a larger token universe
+must pre-register a measured capacity that can cover it before claiming MM
+readiness.
+
+## ADR-077: Close remaining PIT, provenance, metadata, and segment-reader gaps
+
+Status: accepted (2026-12-07)
+
+Context: a second independent review of the post-ADR-075 source found six
+remaining gaps that could make a superficially clean journal fail open or fail
+closed for the wrong reason: a sequence-repair floor was recorded only for a
+plain `sequence_gap`, not a generation change or a delta before the first
+snapshot; a post-close book event could set `repair_required` and retroactively
+invalidate a clean active window; post-run evidence was bound by path and
+generation time but not by exact journal bytes; future exchange timestamps were
+rejected for lifecycle/settlement but not for book snapshots, deltas, tick
+changes, or public trades; journal-side `MarketMetadata`/`FeeSchedule` values
+were not validated before coverage called them complete; and `load_records`
+required every file part to end with `SessionEnd`, so a rotated same-session
+journal could not be read as one continuous window.
+
+Decision:
+
+- Any book invalidation carrying expected/observed sequence evidence records a
+  monotonic `repair_sequence_floor` and the gap timestamp. A queued
+  `delta_before_snapshot` is replayed after a snapshot using its original local
+  receive time, so a missing sequence range becomes an explicit gap instead of
+  a silent skip. A generation change also records sequence-repair evidence.
+- `TokenCoverage::update_repair` receives the event's exchange timestamp.
+  After a close, only repair evidence whose exchange timestamp lies inside the
+  active window may set `unusable_at_close`; a pure post-close event cannot
+  fail an otherwise usable leg. Promoted debounced mismatches pass their
+  promotion evidence time.
+- `PostrunResolutionEvidence` carries optional `source_journal_sha256` and
+  `source_journal_bytes` for new sweeps. Coverage and denominator-sweep verify
+  the exact current journal bytes before accepting the evidence; missing
+  binding is refused for a new final attestation. Independent denominator
+  observation time must not precede journal end.
+- Every feed event must satisfy `exchange_ts_ms <= received_at_ms`.
+  `BookCache` rejects future snapshots, deltas, and tick changes; replay,
+  coverage, and execution reject future public trades. A future timestamp can
+  no longer move a book clock or participate in queue/fill logic.
+- `MarketMetadata::validate` and `FeeSchedule::validate` run at membership
+  append/apply and at replay/coverage/execution metadata consumption. Invalid
+  tick, minimum size, fee rate, rebate, duplicate token, or empty leg fails
+  closed rather than being labelled metadata-complete.
+- `read_journal_part(path, require_terminal)` reads one file segment;
+  `load_records` requires continuity across parts and a terminal marker only on
+  the final part. `finalize_full_window.sh` and `simulate-portfolio` remain
+  single-journal-file evidence paths.
+
+Consequences: a clean journal now needs both a PIT-ordered feed and exact
+provenance binding before it can satisfy a readiness gate. Historical evidence
+without the new optional post-run hash remains readable but cannot be used to
+issue a new final attestation. The segment reader covers rotated same-session
+files; a restarted process still starts a new session and is not silently
+concatenated.
