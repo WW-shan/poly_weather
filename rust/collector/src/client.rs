@@ -28,6 +28,25 @@ pub struct BookBatch {
     pub missing_token_ids: Vec<String>,
 }
 
+fn merge_book_batches(primary: BookBatch, retries: Vec<BookBatch>) -> BookBatch {
+    let mut books = primary.books;
+    let mut missing = primary.missing_token_ids;
+    for batch in retries {
+        books.extend(batch.books);
+        missing.extend(batch.missing_token_ids);
+    }
+    let mut seen_books = HashSet::new();
+    books.retain(|book| seen_books.insert(book.token_id.clone()));
+    let returned: HashSet<&str> = books.iter().map(|book| book.token_id.as_str()).collect();
+    missing.retain(|token| !returned.contains(token.as_str()));
+    missing.sort();
+    missing.dedup();
+    BookBatch {
+        books,
+        missing_token_ids: missing,
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PublicClient {
     http: Client,
@@ -322,6 +341,39 @@ impl PublicClient {
         Ok(batch.books)
     }
 
+    /// Fetch a batch and retry omitted tokens in smaller batches.
+    ///
+    /// The public `/books` endpoint sometimes omits otherwise live books from
+    /// a large batch even though an individual request returns them. Treating
+    /// that omission as a missing book leaves active legs permanently
+    /// unready. The first response is still authoritative for what it
+    /// returned; only the omitted tokens are retried, in chunks of four, so a
+    /// 25-token repair does not fan out into 25 simultaneous requests.
+    pub async fn fetch_books_with_individual_retry(
+        &self,
+        tokens: &[String],
+    ) -> Result<BookBatch, PublicApiError> {
+        let primary = self.fetch_books_partial(tokens).await?;
+        if primary.missing_token_ids.is_empty() {
+            return Ok(primary);
+        }
+        let mut retries = Vec::new();
+        for chunk in primary.missing_token_ids.chunks(4) {
+            match self.fetch_books_partial(chunk).await {
+                Ok(batch) => retries.push(batch),
+                Err(_) => {
+                    // Preserve the tokens as missing. The caller's outer retry
+                    // loop will try the whole repair again.
+                    retries.push(BookBatch {
+                        books: Vec::new(),
+                        missing_token_ids: chunk.to_vec(),
+                    });
+                }
+            }
+        }
+        Ok(merge_book_batches(primary, retries))
+    }
+
     /// Fetch a batch while preserving the books that the endpoint did return.
     ///
     /// The public `/books` endpoint can omit illiquid or recently closed
@@ -478,5 +530,50 @@ impl PublicClient {
             .await
             .map_err(|error| PublicApiError::Json(error.to_string()))?;
         parse_trade_page(&payload)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{merge_book_batches, BookBatch};
+    use crate::model::BookSnapshot;
+
+    fn book(token: &str) -> BookSnapshot {
+        BookSnapshot {
+            token_id: token.to_string(),
+            exchange_ts_ms: 1,
+            sequence: None,
+            hash: None,
+            bids: Vec::new(),
+            asks: Vec::new(),
+            tick_size: None,
+            min_order_size: None,
+        }
+    }
+
+    #[test]
+    fn retry_batches_fill_batch_omissions_and_remove_recovered_tokens() {
+        let primary = BookBatch {
+            books: vec![book("a")],
+            missing_token_ids: vec!["b".to_string(), "c".to_string()],
+        };
+        let retries = vec![
+            BookBatch {
+                books: vec![book("b")],
+                missing_token_ids: Vec::new(),
+            },
+            BookBatch {
+                books: vec![book("c"), book("b")],
+                missing_token_ids: vec!["d".to_string()],
+            },
+        ];
+        let merged = merge_book_batches(primary, retries);
+        let ids: Vec<&str> = merged
+            .books
+            .iter()
+            .map(|book| book.token_id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["a", "b", "c"]);
+        assert_eq!(merged.missing_token_ids, vec!["d".to_string()]);
     }
 }

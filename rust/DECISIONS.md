@@ -2272,3 +2272,29 @@ reconnects but p90 <= 5 s still fails leg readiness if the reconnect gaps
 consume more than the allowed unready time. If the proxy cannot sustain the
 resulting connection count, the correct response is to reduce per-shard load
 further or move to a second local proxy, not to widen the gates.
+
+## ADR-072: Retry omitted `/books` tokens before declaring a leg unready
+
+Status: accepted (2026-12-07)
+
+Context: v16 started with 4,700 admitted legs and 22 legs that never became
+ready. The batch `/books` repair response omitted their token IDs even though
+an individual public request for one of those tokens returned a full-depth book
+with bids and asks. The repair loop retried the same 25-token batch three
+times, so a deterministic batch omission never recovered. Treating the
+omission as an empty book would have fabricated state; treating it as a
+permanent failure would fail the startup-readiness gate for active legs.
+
+Decision: after a partial batch response, retry only the omitted tokens in
+chunks of four, merge the returned books, deduplicate by token ID, and remove
+recovered tokens from the missing set. The global `/books` gate still paces
+every request, so a 25-token repair fans out to at most six extra requests.
+Only tokens still absent after the smaller-batch retry remain errors; they are
+not synthesized as empty books.
+
+Consequences: a transient or response-size-related batch omission no longer
+leaves an otherwise live leg unready. The repair record keeps the requested
+and returned token IDs, so replay can see that a retry happened. A token that
+is genuinely absent from both the batch and the smaller retries remains
+unready and must be diagnosed separately; this change does not invent an empty
+book or relax the startup gate.
