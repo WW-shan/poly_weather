@@ -36,7 +36,12 @@ Status date: 2026-12-07.
   CST (48 failed polls, maximum complete-poll gap 1,472,447 ms), so the
   120-second catalog-observation gate fails and the verdict is
   `DATA_INCOMPLETE`. Storage measured 20.08 GB/day compressed
-  (`projected_7d_bytes=140,589,712,277`).
+  (`projected_7d_bytes=140,589,712,277`). An arbitrary-leg receive-time replay
+  covered all 89,856,057 records and ended `pit_safe=true`; a two-leg Denver
+  portfolio replay produced three partial maker fills (19.84 of 100 shares),
+  queue-ahead consumption, inventory, zero maker fees and
+  `own_fill_exact=false`. Evidence is committed under
+  `data/research/rust_collector/2026-12-07_v15_11h49m_*`.
 - **v14 81m measurement (superseded):** the whole-interval activity plan
   (ADR-070) kept the global latency gates but still produced 71 watchdog
   reconnects and 8 rebalances in 81 minutes. The last rebalances were still

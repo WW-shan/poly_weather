@@ -43,6 +43,9 @@ for the shard design:
 - 1,120 exact-settled legs; 24,961 public trades; 560/560 self-consistent
   lifecycle closes
 - storage 20.08 GB/day compressed; projected 7-day size 140.59 GB
+- arbitrary-leg replay over all 89,856,057 records, `pit_safe=true`
+- two-leg portfolio replay with three partial maker fills, inventory, queue
+  consumption, zero maker fees and `own_fill_exact=false`
 
 v15 is still `DATA_INCOMPLETE`, not `MM_BACKTEST_READY`: it is 11h49m long,
 it has no independent trade or lifecycle denominator, and one external Gamma
