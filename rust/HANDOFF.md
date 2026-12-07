@@ -33,9 +33,9 @@ Do not start any other collector or monitor. The only long-running processes
 should be the v17 collector, its `caffeinate` parent, and its single monitor.
 No cron job or weather LaunchAgent is installed.
 
-**Current source release (2026-12-08):** clean commit `a22aa145` builds
-`data/rust/bin/a22aa145-28a21e71/polyweather-collector`, SHA-256
-`28a21e71e71ca39b4f85f1db451e67dda624cdd213e21c829c0c5da8172133ee`.
+**Current source release (2026-12-08):** clean commit `2b4100ff` builds
+`data/rust/bin/2b4100ff-7e7e1370/polyweather-collector`, SHA-256
+`7e7e1370eb9bf06fcc49cf0848a29d4c4ae5007c36475c41f679e77d236b7dcb`.
 This is the candidate binary for a fresh post-ADR-083 run; v17 remains
 historical `DATA_BLOCKED` evidence. The current source passes 449 tests plus
 fmt and clippy, but no real window has yet passed the readiness gate.
