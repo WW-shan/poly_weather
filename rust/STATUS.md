@@ -11,9 +11,11 @@ Status date: 2026-12-07.
   The release binary is
   `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
   `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
-  built from clean commit `ed0864e9` (`git_sha=ed0864e9`). Repository HEAD
-  `a9b7549e` contains only documentation/evidence commits after that build;
-  the running binary and its provenance are unchanged. It is the only
+  built from clean commit `ed0864e9` (`git_sha=ed0864e9`). At launch the
+  repository HEAD was `a9b7549e`; it contains only documentation/evidence
+  commits after the build, so the running binary and its provenance are
+  unchanged. The current source hardening commit is `1da44c28`, but it is not
+  in the running binary until a manual rebuild/restart. It is the only
   collector running; there is no cron job and no weather LaunchAgent.
 - **v17 30-minute point-in-time snapshot (`DATA_BLOCKED`, not final):**
   `data/research/rust_collector/2026-12-07_v17_initial_30min_snapshot.json`
