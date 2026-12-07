@@ -45,6 +45,7 @@ fn market(condition: &str, token: &str) -> MarketMetadata {
         end_time_ms: Some(2_000_000),
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        neg_risk: None,
         fee_schedule: Some(FeeSchedule {
             rate: d("0.05"),
             exponent: 1,
@@ -98,6 +99,10 @@ fn snapshot(token: &str, ts: i64, seq: Option<u64>) -> BookSnapshot {
         ],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     }
 }
 
@@ -117,6 +122,10 @@ fn book(token: &str, ts: i64) -> BookSnapshot {
         }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     }
 }
 
@@ -2078,6 +2087,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         max_delivery_p90_ms: 5_000,
         max_delivery_ge_60s_fraction: d("0.001"),
         queue_model: "public_l2_touch_conservative_v1".to_string(),
+        continuity_policy: "exchange_sequence_required".to_string(),
     };
     let storage = StorageMetrics {
         logical_bytes: 1_000_000,
@@ -2104,12 +2114,27 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
+        rest_repair_events: 10,
+        rest_repair_failed_events: 0,
+        rest_repair_returned_token_events: 10,
+        rest_repair_applied_token_events: 10,
+        rest_repair_periodic_applied_token_events: 10,
+        rest_repair_unbacked_applied_token_events: 0,
+        hash_context_pending_tokens: 0,
         sequence_continuity: SequenceContinuity {
             applied_snapshots: 10,
             sequenced_snapshots: 10,
             applied_deltas: 10_000,
             sequenced_deltas: 10_000,
             sequence_gaps: 0,
+            hash_present_deltas: 10_000,
+            bbo_present_deltas: 10_000,
+            hash_verified_snapshots: 10,
+            hash_unverified_snapshots: 0,
+            hash_verified_deltas: 10_000,
+            hash_unverified_deltas: 0,
+            hash_mismatches: 0,
+            bbo_verified_deltas: 10_000,
         },
         touch_mismatch_events: 0,
         public_trades: 100,
@@ -2387,6 +2412,42 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         evaluate_readiness(&policy, &out_of_scope).status,
         ReadinessStatus::DataBlocked
     );
+}
+
+#[test]
+fn public_hash_readiness_requires_applied_rest_repair_and_no_pending_tick_change() {
+    let mut policy = denominator_policy();
+    policy.continuity_policy = "public_hash_bbo_resync_v1".to_string();
+    let mut facts = denominator_facts();
+    facts.sequence_continuity.sequenced_snapshots = 0;
+    facts.sequence_continuity.sequenced_deltas = 0;
+    facts.rest_repair_events = 1;
+    facts.rest_repair_failed_events = 0;
+    facts.rest_repair_returned_token_events = 1;
+    facts.rest_repair_applied_token_events = 0;
+    facts.rest_repair_periodic_applied_token_events = 0;
+    facts.rest_repair_unbacked_applied_token_events = 0;
+    let report = evaluate_readiness(&policy, &facts);
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("public hash/BBO continuity is incomplete")));
+
+    facts.rest_repair_applied_token_events = 1;
+    facts.rest_repair_periodic_applied_token_events = 1;
+    facts.hash_context_pending_tokens = 1;
+    let report = evaluate_readiness(&policy, &facts);
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("hash-context change")));
+
+    facts.hash_context_pending_tokens = 0;
+    let report = evaluate_readiness(&policy, &facts);
+    assert_eq!(report.status, ReadinessStatus::DataComplete);
+    assert_eq!(report.continuity_basis, "public_hash_bbo_resync_v1");
 }
 
 #[test]
@@ -3771,6 +3832,7 @@ fn denominator_policy() -> ReadinessPolicy {
         max_delivery_p90_ms: 5_000,
         max_delivery_ge_60s_fraction: d("0.001"),
         queue_model: "public_l2_touch_conservative_v1".to_string(),
+        continuity_policy: "exchange_sequence_required".to_string(),
     }
 }
 
@@ -3791,12 +3853,27 @@ fn denominator_facts() -> CoverageFacts {
         collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
+        rest_repair_events: 10,
+        rest_repair_failed_events: 0,
+        rest_repair_returned_token_events: 10,
+        rest_repair_applied_token_events: 10,
+        rest_repair_periodic_applied_token_events: 10,
+        rest_repair_unbacked_applied_token_events: 0,
+        hash_context_pending_tokens: 0,
         sequence_continuity: SequenceContinuity {
             applied_snapshots: 10,
             sequenced_snapshots: 10,
             applied_deltas: 10_000,
             sequenced_deltas: 10_000,
             sequence_gaps: 0,
+            hash_present_deltas: 10_000,
+            bbo_present_deltas: 10_000,
+            hash_verified_snapshots: 10,
+            hash_unverified_snapshots: 0,
+            hash_verified_deltas: 10_000,
+            hash_unverified_deltas: 0,
+            hash_mismatches: 0,
+            bbo_verified_deltas: 10_000,
         },
         touch_mismatch_events: 0,
         public_trades: 100,
@@ -3860,6 +3937,14 @@ fn unsequenced_public_l2_evidence_cannot_support_mm_readiness() {
         sequenced_snapshots: 10,
         applied_deltas: 1_000,
         sequenced_deltas: 999,
+        hash_present_deltas: 1_000,
+        bbo_present_deltas: 1_000,
+        hash_verified_snapshots: 10,
+        hash_unverified_snapshots: 0,
+        hash_verified_deltas: 1_000,
+        hash_unverified_deltas: 0,
+        hash_mismatches: 0,
+        bbo_verified_deltas: 1_000,
         sequence_gaps: 0,
     };
 
@@ -3870,6 +3955,61 @@ fn unsequenced_public_l2_evidence_cannot_support_mm_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("exchange-sequence continuity")));
+}
+
+#[test]
+fn public_hash_bbo_resync_continuity_requires_verified_hashes() {
+    let mut policy = denominator_policy();
+    policy.continuity_policy = "public_hash_bbo_resync_v1".to_string();
+    let mut facts = denominator_facts();
+    facts.session_ended_at_ms = 7 * 24 * 60 * 60 * 1_000;
+    facts.leg_active_ms = 10 * 7 * 24 * 60 * 60 * 1_000;
+    facts.leg_ready_ms = facts.leg_active_ms;
+    facts.active_event_clusters = 20;
+    facts.public_trades = 500;
+    facts.expected_public_trades = 500;
+    facts.settled_legs = 100;
+    facts.sequence_continuity = SequenceContinuity {
+        applied_snapshots: 10,
+        sequenced_snapshots: 0,
+        applied_deltas: 10_000,
+        sequenced_deltas: 0,
+        hash_present_deltas: 10_000,
+        bbo_present_deltas: 10_000,
+        hash_verified_snapshots: 10,
+        hash_unverified_snapshots: 0,
+        hash_verified_deltas: 10_000,
+        hash_unverified_deltas: 0,
+        hash_mismatches: 0,
+        bbo_verified_deltas: 10_000,
+        sequence_gaps: 0,
+    };
+
+    let ready = evaluate_readiness(&policy, &facts);
+    assert_eq!(ready.status, ReadinessStatus::MmBacktestReady);
+    assert_eq!(ready.continuity_basis, "public_hash_bbo_resync_v1");
+    assert!(ready.mm_pass);
+
+    // Presence alone is not proof: a delta that merely carried a hash but
+    // could not be verified must block the fallback.
+    facts.sequence_continuity.hash_verified_deltas = 9_999;
+    facts.sequence_continuity.hash_unverified_deltas = 1;
+    let blocked = evaluate_readiness(&policy, &facts);
+    assert_eq!(blocked.status, ReadinessStatus::DataBlocked);
+    assert!(blocked
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("hash/BBO fallback is unavailable")));
+
+    facts.sequence_continuity.hash_verified_deltas = 10_000;
+    facts.sequence_continuity.hash_unverified_deltas = 0;
+    facts.rest_repair_failed_events = 1;
+    let incomplete = evaluate_readiness(&policy, &facts);
+    assert_eq!(incomplete.status, ReadinessStatus::DataIncomplete);
+    assert!(incomplete
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("public hash/BBO continuity is incomplete")));
 }
 
 #[test]
@@ -3943,6 +4083,10 @@ fn a_metadata_record_does_not_steal_shard_ownership_of_a_ready_book() {
         }],
         tick_size: None,
         min_order_size: None,
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     let applied = books
         .apply_snapshot(&snapshot, 1_000, 3, 1)
@@ -3993,6 +4137,10 @@ fn an_older_snapshot_cannot_repair_a_diverged_book() {
         }],
         tick_size: None,
         min_order_size: None,
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
 
     books
@@ -4248,6 +4396,10 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
         }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     sim.apply_snapshot(&flat, 1_000, 1, 1_000).expect("book");
     // Buy at 0.38: no bid shares the order's price, so queue_ahead == 0.
@@ -4323,6 +4475,10 @@ fn queue_ahead_counts_only_the_buy_orders_price_level() {
         }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     sim.apply_snapshot(&book, 1_000, 1, 1).expect("book");
     sim.submit_order(OrderIntent {
@@ -4382,6 +4538,10 @@ fn queue_ahead_counts_only_the_sell_orders_price_level() {
         ],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     sim.apply_snapshot(&book, 1_000, 1, 1).expect("book");
     sim.submit_order(OrderIntent {
@@ -4738,6 +4898,10 @@ fn replace_preserves_filled_quantity_and_cannot_resurrect_a_filled_order() {
         }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     sim.apply_snapshot(&flat, 1_000, 1, 1_000).expect("book");
     sim.submit_order(OrderIntent {

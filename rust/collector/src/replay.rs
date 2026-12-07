@@ -288,6 +288,8 @@ impl ReplayEngine {
                         trade.exchange_ts_ms, record.received_at_ms, trade.token_id
                     )));
                 }
+                self.books
+                    .set_last_trade_price(&trade.token_id, trade.price, trade.exchange_ts_ms);
                 if trade.source != crate::model::PublicTradeSource::DataApi {
                     return Ok(());
                 }
@@ -641,6 +643,8 @@ impl ReplayEngine {
                 market.min_order_size,
                 market.fee_schedule.clone(),
             );
+            self.books
+                .set_market_context(&leg.token_id, &market.condition_id, market.neg_risk);
         }
     }
 

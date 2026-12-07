@@ -79,6 +79,7 @@ fn market(condition: &str, token: &str) -> MarketMetadata {
         end_time_ms: Some(2_000_000),
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        neg_risk: None,
         fee_schedule: Some(FeeSchedule {
             rate: d("0.05"),
             exponent: 1,
@@ -132,6 +133,10 @@ fn snapshot(token: &str, ts: i64, seq: Option<u64>) -> BookSnapshot {
         ],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     }
 }
 

@@ -34,6 +34,7 @@ fn market() -> MarketMetadata {
         end_time_ms: None,
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        neg_risk: None,
         fee_schedule: Some(FeeSchedule {
             rate: d("0.05"),
             exponent: 1,
@@ -75,6 +76,10 @@ fn book(token: &str, ts: TimestampMs) -> BookSnapshot {
         }],
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     }
 }
 
@@ -90,6 +95,7 @@ fn one_leg_market(condition_id: &str, event_slug: &str, token_id: &str) -> Marke
         end_time_ms: None,
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        neg_risk: None,
         fee_schedule: Some(FeeSchedule {
             rate: d("0.05"),
             exponent: 1,
@@ -1013,8 +1019,8 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
     assert_eq!(scan.facts.touch_mismatch_events, 0);
 }
 
-/// Delivery latency is measured from every websocket book delta, including
-/// frames whose token is not admitted, because it is a transport property.
+/// Delivery latency is measured from applied owner book deltas: the frames
+/// that actually advance the replay book.
 #[test]
 fn coverage_reports_the_delivery_latency_distribution() {
     let dir = tempdir().expect("tempdir");
@@ -1036,14 +1042,14 @@ fn coverage_reports_the_delivery_latency_distribution() {
             1,
         )
         .expect("snapshot");
-    // (receive time, exchange timestamp) pairs: 300 ms, 700 ms, 2 s, 20 s,
-    // and one frame whose exchange timestamp is ahead of local receive time.
-    let samples: [(TimestampMs, TimestampMs); 5] = [
+    // (receive time, exchange timestamp) pairs: 300 ms, 700 ms, 2 s, 20 s.
+    // A future exchange timestamp is rejected before it can advance the book,
+    // so it is not part of the applied-owner latency distribution.
+    let samples: [(TimestampMs, TimestampMs); 4] = [
         (10_300, 10_000),
         (20_700, 20_000),
         (32_000, 30_000),
         (70_000, 50_000),
-        (90_990, 91_000),
     ];
     for (index, (received, exchange)) in samples.into_iter().enumerate() {
         writer
@@ -1072,21 +1078,18 @@ fn coverage_reports_the_delivery_latency_distribution() {
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
     let scan = scan_journal(&records, None, None).expect("scan");
     let latency = &scan.facts.delivery_latency;
-    assert_eq!(latency.samples, 5);
-    assert_eq!(latency.negative, 1);
+    assert_eq!(latency.samples, 4);
+    assert_eq!(latency.negative, 0);
     assert_eq!(latency.max_ms, 20_000);
-    assert_eq!(
-        latency.le_100ms, 0,
-        "invalid negative latency is not a fast delivery"
-    );
+    assert_eq!(latency.le_100ms, 0);
     assert_eq!(latency.le_500ms, 1);
     assert_eq!(latency.le_1s, 2);
     assert_eq!(latency.le_5s, 3);
     assert_eq!(latency.ge_1s, 2);
     assert_eq!(latency.ge_10s, 1);
     assert_eq!(latency.ge_60s, 0);
-    assert_eq!(latency.within_fraction(1_000), d("0.4"));
-    assert_eq!(latency.at_least_fraction(10_000), d("0.2"));
+    assert_eq!(latency.within_fraction(1_000), d("0.5"));
+    assert_eq!(latency.at_least_fraction(10_000), d("0.25"));
 }
 
 #[test]
@@ -2180,6 +2183,10 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
                         price: d("0.60"),
                         size: d("10"),
                     }],
+                    market: None,
+                    neg_risk: None,
+                    version: None,
+                    last_trade_price: None,
                 }),
                 150,
                 150,
@@ -2440,6 +2447,10 @@ fn a_late_event_after_close_cannot_add_ready_time() {
                     }],
                     tick_size: None,
                     min_order_size: None,
+                    market: None,
+                    neg_risk: None,
+                    version: None,
+                    last_trade_price: None,
                 }),
                 150,
                 150,
@@ -2481,6 +2492,10 @@ fn a_late_event_after_close_cannot_add_ready_time() {
                 }],
                 tick_size: None,
                 min_order_size: None,
+                market: None,
+                neg_risk: None,
+                version: None,
+                last_trade_price: None,
             }),
             500,
             500,

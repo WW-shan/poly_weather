@@ -25,6 +25,7 @@ fn market() -> MarketMetadata {
         end_time_ms: None,
         tick_size: Some(d("0.01")),
         min_order_size: Some(d("5")),
+        neg_risk: None,
         fee_schedule: Some(FeeSchedule {
             rate: d("0.05"),
             exponent: 1,

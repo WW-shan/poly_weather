@@ -3,6 +3,8 @@ use crate::model::{
     TimestampMs,
 };
 use rust_decimal::Decimal;
+use serde::Serialize;
+use sha1::{Digest, Sha1};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, VecDeque};
 use std::hash::{Hash, Hasher};
@@ -102,6 +104,31 @@ pub struct BookStats {
     pub applied_queued_deltas: u64,
     /// Applied queued deltas that had no exchange sequence.
     pub unsequenced_queued_deltas: u64,
+    /// Applied queued deltas that carried an exchange per-token hash.
+    pub hash_present_queued_deltas: u64,
+    /// Applied queued deltas that carried both exchange best bid and ask.
+    pub bbo_present_queued_deltas: u64,
+    /// Full-depth snapshots whose exchange orderbook-summary hash matched
+    /// the reconstructed state.
+    pub hash_verified_snapshots: u64,
+    /// Full-depth snapshots carrying a hash that could not be verified.
+    pub hash_unverified_snapshots: u64,
+    /// Applied deltas whose exchange orderbook-summary hash matched the
+    /// reconstructed full-depth book after applying the delta.
+    pub hash_verified_deltas: u64,
+    /// Applied deltas that carried a hash but lacked enough metadata or
+    /// could not be verified.
+    pub hash_unverified_deltas: u64,
+    /// Applied deltas whose exchange hash did not match the reconstructed
+    /// book. These set `repair_required` and invalidate fallback readiness.
+    pub hash_mismatches: u64,
+    /// Applied deltas whose exchange best-bid/best-ask matched the
+    /// reconstructed touch.
+    pub bbo_verified_deltas: u64,
+    /// Books whose most recent tick-size change has not yet been followed by
+    /// a hash-verified snapshot or delta. A tick change alters the hash
+    /// payload and therefore needs a verified event to close continuity.
+    pub hash_context_pending_tokens: usize,
 }
 
 #[derive(Debug, Error)]
@@ -151,6 +178,21 @@ struct BookState {
     tick_size: Option<Decimal>,
     min_order_size: Option<Decimal>,
     fee_schedule: Option<FeeSchedule>,
+    /// Fields required to reproduce the public exchange orderbook-summary
+    /// hash. They are populated from a full-depth snapshot and are never
+    /// synthesized from future metadata.
+    market: Option<String>,
+    neg_risk: Option<bool>,
+    feed_version: Option<String>,
+    last_trade_price: Option<String>,
+    last_trade_ts_ms: Option<TimestampMs>,
+    /// True only when the current full-depth state has been proven by a
+    /// verified exchange orderbook hash (or hash verification is not
+    /// required by the configured continuity policy).
+    hash_verified: bool,
+    /// A tick-size change occurred and no later verified snapshot/delta has
+    /// covered the new hash context yet.
+    hash_context_pending_verification: bool,
 }
 
 impl BookState {
@@ -183,6 +225,13 @@ impl BookState {
             tick_size,
             min_order_size,
             fee_schedule,
+            market: None,
+            neg_risk: None,
+            feed_version: None,
+            last_trade_price: None,
+            last_trade_ts_ms: None,
+            hash_verified: false,
+            hash_context_pending_verification: false,
         }
     }
 }
@@ -204,6 +253,9 @@ struct PendingDelta {
 #[derive(Debug, Clone)]
 pub struct BookCache {
     pending_limit: usize,
+    /// When true, a book without a verified exchange hash is not
+    /// execution-ready. Used by `public_hash_bbo_resync_v1`.
+    require_hash_verification: bool,
     states: BTreeMap<String, BookState>,
     pending: BTreeMap<String, VecDeque<PendingDelta>>,
     stats: BookStats,
@@ -213,10 +265,18 @@ impl BookCache {
     pub fn new(pending_limit: usize) -> Self {
         Self {
             pending_limit: pending_limit.max(1),
+            require_hash_verification: false,
             states: BTreeMap::new(),
             pending: BTreeMap::new(),
             stats: BookStats::default(),
         }
+    }
+
+    /// Require every execution decision to rest on a verified exchange
+    /// orderbook hash. Missing hash context is treated like a repair
+    /// requirement instead of merely being counted as unverified evidence.
+    pub fn set_require_hash_verification(&mut self, required: bool) {
+        self.require_hash_verification = required;
     }
 
     pub fn register(
@@ -259,14 +319,90 @@ impl BookCache {
             state.shard = shard;
             state.generation = generation;
         }
-        if tick_size.is_some() {
-            state.tick_size = tick_size;
+        let require_hash = self.require_hash_verification;
+        if let Some(tick) = tick_size {
+            if state.tick_size.is_some_and(|current| current != tick) {
+                state.hash_context_pending_verification = true;
+                if require_hash {
+                    state.hash_verified = false;
+                }
+            }
+            state.tick_size = Some(tick);
         }
-        if min_order_size.is_some() {
-            state.min_order_size = min_order_size;
+        if let Some(minimum) = min_order_size {
+            if state
+                .min_order_size
+                .is_some_and(|current| current != minimum)
+            {
+                state.hash_context_pending_verification = true;
+                if require_hash {
+                    state.hash_verified = false;
+                }
+            }
+            state.min_order_size = Some(minimum);
         }
         if fee_schedule.is_some() {
             state.fee_schedule = fee_schedule;
+        }
+    }
+
+    /// Attach the public condition id and neg-risk flag to an existing book
+    /// registration. These are hash-verification context only.
+    pub fn set_market_context(&mut self, token_id: &str, market: &str, neg_risk: Option<bool>) {
+        let require_hash = self.require_hash_verification;
+        if let Some(state) = self.states.get_mut(token_id) {
+            state.market = Some(market.to_string());
+            if let Some(neg_risk) = neg_risk {
+                if state.neg_risk.is_some_and(|current| current != neg_risk) {
+                    state.hash_context_pending_verification = true;
+                    if require_hash {
+                        state.hash_verified = false;
+                    }
+                }
+                state.neg_risk = Some(neg_risk);
+            }
+        }
+    }
+
+    /// Update the last public trade price used by the exchange orderbook
+    /// hash. The public summary hash uses a market-level last trade price, so
+    /// every token belonging to the same condition must receive it. Older
+    /// trade observations cannot overwrite a newer snapshot/trade context.
+    pub fn set_last_trade_price(
+        &mut self,
+        token_id: &str,
+        price: Decimal,
+        exchange_ts_ms: TimestampMs,
+    ) {
+        let market = self
+            .states
+            .get(token_id)
+            .and_then(|state| state.market.clone());
+        let price = price.to_string();
+        let mut updated = false;
+        if let Some(market) = market {
+            for state in self.states.values_mut() {
+                if state.market.as_deref() == Some(market.as_str())
+                    && state
+                        .last_trade_ts_ms
+                        .is_none_or(|last| exchange_ts_ms >= last)
+                {
+                    state.last_trade_price = Some(price.clone());
+                    state.last_trade_ts_ms = Some(exchange_ts_ms);
+                    updated = true;
+                }
+            }
+        }
+        if !updated {
+            if let Some(state) = self.states.get_mut(token_id) {
+                if state
+                    .last_trade_ts_ms
+                    .is_none_or(|last| exchange_ts_ms >= last)
+                {
+                    state.last_trade_price = Some(price);
+                    state.last_trade_ts_ms = Some(exchange_ts_ms);
+                }
+            }
         }
     }
 
@@ -397,6 +533,19 @@ impl BookCache {
         state.received_ts_ms = Some(received_ts_ms);
         state.tick_size = snapshot.tick_size.or(state.tick_size);
         state.min_order_size = snapshot.min_order_size.or(state.min_order_size);
+        state.market = snapshot.market.clone().or_else(|| state.market.clone());
+        state.neg_risk = snapshot.neg_risk.or(state.neg_risk);
+        state.feed_version = snapshot
+            .version
+            .clone()
+            .or_else(|| state.feed_version.clone());
+        state.last_trade_price = snapshot
+            .last_trade_price
+            .clone()
+            .or_else(|| state.last_trade_price.clone());
+        if snapshot.last_trade_price.is_some() {
+            state.last_trade_ts_ms = Some(snapshot.exchange_ts_ms);
+        }
         state.ready = true;
         state.repair_required = false;
         state.repair_sequence_floor = None;
@@ -404,6 +553,29 @@ impl BookCache {
         state.pending_mismatch = None;
         state.last_update_from_snapshot = true;
         state.version += 1;
+        let mut reason = None;
+        match verify_snapshot_hash(state, snapshot) {
+            Some(true) => {
+                self.stats.hash_verified_snapshots =
+                    self.stats.hash_verified_snapshots.saturating_add(1);
+                state.hash_verified = true;
+                state.hash_context_pending_verification = false;
+            }
+            Some(false) => {
+                self.stats.hash_mismatches = self.stats.hash_mismatches.saturating_add(1);
+                state.hash_verified = false;
+                state.repair_required = true;
+                reason = Some("snapshot_hash_mismatch".to_string());
+            }
+            None => {
+                self.stats.hash_unverified_snapshots =
+                    self.stats.hash_unverified_snapshots.saturating_add(1);
+                state.hash_verified = !self.require_hash_verification;
+                if self.require_hash_verification {
+                    reason = Some("snapshot_hash_unverified".to_string());
+                }
+            }
+        }
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
         for pending_delta in pending {
@@ -436,6 +608,8 @@ impl BookCache {
             // new owner observed after the snapshot was taken. Merge it by
             // content identity instead of discarding it blindly.
             let delta_had_sequence = delta.sequence.is_some();
+            let delta_had_hash = delta.hash.is_some();
+            let delta_had_bbo = delta.best_bid.is_some() && delta.best_ask.is_some();
             let result = self.apply_delta(
                 &delta,
                 pending_delta.received_ts_ms,
@@ -449,6 +623,14 @@ impl BookCache {
                     self.stats.unsequenced_queued_deltas =
                         self.stats.unsequenced_queued_deltas.saturating_add(1);
                 }
+                if delta_had_hash {
+                    self.stats.hash_present_queued_deltas =
+                        self.stats.hash_present_queued_deltas.saturating_add(1);
+                }
+                if delta_had_bbo {
+                    self.stats.bbo_present_queued_deltas =
+                        self.stats.bbo_present_queued_deltas.saturating_add(1);
+                }
             }
             if result.gap.is_some() {
                 return Ok(result);
@@ -458,7 +640,7 @@ impl BookCache {
         Ok(ApplyResult {
             applied: true,
             gap: None,
-            reason: None,
+            reason,
         })
     }
 
@@ -653,7 +835,7 @@ impl BookCache {
                 if seq <= last_seq {
                     if changes_are_idempotent(state, &delta.changes) {
                         return Ok(ApplyResult {
-                            applied: true,
+                            applied: false,
                             gap: None,
                             reason: Some("idempotent_delta".to_string()),
                         });
@@ -695,7 +877,7 @@ impl BookCache {
             if delta.exchange_ts_ms < last_ts {
                 if changes_are_idempotent(state, &delta.changes) {
                     return Ok(ApplyResult {
-                        applied: true,
+                        applied: false,
                         gap: None,
                         reason: Some("idempotent_delta".to_string()),
                     });
@@ -738,7 +920,39 @@ impl BookCache {
         if delta.best_ask == Some(Decimal::ONE) {
             state.asks.clear();
         }
+        let hash_mismatch = match delta.hash.as_deref() {
+            Some(_) => match verify_delta_hash(state, delta) {
+                Some(true) => {
+                    self.stats.hash_verified_deltas =
+                        self.stats.hash_verified_deltas.saturating_add(1);
+                    state.hash_verified = true;
+                    state.hash_context_pending_verification = false;
+                    false
+                }
+                Some(false) => {
+                    self.stats.hash_mismatches = self.stats.hash_mismatches.saturating_add(1);
+                    state.hash_verified = false;
+                    state.repair_required = true;
+                    true
+                }
+                None => {
+                    self.stats.hash_unverified_deltas =
+                        self.stats.hash_unverified_deltas.saturating_add(1);
+                    state.hash_verified = !self.require_hash_verification;
+                    false
+                }
+            },
+            None => {
+                self.stats.hash_unverified_deltas =
+                    self.stats.hash_unverified_deltas.saturating_add(1);
+                state.hash_verified = !self.require_hash_verification;
+                false
+            }
+        };
         let mismatch = !touch_matches(state, delta.best_bid, delta.best_ask);
+        if delta.best_bid.is_some() && delta.best_ask.is_some() && !mismatch {
+            self.stats.bbo_verified_deltas = self.stats.bbo_verified_deltas.saturating_add(1);
+        }
         if mismatch {
             // Count every mismatching delta for the diagnostic ratio, but do
             // not promote it to `repair_required` until it has survived the
@@ -774,7 +988,9 @@ impl BookCache {
         Ok(ApplyResult {
             applied: true,
             gap: None,
-            reason: if mismatch {
+            reason: if hash_mismatch {
+                Some("hash_mismatch".to_string())
+            } else if mismatch {
                 Some("touch_mismatch".to_string())
             } else {
                 state.repair_required.then(|| "touch_mismatch".to_string())
@@ -851,6 +1067,12 @@ impl BookCache {
         state.exchange_ts_ms = Some(change.exchange_ts_ms);
         state.received_ts_ms = Some(received_ts_ms);
         state.last_update_from_snapshot = false;
+        state.hash_context_pending_verification = true;
+        if self.require_hash_verification {
+            // The hash payload includes tick_size. Until a later snapshot or
+            // delta proves the new context, the book is not execution-ready.
+            state.hash_verified = false;
+        }
         state.version += 1;
         let unaligned_levels = state
             .bids
@@ -989,7 +1211,8 @@ impl BookCache {
             shard: state.shard,
             generation: state.generation,
             ready: state.ready,
-            repair_required: state.repair_required,
+            repair_required: state.repair_required
+                || (self.require_hash_verification && !state.hash_verified),
             version: state.version,
             best_bid: bids.first().map(|level| level.price),
             best_ask: asks.first().map(|level| level.price),
@@ -1013,6 +1236,11 @@ impl BookCache {
             registered_tokens: self.states.len(),
             ready_tokens: self.states.values().filter(|state| state.ready).count(),
             pending_deltas: self.pending.values().map(VecDeque::len).sum(),
+            hash_context_pending_tokens: self
+                .states
+                .values()
+                .filter(|state| state.hash_context_pending_verification)
+                .count(),
             ..self.stats
         }
     }
@@ -1086,6 +1314,7 @@ fn invalidate_state(
 ) -> Gap {
     state.ready = false;
     state.repair_required = true;
+    state.hash_verified = false;
     if let Some(evidence_sequence) = observed_sequence.or(expected_sequence) {
         state.repair_sequence_floor = Some(
             state
@@ -1160,6 +1389,147 @@ fn apply_changes_to_maps(
         }
     }
     Ok(())
+}
+
+#[derive(Serialize)]
+struct HashLevel {
+    price: String,
+    size: String,
+}
+
+/// Exact public CLOB orderbook summary hash payload. Field order is
+/// load-bearing: the exchange's SHA-1 is computed over this compact JSON
+/// object, with `hash` set to the empty string. Optional `version` is emitted
+/// only when the exchange supplied it.
+#[derive(Serialize)]
+struct OrderbookHashPayload<'a> {
+    market: &'a str,
+    asset_id: &'a str,
+    timestamp: String,
+    hash: &'a str,
+    bids: Vec<HashLevel>,
+    asks: Vec<HashLevel>,
+    min_order_size: String,
+    tick_size: String,
+    neg_risk: bool,
+    last_trade_price: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version: Option<&'a str>,
+}
+
+/// Reconstruct the exchange's server-compatible orderbook summary hash.
+/// Returns `None` when any field required by the hash is unknown; callers
+/// must never treat unknown as a pass.
+#[allow(clippy::too_many_arguments)]
+fn orderbook_summary_hash(
+    market: &str,
+    asset_id: &str,
+    exchange_ts_ms: TimestampMs,
+    bids: &[Level],
+    asks: &[Level],
+    min_order_size: Option<Decimal>,
+    tick_size: Option<Decimal>,
+    neg_risk: Option<bool>,
+    last_trade_price: Option<&str>,
+    version: Option<&str>,
+) -> Option<String> {
+    let (min_order_size, tick_size, neg_risk, last_trade_price) =
+        (min_order_size?, tick_size?, neg_risk?, last_trade_price?);
+    let mut bids = bids.to_vec();
+    bids.sort_by_key(|level| level.price);
+    let mut asks = asks.to_vec();
+    asks.sort_by_key(|level| std::cmp::Reverse(level.price));
+    let payload = OrderbookHashPayload {
+        market,
+        asset_id,
+        timestamp: exchange_ts_ms.to_string(),
+        hash: "",
+        bids: bids
+            .into_iter()
+            .map(|level| HashLevel {
+                price: level.price.to_string(),
+                size: level.size.to_string(),
+            })
+            .collect(),
+        asks: asks
+            .into_iter()
+            .map(|level| HashLevel {
+                price: level.price.to_string(),
+                size: level.size.to_string(),
+            })
+            .collect(),
+        min_order_size: min_order_size.to_string(),
+        tick_size: tick_size.to_string(),
+        neg_risk,
+        last_trade_price,
+        version,
+    };
+    let encoded = serde_json::to_vec(&payload).ok()?;
+    Some(hex::encode(Sha1::digest(encoded)))
+}
+
+fn state_levels(state: &BookState) -> (Vec<Level>, Vec<Level>) {
+    let bids = state
+        .bids
+        .iter()
+        .map(|(price, size)| Level {
+            price: *price,
+            size: *size,
+        })
+        .collect();
+    let asks = state
+        .asks
+        .iter()
+        .rev()
+        .map(|(price, size)| Level {
+            price: *price,
+            size: *size,
+        })
+        .collect();
+    (bids, asks)
+}
+
+fn verify_snapshot_hash(state: &BookState, snapshot: &BookSnapshot) -> Option<bool> {
+    let expected = snapshot.hash.as_deref()?;
+    let market = snapshot.market.as_deref().or(state.market.as_deref())?;
+    let (bids, asks) = (&snapshot.bids, &snapshot.asks);
+    let actual = orderbook_summary_hash(
+        market,
+        &snapshot.token_id,
+        snapshot.exchange_ts_ms,
+        bids,
+        asks,
+        snapshot.min_order_size.or(state.min_order_size),
+        snapshot.tick_size.or(state.tick_size),
+        snapshot.neg_risk.or(state.neg_risk),
+        snapshot
+            .last_trade_price
+            .as_deref()
+            .or(state.last_trade_price.as_deref()),
+        snapshot
+            .version
+            .as_deref()
+            .or(state.feed_version.as_deref()),
+    )?;
+    Some(actual.eq_ignore_ascii_case(expected))
+}
+
+fn verify_delta_hash(state: &BookState, delta: &BookDelta) -> Option<bool> {
+    let expected = delta.hash.as_deref()?;
+    let (bids, asks) = state_levels(state);
+    let actual = orderbook_summary_hash(
+        state.market.as_deref()?,
+        &delta.token_id,
+        delta.exchange_ts_ms,
+        &bids,
+        &asks,
+        state.min_order_size,
+        state.tick_size,
+        state.neg_risk,
+        state.last_trade_price.as_deref(),
+        state.feed_version.as_deref(),
+    )?;
+    Some(actual.eq_ignore_ascii_case(expected))
 }
 
 fn normalize_best_bid(value: Option<Decimal>) -> Option<Decimal> {

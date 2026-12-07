@@ -1,6 +1,6 @@
 # Frozen design — generic public-market collector
 
-Status: accepted for implementation, 2026-12-03; amended through ADR-079 on
+Status: accepted for implementation, 2026-12-03; amended through ADR-081 on
 2026-12-08.
 
 ## Why a new app, not a whole-app port
@@ -100,8 +100,12 @@ the same result from the same journal regardless of wall-clock timing.
 - The public market channel currently supplies no exchange sequence number.
   The collector persists its optional per-token hash and BBO, checks every
   reconstructed touch against the exchange BBO, and performs a full-depth REST
-  reconciliation on a bounded interval. These are continuity bounds, not a
-  claim that every exchange update was observed.
+  reconciliation on a bounded interval. It also runs a point-in-time REST
+  anchor before consuming the first websocket frame on each new shard, because
+  the real `book` frame omits `last_trade_price`, `neg_risk`, `version`, and
+  sometimes minimum size. A tick-size, minimum-size, or neg-risk change
+  requires a later verified snapshot or delta. These are continuity bounds, not a claim that every
+  exchange update was observed.
 - Full aggregated depth is retained in memory and in the journal. No display
   truncation is used by execution simulation.
 
@@ -175,11 +179,12 @@ Pilot (`pilot`):
 - all membership changes are append-only and time-ordered;
 - zero unresolved gap segments longer than 5 minutes;
   the longest segment, not the sum of many short outages, is the gate;
-- exchange-sequence continuity is proven: at least one applied snapshot and
-  one applied owner delta, every applied snapshot/delta carries an exchange
-  sequence, and zero sequence gaps are observed. The current public market
-  channel sends `sequence: null`, so its L2 journals are `DATA_BLOCKED` for MM
-  replay; REST repair cannot reconstruct an unobserved historical interval;
+- continuity is proven on a recognized basis: exchange sequence, or the
+  verified `public_hash_bbo_resync_v1` fallback (every applied snapshot/delta
+  reconstructs the exchange orderbook-summary SHA-1, BBO matches, zero hash
+  mismatches, and successful full-depth REST repair). The current public
+  market channel sends `sequence: null`, so the fallback is required; neither
+  basis claims exact private queue/fill;
 - public trade coverage >= 95% against an auditable condition-scoped public
   trade denominator, with at least one fully successful all-condition sweep;
   an operator-supplied independent count takes precedence when provided;

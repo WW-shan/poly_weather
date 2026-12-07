@@ -95,6 +95,10 @@ struct ShardRuntime {
     proxy: Option<String>,
     ready_timeout: Duration,
     book_resync: Option<Duration>,
+    /// Run a full-depth REST repair before consuming the first websocket
+    /// frame so point-in-time hash context exists. Disabled by socket-fixture
+    /// unit tests that intentionally point the public client at a dead port.
+    initial_anchor: bool,
     /// Reconnect a shard whose delivery latency stays above the threshold for
     /// the dwell window. `None` disables the watchdog (tests and smoke runs).
     latency_watchdog: Option<(Duration, Duration)>,
@@ -707,6 +711,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         ready_timeout: Duration::from_secs(profile.ready_timeout_seconds.max(1)),
         book_resync: (profile.book_resync_seconds > 0)
             .then(|| Duration::from_secs(profile.book_resync_seconds)),
+        initial_anchor: true,
         latency_watchdog: (profile.latency_watchdog_ms > 0
             && profile.latency_watchdog_dwell_ms > 0)
             .then(|| {
@@ -913,7 +918,56 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         let known = latest_markets.read().await.clone();
                         enrich_missing_catalog_metadata(&client, &mut page.markets, &known).await;
                         let observed = now_ms();
-                        let catalog_poll = catalog_poll_event(&page, observed, truncated);
+                        let membership_before_catalog = membership.clone();
+                        let active = subscriptions.read().await.subscribed().clone();
+                        let commit = commit_catalog_membership(
+                            &writer,
+                            &append_errors,
+                            &last_error,
+                            &event_count,
+                            &mut membership,
+                            membership_before_catalog,
+                            observed,
+                            page.source_sha256.clone(),
+                            page.markets.clone(),
+                            &active,
+                        )
+                        .await;
+                        // The catalog poll is only a complete observation if
+                        // its membership admission also succeeded. Journal
+                        // the poll after the membership commit so a failed
+                        // admission cannot leave a durable `complete=true`
+                        // record that hides newly listed legs from every
+                        // downstream denominator.
+                        if commit == CatalogMembershipCommit::Failed {
+                            let failed = failed_catalog_poll_event(
+                                observed,
+                                "catalog membership admission failed; page not admitted".to_string(),
+                            );
+                            if append_checked(
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                "failed catalog membership poll append",
+                                EventPayload::CatalogPoll(failed),
+                                observed,
+                                observed,
+                                None,
+                                1,
+                            )
+                            .await
+                            .is_ok()
+                            {
+                                event_count.fetch_add(1, Ordering::SeqCst);
+                            }
+                            continue;
+                        }
+                        let catalog_poll = catalog_poll_event_after_membership(
+                            &commit,
+                            &page,
+                            observed,
+                            truncated,
+                        );
                         if append_checked(
                             &writer,
                             &append_errors,
@@ -931,21 +985,6 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             continue;
                         }
                         event_count.fetch_add(1, Ordering::SeqCst);
-                        let membership_before_catalog = membership.clone();
-                        let active = subscriptions.read().await.subscribed().clone();
-                        let commit = commit_catalog_membership(
-                            &writer,
-                            &append_errors,
-                            &last_error,
-                            &event_count,
-                            &mut membership,
-                            membership_before_catalog,
-                            observed,
-                            page.source_sha256.clone(),
-                            page.markets.clone(),
-                            &active,
-                        )
-                        .await;
                         // A failed membership append means this catalog page
                         // was not admitted. Do not let it update
                         // `latest_markets` (which the trade sweeper reads) or
@@ -2797,6 +2836,7 @@ async fn shard_loop_with_stop(
         proxy,
         ready_timeout,
         book_resync,
+        initial_anchor,
         latency_watchdog,
         token_activity,
         watchdog_trips,
@@ -2826,6 +2866,7 @@ async fn shard_loop_with_stop(
     let mut generation = 0u64;
     let mut backoff = Duration::from_secs(1);
     let mut had_connection = false;
+    let mut initial_anchor_done = false;
     while !stop.load(Ordering::SeqCst) && !shard_stop.load(Ordering::SeqCst) {
         generation += 1;
         tracing::info!(
@@ -2891,6 +2932,35 @@ async fn shard_loop_with_stop(
         {
             record_last_error(&last_error, format!("shard {shard_id} subscribe: {error}")).await;
             continue;
+        }
+        // The public `book` websocket event normally omits the metadata that
+        // the exchange orderbook hash covers (`min_order_size`, `neg_risk`,
+        // `last_trade_price`, `version`). Establish a full-depth REST anchor
+        // before consuming the first stream frame so later snapshots and
+        // deltas have point-in-time hash context instead of being unverified
+        // for the entire session.
+        if initial_anchor && !initial_anchor_done {
+            repair_tokens_with_history(
+                &client,
+                &writer,
+                &event_count,
+                &ready_tokens,
+                &last_error,
+                &append_errors,
+                shard_id,
+                generation,
+                &tokens,
+                "initial_anchor",
+            )
+            .await;
+            // Retry the anchor after a reconnect if any token still lacks the
+            // full-depth context. Never mark an empty/failed response as the
+            // completed initial proof.
+            let anchored = {
+                let ready = ready_tokens.read().await;
+                tokens.iter().all(|token| ready.contains(token))
+            };
+            initial_anchor_done = anchored;
         }
         let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
         let mut resync = book_resync.map(tokio::time::interval);
@@ -3567,6 +3637,7 @@ async fn repair_tokens_with_history(
                     ok,
                     error,
                     returned_token_ids: application.returned_token_ids,
+                    applied_token_ids: application.applied_token_ids,
                 };
                 let append_result = append_checked(
                     writer,
@@ -3637,6 +3708,7 @@ async fn repair_tokens_with_history(
             ok: false,
             error: Some(error.clone()),
             returned_token_ids: last_returned_token_ids,
+            applied_token_ids: Vec::new(),
         }),
         now,
         now,
@@ -4789,6 +4861,24 @@ async fn commit_catalog_reconciliation(
     }
 }
 
+/// A catalog page is only a complete observation after its membership
+/// admission has succeeded. This helper keeps that invariant testable and
+/// prevents a failed admission from ever being journaled as `complete=true`.
+fn catalog_poll_event_after_membership(
+    commit: &CatalogMembershipCommit,
+    page: &crate::catalog::CatalogPage,
+    observed_at_ms: TimestampMs,
+    truncated: bool,
+) -> CatalogPollEvent {
+    if *commit == CatalogMembershipCommit::Failed {
+        return failed_catalog_poll_event(
+            observed_at_ms,
+            "catalog membership admission failed; page not admitted".to_string(),
+        );
+    }
+    catalog_poll_event(page, observed_at_ms, truncated)
+}
+
 fn catalog_poll_event(
     page: &crate::catalog::CatalogPage,
     observed_at_ms: TimestampMs,
@@ -5265,6 +5355,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(1),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
@@ -5387,6 +5478,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_millis(100),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
@@ -5490,6 +5582,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(1),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
@@ -5593,6 +5686,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(1),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
@@ -7246,6 +7340,7 @@ mod tests {
             end_time_ms: None,
             tick_size: Some(Decimal::new(1, 2)),
             min_order_size: Some(Decimal::new(5, 0)),
+            neg_risk: None,
             fee_schedule: None,
             outcomes: vec![OutcomeLeg {
                 token_id: "token".to_string(),
@@ -7267,6 +7362,10 @@ mod tests {
             asks: Vec::new(),
             tick_size: None,
             min_order_size: None,
+            market: None,
+            neg_risk: None,
+            version: None,
+            last_trade_price: None,
         }
     }
 
@@ -7376,6 +7475,41 @@ mod tests {
     }
 
     #[test]
+    fn a_catalog_page_cannot_be_complete_when_membership_admission_failed() {
+        let market = test_market("0xcatalog");
+        let page = crate::catalog::CatalogPage {
+            observed_at_ms: 1_000,
+            source_sha256: Some("sha".to_string()),
+            markets: vec![market],
+            conflicting_conditions: Vec::new(),
+            pagination: crate::catalog::CatalogPagination::Keyset,
+        };
+        let admitted = super::catalog_poll_event_after_membership(
+            &super::CatalogMembershipCommit::Unchanged,
+            &page,
+            1_000,
+            false,
+        );
+        assert!(admitted.complete);
+        let failed = super::catalog_poll_event_after_membership(
+            &super::CatalogMembershipCommit::Failed,
+            &page,
+            1_000,
+            false,
+        );
+        assert!(
+            !failed.complete,
+            "a page whose membership admission failed must never be complete catalog evidence"
+        );
+        assert_eq!(failed.admitted_markets, 0);
+        assert_eq!(failed.admitted_legs, 0);
+        assert!(failed
+            .error
+            .as_deref()
+            .is_some_and(|error| error.contains("membership admission failed")));
+    }
+
+    #[test]
     fn outcome_token_change_is_a_catalog_metadata_change() {
         let previous = test_market("0xoutcome");
         let latest = BTreeMap::from([(previous.condition_id.clone(), previous)]);
@@ -7450,6 +7584,7 @@ mod tests {
             end_time_ms: None,
             tick_size: Some(Decimal::new(1, 2)),
             min_order_size: Some(Decimal::new(5, 0)),
+            neg_risk: None,
             fee_schedule: None,
             outcomes: vec![
                 OutcomeLeg {
@@ -8571,6 +8706,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(2),
             book_resync: None,
+            initial_anchor: false,
             // 1 s threshold, 1 s dwell, with the 20-sample minimum.
             latency_watchdog: Some((Duration::from_secs(1), Duration::from_secs(1))),
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
@@ -8716,6 +8852,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(2),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
@@ -8830,6 +8967,7 @@ mod tests {
             proxy: None,
             ready_timeout: Duration::from_secs(2),
             book_resync: None,
+            initial_anchor: false,
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),

@@ -329,6 +329,10 @@ pub fn parse_books_response(
             exchange_ts_ms,
             sequence: optional_u64(object.get("sequence")),
             hash: optional_string(object.get("hash")),
+            market: optional_string(object.get("market")),
+            neg_risk: object.get("neg_risk").and_then(Value::as_bool),
+            version: optional_string(object.get("version")),
+            last_trade_price: optional_raw_string(object.get("last_trade_price")),
             bids,
             asks,
             tick_size: optional_decimal(object.get("tick_size"), "tick_size")?,
@@ -516,6 +520,10 @@ fn optional_u64(value: Option<&Value>) -> Option<u64> {
         Value::Number(value) => value.as_u64(),
         _ => None,
     })
+}
+
+fn optional_raw_string(value: Option<&Value>) -> Option<String> {
+    value.and_then(Value::as_str).map(ToString::to_string)
 }
 
 fn optional_string(value: Option<&Value>) -> Option<String> {

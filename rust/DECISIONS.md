@@ -2693,3 +2693,109 @@ evidence, an independent settlement denominator, or private lifecycle/queue
 facts. v17 remains diagnostic `DATA_BLOCKED`; no `MM_BACKTEST_READY` window
 exists. Private lifecycle/queue/fees stay `DATA_BLOCKED`, PnL stays
 `PNL_PENDING`, and production stays `NO-GO`.
+
+## ADR-080: Verify the public orderbook-summary hash as a continuity basis
+
+Status: accepted (2026-12-08)
+
+Context: the public CLOB market feed currently emits `sequence: null` on book
+snapshots and `price_change` deltas, so ADR-079 correctly refuses to infer
+exchange-sequence continuity. The same feed emits an exchange `hash` on every
+book and price change. The installed `py_clob_client` utilities document the
+server-compatible shape: SHA-1 over compact JSON with keys in the server's
+order (`market`, `asset_id`, `timestamp`, `hash`, `bids`, `asks`,
+`min_order_size`, `tick_size`, `neg_risk`, `last_trade_price`, and optional
+`version`), with the hash field cleared. A real v17 snapshot was independently
+reconstructed to its exact exchange hash, and a real `price_change` sequence
+was reconstructed through successive deltas.
+
+Decision:
+
+- Persist the hash context needed for verification: `BookSnapshot` carries
+  optional `market`, `neg_risk`, `version`, and `last_trade_price`;
+  `MarketMetadata` carries optional `neg_risk`; `BookState` retains the same
+  point-in-time context and updates last trade price only from public trades or
+  snapshots. Missing context is unknown, never synthesized from a future
+  observation.
+- `BookCache` reconstructs the exchange orderbook-summary SHA-1 for every
+  applied snapshot and every applied delta after applying its full level
+  changes. It also checks the exchange best bid and ask against the
+  reconstructed touch. It records separate counters for verified snapshots,
+  verified deltas, unverified evidence, hash mismatches, and verified BBO.
+  A mismatch sets `repair_required`; an unverified or mismatching hash cannot
+  satisfy readiness.
+- `ReadinessPolicy.continuity_policy` supports exactly two named bases:
+  `exchange_sequence_required` (ADR-079) and `public_hash_bbo_resync_v1`.
+  The latter requires every applied snapshot and delta to have a verified
+  reconstructed hash, every applied delta to have verified BBO, zero hash
+  mismatches, and at least one successful full-depth REST repair with zero
+  failed repairs. A session with missing/unknown context is `DATA_BLOCKED`; a
+  failed repair is `DATA_INCOMPLETE`.
+- `finalize_full_window.sh` checks the same verified counters and rejects
+  presence-only hash/BBO fields. The report exposes `continuity_basis` so an
+  auditor can distinguish exact exchange sequence from the public fallback.
+- The fallback never claims exact exchange sequence, exact own queue position,
+  exact own fills, private lifecycle, or private fee evidence. It is a
+  conservative public-data continuity proxy, not proof that a private order
+  sat at a particular queue position.
+
+Consequences: the running v17 binary remains historical `DATA_BLOCKED` evidence
+because it predates this implementation and has incomplete capacity evidence.
+A manually rebuilt post-ADR-080 run can use the public hash/BBO basis when the
+exchange supplies no sequence, but it still needs a completed seven-day
+journal, independent denominators, post-run resolution evidence, replay and
+portfolio evidence, storage measurement, and clean binary provenance. No
+`MM_BACKTEST_READY` claim exists until that run is scanned and finalized. PnL
+remains `PNL_PENDING`; production remains `NO-GO`.
+
+## ADR-081: Harden fallback continuity and admission evidence
+
+Status: accepted (2026-12-08)
+
+Context: ADR-080 introduced the public hash/BBO fallback, but several
+fail-open edges remained: a catalog poll could be journaled complete before
+membership admission succeeded; an empty `ok=true` REST repair could satisfy
+the resync requirement; execution could still use a hash-unverified book; and
+a tick/minimum-size/neg-risk context change had no requirement for a later verified event. Real
+websocket `book` frames also omit most hash-context fields, so the first
+stream snapshot could not be verified without a point-in-time REST anchor.
+
+Decision:
+
+- A catalog poll is journaled as complete only after its membership admission
+  has succeeded. A membership failure journals `complete=false` with an
+  explicit error and never updates `latest_markets`, subscriptions, or
+  reconciliation for that page.
+- `RestRepair` records both `returned_token_ids` and `applied_token_ids`.
+  Readiness and the finalizer require at least one successful repair that
+  returned and durably applied a full-depth snapshot; `ok=true` with an empty
+  response is not resync evidence. Applied IDs must be backed by a matching
+  same-timestamp full-depth snapshot record, and at least one applied repair
+  must use a non-initial trigger so a single startup anchor cannot prove
+  ongoing reconciliation.
+- Before consuming the first websocket frame on a shard, the collector runs an
+  `initial_anchor` REST repair and retries it after a reconnect for tokens that
+  still lack a full-depth anchor. The resulting full-depth snapshots carry
+  `market`, `neg_risk`, `version`, `last_trade_price`, `tick_size`, and
+  `min_order_size`, so later public snapshots and deltas have point-in-time
+  hash context.
+- `BookCache::set_require_hash_verification(true)` treats an unverified or
+  missing exchange hash as not execution-ready. `ExecutionSimulator` and the
+  CLI `simulate`/`simulate-portfolio` paths enable it when the profile selects
+  `public_hash_bbo_resync_v1`. The public L2 queue model still does not claim
+  exact own queue position or exact own fills.
+- Each applied tick-size change or metadata change to tick size, minimum size,
+  or neg-risk sets a pending-verification flag. The flag is cleared only by a
+  later hash-verified snapshot or delta; readiness and the finalizer reject a
+  window with any pending hash-context change.
+- The finalizer additionally requires zero continuity gaps, non-empty applied
+  REST repair evidence, and an explicit zero-length `open_orders` list. Raw
+  REST strings are preserved through parsing, including trailing zeros and the
+  raw `last_trade_price` used by the exchange hash.
+
+Consequences: these changes close the known public-fallback fail-open edges,
+but they do not create a completed window. A current-source run must still
+produce a full seven-day journal with verified hash/BBO evidence, successful
+applied REST anchors, independent denominators, post-run resolution evidence,
+replay/portfolio evidence, and storage measurements. Until then the status
+remains `DATA_BLOCKED` / `DATA_INCOMPLETE`, `PNL_PENDING`, and `NO-GO`.

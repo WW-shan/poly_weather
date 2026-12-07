@@ -12,7 +12,7 @@ use crate::replay::{LifecycleKnowledge, ReplaySummary};
 use flate2::write::GzEncoder;
 use flate2::Compression;
 use rust_decimal::Decimal;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
 use thiserror::Error;
@@ -84,6 +84,20 @@ pub struct CoverageScan {
     pub postrun_invalid_conditions: u64,
     pub rest_repair_events: u64,
     pub rest_repair_failed_events: u64,
+    /// Successful repairs that returned at least one full-depth book. A bare
+    /// `ok=true` with an empty response is not resync evidence.
+    pub rest_repair_returned_token_events: u64,
+    /// Successful repairs whose returned book was durably journaled and
+    /// applied. Readiness requires at least one of these; `returned_token_ids`
+    /// alone can include a snapshot that failed to persist.
+    pub rest_repair_applied_token_events: u64,
+    /// Applied repairs from a non-initial trigger. The initial anchor alone
+    /// cannot prove ongoing full-depth reconciliation.
+    pub rest_repair_periodic_applied_token_events: u64,
+    /// Repairs that claim applied IDs without a matching same-timestamp
+    /// full-depth snapshot record. This is contradictory evidence and must
+    /// fail closed.
+    pub rest_repair_unbacked_applied_token_events: u64,
     pub event_types: BTreeMap<String, u64>,
     pub max_gap_token: Option<String>,
     pub max_gap_reason: Option<String>,
@@ -1143,6 +1157,12 @@ where
     let mut catalog_complete_timestamps: Vec<TimestampMs> = Vec::new();
     let mut rest_repair_events = 0u64;
     let mut rest_repair_failed_events = 0u64;
+    let mut rest_repair_returned_token_events = 0u64;
+    let mut rest_repair_applied_token_events = 0u64;
+    let mut rest_repair_periodic_applied_token_events = 0u64;
+    let mut rest_repair_unbacked_applied_token_events = 0u64;
+    let mut snapshot_context: BTreeSet<(String, u32, TimestampMs)> = BTreeSet::new();
+    let mut snapshot_context_order: VecDeque<(String, u32, TimestampMs)> = VecDeque::new();
     let mut delivery_latency = DeliveryLatency::default();
 
     for item in records {
@@ -1155,6 +1175,19 @@ where
         }
         record_count += 1;
         ended_at_ms = ended_at_ms.max(record.received_at_ms);
+        // Keep a bounded rolling window of full-depth snapshot identities.
+        // Other writers can interleave between a repair's snapshot records and
+        // its summary record, so matching must not depend on adjacency.
+        let snapshot_cutoff = record.received_at_ms.saturating_sub(5_000);
+        while let Some(front) = snapshot_context_order.front() {
+            if front.2 < snapshot_cutoff {
+                let key = front.clone();
+                snapshot_context.remove(&key);
+                snapshot_context_order.pop_front();
+            } else {
+                break;
+            }
+        }
         let kind = payload_kind(&record.payload).to_string();
         *event_types.entry(kind).or_insert(0) += 1;
         if matches!(
@@ -1196,6 +1229,11 @@ where
                             market.min_order_size,
                             market.fee_schedule.clone(),
                         );
+                        books.set_market_context(
+                            &leg.token_id,
+                            &market.condition_id,
+                            market.neg_risk,
+                        );
                     }
                 }
             }
@@ -1218,6 +1256,19 @@ where
                 for leg in &market.outcomes {
                     if let Some(coverage) = token_coverage.get_mut(&leg.token_id) {
                         markets_by_token.insert(leg.token_id.clone(), market.clone());
+                        books.register(
+                            &leg.token_id,
+                            record.shard.unwrap_or(0),
+                            record.generation,
+                            market.tick_size,
+                            market.min_order_size,
+                            market.fee_schedule.clone(),
+                        );
+                        books.set_market_context(
+                            &leg.token_id,
+                            &market.condition_id,
+                            market.neg_risk,
+                        );
                         coverage.metadata_complete = market.tick_size.is_some()
                             && market.min_order_size.is_some()
                             && market.fee_schedule.is_some();
@@ -1231,6 +1282,13 @@ where
                 }
             }
             EventPayload::BookSnapshot(snapshot) => {
+                let snapshot_key = (
+                    snapshot.token_id.clone(),
+                    record.shard.unwrap_or(0),
+                    record.received_at_ms,
+                );
+                snapshot_context.insert(snapshot_key.clone());
+                snapshot_context_order.push_back(snapshot_key);
                 let Some(coverage) = token_coverage.get_mut(&snapshot.token_id) else {
                     out_of_scope += 1;
                     continue;
@@ -1250,6 +1308,30 @@ where
                 let queued_unsequenced = stats_after_snapshot
                     .unsequenced_queued_deltas
                     .saturating_sub(stats_before_snapshot.unsequenced_queued_deltas);
+                let queued_hashed = stats_after_snapshot
+                    .hash_present_queued_deltas
+                    .saturating_sub(stats_before_snapshot.hash_present_queued_deltas);
+                let queued_with_bbo = stats_after_snapshot
+                    .bbo_present_queued_deltas
+                    .saturating_sub(stats_before_snapshot.bbo_present_queued_deltas);
+                let queued_hash_verified = stats_after_snapshot
+                    .hash_verified_deltas
+                    .saturating_sub(stats_before_snapshot.hash_verified_deltas);
+                let queued_hash_unverified = stats_after_snapshot
+                    .hash_unverified_deltas
+                    .saturating_sub(stats_before_snapshot.hash_unverified_deltas);
+                let queued_hash_mismatches = stats_after_snapshot
+                    .hash_mismatches
+                    .saturating_sub(stats_before_snapshot.hash_mismatches);
+                let queued_bbo_verified = stats_after_snapshot
+                    .bbo_verified_deltas
+                    .saturating_sub(stats_before_snapshot.bbo_verified_deltas);
+                let snapshot_hash_verified = stats_after_snapshot
+                    .hash_verified_snapshots
+                    .saturating_sub(stats_before_snapshot.hash_verified_snapshots);
+                let snapshot_hash_unverified = stats_after_snapshot
+                    .hash_unverified_snapshots
+                    .saturating_sub(stats_before_snapshot.hash_unverified_snapshots);
                 if queued_applied > 0 {
                     sequence_continuity.applied_deltas = sequence_continuity
                         .applied_deltas
@@ -1257,6 +1339,24 @@ where
                     sequence_continuity.sequenced_deltas = sequence_continuity
                         .sequenced_deltas
                         .saturating_add(queued_applied.saturating_sub(queued_unsequenced));
+                    sequence_continuity.hash_present_deltas = sequence_continuity
+                        .hash_present_deltas
+                        .saturating_add(queued_hashed);
+                    sequence_continuity.bbo_present_deltas = sequence_continuity
+                        .bbo_present_deltas
+                        .saturating_add(queued_with_bbo);
+                    sequence_continuity.hash_verified_deltas = sequence_continuity
+                        .hash_verified_deltas
+                        .saturating_add(queued_hash_verified);
+                    sequence_continuity.hash_unverified_deltas = sequence_continuity
+                        .hash_unverified_deltas
+                        .saturating_add(queued_hash_unverified);
+                    sequence_continuity.hash_mismatches = sequence_continuity
+                        .hash_mismatches
+                        .saturating_add(queued_hash_mismatches);
+                    sequence_continuity.bbo_verified_deltas = sequence_continuity
+                        .bbo_verified_deltas
+                        .saturating_add(queued_bbo_verified);
                 }
                 // A snapshot that applied before a queued-delta gap is still
                 // an applied snapshot for the sequence denominator.
@@ -1271,6 +1371,19 @@ where
                         sequence_continuity.sequenced_snapshots =
                             sequence_continuity.sequenced_snapshots.saturating_add(1);
                     }
+                    sequence_continuity.hash_verified_snapshots = sequence_continuity
+                        .hash_verified_snapshots
+                        .saturating_add(snapshot_hash_verified);
+                    sequence_continuity.hash_unverified_snapshots = sequence_continuity
+                        .hash_unverified_snapshots
+                        .saturating_add(snapshot_hash_unverified);
+                    sequence_continuity.hash_mismatches =
+                        sequence_continuity.hash_mismatches.saturating_add(
+                            stats_after_snapshot
+                                .hash_mismatches
+                                .saturating_sub(stats_before_snapshot.hash_mismatches)
+                                .saturating_sub(queued_hash_mismatches),
+                        );
                 }
                 match apply_result {
                     Ok(result) if result.applied && result.gap.is_none() => {
@@ -1348,15 +1461,11 @@ where
                 );
             }
             EventPayload::BookDelta(delta) => {
-                // Delivery latency is a property of the transport, measured
-                // before any admission filter so an out-of-scope frame still
-                // counts as a delivered frame.
-                delivery_latency
-                    .observe(record.received_at_ms.saturating_sub(delta.exchange_ts_ms));
                 let Some(coverage) = token_coverage.get_mut(&delta.token_id) else {
                     out_of_scope += 1;
                     continue;
                 };
+                let stats_before_delta = books.stats();
                 match books.apply_delta(
                     delta,
                     record.received_at_ms,
@@ -1364,6 +1473,11 @@ where
                     record.generation,
                 ) {
                     Ok(result) if result.applied && result.gap.is_none() => {
+                        // Readiness latency must describe the owner stream that
+                        // actually mutates the book. Non-owning shards duplicate
+                        // or buffer frames and must not dilute a slow owner.
+                        delivery_latency
+                            .observe(record.received_at_ms.saturating_sub(delta.exchange_ts_ms));
                         // The touch-mismatch ratio is over deltas that were
                         // actually applied to an admitted token. Counting
                         // out-of-scope or stale deliveries here would dilute
@@ -1375,6 +1489,39 @@ where
                             sequence_continuity.sequenced_deltas =
                                 sequence_continuity.sequenced_deltas.saturating_add(1);
                         }
+                        if delta.hash.is_some() {
+                            sequence_continuity.hash_present_deltas =
+                                sequence_continuity.hash_present_deltas.saturating_add(1);
+                        }
+                        if delta.best_bid.is_some() && delta.best_ask.is_some() {
+                            sequence_continuity.bbo_present_deltas =
+                                sequence_continuity.bbo_present_deltas.saturating_add(1);
+                        }
+                        let stats_after_delta = books.stats();
+                        sequence_continuity.hash_verified_deltas =
+                            sequence_continuity.hash_verified_deltas.saturating_add(
+                                stats_after_delta
+                                    .hash_verified_deltas
+                                    .saturating_sub(stats_before_delta.hash_verified_deltas),
+                            );
+                        sequence_continuity.hash_unverified_deltas =
+                            sequence_continuity.hash_unverified_deltas.saturating_add(
+                                stats_after_delta
+                                    .hash_unverified_deltas
+                                    .saturating_sub(stats_before_delta.hash_unverified_deltas),
+                            );
+                        sequence_continuity.hash_mismatches =
+                            sequence_continuity.hash_mismatches.saturating_add(
+                                stats_after_delta
+                                    .hash_mismatches
+                                    .saturating_sub(stats_before_delta.hash_mismatches),
+                            );
+                        sequence_continuity.bbo_verified_deltas =
+                            sequence_continuity.bbo_verified_deltas.saturating_add(
+                                stats_after_delta
+                                    .bbo_verified_deltas
+                                    .saturating_sub(stats_before_delta.bbo_verified_deltas),
+                            );
                         if let Some(view) = books.snapshot(&delta.token_id) {
                             // A touch mismatch is a repair/execution signal, not a
                             // missing-data gap: the full-depth book and all deltas
@@ -1460,6 +1607,7 @@ where
                     replay_ok = false;
                     continue;
                 }
+                books.set_last_trade_price(&trade.token_id, trade.price, trade.exchange_ts_ms);
                 if trade.source == crate::model::PublicTradeSource::DataApi {
                     if !token_coverage.contains_key(&trade.token_id) {
                         out_of_scope += 1;
@@ -1663,6 +1811,46 @@ where
                 rest_repair_events = rest_repair_events.saturating_add(1);
                 if !repair.ok {
                     rest_repair_failed_events = rest_repair_failed_events.saturating_add(1);
+                } else {
+                    if !repair.returned_token_ids.is_empty() {
+                        rest_repair_returned_token_events =
+                            rest_repair_returned_token_events.saturating_add(1);
+                    }
+                    if !repair.applied_token_ids.is_empty() {
+                        let mut matched_keys = Vec::new();
+                        let backed = repair.applied_token_ids.iter().all(|token| {
+                            let low = (
+                                token.clone(),
+                                repair.shard,
+                                repair.received_at_ms.saturating_sub(5_000),
+                            );
+                            let high = (
+                                token.clone(),
+                                repair.shard,
+                                repair.received_at_ms.saturating_add(5_000),
+                            );
+                            if let Some(key) = snapshot_context.range(low..=high).next().cloned() {
+                                matched_keys.push(key);
+                                true
+                            } else {
+                                false
+                            }
+                        });
+                        if !backed {
+                            rest_repair_unbacked_applied_token_events =
+                                rest_repair_unbacked_applied_token_events.saturating_add(1);
+                        } else {
+                            for key in matched_keys {
+                                snapshot_context.remove(&key);
+                            }
+                            rest_repair_applied_token_events =
+                                rest_repair_applied_token_events.saturating_add(1);
+                            if repair.trigger.as_deref() != Some("initial_anchor") {
+                                rest_repair_periodic_applied_token_events =
+                                    rest_repair_periodic_applied_token_events.saturating_add(1);
+                            }
+                        }
+                    }
                 }
             }
             EventPayload::Heartbeat(heartbeat) => {
@@ -2107,6 +2295,13 @@ where
             collector_append_errors: None,
             unresolved_gap_seconds,
             book_delta_events,
+            rest_repair_events,
+            rest_repair_failed_events,
+            rest_repair_returned_token_events,
+            rest_repair_applied_token_events,
+            rest_repair_periodic_applied_token_events,
+            rest_repair_unbacked_applied_token_events,
+            hash_context_pending_tokens: books.stats().hash_context_pending_tokens as u64,
             sequence_continuity,
             touch_mismatch_events: books.stats().touch_mismatches,
             public_trades: trade_count,
@@ -2142,6 +2337,10 @@ where
         postrun_invalid_conditions,
         rest_repair_events,
         rest_repair_failed_events,
+        rest_repair_returned_token_events,
+        rest_repair_applied_token_events,
+        rest_repair_periodic_applied_token_events,
+        rest_repair_unbacked_applied_token_events,
         event_types,
         max_gap_token,
         max_gap_reason,
@@ -2190,6 +2389,13 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             collector_append_errors: None,
             unresolved_gap_seconds: 0,
             book_delta_events: 0,
+            rest_repair_events: 0,
+            rest_repair_failed_events: 0,
+            rest_repair_returned_token_events: 0,
+            rest_repair_applied_token_events: 0,
+            rest_repair_periodic_applied_token_events: 0,
+            rest_repair_unbacked_applied_token_events: 0,
+            hash_context_pending_tokens: 0,
             sequence_continuity: SequenceContinuity::default(),
             touch_mismatch_events: 0,
             public_trades: 0,
@@ -2224,6 +2430,10 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
         postrun_invalid_conditions: 0,
         rest_repair_events: 0,
         rest_repair_failed_events: 0,
+        rest_repair_returned_token_events: 0,
+        rest_repair_applied_token_events: 0,
+        rest_repair_periodic_applied_token_events: 0,
+        rest_repair_unbacked_applied_token_events: 0,
         event_types: BTreeMap::new(),
         max_gap_token: None,
         max_gap_reason: None,

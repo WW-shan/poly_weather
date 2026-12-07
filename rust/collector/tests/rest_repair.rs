@@ -199,6 +199,11 @@ async fn complete_repair_records_requested_and_returned_tokens() {
         repair.returned_token_ids,
         vec!["token-a".to_string(), "token-b".to_string()]
     );
+    assert_eq!(
+        repair.applied_token_ids,
+        vec!["token-a".to_string(), "token-b".to_string()],
+        "only durably journaled returned books count as applied repair evidence"
+    );
     assert!(repair.ok);
     assert_eq!(repair.error, None);
 }

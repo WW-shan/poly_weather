@@ -63,6 +63,12 @@ resolution_poll_seconds = 10
 # touch errors on every delta, while this periodic full snapshot repairs any
 # remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
 book_resync_seconds = 240
+# The public market channel has no exchange sequence. Use the explicit
+# public-L2 basis: every applied snapshot and delta must reconstruct the
+# exchange orderbook-summary SHA-1, BBO must match, and periodic full-depth
+# REST resyncs must succeed with zero failures. This never claims exact
+# exchange sequence or private own-queue/fill.
+continuity_policy = "public_hash_bbo_resync_v1"
 # Delivery-latency watchdog (ADR-068). Measured 2026-12-06: most public
 # websocket connections deliver price_change frames within 200-500 ms of the
 # exchange timestamp, but a minority enter a backlog state whose latency grows

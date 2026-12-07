@@ -180,8 +180,15 @@ JSON
       status=DATA_INCOMPLETE
       mm_pass=false
     fi
-    sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":10,"applied_deltas":1000,"sequenced_deltas":1000,"sequence_gaps":0}'
+    basis=exchange_sequence
+    gaps=0
+    rest=''
+    tick=''
+    sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":10,"applied_deltas":1000,"sequenced_deltas":1000,"hash_present_deltas":1000,"bbo_present_deltas":1000,"hash_verified_snapshots":10,"hash_unverified_snapshots":0,"hash_verified_deltas":1000,"hash_unverified_deltas":0,"hash_mismatches":0,"bbo_verified_deltas":1000,"sequence_gaps":'"$gaps"'}'
     capacity=',"shard_capacity_ok":true,"shard_capacity":{"evidence_complete":true,"registered_tokens":4,"membership_tokens":4,"subscribed_tokens":4,"peak_subscribed_tokens":4,"max_websocket_shards":10,"shard_size":10,"capacity_tokens":100,"effective_max_tokens_per_shard":10,"activity_infeasible":false,"retirement_failed":false,"infeasible":false}'
+    public_sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":0,"applied_deltas":1000,"sequenced_deltas":0,"hash_present_deltas":1000,"bbo_present_deltas":1000,"hash_verified_snapshots":10,"hash_unverified_snapshots":0,"hash_verified_deltas":1000,"hash_unverified_deltas":0,"hash_mismatches":0,"bbo_verified_deltas":1000,"sequence_gaps":0}'
+    public_rest=',"rest_repair_events":1,"rest_repair_failed_events":0,"rest_repair_returned_token_events":1,"rest_repair_applied_token_events":1,"rest_repair_periodic_applied_token_events":1,"rest_repair_unbacked_applied_token_events":0'
+    public_tick=',"hash_context_pending_tokens":0'
     case "${FAKE_COVERAGE_MODE:-complete}" in
       no-capacity)
         capacity=',"shard_capacity_ok":false,"shard_capacity":null'
@@ -192,9 +199,63 @@ JSON
       bad-capacity)
         capacity=',"shard_capacity_ok":true,"shard_capacity":{"evidence_complete":true,"registered_tokens":4,"membership_tokens":4,"subscribed_tokens":4,"peak_subscribed_tokens":101,"max_websocket_shards":10,"shard_size":10,"capacity_tokens":100,"effective_max_tokens_per_shard":10,"activity_infeasible":false,"retirement_failed":false,"infeasible":false}'
         ;;
+      public-hash-complete)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=$public_rest
+        tick=$public_tick
+        ;;
+      public-hash-gap)
+        basis=public_hash_bbo_resync_v1
+        sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":0,"applied_deltas":1000,"sequenced_deltas":0,"hash_present_deltas":1000,"bbo_present_deltas":1000,"hash_verified_snapshots":10,"hash_unverified_snapshots":0,"hash_verified_deltas":1000,"hash_unverified_deltas":0,"hash_mismatches":0,"bbo_verified_deltas":1000,"sequence_gaps":1}'
+        rest=$public_rest
+        tick=$public_tick
+        ;;
+      public-hash-unverified)
+        basis=public_hash_bbo_resync_v1
+        sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":0,"applied_deltas":1000,"sequenced_deltas":0,"hash_present_deltas":1000,"bbo_present_deltas":1000,"hash_verified_snapshots":9,"hash_unverified_snapshots":1,"hash_verified_deltas":1000,"hash_unverified_deltas":0,"hash_mismatches":0,"bbo_verified_deltas":1000,"sequence_gaps":0}'
+        rest=$public_rest
+        tick=$public_tick
+        ;;
+      public-hash-mismatch)
+        basis=public_hash_bbo_resync_v1
+        sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":0,"applied_deltas":1000,"sequenced_deltas":0,"hash_present_deltas":1000,"bbo_present_deltas":1000,"hash_verified_snapshots":10,"hash_unverified_snapshots":0,"hash_verified_deltas":999,"hash_unverified_deltas":0,"hash_mismatches":1,"bbo_verified_deltas":1000,"sequence_gaps":0}'
+        rest=$public_rest
+        tick=$public_tick
+        ;;
+      public-hash-empty-repair)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=',"rest_repair_events":1,"rest_repair_failed_events":0,"rest_repair_returned_token_events":0,"rest_repair_applied_token_events":0,"rest_repair_periodic_applied_token_events":0,"rest_repair_unbacked_applied_token_events":0'
+        tick=$public_tick
+        ;;
+      public-hash-returned-not-applied)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=',"rest_repair_events":1,"rest_repair_failed_events":0,"rest_repair_returned_token_events":1,"rest_repair_applied_token_events":0,"rest_repair_periodic_applied_token_events":0,"rest_repair_unbacked_applied_token_events":0'
+        tick=$public_tick
+        ;;
+      public-hash-initial-only)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=',"rest_repair_events":1,"rest_repair_failed_events":0,"rest_repair_returned_token_events":1,"rest_repair_applied_token_events":1,"rest_repair_periodic_applied_token_events":0,"rest_repair_unbacked_applied_token_events":0'
+        tick=$public_tick
+        ;;
+      public-hash-unbacked)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=',"rest_repair_events":1,"rest_repair_failed_events":0,"rest_repair_returned_token_events":1,"rest_repair_applied_token_events":1,"rest_repair_periodic_applied_token_events":1,"rest_repair_unbacked_applied_token_events":1'
+        tick=$public_tick
+        ;;
+      public-hash-pending-tick)
+        basis=public_hash_bbo_resync_v1
+        sequence=$public_sequence
+        rest=$public_rest
+        tick=',"hash_context_pending_tokens":1'
+        ;;
     esac
     cat <<JSON
-{"schema":"polyweather.coverage_report.v1","profile":{"path":"$profile","sha256":"$profile_sha"},"session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"reasons":[]}$sequence$capacity}
+{"schema":"polyweather.coverage_report.v1","profile":{"path":"$profile","sha256":"$profile_sha"},"session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"continuity_basis":"$basis","reasons":[]}$sequence$rest$tick$capacity}
 JSON
     ;;
   denominator-sweep)
@@ -219,6 +280,9 @@ JSON
         ;;
       no-settlement)
         printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
+        ;;
+      no-open-orders)
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"unresolved_positions":0}'
         ;;
       *)
         printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
@@ -376,6 +440,17 @@ esac
             "portfolio_complete without exact settlement events must be refused"
         );
 
+        let no_open_orders = fixture.run(
+            "no-open-orders",
+            &[("FAKE_PORTFOLIO_MODE", "no-open-orders")],
+        );
+        assert!(!no_open_orders.status.success());
+        assert!(
+            failure_reasons(&fixture.report("no-open-orders"))
+                .contains(&"portfolio-open-orders-missing"),
+            "a portfolio report without an explicit open_orders list must be refused"
+        );
+
         let no_sequence = fixture.run("no-sequence", &[("FAKE_COVERAGE_MODE", "no-sequence")]);
         assert!(!no_sequence.status.success());
         assert!(
@@ -391,6 +466,70 @@ esac
                 .contains(&"coverage-capacity-arithmetic-invalid"),
             "capacity arithmetic contradictions must be refused"
         );
+
+        let public_complete = fixture.run(
+            "public-complete",
+            &[("FAKE_COVERAGE_MODE", "public-hash-complete")],
+        );
+        assert!(
+            public_complete.status.success(),
+            "a complete public hash/BBO window must finalize: stdout={} stderr={}",
+            String::from_utf8_lossy(&public_complete.stdout),
+            String::from_utf8_lossy(&public_complete.stderr)
+        );
+
+        for (name, mode, reason) in [
+            (
+                "public-gap",
+                "public-hash-gap",
+                "coverage-hash-bbo-continuity-unproven",
+            ),
+            (
+                "public-unverified",
+                "public-hash-unverified",
+                "coverage-hash-bbo-continuity-unproven",
+            ),
+            (
+                "public-mismatch",
+                "public-hash-mismatch",
+                "coverage-hash-bbo-continuity-unproven",
+            ),
+            (
+                "public-empty-repair",
+                "public-hash-empty-repair",
+                "coverage-rest-resync-empty",
+            ),
+            (
+                "public-returned-not-applied",
+                "public-hash-returned-not-applied",
+                "coverage-rest-resync-empty",
+            ),
+            (
+                "public-initial-only",
+                "public-hash-initial-only",
+                "coverage-rest-resync-periodic-missing",
+            ),
+            (
+                "public-unbacked",
+                "public-hash-unbacked",
+                "coverage-rest-resync-unbacked",
+            ),
+            (
+                "public-pending-tick",
+                "public-hash-pending-tick",
+                "coverage-tick-continuity-unproven",
+            ),
+        ] {
+            let output = fixture.run(name, &[("FAKE_COVERAGE_MODE", mode)]);
+            assert!(
+                !output.status.success(),
+                "public hash mode {mode} must be refused"
+            );
+            assert!(
+                failure_reasons(&fixture.report(name)).contains(&reason),
+                "public hash mode {mode} must report {reason}"
+            );
+        }
 
         let mutated = fixture.run("profile-mutated", &[("FAKE_MUTATE_PROFILE", "1")]);
         assert!(!mutated.status.success());

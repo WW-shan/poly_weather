@@ -17,6 +17,10 @@ fn parses_rest_book_batches_with_full_depth_and_provenance() {
             "asset_id": "token-1",
             "timestamp": "1700000000123",
             "hash": "hash-1",
+            "market": "condition-1",
+            "neg_risk": true,
+            "version": "v2",
+            "last_trade_price": "",
             "bids": [{"price": "0.40", "size": "5"}, {"price": "0.39", "size": "8"}],
             "asks": [{"price": "0.45", "size": "9"}],
             "tick_size": "0.01",
@@ -34,6 +38,10 @@ fn parses_rest_book_batches_with_full_depth_and_provenance() {
     assert_eq!(books[0].token_id, "token-1");
     assert_eq!(books[0].bids.len(), 2);
     assert_eq!(books[0].hash.as_deref(), Some("hash-1"));
+    assert_eq!(books[0].market.as_deref(), Some("condition-1"));
+    assert_eq!(books[0].neg_risk, Some(true));
+    assert_eq!(books[0].version.as_deref(), Some("v2"));
+    assert_eq!(books[0].last_trade_price.as_deref(), Some(""));
     assert_eq!(books[0].tick_size, Some(d("0.01")));
     assert_eq!(books[1].token_id, "token-2");
 }

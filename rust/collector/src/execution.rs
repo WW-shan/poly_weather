@@ -179,6 +179,14 @@ impl ExecutionSimulator {
         }
     }
 
+    /// Use the same hash-continuity fail-closed policy as the readiness gate.
+    /// Under `public_hash_bbo_resync_v1`, a book without a verified exchange
+    /// hash is not eligible for simulated fills even if its levels are
+    /// present.
+    pub fn set_require_hash_verification(&mut self, required: bool) {
+        self.book.set_require_hash_verification(required);
+    }
+
     /// Close one Data API sweep. Rows without a canonical trade id restart
     /// their per-payload occurrence ordinals; the high-water marks persist so
     /// an overlapping re-sweep of the same rows is suppressed.
@@ -217,6 +225,8 @@ impl ExecutionSimulator {
                 market.min_order_size,
                 market.fee_schedule.clone(),
             );
+            self.book
+                .set_market_context(&leg.token_id, &market.condition_id, market.neg_risk);
         }
         self.condition_tokens
             .entry(market.condition_id.clone())
@@ -464,27 +474,14 @@ impl ExecutionSimulator {
         trade: &PublicTrade,
         received_ts_ms: TimestampMs,
     ) -> Result<Vec<Fill>, ExecutionError> {
+        self.book
+            .set_last_trade_price(&trade.token_id, trade.price, trade.exchange_ts_ms);
         if trade.source != crate::model::PublicTradeSource::DataApi {
             return Ok(Vec::new());
         }
         if !self.accept_public_trade_identity(trade) {
             return Ok(Vec::new());
         }
-        let cancel_ids = self
-            .orders
-            .iter()
-            .filter(|(_, order)| {
-                order
-                    .intent
-                    .cancel_at_ms
-                    .is_some_and(|cancel| trade.exchange_ts_ms >= cancel)
-            })
-            .map(|(id, _)| id.clone())
-            .collect::<Vec<_>>();
-        for id in cancel_ids {
-            self.orders.remove(&id);
-        }
-
         let participation = match self.queue_model {
             QueueModel::PublicL2TouchConservative { participation } => participation,
         };
@@ -820,6 +817,43 @@ pub fn simulate_journal_path_with_queue_model(
     )
 }
 
+/// Simulation entry point that also carries the profile's continuity policy.
+/// `public_hash_bbo_resync_v1` makes unverified books ineligible for fills.
+#[allow(clippy::too_many_arguments)]
+pub fn simulate_journal_path_with_queue_model_and_continuity(
+    path: &std::path::Path,
+    token_id: &str,
+    side: Side,
+    price: Decimal,
+    size: Decimal,
+    participation: Decimal,
+    queue_model: &str,
+    continuity_policy: &str,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
+    let orders = vec![SimulationOrderSpec {
+        order_id: format!("simulated-order-{token_id}"),
+        token_id: token_id.to_string(),
+        side,
+        price,
+        size,
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
+    }];
+    simulate_journal_path_orders_with_queue_model_and_continuity(
+        path,
+        &orders,
+        participation,
+        queue_model,
+        continuity_policy,
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
 pub fn simulate_journal_path_orders(
     path: &std::path::Path,
     orders: &[SimulationOrderSpec],
@@ -852,6 +886,30 @@ pub fn simulate_journal_path_orders_with_queue_model(
         orders,
         participation,
         queue_model,
+        "exchange_sequence_required",
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
+/// Portfolio simulation with an explicit continuity policy.
+pub fn simulate_journal_path_orders_with_queue_model_and_continuity(
+    path: &std::path::Path,
+    orders: &[SimulationOrderSpec],
+    participation: Decimal,
+    queue_model: &str,
+    continuity_policy: &str,
+    latency_ms: u64,
+    entry_at_ms: Option<TimestampMs>,
+) -> Result<ExecutionReport, ExecutionError> {
+    let reader = OrderedJournalReader::open(path, JournalOrder::Receive, 100_000)
+        .map_err(|error| ExecutionError::Message(error.to_string()))?;
+    simulate_stream(
+        reader,
+        orders,
+        participation,
+        queue_model,
+        continuity_policy,
         latency_ms,
         entry_at_ms,
     )
@@ -893,6 +951,46 @@ pub fn simulate_records_with_queue_model(
         &orders,
         participation,
         queue_model,
+        "exchange_sequence_required",
+        latency_ms,
+        entry_at_ms,
+    )
+}
+
+pub fn simulate_records_with_queue_model_and_continuity(
+    spec: SimulationSpec<'_>,
+    queue_model: &str,
+    continuity_policy: &str,
+) -> Result<ExecutionReport, ExecutionError> {
+    let SimulationSpec {
+        records,
+        token_id,
+        side,
+        price,
+        size,
+        participation,
+        latency_ms,
+        entry_at_ms,
+    } = spec;
+    let mut ordered = records.to_vec();
+    ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
+    let orders = vec![SimulationOrderSpec {
+        order_id: format!("simulated-order-{token_id}"),
+        token_id: token_id.to_string(),
+        side,
+        price,
+        size,
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
+    }];
+    simulate_stream(
+        ordered.into_iter().map(Ok::<_, JournalError>),
+        &orders,
+        participation,
+        queue_model,
+        continuity_policy,
         latency_ms,
         entry_at_ms,
     )
@@ -903,6 +1001,7 @@ fn simulate_stream<I, E>(
     orders: &[SimulationOrderSpec],
     participation: Decimal,
     queue_model: &str,
+    continuity_policy: &str,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError>
@@ -930,6 +1029,7 @@ where
         .map(|order| order.token_id.clone())
         .collect::<std::collections::BTreeSet<_>>();
     let mut simulator = ExecutionSimulator::new(queue_model);
+    simulator.set_require_hash_verification(continuity_policy == "public_hash_bbo_resync_v1");
     let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut submitted = std::collections::BTreeSet::new();
     let mut lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge> = BTreeMap::new();
@@ -955,6 +1055,13 @@ where
 
     for item in records {
         let record = item.map_err(|error| ExecutionError::Message(error.to_string()))?;
+        apply_scheduled_order_actions(
+            &mut simulator,
+            orders,
+            &submitted,
+            &mut replaced,
+            record.received_at_ms,
+        )?;
         match &record.payload {
             EventPayload::Membership(epoch) => {
                 if epoch.observed_at_ms > record.received_at_ms {
@@ -1099,7 +1206,9 @@ where
                             size: order.size,
                             created_at_ms: record.received_at_ms,
                             latency_ms,
-                            cancel_at_ms: order.cancel_at_ms,
+                            cancel_at_ms: order
+                                .cancel_at_ms
+                                .map(|cancel| cancel.saturating_add(latency_ms as TimestampMs)),
                         })?;
                         submitted.insert(order.order_id.clone());
                     }
@@ -1199,13 +1308,6 @@ where
             }
             _ => {}
         }
-        apply_scheduled_order_actions(
-            &mut simulator,
-            orders,
-            &submitted,
-            &mut replaced,
-            record.received_at_ms,
-        )?;
     }
     let missing = orders
         .iter()

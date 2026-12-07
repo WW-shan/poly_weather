@@ -1000,6 +1000,11 @@ async fn main() -> Result<()> {
                 "heartbeat_ready_mismatch": scan.heartbeat_ready_mismatch,
                 "rest_repair_events": scan.rest_repair_events,
                 "rest_repair_failed_events": scan.rest_repair_failed_events,
+                "rest_repair_returned_token_events": scan.rest_repair_returned_token_events,
+                "rest_repair_applied_token_events": scan.rest_repair_applied_token_events,
+                "rest_repair_periodic_applied_token_events": scan.rest_repair_periodic_applied_token_events,
+                "rest_repair_unbacked_applied_token_events": scan.rest_repair_unbacked_applied_token_events,
+                "hash_context_pending_tokens": scan.facts.hash_context_pending_tokens,
                 "event_types": scan.event_types,
                 "max_gap": {
                     "token_id": scan.max_gap_token,
@@ -1118,6 +1123,7 @@ async fn main() -> Result<()> {
                     "status": readiness.status.as_str(),
                     "pilot_pass": readiness.pilot_pass,
                     "mm_pass": readiness.mm_pass,
+                    "continuity_basis": readiness.continuity_basis,
                     "reasons": readiness.reasons,
                 },
                 "pnl_status": readiness.pnl_status,
@@ -1170,7 +1176,7 @@ async fn main() -> Result<()> {
                 SideArg::Sell => polyweather_collector::model::Side::Sell,
             };
             let report = if events.len() == 1 && events[0].is_file() {
-                polyweather_collector::execution::simulate_journal_path_with_queue_model(
+                polyweather_collector::execution::simulate_journal_path_with_queue_model_and_continuity(
                     &events[0],
                     &token,
                     side,
@@ -1178,12 +1184,13 @@ async fn main() -> Result<()> {
                     size,
                     participation,
                     &profile.queue_model,
+                    &profile.continuity_policy,
                     latency_ms,
                     entry_at_ms,
                 )?
             } else {
                 let records = load_records(&events)?;
-                polyweather_collector::execution::simulate_records_with_queue_model(
+                polyweather_collector::execution::simulate_records_with_queue_model_and_continuity(
                     polyweather_collector::execution::SimulationSpec {
                         records: &records,
                         token_id: &token,
@@ -1195,6 +1202,7 @@ async fn main() -> Result<()> {
                         entry_at_ms,
                     },
                     &profile.queue_model,
+                    &profile.continuity_policy,
                 )?
             };
             println!("{}", serde_json::to_string_pretty(&report)?);
@@ -1302,15 +1310,15 @@ async fn main() -> Result<()> {
                     },
                 )
                 .collect::<Vec<_>>();
-            let report =
-                polyweather_collector::execution::simulate_journal_path_orders_with_queue_model(
-                    &events[0],
-                    &orders,
-                    participation,
-                    &profile.queue_model,
-                    latency_ms,
-                    entry_at_ms,
-                )?;
+            let report = polyweather_collector::execution::simulate_journal_path_orders_with_queue_model_and_continuity(
+                &events[0],
+                &orders,
+                participation,
+                &profile.queue_model,
+                &profile.continuity_policy,
+                latency_ms,
+                entry_at_ms,
+            )?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
@@ -2004,6 +2012,7 @@ mod tests {
             status: polyweather_collector::readiness::ReadinessStatus::MmBacktestReady,
             pilot_pass: true,
             mm_pass: true,
+            continuity_basis: "exchange_sequence".to_string(),
             reasons: Vec::new(),
             pnl_status: "PNL_PENDING".to_string(),
             production: "NO-GO".to_string(),
@@ -2151,6 +2160,7 @@ mod tests {
                     end_time_ms: Some(2_000_000),
                     tick_size: Some(rust_decimal::Decimal::new(1, 2)),
                     min_order_size: Some(rust_decimal::Decimal::new(5, 0)),
+                    neg_risk: None,
                     fee_schedule: None,
                     outcomes: vec![polyweather_collector::model::OutcomeLeg {
                         token_id: "future-token".to_string(),
@@ -2179,6 +2189,10 @@ mod tests {
                     asks: vec![],
                     tick_size: Some(rust_decimal::Decimal::new(1, 2)),
                     min_order_size: Some(rust_decimal::Decimal::new(5, 0)),
+                    market: None,
+                    neg_risk: None,
+                    version: None,
+                    last_trade_price: None,
                 }),
                 900_000,
                 900_000,
@@ -2232,6 +2246,7 @@ mod tests {
                     end_time_ms: None,
                     tick_size: None,
                     min_order_size: None,
+                    neg_risk: None,
                     fee_schedule: None,
                     outcomes: vec![],
                     observed_at_ms: 1,

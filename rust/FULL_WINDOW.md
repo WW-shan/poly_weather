@@ -7,10 +7,12 @@ hard websocket-shard budget. Live evidence (checkpoint SHA-256
 `75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`) shows
 repeated HTTP 429 handshakes and 774 unready tokens at the 8h45m checkpoint.
 It is not a candidate MM
-window even if it reaches seven calendar days. The post-ADR-079 source must be
-rebuilt and manually restarted by the user for a new run, but that new run is
-still `DATA_BLOCKED` for MM readiness while the public feed leaves every
-exchange `sequence` null (ADR-079).
+window even if it reaches seven calendar days. The post-ADR-080 source must be
+rebuilt and manually restarted by the user for a new run. The new source can
+use only the explicit `public_hash_bbo_resync_v1` fallback when the public feed
+leaves exchange `sequence` null; it does not claim an exact exchange sequence
+or private own queue. A fresh seven-day run and its final evidence are still
+required before any MM-readiness claim.
 The historical 24-hour pilot was scanned by the v4 release binary and
 returned `DATA_COMPLETE` for the pilot threshold; its journal has no
 `SessionEnd`, so current-source unverified handling would report
@@ -31,8 +33,9 @@ replay fail-closed fixes of ADR-073/074, the hard connection budget and
 cross-module gates of ADR-075, the explicit shard-capacity accounting of
 ADR-076, and the second-review PIT, metadata, provenance, and segment-reader
 fixes of ADR-077, plus the exact-close membership/subscription split and
-incremental retirement of ADR-078 and the sequence/identity gates of
-ADR-079. v17 predates ADR-075/076/077/078/079 and
+incremental retirement of ADR-078, the sequence/identity gates of ADR-079,
+and the verified public hash/BBO fallback and admission/repair hardening of ADR-080/081. v17 predates
+ADR-075/076/077/078/079/080 and
 is built from clean commit `ed0864e9` with binary SHA-256
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
 and writes `data/rust/full-v17`. The first 24 hours are the pilot checkpoint;
@@ -79,11 +82,14 @@ All of the following must hold on the completed journal:
   fee schedule (or explicit `feesEnabled=false`).
 - Membership epochs are monotonic and append-only; new listings are admitted
   only after catalog fetch/enrichment observation.
-- Every catalog poll is journalled. At least one poll is complete, and the
-  maximum gap between complete catalog observations (including session-start
-  and session-end boundaries) is at most 120 seconds with a 30-second poll
-  cadence. A poll is incomplete if its fetch/parse fails, it quarantines a
-  condition, it is truncated by an operator market limit, or its page is
+- Every catalog poll is journalled. A poll is marked complete only after its
+  membership admission succeeds; an admission failure is recorded as an
+  explicit `complete=false` poll and never updates subscriptions or the
+  admitted market map. At least one poll is complete, and the maximum gap
+  between complete catalog observations (including session-start and
+  session-end boundaries) is at most 120 seconds with a 30-second poll
+  cadence. A poll is also incomplete if its fetch/parse fails, it quarantines
+  a condition, it is truncated by an operator market limit, or its page is
   empty. Transient failures inside the 120-second gap are tolerated; a
   persistent quarantine or a longer observation hole fails readiness.
 - Every admitted leg receives its first usable full-depth snapshot within
@@ -92,12 +98,24 @@ All of the following must hold on the completed journal:
   ready; legs shorter than four hours must have at most 300 seconds of total
   unready time. A leg that never becomes usable fails replay fidelity.
 - No unresolved gap segment exceeds 300 seconds.
-- Exchange-sequence continuity is proven: every applied snapshot and owner
-  delta carries an exchange sequence, with at least one of each and zero
-  sequence gaps. A REST snapshot repairs current state but cannot prove the
-  missing historical interval. The current public CLOB market channel sends
-  `sequence: null`, so no journal from that feed can satisfy this gate; such a
-  window remains `DATA_BLOCKED` regardless of duration.
+- Continuity is proven on one explicit basis:
+  - `exchange_sequence`: every applied snapshot and owner delta carries an
+    exchange sequence, with at least one of each and zero sequence gaps; or
+  - `public_hash_bbo_resync_v1`: every applied snapshot is verified against the
+    exchange's reconstructed orderbook-summary SHA-1, every applied delta is
+    verified against the reconstructed full-depth book after applying it, every
+    applied delta has an exchange BBO that matches the reconstructed touch,
+    zero continuity gaps were observed, at least one successful full-depth
+    REST repair returned and durably applied a snapshot with zero failed
+    repairs, and every tick-size/minimum-size/neg-risk change has a later
+    verified snapshot/delta.
+    An initial REST anchor must run before the first websocket frame so the
+    hash context is point-in-time. Merely carrying a `hash`/BBO field is not
+    evidence; unknown or mismatching hashes, empty repairs, or pending tick
+    changes are `DATA_BLOCKED`/`DATA_INCOMPLETE`.
+  This fallback does not claim exact exchange sequence, exact own queue, or
+  private fills. It is the only accepted public-feed basis when the exchange
+  emits `sequence: null`; it must be explicitly recorded in every report.
 - Public touch mismatch ratio is at most 0.5% of book-delta events.
 - `server_time_regression` and touch mismatch are repair signals, not
   missing-data gaps; data readiness keeps the full-depth book, while execution
@@ -165,7 +183,8 @@ Store compact reviewed evidence under `data/research/rust_collector/`:
 
 The finalizer is a mechanical gate, not a human-readiness suggestion: it
 refuses a final scan unless coverage reports `MM_BACKTEST_READY` with
-`mm_pass=true`, carries proven exchange-sequence continuity and complete
+`mm_pass=true`, carries a recognized proven continuity basis
+(`exchange_sequence` or verified `public_hash_bbo_resync_v1`) and complete
 shard-capacity evidence, and matches the profile SHA-256 recorded in the
 collector manifest and coverage report. It
 re-hashes the journal and profile after all scans and records SHA-256 for every

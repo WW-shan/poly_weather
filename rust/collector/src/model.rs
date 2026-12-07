@@ -33,6 +33,8 @@ pub struct MarketMetadata {
     pub end_time_ms: Option<TimestampMs>,
     pub tick_size: Option<Decimal>,
     pub min_order_size: Option<Decimal>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neg_risk: Option<bool>,
     pub fee_schedule: Option<FeeSchedule>,
     pub outcomes: Vec<OutcomeLeg>,
     pub observed_at_ms: TimestampMs,
@@ -137,6 +139,14 @@ pub struct BookSnapshot {
     pub exchange_ts_ms: TimestampMs,
     pub sequence: Option<u64>,
     pub hash: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neg_risk: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_trade_price: Option<String>,
     pub bids: Vec<Level>,
     pub asks: Vec<Level>,
     pub tick_size: Option<Decimal>,
@@ -289,6 +299,11 @@ pub struct RestRepair {
     /// hashes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub returned_token_ids: Vec<String>,
+    /// Token IDs whose returned full-depth snapshot was durably journaled and
+    /// applied to the live ready set. This is the repair evidence readiness
+    /// consumes; `ok=true` with no applied snapshot proves nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub applied_token_ids: Vec<String>,
 }
 
 /// A reassignment of tokens to websocket shards while the session runs.

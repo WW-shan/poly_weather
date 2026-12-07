@@ -47,6 +47,13 @@ pub struct ProfileSpec {
     pub resolution_poll_seconds: u64,
     #[serde(default = "default_book_resync_seconds")]
     pub book_resync_seconds: u64,
+    /// Continuity evidence policy for public L2. `exchange_sequence_required`
+    /// refuses a feed without exchange sequence numbers;
+    /// `public_hash_bbo_resync_v1` accepts an explicit hash/BBO plus
+    /// full-depth REST-resync basis when the exchange does not expose a
+    /// sequence. The latter never claims exact exchange sequence or own queue.
+    #[serde(default = "default_continuity_policy")]
+    pub continuity_policy: String,
     /// Reconnect a websocket shard whose delivery latency stays above this
     /// many milliseconds for `latency_watchdog_dwell_ms`. Zero disables the
     /// watchdog. See ADR-068: a minority of public connections enter a
@@ -181,6 +188,10 @@ fn default_max_delivery_ge_60s_fraction() -> rust_decimal::Decimal {
 
 fn default_max_catalog_gap_seconds() -> u64 {
     120
+}
+
+fn default_continuity_policy() -> String {
+    "exchange_sequence_required".to_string()
 }
 
 fn default_trade_sweep_workers() -> usize {
@@ -321,6 +332,15 @@ impl ProfileSpec {
             return Err(CatalogError::Profile(
                 "shard_size and max_websocket_shards must be positive".to_string(),
             ));
+        }
+        if !matches!(
+            self.continuity_policy.as_str(),
+            "exchange_sequence_required" | "public_hash_bbo_resync_v1"
+        ) {
+            return Err(CatalogError::Profile(format!(
+                "unsupported continuity_policy {:?}",
+                self.continuity_policy
+            )));
         }
         if self.max_catalog_gap_seconds < self.catalog_poll_seconds {
             return Err(CatalogError::Profile(
@@ -640,6 +660,7 @@ fn parse_catalog_market(
         end_time_ms,
         tick_size,
         min_order_size,
+        neg_risk: market.get("negRisk").and_then(serde_json::Value::as_bool),
         fee_schedule,
         outcomes: legs,
         observed_at_ms,
@@ -836,6 +857,7 @@ impl ProfileSpec {
             connect_stagger_ms: 100,
             resolution_poll_seconds: 10,
             book_resync_seconds: 240,
+            continuity_policy: "exchange_sequence_required".to_string(),
             ready_timeout_seconds: 90,
             pilot_min_hours: 24,
             full_min_days: 7,

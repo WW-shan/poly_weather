@@ -45,6 +45,10 @@ fn rust_book_cache_matches_python_oracle_normalization() {
         asks: levels(&book["asks"]),
         tick_size: Some(d(book["tick_size"].as_str().expect("tick"))),
         min_order_size: Some(d(book["min_order_size"].as_str().expect("min size"))),
+        market: None,
+        neg_risk: None,
+        version: None,
+        last_trade_price: None,
     };
     let changes = delta["price_changes"]
         .as_array()

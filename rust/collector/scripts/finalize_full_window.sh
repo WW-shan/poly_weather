@@ -591,21 +591,38 @@ for stage, result, artifact_name in (
 
 def sequence_continuity_failure(stage, result, artifact_name):
     continuity = result.get("sequence_continuity") if isinstance(result, dict) else None
-    if not isinstance(continuity, dict):
+    readiness = result.get("readiness") if isinstance(result, dict) else None
+    basis = readiness.get("continuity_basis") if isinstance(readiness, dict) else None
+    if not isinstance(continuity, dict) or basis not in ("exchange_sequence", "public_hash_bbo_resync_v1"):
         return {
             "stage": stage,
             "reason": "coverage-sequence-continuity-missing",
             "exit_code": stage_exit[stage],
             "bin_exit_code": 0,
             "artifact": str(out / artifact_name),
-            "artifact_error": "coverage report has no sequence_continuity evidence",
+            "artifact_error": "coverage report has no recognized continuity_basis/sequence_continuity evidence",
         }
     try:
         snapshots = int(continuity["applied_snapshots"])
-        sequenced_snapshots = int(continuity["sequenced_snapshots"])
         deltas = int(continuity["applied_deltas"])
-        sequenced_deltas = int(continuity["sequenced_deltas"])
         gaps = int(continuity["sequence_gaps"])
+        if basis == "exchange_sequence":
+            sequenced_snapshots = int(continuity["sequenced_snapshots"])
+            sequenced_deltas = int(continuity["sequenced_deltas"])
+        else:
+            hash_snapshots = int(continuity["hash_verified_snapshots"])
+            unverified_snapshots = int(continuity["hash_unverified_snapshots"])
+            hash_deltas = int(continuity["hash_verified_deltas"])
+            unverified_deltas = int(continuity["hash_unverified_deltas"])
+            hash_mismatches = int(continuity["hash_mismatches"])
+            bbo_deltas = int(continuity["bbo_verified_deltas"])
+            rest_repairs = int(result.get("rest_repair_events", 0))
+            rest_failures = int(result.get("rest_repair_failed_events", 0))
+            rest_returned = int(result.get("rest_repair_returned_token_events", 0))
+            rest_applied = int(result.get("rest_repair_applied_token_events", 0))
+            rest_periodic = int(result["rest_repair_periodic_applied_token_events"])
+            rest_unbacked = int(result["rest_repair_unbacked_applied_token_events"])
+            context_pending = int(result["hash_context_pending_tokens"])
     except (KeyError, TypeError, ValueError):
         return {
             "stage": stage,
@@ -613,17 +630,90 @@ def sequence_continuity_failure(stage, result, artifact_name):
             "exit_code": stage_exit[stage],
             "bin_exit_code": 0,
             "artifact": str(out / artifact_name),
-            "artifact_error": "sequence_continuity fields are missing or non-integer",
+            "artifact_error": "continuity fields are missing or non-integer",
         }
-    if snapshots <= 0 or deltas <= 0 or sequenced_snapshots != snapshots or sequenced_deltas != deltas or gaps != 0:
+    if snapshots <= 0 or deltas <= 0:
         return {
             "stage": stage,
             "reason": "coverage-sequence-continuity-unproven",
             "exit_code": stage_exit[stage],
             "bin_exit_code": 0,
             "artifact": str(out / artifact_name),
-            "artifact_error": "sequence_continuity must prove every applied snapshot/delta sequenced with zero gaps",
+            "artifact_error": "continuity evidence has no applied snapshot/delta samples",
         }
+    if basis == "exchange_sequence":
+        if sequenced_snapshots != snapshots or sequenced_deltas != deltas or gaps != 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-sequence-continuity-unproven",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "exchange_sequence basis must prove every applied snapshot/delta sequenced with zero gaps",
+            }
+    else:
+        if (
+            hash_snapshots != snapshots
+            or unverified_snapshots != 0
+            or hash_deltas != deltas
+            or unverified_deltas != 0
+            or bbo_deltas != deltas
+            or hash_mismatches != 0
+            or gaps != 0
+        ):
+            return {
+                "stage": stage,
+                "reason": "coverage-hash-bbo-continuity-unproven",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "public_hash_bbo_resync_v1 basis requires every applied snapshot/delta to have a verified reconstructed hash, verified BBO, zero hash mismatches, and zero continuity gaps",
+            }
+        if rest_repairs <= 0 or rest_failures != 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-rest-resync-unproven",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "public_hash_bbo_resync_v1 basis requires successful REST repair history with zero failures",
+            }
+        if rest_returned <= 0 or rest_applied <= 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-rest-resync-empty",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "public_hash_bbo_resync_v1 basis requires a successful REST repair that returned and applied at least one full-depth book",
+            }
+        if rest_periodic <= 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-rest-resync-periodic-missing",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "public_hash_bbo_resync_v1 basis requires an applied non-initial REST repair; an initial anchor alone is not ongoing reconciliation",
+            }
+        if rest_unbacked != 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-rest-resync-unbacked",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "a REST repair claimed applied token IDs without matching full-depth snapshot records",
+            }
+        if context_pending != 0:
+            return {
+                "stage": stage,
+                "reason": "coverage-tick-continuity-unproven",
+                "exit_code": stage_exit[stage],
+                "bin_exit_code": 0,
+                "artifact": str(out / artifact_name),
+                "artifact_error": "public_hash_bbo_resync_v1 basis requires every tick-size/minimum-size/neg-risk change to be followed by a verified snapshot/delta",
+            }
     return None
 
 def capacity_arithmetic_failure(capacity):
@@ -857,7 +947,16 @@ if portfolio_failure is None:
             "artifact_error": "every portfolio settlement event must carry the exact public Gamma source and winning outcome token",
         })
     open_orders = portfolio.get("open_orders")
-    if open_orders:
+    if not isinstance(open_orders, list):
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-open-orders-missing",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report must carry an explicit open_orders list",
+        })
+    elif open_orders:
         failures.append({
             "stage": "portfolio",
             "reason": "portfolio-open-orders",

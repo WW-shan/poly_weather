@@ -42,6 +42,8 @@ pub struct ReadinessPolicy {
     /// activity.
     pub max_delivery_ge_60s_fraction: Decimal,
     pub queue_model: String,
+    /// `exchange_sequence_required` or `public_hash_bbo_resync_v1`.
+    pub continuity_policy: String,
 }
 
 impl ReadinessPolicy {
@@ -63,6 +65,7 @@ impl ReadinessPolicy {
             max_delivery_p90_ms: profile.max_delivery_p90_ms,
             max_delivery_ge_60s_fraction: profile.max_delivery_ge_60s_fraction,
             queue_model: profile.queue_model.clone(),
+            continuity_policy: profile.continuity_policy.clone(),
         }
     }
 }
@@ -90,6 +93,26 @@ pub struct SequenceContinuity {
     pub sequenced_snapshots: u64,
     pub applied_deltas: u64,
     pub sequenced_deltas: u64,
+    /// Applied deltas carrying the exchange-provided per-token hash.
+    pub hash_present_deltas: u64,
+    /// Applied deltas carrying both exchange best-bid and best-ask.
+    pub bbo_present_deltas: u64,
+    /// Applied snapshots whose reconstructed orderbook summary hash matched
+    /// the exchange-provided hash.
+    pub hash_verified_snapshots: u64,
+    /// Applied snapshots carrying a hash that could not be verified.
+    pub hash_unverified_snapshots: u64,
+    /// Applied deltas whose reconstructed orderbook summary hash matched the
+    /// exchange-provided hash after applying the delta.
+    pub hash_verified_deltas: u64,
+    /// Applied deltas carrying a hash that could not be verified.
+    pub hash_unverified_deltas: u64,
+    /// Applied deltas whose reconstructed hash disagreed with the exchange.
+    pub hash_mismatches: u64,
+    /// Applied deltas whose reconstructed touch matched exchange BBO.
+    pub bbo_verified_deltas: u64,
+    /// Continuity-invalidating gaps (sequence, pre-snapshot, generation,
+    /// repair-floor, or rebalance intervals).
     pub sequence_gaps: u64,
 }
 
@@ -98,13 +121,36 @@ impl SequenceContinuity {
     /// exchange sequence and no sequence discontinuity was observed. A gap can
     /// be repaired for current state, but it still leaves an interval whose
     /// order-book evolution cannot be reconstructed, so it cannot support an
-    /// MM-readiness claim.
-    pub fn proven(&self) -> bool {
+    /// exact-sequence MM-readiness claim.
+    pub fn exchange_sequence_proven(&self) -> bool {
         self.applied_snapshots > 0
             && self.sequenced_snapshots == self.applied_snapshots
             && self.applied_deltas > 0
             && self.sequenced_deltas == self.applied_deltas
             && self.sequence_gaps == 0
+    }
+
+    /// Conservative public-feed basis: every applied snapshot and delta was
+    /// verified by reconstructing the exchange's orderbook summary hash, and
+    /// every applied delta's BBO matched. Merely carrying a hash or BBO field
+    /// is not evidence. Full-depth REST resync counts are checked separately
+    /// by the evaluator.
+    pub fn public_hash_bbo_evidence(&self) -> bool {
+        self.applied_snapshots > 0
+            && self.applied_deltas > 0
+            && self.hash_verified_snapshots == self.applied_snapshots
+            && self.hash_unverified_snapshots == 0
+            && self.hash_verified_deltas == self.applied_deltas
+            && self.hash_unverified_deltas == 0
+            && self.bbo_verified_deltas == self.applied_deltas
+            && self.hash_mismatches == 0
+            && self.sequence_gaps == 0
+    }
+
+    /// Backwards-compatible strict predicate; callers that need the public
+    /// fallback must consult `public_hash_bbo_evidence` and the policy.
+    pub fn proven(&self) -> bool {
+        self.exchange_sequence_proven()
     }
 }
 
@@ -146,6 +192,24 @@ pub struct CoverageFacts {
     pub collector_append_errors: Option<u64>,
     pub unresolved_gap_seconds: u64,
     pub book_delta_events: u64,
+    /// Successful and failed periodic full-depth REST repairs. The public
+    /// hash/BBO fallback is only credible when a successful repair history
+    /// exists; failed repairs remain visible as incomplete evidence.
+    pub rest_repair_events: u64,
+    pub rest_repair_failed_events: u64,
+    /// Successful repairs that returned at least one full-depth book.
+    pub rest_repair_returned_token_events: u64,
+    /// Successful repairs whose returned book was durably journaled and
+    /// applied. At least one is required for the public hash/BBO basis.
+    pub rest_repair_applied_token_events: u64,
+    /// Applied repairs from a non-initial trigger. The initial anchor alone
+    /// cannot prove ongoing full-depth reconciliation.
+    pub rest_repair_periodic_applied_token_events: u64,
+    /// Repairs claiming applied IDs without matching snapshot records.
+    pub rest_repair_unbacked_applied_token_events: u64,
+    /// Books whose last hash-context change (tick size, minimum size, or
+    /// neg-risk) has not yet been covered by a verified snapshot/delta.
+    pub hash_context_pending_tokens: u64,
     /// Exchange-sequence evidence over applied snapshots and owner deltas.
     /// No sequence proof means the tape is replayable but not complete enough
     /// for MM backtest readiness.
@@ -231,6 +295,8 @@ pub struct ReadinessReport {
     pub status: ReadinessStatus,
     pub pilot_pass: bool,
     pub mm_pass: bool,
+    /// `exchange_sequence`, `public_hash_bbo_resync_v1`, or `none`.
+    pub continuity_basis: String,
     pub reasons: Vec<String>,
     pub pnl_status: String,
     pub production: String,
@@ -297,6 +363,31 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     };
     let delivery_ge_60s_fraction = facts.delivery_latency.at_least_fraction(60_000);
     let negative_delivery_ok = facts.delivery_latency.negative == 0;
+    let exchange_sequence_proven = facts.sequence_continuity.exchange_sequence_proven();
+    let public_hash_bbo_available = facts.sequence_continuity.public_hash_bbo_evidence()
+        && facts.rest_repair_applied_token_events > 0
+        && facts.rest_repair_periodic_applied_token_events > 0
+        && facts.rest_repair_unbacked_applied_token_events == 0
+        && facts.hash_context_pending_tokens == 0
+        && facts.rest_repair_failed_events < facts.rest_repair_events;
+    let public_hash_bbo_complete = facts.sequence_continuity.public_hash_bbo_evidence()
+        && facts.rest_repair_applied_token_events > 0
+        && facts.rest_repair_periodic_applied_token_events > 0
+        && facts.rest_repair_unbacked_applied_token_events == 0
+        && facts.hash_context_pending_tokens == 0
+        && facts.rest_repair_failed_events == 0;
+    let fallback_policy = policy.continuity_policy == "public_hash_bbo_resync_v1";
+    let continuity_available =
+        exchange_sequence_proven || (fallback_policy && public_hash_bbo_available);
+    let continuity_proven =
+        exchange_sequence_proven || (fallback_policy && public_hash_bbo_complete);
+    let continuity_basis = if exchange_sequence_proven {
+        "exchange_sequence"
+    } else if fallback_policy && public_hash_bbo_available {
+        "public_hash_bbo_resync_v1"
+    } else {
+        "none"
+    };
 
     if facts.admitted_legs == 0 {
         reasons.push("no admitted outcome legs".to_string());
@@ -387,15 +478,41 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             policy.max_touch_mismatch_fraction
         ));
     }
-    if !facts.sequence_continuity.proven() {
-        reasons.push(format!(
-            "exchange-sequence continuity is unproven: {} of {} applied snapshots and {} of {} applied owner deltas carried a sequence, with {} sequence gap(s)",
-            facts.sequence_continuity.sequenced_snapshots,
-            facts.sequence_continuity.applied_snapshots,
-            facts.sequence_continuity.sequenced_deltas,
-            facts.sequence_continuity.applied_deltas,
-            facts.sequence_continuity.sequence_gaps,
-        ));
+    if !continuity_proven {
+        if fallback_policy
+            && (public_hash_bbo_available || facts.sequence_continuity.public_hash_bbo_evidence())
+        {
+            reasons.push(format!(
+                "public hash/BBO continuity is incomplete: {} of {} applied snapshots and {} of {} applied deltas verified, {} hash mismatch(es), {} BBO-verified deltas, {} of {} REST repairs failed, {} repair event(s) returned books, {} applied one ({} periodic), {} unbacked",
+                facts.sequence_continuity.hash_verified_snapshots,
+                facts.sequence_continuity.applied_snapshots,
+                facts.sequence_continuity.hash_verified_deltas,
+                facts.sequence_continuity.applied_deltas,
+                facts.sequence_continuity.hash_mismatches,
+                facts.sequence_continuity.bbo_verified_deltas,
+                facts.rest_repair_failed_events,
+                facts.rest_repair_events,
+                facts.rest_repair_returned_token_events,
+                facts.rest_repair_applied_token_events,
+                facts.rest_repair_periodic_applied_token_events,
+                facts.rest_repair_unbacked_applied_token_events,
+            ));
+            if facts.hash_context_pending_tokens > 0 {
+                reasons.push(format!(
+                    "{} book(s) have a hash-context change (tick size, minimum size, or neg-risk) with no later verified snapshot/delta",
+                    facts.hash_context_pending_tokens
+                ));
+            }
+        } else {
+            reasons.push(format!(
+                "exchange-sequence continuity is unproven: {} of {} applied snapshots and {} of {} applied owner deltas carried a sequence, with {} sequence gap(s); hash/BBO fallback is unavailable or incomplete",
+                facts.sequence_continuity.sequenced_snapshots,
+                facts.sequence_continuity.applied_snapshots,
+                facts.sequence_continuity.sequenced_deltas,
+                facts.sequence_continuity.applied_deltas,
+                facts.sequence_continuity.sequence_gaps,
+            ));
+        }
     }
     if facts.out_of_scope_events > 0 {
         reasons.push(format!(
@@ -475,7 +592,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             <= policy.max_short_leg_unready_seconds.saturating_mul(1_000)
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && facts.book_delta_events > 0
-        && facts.sequence_continuity.proven()
+        && continuity_proven
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
         && delivery_p90_ok
         && delivery_ge_60s_fraction <= policy.max_delivery_ge_60s_fraction
@@ -532,7 +649,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             .collector_append_errors
             .is_some_and(|errors| errors > 0)
         || !facts.shard_capacity_ok
-        || !facts.sequence_continuity.proven();
+        || !continuity_available;
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {
@@ -547,6 +664,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         status,
         pilot_pass,
         mm_pass,
+        continuity_basis: continuity_basis.to_string(),
         reasons,
         pnl_status: crate::PNL_STATUS.to_string(),
         production: crate::PRODUCTION_STATUS.to_string(),

@@ -727,6 +727,10 @@ mod tests {
             asks: Vec::new(),
             tick_size: None,
             min_order_size: None,
+            market: None,
+            neg_risk: None,
+            version: None,
+            last_trade_price: None,
         }
     }
 

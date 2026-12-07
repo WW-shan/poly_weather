@@ -4,6 +4,30 @@ Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
+- **Source update 2026-12-08 (ADR-080/081):** the current source adds a
+  fail-closed `public_hash_bbo_resync_v1` continuity basis for the public
+  feed's `sequence: null` shape. It reconstructs the exchange orderbook-summary
+  SHA-1 for every applied snapshot and delta, requires the exchange BBO to
+  match, and requires at least one successful non-empty full-depth REST repair
+  whose snapshot was durably applied, with zero failed repairs. An initial
+  REST anchor runs before the first websocket frame so the missing hash context
+  (`last_trade_price`, `neg_risk`, `version`, minimum size) is available
+  point-in-time. A tick-size/minimum-size/neg-risk change requires a later
+  verified event, and
+  execution refuses unverified books under the fallback policy. It does not
+  claim exact exchange sequence, private own queue, or exact own fills. v17
+  predates this change; no completed run has used it yet, so no
+  `MM_BACKTEST_READY` evidence exists.
+
+- **Source verification 2026-12-08 (ADR-080/081):** `cargo fmt --all -- --check`,
+  `cargo clippy --all-targets -- -D warnings`, and `cargo test --all-targets`
+  passed; the full suite was repeated three times. New tests cover catalog
+  admission ordering, empty/unbacked/initial-only REST repair evidence,
+  public-hash finalizer branches, initial tick/metadata hash-context changes,
+  execution refusal of unverified books, and a current public REST hash sample.
+  These are source-level tests, not a completed-window `MM_BACKTEST_READY`
+  claim.
+
 - **v17 is the active seven-day public-data run.** Session
   `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
   2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
@@ -14,8 +38,9 @@ Status date: 2026-12-08.
   built from clean commit `ed0864e9` (`git_sha=ed0864e9`). At launch the
   repository HEAD was `a9b7549e`; it contains only documentation/evidence
   commits after the build, so the running binary and its provenance are
-  unchanged. The current source includes ADR-075, ADR-076, ADR-077, ADR-078 and ADR-079 hardening, but
-  it is not in the running binary until a manual rebuild/restart. It is the
+  unchanged. The current source includes ADR-075, ADR-076, ADR-077, ADR-078,
+  ADR-079 and ADR-080 hardening, but it is not in the running binary until a
+  manual rebuild/restart. It is the
   only collector running; there is no cron job and no weather LaunchAgent.
   The running binary predates the hard websocket-shard bound, ADR-078
   subscription retirement, and ADR-079 evidence gates, so this v17
@@ -128,8 +153,9 @@ Status date: 2026-12-08.
   activity infeasibility in status/manifest, and blocks readiness; exact-close
   retirement keeps `membership_tokens` separate from `peak_subscribed_tokens`
   and retains an undropped failed topology; lifecycle state identity rejects
-  stale retirement after a newer Active observation; readiness requires proven
-  exchange-sequence continuity; finalization binds the profile and every stage
+  stale retirement after a newer Active observation; readiness requires a
+  recognized proven continuity basis (exchange sequence or verified public
+  hash/BBO plus REST resync); finalization binds the profile and every stage
   artifact by SHA-256, refuses a non-`MM_BACKTEST_READY` readiness object, and
   requires `portfolio_complete` with exact settlement evidence, fewer than two
   filled legs being a failure, and any `own_fill_exact=true` claim refused;
@@ -147,11 +173,11 @@ Status date: 2026-12-08.
   and `cargo clippy --all-targets -- -D warnings` all pass. Historical
   verification at release commit `ed0864e9` was 326 tests.
 - **Remaining truth:** no 24-hour or seven-day window has passed every gate.
-  The active v17 binary cannot qualify. A manually rebuilt post-ADR-079 run is
-  still `DATA_BLOCKED` for MM readiness because the current public CLOB feed
-  sends `sequence: null`; the sequence-continuity gate cannot be satisfied by
-  duration, storage, or REST repair. Independently of that fundamental source
-  limitation, a candidate would need a fresh independent denominator sweep,
+  The active v17 binary cannot qualify. A manually rebuilt post-ADR-081 run can
+  use the verified public hash/BBO plus REST-resync basis when the public feed
+  sends `sequence: null`, but the final evidence must prove every applied
+  snapshot/delta hash and BBO, zero hash mismatches, and successful REST
+  repairs. A candidate still needs a fresh independent denominator sweep,
   post-run Gamma resolution evidence, final coverage, arbitrary-leg
   receive-time replay, settlement-aware multi-leg portfolio replay, measured
   storage/retention evidence, and a clean binary-provenance check. Until then
@@ -609,7 +635,7 @@ point-in-time evidence, not a completeness proof.
 - **Delivery-latency evidence.** v15's 11h49m committed coverage is the
   current full scan: 99.8084% of book deltas within 5 s and 0.000703% at
   least 60 s late, so both ADR-068 gates pass. v17 is an old-binary
-  diagnostic; a new post-ADR-079 run must reproduce the distribution and
+  diagnostic; a new post-ADR-081 run must reproduce the distribution and
   also report `gap_reason_counts.latency_watchdog`. A watchdog that never
   trips while the p90 is high would mean the watchdog is not seeing the
   backlog, not that the backlog is absent.
@@ -617,24 +643,24 @@ point-in-time evidence, not a completeness proof.
 ## Deliberately still open
 
 - **Seven-day completion and attestation.** v17 is a diagnostic
-  `DATA_BLOCKED` session because its binary predates ADR-075. No current
+  `DATA_BLOCKED` session because its binary predates ADR-075/080. No current
   session is a candidate window. After the user's manual rebuild/restart from
-  post-ADR-079 source, one new session must complete with a terminal
-  `SessionEnd`. It is still `DATA_BLOCKED` unless the journal proves exchange
-  sequence continuity; the current public feed sends `sequence: null`, so no
-  amount of duration or storage can make such a session MM-ready. If a future
-  source supplies that evidence, the session then needs a fresh independent
-  denominator sweep, post-run Gamma resolution evidence, final coverage,
-  arbitrary-leg receive-time replay, settlement-aware multi-leg portfolio
-  replay, measured storage/retention evidence, and a clean binary-provenance
-  check.
+  current source, one new session must complete with a terminal `SessionEnd`
+  and prove one recognized continuity basis: exchange sequence, or the
+  verified `public_hash_bbo_resync_v1` reconstruction with zero hash/BBO
+  mismatches and successful REST repairs. The latter is the only public-feed
+  fallback when the exchange emits `sequence: null`; it does not claim private
+  queue/fill evidence. The session then needs a fresh independent denominator
+  sweep, post-run Gamma resolution evidence, final coverage, arbitrary-leg
+  receive-time replay, settlement-aware multi-leg portfolio replay, measured
+  storage/retention evidence, and a clean binary-provenance check.
 - **Shard capacity at the current weather universe.** The measured profile
   budget is `240 connections * 25 tokens = 6,000 concurrently subscribed
   legs`. The v17 checkpoint's 6,372 figure is historical append-only
   membership; a current public catalog probe observed 2,854 active markets /
   5,708 active legs. ADR-076/078 therefore distinguish `membership_tokens`
   from `peak_subscribed_tokens` and require exact-close retirement to keep the
-  live population inside the measured budget. A post-ADR-079 session is still
+  live population inside the measured budget. A post-ADR-081 session is still
   `DATA_BLOCKED` unless its recorded peak subscription evidence is feasible
   and a complete window passes every other gate. Duration alone cannot fix
   this.

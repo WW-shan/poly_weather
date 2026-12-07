@@ -20,13 +20,14 @@ release binary is
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
 built from clean commit `ed0864e9` (`git_sha=ed0864e9`). **This binary is
 known DATA_BLOCKED:** it predates the hard websocket-shard budget, exact-close
-subscription retirement (ADR-078), and the ADR-079 sequence/lifecycle gates;
+subscription retirement (ADR-078), and the ADR-079/ADR-080/081 continuity
+gates;
 its live status has repeated HTTP 429 handshakes plus hundreds of unready legs.
 Do not promote this session from elapsed time or a clean `SessionEnd`. The user
-will manually rebuild and restart from the current source. Even that new run
-remains `DATA_BLOCKED` for MM readiness while the public CLOB feed sends
-`sequence: null`: the sequence-continuity gate cannot be satisfied by more
-collection time or REST repair (ADR-079).
+will manually rebuild and restart from the current source. The current source
+can use the verified `public_hash_bbo_resync_v1` fallback when the public CLOB
+feed sends `sequence: null`; it does not claim exact exchange sequence or
+private own queue. A fresh completed run and final evidence are still required.
 
 Do not start any other collector or monitor. The only long-running processes
 should be the v17 collector, its `caffeinate` parent, and its single monitor.
@@ -64,13 +65,16 @@ outage (04:59:21-05:23:53 CST, 48 failed polls, maximum complete-poll gap
 1,472,447 ms) violates the 120-second catalog-observation gate. The raw
 journal is retained as measured evidence, but it is not a completed window.
 
-A new post-ADR-079 run must finish without a >120 s complete-catalog gap,
+A new post-ADR-081 run must finish without a >120 s complete-catalog gap,
 must record complete capacity evidence with `infeasible=false` and
-`retirement_failed=false`, and must prove exchange-sequence continuity. The
-last condition is currently impossible on the public feed
-(`sequence: null`), so the run can provide diagnostic/replay evidence but
-cannot be called `MM_BACKTEST_READY`. If those source facts are available, it
-must then receive:
+`retirement_failed=false`, and must prove one recognized continuity basis:
+exchange sequence, or verified `public_hash_bbo_resync_v1` (every applied
+snapshot/delta hash reconstructed, BBO matched, zero mismatches, zero gaps,
+at least one successful non-empty REST repair applied after a point-in-time
+initial anchor, and every tick/minimum-size/neg-risk change followed by a
+verified event). The fallback is available on the current public feed
+(`sequence: null`) but does not claim exact exchange sequence or private own
+queue. If those source facts are available, the session must then receive:
 
 1. a point-in-time coverage scan;
 2. a fresh independent trade-denominator sweep and lifecycle-denominator
@@ -267,17 +271,19 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **Fresh seven-day evidence and the sequence blocker.** The active v17 run
+1. **Fresh seven-day evidence and the continuity gate.** The active v17 run
    is diagnostic only. After the user's manual rebuild/restart from current
    source, let the new session reach a terminal `SessionEnd`. Before calling it
-   a candidate, verify `sequence_continuity` shows every applied snapshot and
-   owner delta sequenced with zero gaps. The current public feed sends
-   `sequence: null`, so this is `DATA_BLOCKED` no matter how long it runs.
-   If and only if that gate passes, run `finalize_full_window.sh` or the
-   equivalent explicit stages: post-run resolution sweep, pre-denominator
-   coverage, independent `denominator-sweep`, attested-denominator coverage,
-   arbitrary-leg receive-time replay, and settlement-aware multi-leg portfolio
-   replay. Until those exist, `MM_BACKTEST_READY` is not claimed.
+   a candidate, verify `sequence_continuity` proves either exchange sequence or
+   the verified `public_hash_bbo_resync_v1` basis with zero mismatches and
+   successful REST repair. The current public feed sends `sequence: null`, so
+   use the verified hash/BBO fallback; it does not claim exact sequence or
+   private queue. If and only if that gate passes, run `finalize_full_window.sh`
+   or the equivalent explicit stages: post-run resolution sweep,
+   pre-denominator coverage, independent `denominator-sweep`, attested
+   denominator coverage, arbitrary-leg receive-time replay, and
+   settlement-aware multi-leg portfolio replay. Until those exist,
+   `MM_BACKTEST_READY` is not claimed.
 2. **Day-1 checkpoint.** At the new run's 24-hour boundary, review its
    point-in-time snapshot: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
