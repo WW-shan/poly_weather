@@ -11,8 +11,10 @@ Status date: 2026-12-07.
   The release binary is
   `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
   `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
-  built from clean commit `ed0864e9` (`git_sha=ed0864e9`). It is the only
-  collector running; there is no cron job and no weather LaunchAgent.
+  built from clean commit `ed0864e9` (`git_sha=ed0864e9`). Repository HEAD
+  `762d903a` contains only a comment clarification after that build; the
+  running binary and its provenance are unchanged. It is the only collector
+  running; there is no cron job and no weather LaunchAgent.
 - **v16 startup finding (superseded, ADR-072):** v16 admitted 4,700 legs but
   left 22 never ready. The batch `/books` repair response omitted those token
   IDs on every retry, while an individual public request for one of them
