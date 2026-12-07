@@ -17,12 +17,12 @@ Status date: 2026-12-07.
   collector running; there is no cron job and no weather LaunchAgent.
 - **v17 30-minute point-in-time snapshot (`DATA_BLOCKED`, not final):**
   `data/research/rust_collector/2026-12-07_v17_initial_30min_snapshot.json`
-  records 5,095,235 records / 548,258,877 compressed bytes, 4,634 registered
-  legs, 4,568 ready legs, 75 unready at the instant,
-  `minimum_leg_ready_fraction=0.994897...`, `replay_fidelity_pass=false`,
-  `journal_verified=false` (APFS clone of a running journal), and readiness
-  `DATA_BLOCKED`. It is diagnostic evidence only, not a completed-window
-  denominator.
+  5,095,235 records / 548,258,877 compressed bytes, 4,634 registered legs,
+  4,568 replay-ready legs, 75 unready at the instant,
+  `leg_ready_fraction=0.994897...`, `minimum_leg_ready_fraction=1`,
+  `replay_fidelity_pass=false`, `journal_verified=false` (APFS clone of a
+  running journal), and readiness `DATA_BLOCKED`. It is diagnostic evidence
+  only, not a completed-window denominator.
 - **Live launch checkpoint (2026-12-07 ~14:54 CST):** the active session has
   ~34.9M journalled events, 5,822 registered tokens, 5,815 ready tokens,
   `append_errors=0`, `parse_errors=0`. This is runtime health, not readiness.
