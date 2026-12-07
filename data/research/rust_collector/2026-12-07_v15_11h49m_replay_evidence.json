@@ -1,0 +1,59 @@
+{
+  "arbitrary_leg_replay": {
+    "clock": "receive",
+    "path": "data/research/rust_collector/2026-12-07_v15_11h49m_arbitrary_leg_replay.json",
+    "pit_safe": true,
+    "provenance": {
+      "binary_sha256": "2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41",
+      "binary_version": "0.1.0",
+      "git_sha": "ed0864e95b4e3fde11b4b7ac6c779ca883ed9548",
+      "journal_bytes": 9882973496
+    },
+    "records": 89856057,
+    "sha256": "7fcbe474877e8c8e997d9d02cafd1559edeaf0d314107fa5c1719ab13bb71ea2",
+    "snapshot_count": 1
+  },
+  "collector_binary": {
+    "git_sha": "ed0864e9",
+    "sha256": "2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41"
+  },
+  "journal": {
+    "bytes": 9882973496,
+    "path": "data/rust/full-v15/weather/677480bdb5f34edaaa64a09740d03fbf/events.jsonl.gz",
+    "sha256": "1d3db11f9fb7d1d0e346daec4eb3ddd6eef47166826b3b175b93935ef9026a40",
+    "verified": true
+  },
+  "kind": "v15_11h49m_replay_evidence",
+  "limitations": [
+    "v15 is 11h49m and DATA_INCOMPLETE; this is interim replay evidence, not the final seven-day window",
+    "only one of the two portfolio legs filled; the replay demonstrates partial fill, queue consumption, inventory and maker-fee accounting, not a two-sided completed hedge",
+    "cancel/replace and settlement are covered by unit/integration tests, not exercised by this specific portfolio command",
+    "private lifecycle and exact own queue remain DATA_BLOCKED"
+  ],
+  "pnl_status": "PNL_PENDING",
+  "portfolio_replay": {
+    "cash": "-9.9200",
+    "collateral_status": "unmodeled_public_l2_proxy",
+    "fees": "0",
+    "fills": 3,
+    "inventory": {
+      "1176230519181000048680614709955407720531774652246230762631601319787498570753": "19.84"
+    },
+    "own_fill_exact_values": [
+      false
+    ],
+    "path": "data/research/rust_collector/2026-12-07_v15_11h49m_portfolio_replay.json",
+    "provenance": {
+      "binary_sha256": "2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41",
+      "binary_version": "0.1.0",
+      "git_sha": "ed0864e95b4e3fde11b4b7ac6c779ca883ed9548"
+    },
+    "queue_model": "public_l2_touch_conservative_v1",
+    "sha256": "9fcb96f9cfa819a43d6dc4edfba9d5791aa3b8c385bf687489f545645a3553a0",
+    "unresolved_positions": 1
+  },
+  "production": "NO-GO",
+  "schema": "polyweather.evidence.v1",
+  "session_id": "677480bdb5f34edaaa64a09740d03fbf",
+  "status": "DATA_INCOMPLETE"
+}
