@@ -1,0 +1,87 @@
+{
+  "collector_binary": {
+    "git_sha": "6ad21e3d",
+    "sha256": "fc38999d95bcdf214160a3753b55c297be5871bd86bad78df6248fe5fca8b097"
+  },
+  "coverage_report": {
+    "path": "data/research/rust_collector/2026-12-07_v15_11h49m_coverage.json",
+    "sha256": "ad36f77cf52e82a184f2f26859452956ffd3b9506b3dae9d2d8ed4fc61f753ea"
+  },
+  "journal": {
+    "bytes": 9882973496,
+    "path": "data/rust/full-v15/weather/677480bdb5f34edaaa64a09740d03fbf/events.jsonl.gz",
+    "sha256": "1d3db11f9fb7d1d0e346daec4eb3ddd6eef47166826b3b175b93935ef9026a40",
+    "verified": true
+  },
+  "key_facts": {
+    "admitted_legs": 5884,
+    "catalog_complete_polls": 1370,
+    "catalog_incomplete_polls": 48,
+    "catalog_max_gap_ms": 1472447,
+    "catalog_polls": 1418,
+    "delivery_latency": {
+      "at_least_60s_fraction": "0.0000070301348533085752413252",
+      "ge_10s": 56115,
+      "ge_1s": 1468571,
+      "ge_60s": 624,
+      "max_ms": 142011,
+      "negative": 0,
+      "note": "received_at_ms minus the exchange send timestamp on websocket book deltas; receive-time replay applies a frame when it arrives",
+      "samples": 88760744,
+      "within_100ms": "0",
+      "within_1s": "0.9834780001393408779899366323",
+      "within_500ms": "0.9560009884549863619890342514",
+      "within_5s": "0.9980844234473744384116473832"
+    },
+    "leg_ready_fraction": "0.9989549180946814930751754309",
+    "lifecycle_closes_expected": 560,
+    "lifecycle_closes_observed": 560,
+    "max_startup_latency_ms": 27282,
+    "metadata_complete_legs": 5884,
+    "minimum_leg_ready_fraction": "0.9984676732572923141033110596",
+    "never_ready_legs": 0,
+    "public_trades": 24961,
+    "replay_fidelity_pass": true,
+    "replay_pass": true,
+    "settled_legs": 1120,
+    "storage": {
+      "bytes_per_event": "689.89094813051945958412130192",
+      "compressed_bytes": 9882973496,
+      "events": 89856057,
+      "growth_bytes_per_day": 20084244611,
+      "logical_bytes": 61990880359,
+      "projected_14d_bytes": 281179424554,
+      "projected_7d_bytes": 140589712277
+    },
+    "touch_mismatch_fraction": "0.0018620961028299029631210255",
+    "trade_sweeps_complete": 88,
+    "trade_sweeps_total": 89,
+    "unready_at_end_legs": 0,
+    "unresolved_gap_seconds": 39
+  },
+  "kind": "v15_11h49m_coverage",
+  "limitations": [
+    "11h49m duration; short of the 24h pilot and 7d window",
+    "independent trade denominator not supplied",
+    "independent lifecycle-close denominator not supplied",
+    "external Gamma outage 04:59:21-05:23:53 CST produced a 1,472,447 ms complete-poll gap",
+    "this is historical evidence, not an MM_BACKTEST_READY claim"
+  ],
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "readiness": {
+    "mm_pass": false,
+    "pilot_pass": false,
+    "reasons": [
+      "maximum catalog observation gap 1472447ms exceeds 120s",
+      "pilot duration 42515361ms is below 24h",
+      "public trade coverage needs an independent denominator; the journal cannot audit itself",
+      "lifecycle close coverage needs an independent denominator; the journal cannot audit itself",
+      "full duration 42515361ms is below 7d"
+    ],
+    "status": "DATA_INCOMPLETE"
+  },
+  "schema": "polyweather.evidence.v1",
+  "session_id": "677480bdb5f34edaaa64a09740d03fbf",
+  "status": "DATA_INCOMPLETE"
+}
