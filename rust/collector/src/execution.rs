@@ -512,7 +512,13 @@ impl ExecutionSimulator {
                     continue;
                 }
                 let arrival = order.intent.created_at_ms + order.intent.latency_ms as TimestampMs;
-                if trade.exchange_ts_ms < arrival {
+                // `created_at_ms` is a local receive-clock timestamp in the
+                // journal simulator, while `exchange_ts_ms` is the venue
+                // clock. A fill is safe only when both the local observation
+                // and the exchange event are at or after the order's arrival
+                // estimate. Checking only exchange time allowed a late/clock-
+                // skewed trade to fill an order that had not locally arrived.
+                if received_ts_ms < arrival || trade.exchange_ts_ms < arrival {
                     continue;
                 }
                 let opposing = matches!(

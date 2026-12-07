@@ -4443,6 +4443,21 @@ fn latency_delays_the_first_fill_until_the_order_has_arrived() {
     );
     assert_eq!(sim.inventory("yes-token"), Decimal::ZERO);
 
+    // The public API can be called directly with a local observation that
+    // predates the order's arrival even when the exchange timestamp is later.
+    // It must not fill: both clocks are necessary conditions for delivery.
+    let skew = PublicTrade {
+        exchange_ts_ms: 1_600,
+        trade_id: Some("skew".to_string()),
+        ..early.clone()
+    };
+    assert!(
+        sim.on_public_trade(&skew, 1_400)
+            .expect("clock-skew trade")
+            .is_empty(),
+        "a trade observed before local arrival must not fill"
+    );
+
     // The same print after arrival must fill, proving latency was the only gate.
     let late = PublicTrade {
         exchange_ts_ms: 1_600,

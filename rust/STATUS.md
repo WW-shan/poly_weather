@@ -4,7 +4,7 @@ Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
-- **Source update 2026-12-08 (ADR-080/083):** the current source adds a
+- **Source update 2026-12-08 (ADR-080/084):** the current source adds a
   fail-closed `public_hash_bbo_resync_v1` continuity basis for the public
   feed's `sequence: null` shape. It reconstructs the exchange orderbook-summary
   SHA-1 for every applied snapshot and delta, requires the exchange BBO to
@@ -17,12 +17,13 @@ Status date: 2026-12-08.
   execution refuses unverified books under the fallback policy. ADR-082/083
   make the same policy apply to the standalone `replay` CLI and finalizer,
   distinguish structural `ready` from `execution_ready`, reject contradictory
-  catalog-complete evidence, and require applied REST snapshots to be genuinely
-  applied and policy-usable. It does not claim exact exchange sequence,
+  catalog-complete evidence, require applied REST snapshots to be genuinely
+  applied and policy-usable, and require both local receive and exchange clocks
+  to pass the simulated order-arrival gate. It does not claim exact exchange sequence,
   private own queue, or exact own fills. v17 predates this change; no completed
   run has used it yet, so no `MM_BACKTEST_READY` evidence exists.
 
-- **Source verification 2026-12-08 (ADR-080/083):** `cargo fmt --all -- --check`,
+- **Source verification 2026-12-08 (ADR-080/084):** `cargo fmt --all -- --check`,
   `cargo clippy --all-targets -- -D warnings`, and `cargo test --all-targets`
   passed with 449 tests. New tests cover catalog admission ordering,
   contradictory catalog-complete evidence, empty/unbacked/initial-only REST

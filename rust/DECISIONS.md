@@ -2870,3 +2870,29 @@ Consequences: these are still public-data, conservative checks. They do not
 prove private queue position or exact own fills, and they do not make an
 incomplete window ready. They close additional paths where an unverified book
 or contradictory journal evidence could otherwise be promoted by a report.
+
+## ADR-084: Require both local and exchange clocks at fill arrival
+
+Status: accepted (2026-12-08)
+
+Context: `ExecutionSimulator::on_public_trade` accepted a public trade when
+`trade.exchange_ts_ms >= created_at_ms + latency`, but `created_at_ms` is a
+local receive-clock timestamp in the journal simulator. A direct simulator
+call could therefore fill an order whose local arrival had not happened yet if
+the exchange timestamp was later. The stream path also needs this guard to
+remain conservative under clock skew.
+
+Decision: an order may fill only when both:
+- the local observation time (`received_ts_ms`) is at or after
+  `created_at_ms + latency_ms`, and
+- the exchange event time (`trade.exchange_ts_ms`) is at or after the same
+  arrival estimate.
+
+The second condition remains the venue-event check; the first prevents
+look-ahead through a skewed exchange timestamp. The simulator still does not
+claim a calibrated clock offset or exact private fill time.
+
+Consequences: direct API and journal-stream callers cannot create a fill from
+a trade observed before the simulated order arrived. This is a conservative
+public-L2 model; any unavailable clock-calibration or queue-position facts
+remain outside the readiness claim.
