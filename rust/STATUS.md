@@ -1,6 +1,6 @@
 # Implementation status
 
-Status date: 2026-12-07.
+Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
@@ -14,10 +14,11 @@ Status date: 2026-12-07.
   built from clean commit `ed0864e9` (`git_sha=ed0864e9`). At launch the
   repository HEAD was `a9b7549e`; it contains only documentation/evidence
   commits after the build, so the running binary and its provenance are
-  unchanged. The current source includes ADR-075, ADR-076 and ADR-077 hardening, but
+  unchanged. The current source includes ADR-075, ADR-076, ADR-077, ADR-078 and ADR-079 hardening, but
   it is not in the running binary until a manual rebuild/restart. It is the
   only collector running; there is no cron job and no weather LaunchAgent.
-  The running binary predates the hard websocket-shard bound, so this v17
+  The running binary predates the hard websocket-shard bound, ADR-078
+  subscription retirement, and ADR-079 evidence gates, so this v17
   session is diagnostic `DATA_BLOCKED` evidence and cannot be promoted to
   `MM_BACKTEST_READY` merely by reaching its scheduled end.
 - **v17 30-minute point-in-time snapshot (`DATA_BLOCKED`, not final):**
@@ -114,7 +115,7 @@ Status date: 2026-12-07.
   none after 10:42 CST; watchdog reconnects stopped after 00:30 CST. The
   layout eventually carried roughly 500 live shards. The v14 reconnect churn
   (0.88/min) fell to 26 reconnects in 11h49m (0.037/min).
-- **Current-source hardening (ADR-073/074/075/076/077, not in the running v17 binary):**
+- **Current-source hardening (ADR-073/074/075/076/077/078/079, not in the running v17 binary):**
   catalog keyset truncation and repeated pages fail closed; the measured
   websocket connection budget is hard, including new-listing merges;
   membership epochs are schema/session/sequence/observation-time validated and
@@ -123,27 +124,38 @@ Status date: 2026-12-07.
   tick/minimum metadata and exact settlement provenance are validated;
   execution requires membership admission and reports resting orders; negative
   delivery latency blocks readiness; evidence/manifest directory fsync errors
-  propagate; `shard_capacity` records token and activity infeasibility in
-  status/manifest and blocks readiness; any sequence-bearing invalidation
-  records a repair floor; post-close repairs cannot invalidate a clean active
-  window; future feed timestamps are rejected; journal metadata and fee
-  schedules are validated; post-run evidence is bound to exact journal bytes;
-  same-session journal segments can be read when only the final part is
-  terminal. Journal schema v2 keeps legacy v1 readable. Append-error health,
-  final-heartbeat readiness, task-drop-before-replacement, and execution trade
-  deduplication remain covered by tests.
+  propagate; `shard_capacity` requires complete evidence, records token and
+  activity infeasibility in status/manifest, and blocks readiness; exact-close
+  retirement keeps `membership_tokens` separate from `peak_subscribed_tokens`
+  and retains an undropped failed topology; lifecycle state identity rejects
+  stale retirement after a newer Active observation; readiness requires proven
+  exchange-sequence continuity; finalization binds the profile and every stage
+  artifact by SHA-256, refuses a non-`MM_BACKTEST_READY` readiness object, and
+  requires `portfolio_complete` with exact settlement evidence, fewer than two
+  filled legs being a failure, and any `own_fill_exact=true` claim refused;
+  any sequence-bearing invalidation records a repair floor; post-close repairs
+  cannot invalidate a clean active window; future feed timestamps are
+  rejected; journal metadata and fee schedules are validated; post-run
+  evidence is bound to exact journal bytes; same-session journal segments can
+  be read when only the final part is terminal. Journal schema v2 keeps legacy
+  v1 readable. Append-error health, final-heartbeat readiness,
+  task-drop-before-replacement, exact-close condition-level retirement with
+  membership preserved, timed cancel/replace, settlement-aware portfolio
+  completion, and execution trade deduplication remain covered by tests.
 - **Verification (current source, not the running v17 binary):**
-  `cargo fmt --check`, `cargo test --all-targets` (403 passed, 0 failed),
+  `cargo fmt --check`, `cargo test --all-targets` (429 passed, 0 failed),
   and `cargo clippy --all-targets -- -D warnings` all pass. Historical
   verification at release commit `ed0864e9` was 326 tests.
 - **Remaining truth:** no 24-hour or seven-day window has passed every gate.
-  The active v17 binary cannot qualify; after the user's manual rebuild and
-  restart from post-ADR-075/076/077 source, a new complete seven-day window is needed.
-  It must then receive a fresh independent denominator sweep, post-run Gamma
-  resolution evidence, final coverage, arbitrary-leg receive-time replay,
-  multi-leg portfolio replay, measured storage/retention evidence, and a
-  clean binary provenance check. Until then the verdict is
-  `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
+  The active v17 binary cannot qualify. A manually rebuilt post-ADR-079 run is
+  still `DATA_BLOCKED` for MM readiness because the current public CLOB feed
+  sends `sequence: null`; the sequence-continuity gate cannot be satisfied by
+  duration, storage, or REST repair. Independently of that fundamental source
+  limitation, a candidate would need a fresh independent denominator sweep,
+  post-run Gamma resolution evidence, final coverage, arbitrary-leg
+  receive-time replay, settlement-aware multi-leg portfolio replay, measured
+  storage/retention evidence, and a clean binary-provenance check. Until then
+  the verdict is `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
   `MM_BACKTEST_READY`. Private lifecycle, exact queue position, private
   fills, cancel/replace confirmations, private fees and private resolution
   timestamps remain `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production
@@ -403,7 +415,7 @@ Status date: 2026-12-07.
 - Public-trade identity (ADR-040): rows without a canonical `trade_id` use the
   writer's per-sweep occurrence ordinal and per-payload high-water mark on the
   read side, so two genuinely identical fills are not collapsed into one.
-- 403 Rust tests across core, transport, public API, post-run resolution,
+- 429 Rust tests across core, transport, public API, post-run resolution,
   coverage, replay, launch, provenance, and WAL durability (plus the Python
   `BookCache` oracle). `cargo fmt --check` and
   `cargo clippy --all-targets -- -D warnings` are both clean.
@@ -537,7 +549,7 @@ cargo test --manifest-path rust/collector/Cargo.toml --test differential
 ```
 
 Verification at the current source: `cargo fmt --check` PASS, `cargo clippy
---all-targets -- -D warnings` PASS, `cargo test --all-targets` **403 passed, 0
+--all-targets -- -D warnings` PASS, `cargo test --all-targets` **429 passed, 0
 failed**. The historical v2 binary was built before the ADR-060 documentation
 commit; its executable bytes are hash-pinned in the launch provenance.
 
@@ -586,7 +598,7 @@ point-in-time evidence, not a completeness proof.
 - The only readiness reason is `full duration 86475003ms is below 7d`.
 - Typed launch decision:
   `data/research/rust_collector/2026-12-05_pilot_24h_v4_launch_decision.json`
-  (SHA-256 `a4eb2601a38a458a26e982ff23f7cf0c428f9399e1b8b9501388a957e315d75f`):
+  (SHA-256 `a4eb2601a38a458a26e982ff23f7cf0c429f9399e1b8b9501388a957e315d75f`):
   `START_7D`, `pilot_status=DATA_COMPLETE`, `allow_exception=false`,
   `pnl_status=PNL_PENDING`, `production=NO-GO`.
 - The pre-ADR-040 scan, the ADR-040/041 intermediate scans, the old
@@ -597,7 +609,7 @@ point-in-time evidence, not a completeness proof.
 - **Delivery-latency evidence.** v15's 11h49m committed coverage is the
   current full scan: 99.8084% of book deltas within 5 s and 0.000703% at
   least 60 s late, so both ADR-068 gates pass. v17 is an old-binary
-  diagnostic; a new post-ADR-075/076/077 run must reproduce the distribution and
+  diagnostic; a new post-ADR-079 run must reproduce the distribution and
   also report `gap_reason_counts.latency_watchdog`. A watchdog that never
   trips while the p90 is high would mean the watchdog is not seeing the
   backlog, not that the backlog is absent.
@@ -607,20 +619,25 @@ point-in-time evidence, not a completeness proof.
 - **Seven-day completion and attestation.** v17 is a diagnostic
   `DATA_BLOCKED` session because its binary predates ADR-075. No current
   session is a candidate window. After the user's manual rebuild/restart from
-  post-ADR-075/076/077 source, one new session must complete with a terminal
-  `SessionEnd`; it then needs a fresh independent denominator sweep,
-  post-run Gamma resolution evidence, final coverage, arbitrary-leg
-  receive-time replay, multi-leg portfolio replay, measured storage/retention
-  evidence, and a clean binary-provenance check.
+  post-ADR-079 source, one new session must complete with a terminal
+  `SessionEnd`. It is still `DATA_BLOCKED` unless the journal proves exchange
+  sequence continuity; the current public feed sends `sequence: null`, so no
+  amount of duration or storage can make such a session MM-ready. If a future
+  source supplies that evidence, the session then needs a fresh independent
+  denominator sweep, post-run Gamma resolution evidence, final coverage,
+  arbitrary-leg receive-time replay, settlement-aware multi-leg portfolio
+  replay, measured storage/retention evidence, and a clean binary-provenance
+  check.
 - **Shard capacity at the current weather universe.** The measured profile
-  budget is `240 connections * 25 tokens = 6,000 legs`, while the live v17
-  checkpoint already registered 6,372 legs. ADR-076 now records the effective
-  27-token shard overload and blocks MM readiness instead of hiding it. A new
-  seven-day run under the existing profile will therefore be `DATA_BLOCKED`
-  even if every other gate passes. Before an MM-ready claim, either re-measure
-  and justify a larger per-shard/connection budget for this host, or define a
-  profile whose active-leg count fits the measured budget. Duration alone
-  cannot fix this.
+  budget is `240 connections * 25 tokens = 6,000 concurrently subscribed
+  legs`. The v17 checkpoint's 6,372 figure is historical append-only
+  membership; a current public catalog probe observed 2,854 active markets /
+  5,708 active legs. ADR-076/078 therefore distinguish `membership_tokens`
+  from `peak_subscribed_tokens` and require exact-close retirement to keep the
+  live population inside the measured budget. A post-ADR-079 session is still
+  `DATA_BLOCKED` unless its recorded peak subscription evidence is feasible
+  and a complete window passes every other gate. Duration alone cannot fix
+  this.
 - **Exchange-clock limitation.** `--clock exchange` is diagnostic only. In a
   receive-order journal an initial snapshot whose exchange timestamp predates
   the membership epoch's local observation time can be dropped in that view.

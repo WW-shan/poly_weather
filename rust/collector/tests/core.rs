@@ -12,12 +12,13 @@ use polyweather_collector::journal::{
 };
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
-    BookDelta, BookSnapshot, FeeSchedule, Level, LevelChange, LifecycleEvent, LifecycleState,
-    MarketMetadata, OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange,
+    BookDelta, BookSnapshot, FeeSchedule, Heartbeat, Level, LevelChange, LifecycleEvent,
+    LifecycleState, MarketMetadata, OutcomeLeg, PublicTrade, SettlementEvent, Side, TickSizeChange,
     TradeSweepEvent,
 };
 use polyweather_collector::readiness::{
-    evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, StorageMetrics,
+    evaluate_readiness, CoverageFacts, ReadinessPolicy, ReadinessStatus, SequenceContinuity,
+    StorageMetrics,
 };
 use polyweather_collector::replay::{
     replay_journal_path_for_tokens, replay_records, ReplayClock, ReplayEngine,
@@ -2103,6 +2104,13 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
+        sequence_continuity: SequenceContinuity {
+            applied_snapshots: 10,
+            sequenced_snapshots: 10,
+            applied_deltas: 10_000,
+            sequenced_deltas: 10_000,
+            sequence_gaps: 0,
+        },
         touch_mismatch_events: 0,
         public_trades: 100,
         expected_public_trades: 100,
@@ -2789,8 +2797,70 @@ fn multi_leg_inventory_is_carried_then_cleared_by_exact_settlement() {
     assert_eq!(report.inventory.get("yes-token"), Some(&Decimal::ZERO));
     assert_eq!(report.inventory.get("yes-token-no"), Some(&Decimal::ZERO));
     assert_eq!(report.unresolved_positions, 0);
+    assert_eq!(report.settled_positions, 2);
+    assert_eq!(report.settlement_events.len(), 1);
+    assert!(report.portfolio_complete);
     assert_eq!(report.cash, d("1"));
     assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn exact_settlement_clears_inventory_in_an_old_outcome_token() {
+    use polyweather_collector::execution::ExecutionSimulator;
+    use polyweather_collector::execution::OrderIntent;
+    use polyweather_collector::execution::QueueModel;
+
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    let old_market = market("condition-shift", "old-token");
+    sim.register_market(&old_market);
+    sim.apply_snapshot(&snapshot("old-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("old book");
+    sim.submit_order(OrderIntent {
+        order_id: "old-order".to_string(),
+        condition_id: "condition-shift".to_string(),
+        token_id: "old-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_010,
+        latency_ms: 0,
+        cancel_at_ms: None,
+    })
+    .expect("old order");
+    let fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "old-token".to_string(),
+                exchange_ts_ms: 1_020,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("old-fill".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_020,
+        )
+        .expect("old fill");
+    assert_eq!(fills.len(), 1);
+    assert_eq!(sim.inventory("old-token"), d("5"));
+
+    // The catalog's outcome list changes before exact settlement. The older
+    // token is no longer in the current outcomes but its inventory is real.
+    let new_market = market("condition-shift", "new-token");
+    sim.register_market(&new_market);
+    sim.settle(&SettlementEvent {
+        condition_id: "condition-shift".to_string(),
+        winning_token_id: "old-token".to_string(),
+        resolved_at_ms: 2_000,
+        source: "gamma_closedTime_uma_resolved".to_string(),
+    })
+    .expect("settle old token");
+
+    let report = sim.report();
+    assert_eq!(report.inventory.get("old-token"), Some(&Decimal::ZERO));
+    assert_eq!(report.unresolved_positions, 0);
+    assert_eq!(report.settled_positions, 1);
+    assert!(report.portfolio_complete);
 }
 
 #[test]
@@ -2940,6 +3010,10 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
             side: Side::Buy,
             price: d("0.40"),
             size: d("5"),
+            cancel_at_ms: None,
+            replace_at_ms: None,
+            replace_price: None,
+            replace_size: None,
         },
         polyweather_collector::execution::SimulationOrderSpec {
             order_id: "leg-2".to_string(),
@@ -2947,6 +3021,10 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
             side: Side::Buy,
             price: d("0.40"),
             size: d("5"),
+            cancel_at_ms: None,
+            replace_at_ms: None,
+            replace_price: None,
+            replace_size: None,
         },
     ];
     let report = polyweather_collector::execution::simulate_journal_path_orders(
@@ -2963,6 +3041,179 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
     assert_eq!(report.unresolved_positions, 0);
     assert_eq!(report.cash, d("1"));
     assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn portfolio_execution_applies_a_timed_replace_before_the_next_trade() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("portfolio-replace.jsonl");
+    let session = "portfolio-replace-session";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-1", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token-1", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 2,
+                ready_tokens: 1,
+            }),
+            130_000,
+            130_000,
+            None,
+            1,
+        )
+        .expect("clock advance");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 130_000,
+                price: d("0.42"),
+                size: d("5"),
+                side: Side::Sell,
+                trade_id: Some("replace-fill".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            130_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("trade");
+    writer.finish("test").expect("finish");
+
+    let orders = [polyweather_collector::execution::SimulationOrderSpec {
+        order_id: "replace-order".to_string(),
+        token_id: "token-1".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        cancel_at_ms: None,
+        replace_at_ms: Some(130_000),
+        replace_price: Some(d("0.42")),
+        replace_size: Some(d("5")),
+    }];
+    let report = polyweather_collector::execution::simulate_journal_path_orders(
+        &path,
+        &orders,
+        d("1"),
+        0,
+        None,
+    )
+    .expect("timed replace simulation");
+
+    assert_eq!(report.fills.len(), 1);
+    assert_eq!(report.fills[0].price, d("0.42"));
+    assert_eq!(report.inventory.get("token-1"), Some(&d("5")));
+    assert!(report.execution_complete);
+    assert!(!report.portfolio_complete);
+}
+
+#[test]
+fn portfolio_execution_cancels_before_a_trade_received_after_the_cancel() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("portfolio-cancel.jsonl");
+    let session = "portfolio-cancel-session";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market("condition-1", "token-1")],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token-1", 110_000, Some(1))),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 130_000,
+                registered_tokens: 2,
+                ready_tokens: 1,
+            }),
+            130_000,
+            130_000,
+            None,
+            1,
+        )
+        .expect("clock advance");
+    writer
+        .append(
+            EventPayload::PublicTrade(PublicTrade {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("late-arriving-before-cancel".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            }),
+            130_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("late trade");
+    writer.finish("test").expect("finish");
+
+    let orders = [polyweather_collector::execution::SimulationOrderSpec {
+        order_id: "cancel-order".to_string(),
+        token_id: "token-1".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        cancel_at_ms: Some(130_000),
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
+    }];
+    let report = polyweather_collector::execution::simulate_journal_path_orders(
+        &path,
+        &orders,
+        d("1"),
+        0,
+        None,
+    )
+    .expect("timed cancel simulation");
+
+    assert!(report.fills.is_empty());
+    assert!(report.open_orders.is_empty());
+    assert!(report.execution_complete);
+    assert!(!report.portfolio_complete);
 }
 
 #[test]
@@ -3540,6 +3791,13 @@ fn denominator_facts() -> CoverageFacts {
         collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
+        sequence_continuity: SequenceContinuity {
+            applied_snapshots: 10,
+            sequenced_snapshots: 10,
+            applied_deltas: 10_000,
+            sequenced_deltas: 10_000,
+            sequence_gaps: 0,
+        },
         touch_mismatch_events: 0,
         public_trades: 100,
         expected_public_trades: 100,
@@ -3591,6 +3849,27 @@ fn collector_append_error_evidence_is_required_for_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("2 journal append error")));
+}
+
+#[test]
+fn unsequenced_public_l2_evidence_cannot_support_mm_readiness() {
+    let policy = denominator_policy();
+    let mut facts = denominator_facts();
+    facts.sequence_continuity = SequenceContinuity {
+        applied_snapshots: 10,
+        sequenced_snapshots: 10,
+        applied_deltas: 1_000,
+        sequenced_deltas: 999,
+        sequence_gaps: 0,
+    };
+
+    let report = evaluate_readiness(&policy, &facts);
+
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
+    assert!(report
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("exchange-sequence continuity")));
 }
 
 #[test]
@@ -5636,6 +5915,10 @@ fn portfolio_execution_rejects_a_settlement_timestamp_ahead_of_its_receipt() {
         side: Side::Buy,
         price: d("0.40"),
         size: d("5"),
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
     }];
     let error = polyweather_collector::execution::simulate_journal_path_orders(
         &path,
@@ -5699,6 +5982,10 @@ fn portfolio_execution_rejects_a_lifecycle_timestamp_ahead_of_its_receipt() {
         side: Side::Buy,
         price: d("0.40"),
         size: d("5"),
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
     }];
     let error = polyweather_collector::execution::simulate_journal_path_orders(
         &path,

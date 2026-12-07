@@ -7,7 +7,7 @@ use crate::journal::{
 use crate::membership::MembershipJournal;
 use crate::model::{LifecycleState, MarketMetadata, TimestampMs, EXACT_PUBLIC_SETTLEMENT_SOURCE};
 use crate::postrun::{PostrunResolutionEvidence, PostrunResolutionStatus};
-use crate::readiness::{CoverageFacts, StorageMetrics};
+use crate::readiness::{CoverageFacts, SequenceContinuity, StorageMetrics};
 use crate::replay::{LifecycleKnowledge, ReplaySummary};
 use flate2::write::GzEncoder;
 use flate2::Compression;
@@ -967,6 +967,25 @@ fn note_gap_reason(counts: &mut BTreeMap<String, u64>, reason: &str) {
     *counts.entry(reason.to_string()).or_insert(0) += 1;
 }
 
+fn note_sequence_gap(
+    seen: &mut BTreeSet<(String, TimestampMs, Option<u64>, Option<u64>)>,
+    sequence_continuity: &mut SequenceContinuity,
+    gap: &crate::model::Gap,
+) {
+    // Any recorded continuity invalidation counts. A gap can come from an
+    // explicit sequence jump, a missing pre-snapshot delta, a generation
+    // change, a repair-floor rejection, or a rebalance timeout; all of them
+    // leave an interval whose exact evolution is unknown.
+    if seen.insert((
+        gap.token_id.clone(),
+        gap.exchange_ts_ms,
+        gap.expected_sequence,
+        gap.observed_sequence,
+    )) {
+        sequence_continuity.sequence_gaps = sequence_continuity.sequence_gaps.saturating_add(1);
+    }
+}
+
 pub fn scan_journal_iter<I>(
     records: I,
     denominators: Option<&IndependentDenominators>,
@@ -1084,6 +1103,8 @@ where
     let mut sweep_trades_written = 0u64;
     let mut gaps = 0u64;
     let mut book_delta_events = 0u64;
+    let mut sequence_continuity = SequenceContinuity::default();
+    let mut seen_sequence_gaps = BTreeSet::new();
     let mut gap_reason_counts: BTreeMap<String, u64> = BTreeMap::new();
     let mut reconnects = 0u64;
     let mut out_of_scope = 0u64;
@@ -1215,12 +1236,43 @@ where
                     continue;
                 };
                 coverage.settle_ready(record.received_at_ms);
-                match books.apply_snapshot(
+                let stats_before_snapshot = books.stats();
+                let apply_result = books.apply_snapshot(
                     snapshot,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
-                ) {
+                );
+                let stats_after_snapshot = books.stats();
+                let queued_applied = stats_after_snapshot
+                    .applied_queued_deltas
+                    .saturating_sub(stats_before_snapshot.applied_queued_deltas);
+                let queued_unsequenced = stats_after_snapshot
+                    .unsequenced_queued_deltas
+                    .saturating_sub(stats_before_snapshot.unsequenced_queued_deltas);
+                if queued_applied > 0 {
+                    sequence_continuity.applied_deltas = sequence_continuity
+                        .applied_deltas
+                        .saturating_add(queued_applied);
+                    sequence_continuity.sequenced_deltas = sequence_continuity
+                        .sequenced_deltas
+                        .saturating_add(queued_applied.saturating_sub(queued_unsequenced));
+                }
+                // A snapshot that applied before a queued-delta gap is still
+                // an applied snapshot for the sequence denominator.
+                let snapshot_applied = matches!(
+                    &apply_result,
+                    Ok(result) if result.applied || result.gap.is_some()
+                );
+                if snapshot_applied {
+                    sequence_continuity.applied_snapshots =
+                        sequence_continuity.applied_snapshots.saturating_add(1);
+                    if snapshot.sequence.is_some() {
+                        sequence_continuity.sequenced_snapshots =
+                            sequence_continuity.sequenced_snapshots.saturating_add(1);
+                    }
+                }
+                match apply_result {
                     Ok(result) if result.applied && result.gap.is_none() => {
                         let repair_required = books
                             .snapshot(&snapshot.token_id)
@@ -1239,10 +1291,24 @@ where
                                 | Some("stale_generation_snapshot")
                                 | Some("cross_shard_snapshot")
                         );
+                        if matches!(
+                            result.reason.as_deref(),
+                            Some("repair_sequence_floor_unmet") | Some("server_time_regression")
+                        ) {
+                            sequence_continuity.sequence_gaps =
+                                sequence_continuity.sequence_gaps.saturating_add(1);
+                        }
                         if result.gap.is_some() {
                             gaps += 1;
                             let reason = result.reason.as_deref().unwrap_or("snapshot_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
+                            if let Some(gap) = result.gap.as_ref() {
+                                note_sequence_gap(
+                                    &mut seen_sequence_gaps,
+                                    &mut sequence_continuity,
+                                    gap,
+                                );
+                            }
                             coverage.mark_gap_with_exchange(
                                 record.received_at_ms,
                                 snapshot.exchange_ts_ms,
@@ -1303,6 +1369,12 @@ where
                         // out-of-scope or stale deliveries here would dilute
                         // the denominator with events that were never checked.
                         book_delta_events += 1;
+                        sequence_continuity.applied_deltas =
+                            sequence_continuity.applied_deltas.saturating_add(1);
+                        if delta.sequence.is_some() {
+                            sequence_continuity.sequenced_deltas =
+                                sequence_continuity.sequenced_deltas.saturating_add(1);
+                        }
                         if let Some(view) = books.snapshot(&delta.token_id) {
                             // A touch mismatch is a repair/execution signal, not a
                             // missing-data gap: the full-depth book and all deltas
@@ -1325,10 +1397,24 @@ where
                         }
                     }
                     Ok(result) => {
+                        if matches!(
+                            result.reason.as_deref(),
+                            Some("repair_sequence_floor_unmet") | Some("server_time_regression")
+                        ) {
+                            sequence_continuity.sequence_gaps =
+                                sequence_continuity.sequence_gaps.saturating_add(1);
+                        }
                         if result.gap.is_some() {
                             gaps += 1;
                             let reason = result.reason.as_deref().unwrap_or("delta_gap");
                             note_gap_reason(&mut gap_reason_counts, reason);
+                            if let Some(gap) = result.gap.as_ref() {
+                                note_sequence_gap(
+                                    &mut seen_sequence_gaps,
+                                    &mut sequence_continuity,
+                                    gap,
+                                );
+                            }
                             coverage.mark_gap_with_exchange(
                                 record.received_at_ms,
                                 delta.exchange_ts_ms,
@@ -1544,6 +1630,7 @@ where
             }
             EventPayload::Gap(gap) => {
                 gaps += 1;
+                note_sequence_gap(&mut seen_sequence_gaps, &mut sequence_continuity, gap);
                 if let Some(coverage) = token_coverage.get_mut(&gap.token_id) {
                     if coverage.is_closed()
                         && coverage
@@ -2020,6 +2107,7 @@ where
             collector_append_errors: None,
             unresolved_gap_seconds,
             book_delta_events,
+            sequence_continuity,
             touch_mismatch_events: books.stats().touch_mismatches,
             public_trades: trade_count,
             expected_public_trades,
@@ -2102,6 +2190,7 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             collector_append_errors: None,
             unresolved_gap_seconds: 0,
             book_delta_events: 0,
+            sequence_continuity: SequenceContinuity::default(),
             touch_mismatch_events: 0,
             public_trades: 0,
             expected_public_trades: 0,

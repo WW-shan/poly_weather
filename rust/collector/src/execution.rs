@@ -93,7 +93,19 @@ pub struct ExecutionReport {
     pub unresolved_positions: usize,
     pub open_orders: Vec<OpenOrder>,
     /// False while any simulated maker order remains unfilled or uncancelled.
+    /// This is order completion, not proof that a hedge was settled.
     pub execution_complete: bool,
+    /// Exact public settlements accepted by the simulator. A report with no
+    /// settlement events is not evidence of settlement-aware portfolio
+    /// completion, even if all orders were cancelled or filled.
+    pub settlement_events: Vec<SettlementEvent>,
+    /// Number of non-zero leg positions that were actually cleared by an exact
+    /// settlement. A zero unresolved-position count alone does not prove this.
+    pub settled_positions: usize,
+    /// `execution_complete` plus zero unresolved positions and at least one
+    /// non-zero position cleared by exact settlement. This field, not
+    /// `execution_complete`, is what a full-window finalizer requires.
+    pub portfolio_complete: bool,
     pub pnl_status: String,
     pub production: String,
     pub private_lifecycle: String,
@@ -116,12 +128,18 @@ pub struct ExecutionSimulator {
     book: BookCache,
     queue_model: QueueModel,
     markets: BTreeMap<String, MarketMetadata>,
+    /// Union of every outcome token ever registered for a condition. An
+    /// outcome-list change must not strand inventory in an older leg when an
+    /// exact settlement arrives.
+    condition_tokens: BTreeMap<String, std::collections::BTreeSet<String>>,
     orders: BTreeMap<String, SimulatedOrder>,
     inventory: BTreeMap<String, Decimal>,
     fills: Vec<Fill>,
     cash: Decimal,
     fees: Decimal,
     settled_markets: std::collections::BTreeSet<String>,
+    settlement_events: Vec<SettlementEvent>,
+    settled_positions: usize,
     /// Canonical public-trade identities already applied. Overlapping Data API
     /// sweeps and reconnect repairs legitimately repeat the same fill; without
     /// this guard each repeat could consume maker queue and create inventory a
@@ -146,12 +164,15 @@ impl ExecutionSimulator {
             book: BookCache::new(10_000),
             queue_model,
             markets: BTreeMap::new(),
+            condition_tokens: BTreeMap::new(),
             orders: BTreeMap::new(),
             inventory: BTreeMap::new(),
             fills: Vec::new(),
             cash: Decimal::ZERO,
             fees: Decimal::ZERO,
             settled_markets: std::collections::BTreeSet::new(),
+            settlement_events: Vec::new(),
+            settled_positions: 0,
             public_trade_keys: HashSet::new(),
             ambiguous_high_water: BTreeMap::new(),
             sweep_occurrences: BTreeMap::new(),
@@ -197,6 +218,10 @@ impl ExecutionSimulator {
                 market.fee_schedule.clone(),
             );
         }
+        self.condition_tokens
+            .entry(market.condition_id.clone())
+            .or_default()
+            .extend(market.outcomes.iter().map(|leg| leg.token_id.clone()));
         self.markets
             .insert(market.condition_id.clone(), market.clone());
     }
@@ -563,26 +588,38 @@ impl ExecutionSimulator {
             .get(&settlement.condition_id)
             .cloned()
             .ok_or_else(|| ExecutionError::Message("unknown settlement condition".to_string()))?;
-        if !market
-            .outcomes
-            .iter()
-            .any(|leg| leg.token_id == settlement.winning_token_id)
-        {
+        if self.settled_markets.contains(&settlement.condition_id) {
+            return Ok(());
+        }
+        let condition_tokens = self
+            .condition_tokens
+            .get(&settlement.condition_id)
+            .cloned()
+            .unwrap_or_else(|| {
+                market
+                    .outcomes
+                    .iter()
+                    .map(|leg| leg.token_id.clone())
+                    .collect()
+            });
+        if !condition_tokens.contains(&settlement.winning_token_id) {
             return Err(ExecutionError::Message(
                 "settlement winner is not an outcome of the condition".to_string(),
             ));
         }
-        for leg in &market.outcomes {
-            let position = self
-                .inventory
-                .get(&leg.token_id)
-                .copied()
-                .unwrap_or(Decimal::ZERO);
-            if leg.token_id == settlement.winning_token_id {
+        let mut cleared_positions = 0usize;
+        for token in &condition_tokens {
+            let position = self.inventory.get(token).copied().unwrap_or(Decimal::ZERO);
+            if !position.is_zero() {
+                cleared_positions = cleared_positions.saturating_add(1);
+            }
+            if token == &settlement.winning_token_id {
                 self.cash += position;
             }
-            self.inventory.insert(leg.token_id.clone(), Decimal::ZERO);
+            self.inventory.insert(token.clone(), Decimal::ZERO);
         }
+        self.settled_positions = self.settled_positions.saturating_add(cleared_positions);
+        self.settlement_events.push(settlement.clone());
         self.settled_markets.insert(settlement.condition_id.clone());
         Ok(())
     }
@@ -636,6 +673,12 @@ impl ExecutionSimulator {
                 cancel_at_ms: order.intent.cancel_at_ms,
             })
             .collect::<Vec<_>>();
+        let unresolved_positions = self
+            .inventory
+            .values()
+            .filter(|position| !position.is_zero())
+            .count();
+        let execution_complete = open_orders.is_empty();
         ExecutionReport {
             fills: self.fills.clone(),
             inventory: self.inventory.clone(),
@@ -643,12 +686,14 @@ impl ExecutionSimulator {
             cash_basis: "gross_cash_proceeds_not_equity".to_string(),
             collateral_status: "unmodeled_public_l2_proxy".to_string(),
             fees: self.fees,
-            unresolved_positions: self
-                .inventory
-                .values()
-                .filter(|position| !position.is_zero())
-                .count(),
-            execution_complete: open_orders.is_empty(),
+            unresolved_positions,
+            execution_complete,
+            settlement_events: self.settlement_events.clone(),
+            settled_positions: self.settled_positions,
+            portfolio_complete: execution_complete
+                && unresolved_positions == 0
+                && self.settled_positions > 0
+                && !self.settlement_events.is_empty(),
             open_orders,
             pnl_status: crate::PNL_STATUS.to_string(),
             production: crate::PRODUCTION_STATUS.to_string(),
@@ -712,6 +757,10 @@ pub struct SimulationOrderSpec {
     pub side: Side,
     pub price: Decimal,
     pub size: Decimal,
+    pub cancel_at_ms: Option<TimestampMs>,
+    pub replace_at_ms: Option<TimestampMs>,
+    pub replace_price: Option<Decimal>,
+    pub replace_size: Option<Decimal>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -756,6 +805,10 @@ pub fn simulate_journal_path_with_queue_model(
         side,
         price,
         size,
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
     }];
     simulate_journal_path_orders_with_queue_model(
         path,
@@ -830,6 +883,10 @@ pub fn simulate_records_with_queue_model(
         side,
         price,
         size,
+        cancel_at_ms: None,
+        replace_at_ms: None,
+        replace_price: None,
+        replace_size: None,
     }];
     simulate_stream(
         ordered.into_iter().map(Ok::<_, JournalError>),
@@ -878,6 +935,23 @@ where
     let mut lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge> = BTreeMap::new();
     let mut membership = MembershipJournal::new(String::new(), 0);
     let mut admitted_tokens = std::collections::BTreeSet::new();
+    let mut replaced = std::collections::BTreeSet::new();
+    for order in orders {
+        if order.cancel_at_ms.is_some() && order.replace_at_ms.is_some() {
+            return Err(ExecutionError::Message(format!(
+                "order {} cannot schedule cancel and replace at the same time",
+                order.order_id
+            )));
+        }
+        if order.replace_at_ms.is_some()
+            && (order.replace_price.is_none() || order.replace_size.is_none())
+        {
+            return Err(ExecutionError::Message(format!(
+                "order {} schedules a replace without replacement price and size",
+                order.order_id
+            )));
+        }
+    }
 
     for item in records {
         let record = item.map_err(|error| ExecutionError::Message(error.to_string()))?;
@@ -1025,7 +1099,7 @@ where
                             size: order.size,
                             created_at_ms: record.received_at_ms,
                             latency_ms,
-                            cancel_at_ms: None,
+                            cancel_at_ms: order.cancel_at_ms,
                         })?;
                         submitted.insert(order.order_id.clone());
                     }
@@ -1125,6 +1199,13 @@ where
             }
             _ => {}
         }
+        apply_scheduled_order_actions(
+            &mut simulator,
+            orders,
+            &submitted,
+            &mut replaced,
+            record.received_at_ms,
+        )?;
     }
     let missing = orders
         .iter()
@@ -1138,4 +1219,44 @@ where
         )));
     }
     Ok(simulator.report())
+}
+
+fn apply_scheduled_order_actions(
+    simulator: &mut ExecutionSimulator,
+    orders: &[SimulationOrderSpec],
+    submitted: &std::collections::BTreeSet<String>,
+    replaced: &mut std::collections::BTreeSet<String>,
+    now_ms: TimestampMs,
+) -> Result<(), ExecutionError> {
+    for order in orders {
+        if !submitted.contains(&order.order_id) {
+            continue;
+        }
+        if order
+            .cancel_at_ms
+            .is_some_and(|cancel_at| now_ms >= cancel_at)
+        {
+            simulator.cancel_order(&order.order_id, now_ms);
+        }
+        if order
+            .replace_at_ms
+            .is_some_and(|replace_at| now_ms >= replace_at)
+            && replaced.insert(order.order_id.clone())
+        {
+            let new_price = order.replace_price.ok_or_else(|| {
+                ExecutionError::Message(format!(
+                    "order {} replacement price is missing",
+                    order.order_id
+                ))
+            })?;
+            let new_size = order.replace_size.ok_or_else(|| {
+                ExecutionError::Message(format!(
+                    "order {} replacement size is missing",
+                    order.order_id
+                ))
+            })?;
+            simulator.replace_order(&order.order_id, new_price, new_size, now_ms)?;
+        }
+    }
+    Ok(())
 }

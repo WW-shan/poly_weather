@@ -103,6 +103,10 @@ struct ShardRuntime {
     /// Set when a plan has to overload a shard beyond the token or activity
     /// ceiling to stay inside the hard connection budget.
     capacity_infeasible: Arc<AtomicBool>,
+    /// Set when an exact-close shard retirement could not be proven complete.
+    /// Kept separate from activity planning so status evidence names the
+    /// actual failure mode.
+    retirement_failed: Arc<AtomicBool>,
     /// Watchdog trips per shard, kept for the latency-split decision.
     watchdog_trips: Arc<Mutex<BTreeMap<u32, VecDeque<TimestampMs>>>>,
     connect_gate: Arc<ConnectGate>,
@@ -116,11 +120,184 @@ struct ShardRuntime {
     last_error: Arc<Mutex<LastErrorHistory>>,
 }
 
+/// Separate append-only membership from the set of legs that currently have a
+/// live websocket subscription. A closed condition stays in `membership` for
+/// point-in-time replay, but its legs must leave `subscribed` so closed markets
+/// do not consume the measured connection budget for the rest of the session.
+#[derive(Debug, Clone, Default)]
+struct SubscriptionRegistry {
+    membership: BTreeSet<String>,
+    subscribed: BTreeSet<String>,
+    /// Every token ever admitted for a condition, not just the latest outcome
+    /// list. This is needed when an outcome-list change leaves old legs in the
+    /// append-only membership history.
+    condition_tokens: BTreeMap<String, BTreeSet<String>>,
+    peak_subscribed: usize,
+}
+
+impl SubscriptionRegistry {
+    fn new<I>(tokens: I) -> Self
+    where
+        I: IntoIterator<Item = String>,
+    {
+        let mut registry = Self::default();
+        registry.subscribe(tokens);
+        registry
+    }
+
+    fn from_markets(markets: &[MarketMetadata]) -> Self {
+        let tokens = markets
+            .iter()
+            .filter(|market| market.active && !market.closed)
+            .flat_map(|market| market.outcomes.iter().map(|leg| leg.token_id.clone()))
+            .collect::<Vec<_>>();
+        let mut registry = Self::new(tokens);
+        registry.record_condition_tokens(markets);
+        registry
+    }
+
+    /// Union one admitted catalog epoch into the condition-to-token history.
+    /// A token removed from a later outcome list remains addressable for an
+    /// exact close of that condition.
+    fn record_condition_tokens(&mut self, markets: &[MarketMetadata]) {
+        for market in markets {
+            let condition_id = market.condition_id.to_ascii_lowercase();
+            let tokens = market
+                .outcomes
+                .iter()
+                .map(|leg| leg.token_id.clone())
+                .collect::<BTreeSet<_>>();
+            self.membership.extend(tokens.iter().cloned());
+            self.condition_tokens
+                .entry(condition_id)
+                .or_default()
+                .extend(tokens);
+        }
+    }
+
+    fn tokens_for_condition(&self, condition_id: &str) -> BTreeSet<String> {
+        self.condition_tokens
+            .get(&condition_id.to_ascii_lowercase())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Retire every token ever associated with a condition. The caller's
+    /// message tokens are a fallback for journals where the condition map was
+    /// not populated (for example, a legacy caller).
+    fn retire_condition(&mut self, condition_id: &str, fallback: &[String]) -> BTreeSet<String> {
+        let mut candidates = self.tokens_for_condition(condition_id);
+        candidates.extend(fallback.iter().cloned());
+        self.retire(&candidates)
+    }
+
+    /// Record tokens observed in an append-only membership epoch. This does
+    /// not create a subscription and does not change the capacity high-water
+    /// mark.
+    fn record_membership<I>(&mut self, tokens: I)
+    where
+        I: IntoIterator<Item = String>,
+    {
+        self.membership.extend(tokens);
+    }
+
+    /// Add tokens to the live subscription set. Newly listed legs are also
+    /// membership observations even when the caller only passes the shard
+    /// delta.
+    fn subscribe<I>(&mut self, tokens: I)
+    where
+        I: IntoIterator<Item = String>,
+    {
+        for token in tokens {
+            self.membership.insert(token.clone());
+            self.subscribed.insert(token);
+        }
+        self.peak_subscribed = self.peak_subscribed.max(self.subscribed.len());
+    }
+
+    /// Remove tokens from the live subscription set while retaining both the
+    /// historical membership set and the session peak. Returns only tokens
+    /// that were actually subscribed, making duplicate retirement messages
+    /// harmless.
+    fn retire(&mut self, tokens: &BTreeSet<String>) -> BTreeSet<String> {
+        let mut retired = BTreeSet::new();
+        for token in tokens {
+            if self.subscribed.remove(token) {
+                retired.insert(token.clone());
+            }
+        }
+        retired
+    }
+
+    fn subscribed(&self) -> &BTreeSet<String> {
+        &self.subscribed
+    }
+
+    fn counts(&self) -> (usize, usize, usize) {
+        (
+            self.membership.len(),
+            self.subscribed.len(),
+            self.peak_subscribed,
+        )
+    }
+}
+
+/// A condition whose exact public close has been journaled. The main loop
+/// consumes this after the record is durable so a replay can reconstruct the
+/// closed market while the live websocket budget is reclaimed.
+#[derive(Debug, Clone)]
+struct ConditionRetirement {
+    condition_id: String,
+    tokens: Vec<String>,
+    /// Journal sequence of the durable terminal lifecycle record that produced
+    /// this message. The main loop retires only when this is still the latest
+    /// lifecycle observation for the condition.
+    lifecycle_sequence: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ConditionLifecycleState {
+    journal_sequence: u64,
+    terminal: bool,
+    terminal_at_ms: Option<TimestampMs>,
+    latest_exchange_ts_ms: TimestampMs,
+}
+
+type ConditionLifecycleRegistry = BTreeMap<String, ConditionLifecycleState>;
+
+fn retirement_is_current(
+    states: &ConditionLifecycleRegistry,
+    retirement: &ConditionRetirement,
+) -> bool {
+    states
+        .get(&retirement.condition_id.to_ascii_lowercase())
+        .is_some_and(|state| {
+            state.terminal && state.journal_sequence == retirement.lifecycle_sequence
+        })
+}
+
+fn close_lifecycle_is_newer(
+    states: &ConditionLifecycleRegistry,
+    condition_id: &str,
+    closed_at_ms: TimestampMs,
+) -> bool {
+    states
+        .get(&condition_id.to_ascii_lowercase())
+        .is_none_or(|state| {
+            closed_at_ms >= state.latest_exchange_ts_ms
+                && (!state.terminal
+                    || state
+                        .terminal_at_ms
+                        .is_none_or(|previous| closed_at_ms > previous))
+        })
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CollectorReport {
     pub schema: String,
     pub session_id: String,
     pub profile: String,
+    pub profile_sha256: String,
     pub journal_path: String,
     pub manifest_path: String,
     pub started_at_ms: TimestampMs,
@@ -128,7 +305,11 @@ pub struct CollectorReport {
     pub records: u64,
     pub append_errors: u64,
     pub membership_epochs: usize,
+    /// Append-only historical membership observed by this session.
     pub registered_tokens: usize,
+    pub membership_tokens: usize,
+    pub subscribed_tokens: usize,
+    pub peak_subscribed_tokens: usize,
     pub ready_tokens: usize,
     pub shard_capacity: ShardCapacity,
     pub status: String,
@@ -348,6 +529,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let _ = tokio_rustls::rustls::crypto::ring::default_provider().install_default();
     let profile_text = std::fs::read_to_string(&options.profile_path)
         .map_err(|error| CollectorError::Io(error.to_string()))?;
+    let profile_sha256 = crate::denominators::sha256_hex(profile_text.as_bytes());
     let profile = crate::catalog::ProfileSpec::from_toml_str(&profile_text)
         .map_err(|error| CollectorError::Profile(error.to_string()))?;
     if profile.shard_size == 0 {
@@ -490,11 +672,20 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let append_errors = Arc::new(AtomicU64::new(0));
     let parse_errors = Arc::new(AtomicU64::new(0));
     let ready_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
-    let active_tokens = Arc::new(RwLock::new(BTreeSet::<String>::new()));
+    let subscriptions = Arc::new(RwLock::new(SubscriptionRegistry::from_markets(
+        &initial_catalog.markets,
+    )));
+    let condition_lifecycle = Arc::new(Mutex::new(ConditionLifecycleRegistry::new()));
+    let initial_tokens = subscriptions
+        .read()
+        .await
+        .subscribed()
+        .iter()
+        .cloned()
+        .collect::<Vec<_>>();
+    let (retirement_tx, mut retirement_rx) =
+        tokio::sync::mpsc::unbounded_channel::<ConditionRetirement>();
     let last_error = Arc::new(Mutex::new(VecDeque::new()));
-
-    let initial_tokens = all_tokens(&initial_catalog.markets);
-    active_tokens.write().await.extend(initial_tokens.clone());
 
     let mut tasks: Vec<JoinHandle<()>> = Vec::new();
     let mut next_shard_id = 0u32;
@@ -526,6 +717,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             }),
         token_activity: Arc::clone(&token_activity),
         capacity_infeasible: Arc::new(AtomicBool::new(false)),
+        retirement_failed: Arc::new(AtomicBool::new(false)),
         watchdog_trips: Arc::clone(&watchdog_trips),
         connect_gate,
         client: client.clone(),
@@ -589,6 +781,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         let event_count = Arc::clone(&event_count);
         let append_errors = Arc::clone(&append_errors);
         let last_error = Arc::clone(&last_error);
+        let condition_lifecycle = Arc::clone(&condition_lifecycle);
+        let retirement_tx = retirement_tx.clone();
         let interval = Duration::from_secs(profile.resolution_poll_seconds.max(1));
         tokio::spawn(async move {
             resolution_loop(
@@ -600,11 +794,18 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 event_count,
                 append_errors,
                 last_error,
+                condition_lifecycle,
+                retirement_tx,
                 interval,
             )
             .await;
         })
     };
+    // The resolution worker is the only producer of lifecycle retirement
+    // messages. Once its clone is moved into the task, the collector must drop
+    // this outer sender so a dead worker closes the channel and is observable
+    // in the main select instead of leaving a silent, forever-idle channel.
+    drop(retirement_tx);
 
     let mut catalog_interval =
         tokio::time::interval(Duration::from_secs(profile.catalog_poll_seconds.max(1)));
@@ -624,6 +825,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     // the peak-activity ceiling. A single burst does not trigger a reconnect
     // wave; a sustained over-limit assignment does.
     let mut over_streak: BTreeMap<u32, u32> = BTreeMap::new();
+    let mut retirement_channel_open = true;
+    let mut resolution_task_open = true;
     loop {
         tokio::select! {
             _ = tokio::signal::ctrl_c() => {
@@ -658,6 +861,18 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             }, if drain_deadline.is_some() => {
                 stop.store(true, Ordering::SeqCst);
                 break;
+            }
+            _ = &mut resolution_task, if resolution_task_open => {
+                resolution_task_open = false;
+                if !stop.load(Ordering::SeqCst) {
+                    final_reason = "resolution_worker_exited".to_string();
+                    shard_runtime.retirement_failed.store(true, Ordering::SeqCst);
+                    record_last_error(
+                        &last_error,
+                        "resolution worker exited before the collection window completed; lifecycle and settlement evidence would be incomplete".to_string(),
+                    ).await;
+                    stop.store(true, Ordering::SeqCst);
+                }
             }
             _ = disk_interval.tick(), if options.min_free_bytes.is_some() => {
                 let reserve = options.min_free_bytes.unwrap_or(0);
@@ -717,7 +932,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         }
                         event_count.fetch_add(1, Ordering::SeqCst);
                         let membership_before_catalog = membership.clone();
-                        let active = active_tokens.read().await.clone();
+                        let active = subscriptions.read().await.subscribed().clone();
                         let commit = commit_catalog_membership(
                             &writer,
                             &append_errors,
@@ -736,11 +951,28 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         // `latest_markets` (which the trade sweeper reads) or
                         // trigger lifecycle/reconciliation side effects.
                         if commit != CatalogMembershipCommit::Failed {
-                            let new_tokens = match commit {
-                                CatalogMembershipCommit::Admitted(tokens) => tokens,
+                            // The membership commit's token delta is not a
+                            // subscription delta: it includes every leg in a
+                            // new epoch and knows nothing about exact
+                            // settlement. Compute the live delta only from
+                            // the active catalog page minus the current
+                            // subscription set below.
+                            let mut new_tokens = match commit {
+                                CatalogMembershipCommit::Admitted {
+                                    membership_tokens,
+                                    ..
+                                } => {
+                                    let mut registry = subscriptions.write().await;
+                                    registry.record_membership(membership_tokens);
+                                    BTreeSet::new()
+                                }
                                 CatalogMembershipCommit::Unchanged
                                 | CatalogMembershipCommit::Failed => BTreeSet::new(),
                             };
+                            {
+                                let mut registry = subscriptions.write().await;
+                                registry.record_condition_tokens(&page.markets);
+                            }
                             // Catalog absence is a soft local observation, not
                             // a public lifecycle fact. The Gamma resolution
                             // poller emits Closed/Settlement only from exact
@@ -766,6 +998,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &writer,
                                 &append_errors,
                                 &last_error,
+                                &settled_conditions,
+                                &condition_lifecycle,
                                 &latest_markets,
                                 &page.markets,
                                 &reconciliation,
@@ -773,6 +1007,20 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &event_count,
                             )
                             .await;
+                            // Compute this after reconciliation so a
+                            // close-to-active observation can re-arm the
+                            // condition before its legs are reconsidered.
+                            let settled_snapshot = settled_conditions.lock().await.clone();
+                            {
+                                let registry = subscriptions.read().await;
+                                let lifecycle = condition_lifecycle.lock().await;
+                                new_tokens.extend(active_catalog_resubscribe_tokens(
+                                    &page.markets,
+                                    &registry,
+                                    &settled_snapshot,
+                                    &lifecycle,
+                                ));
+                            }
                             if !new_tokens.is_empty() {
                                 let new_tokens = new_tokens.into_iter().collect::<Vec<_>>();
                                 let available_shards = available_shard_slots(
@@ -781,7 +1029,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                     profile.max_websocket_shards,
                                 );
                                 if available_shards > 0 {
-                                    active_tokens.write().await.extend(new_tokens.clone());
+                                    subscriptions
+                                        .write()
+                                        .await
+                                        .subscribe(new_tokens.iter().cloned());
                                     spawn_shard_tasks(
                                         &profile,
                                         &shard_runtime,
@@ -806,6 +1057,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                         &[shard_id],
                                         false,
                                         &new_tokens,
+                                        &BTreeSet::new(),
+                                        &[],
+                                        ShardRebalanceReason::ConnectionBudget,
                                         &profile,
                                         &shard_runtime,
                                         weights,
@@ -818,7 +1072,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                     )
                                     .await;
                                     if applied {
-                                        active_tokens.write().await.extend(new_tokens);
+                                        subscriptions
+                                            .write()
+                                            .await
+                                            .subscribe(new_tokens.iter().cloned());
                                     } else {
                                         record_last_error(
                                             &last_error,
@@ -862,6 +1119,116 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             event_count.fetch_add(1, Ordering::SeqCst);
                         }
                     }
+                }
+            }
+            retirement = retirement_rx.recv(), if retirement_channel_open => {
+                let Some(first_retirement) = retirement else {
+                    retirement_channel_open = false;
+                    shard_runtime.retirement_failed.store(true, Ordering::SeqCst);
+                    final_reason = "retirement_channel_closed".to_string();
+                    record_last_error(
+                        &last_error,
+                        "resolution retirement channel closed unexpectedly; refusing to keep collecting without lifecycle retirement evidence".to_string(),
+                    ).await;
+                    stop.store(true, Ordering::SeqCst);
+                    continue;
+                };
+                // Coalesce a resolution poll's closes into one shard plan. A
+                // condition-by-condition loop would reconnect a shared shard
+                // once for every closed market in the same poll.
+                let mut batch = vec![first_retirement];
+                while batch.len() < RETIREMENT_BATCH_LIMIT {
+                    match retirement_rx.try_recv() {
+                        Ok(next) => batch.push(next),
+                        Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+                        | Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => break,
+                    }
+                }
+                let current_batch = {
+                    let states = condition_lifecycle.lock().await;
+                    batch
+                        .into_iter()
+                        .filter(|retirement| retirement_is_current(&states, retirement))
+                        .collect::<Vec<_>>()
+                };
+                if current_batch.is_empty() {
+                    tracing::debug!(
+                        "ignored stale lifecycle retirement messages superseded by a newer active observation"
+                    );
+                    continue;
+                }
+                let plan = {
+                    let registry = subscriptions.read().await;
+                    lifecycle_retirement_plan(&registry, &live_shards, &current_batch)
+                };
+                if plan.retired_tokens.is_empty() {
+                    continue;
+                }
+                let condition_ids = plan.condition_ids;
+                let retire_tokens = plan.retired_tokens;
+                let affected = plan.affected_shards;
+                if affected.is_empty() {
+                    let mut registry = subscriptions.write().await;
+                    for retirement in &current_batch {
+                        registry.retire_condition(&retirement.condition_id, &retirement.tokens);
+                    }
+                    ready_tokens
+                        .write()
+                        .await
+                        .retain(|token| !retire_tokens.contains(token));
+                    tracing::info!(
+                        conditions = condition_ids.len(),
+                        retired = retire_tokens.len(),
+                        "closed conditions had no live shard subscription"
+                    );
+                    continue;
+                }
+                let weights = shard_runtime
+                    .token_activity
+                    .lock()
+                    .await
+                    .snapshot(now_ms())
+                    .unwrap_or_default();
+                let applied = rebalance_shards(
+                    &mut live_shards,
+                    &affected,
+                    false,
+                    &[],
+                    &retire_tokens,
+                    &condition_ids,
+                    ShardRebalanceReason::LifecycleRetire,
+                    &profile,
+                    &shard_runtime,
+                    weights,
+                    &mut next_shard_id,
+                    &mut tasks,
+                    &writer,
+                    &append_errors,
+                    &last_error,
+                    &event_count,
+                )
+                .await;
+                if applied {
+                    let mut registry = subscriptions.write().await;
+                    for retirement in &current_batch {
+                        registry.retire_condition(&retirement.condition_id, &retirement.tokens);
+                    }
+                    tracing::info!(
+                        conditions = condition_ids.len(),
+                        retired_shards = affected.len(),
+                        retired_tokens = retire_tokens.len(),
+                        "retired closed conditions from live websocket subscriptions"
+                    );
+                } else {
+                    shard_runtime.retirement_failed.store(true, Ordering::SeqCst);
+                    record_last_error(
+                        &last_error,
+                        format!(
+                            "lifecycle retirement for {} condition(s) failed; keeping the current shard topology",
+                            condition_ids.len()
+                        ),
+                    )
+                    .await;
                 }
             }
             _ = rebalance_interval.tick(), if profile.rebalance_seconds > 0 => {
@@ -919,6 +1286,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &latency_over,
                                 true,
                                 &[],
+                                &BTreeSet::new(),
+                                &[],
+                                ShardRebalanceReason::LatencySplit,
                                 &profile,
                                 &shard_runtime,
                                 weights.clone(),
@@ -939,6 +1309,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &activity_over,
                                 false,
                                 &[],
+                                &BTreeSet::new(),
+                                &[],
+                                ShardRebalanceReason::Activity,
                                 &profile,
                                 &shard_runtime,
                                 weights,
@@ -966,7 +1339,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
             }
             _ = status_interval.tick() => {
                 let now = now_ms();
-                let registered = active_tokens.read().await.len();
+                let (membership_count, subscribed_count, peak_subscribed_count) =
+                    subscriptions.read().await.counts();
+                let registered = membership_count;
                 let ready = ready_tokens.read().await.len();
                 let heartbeat_appended = append_checked(
                     &writer,
@@ -991,9 +1366,16 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 let append_error_count = append_errors.load(Ordering::SeqCst);
                 let parse_error_count = parse_errors.load(Ordering::SeqCst);
                 let shard_capacity = profile
-                    .shard_capacity(registered)
+                    .shard_capacity_for_population(
+                        membership_count,
+                        subscribed_count,
+                        peak_subscribed_count,
+                    )
                     .with_activity_infeasible(
                         shard_runtime.capacity_infeasible.load(Ordering::SeqCst),
+                    )
+                    .with_retirement_failed(
+                        shard_runtime.retirement_failed.load(Ordering::SeqCst),
                     );
                 let running_status = if append_error_count == 0 && parse_error_count == 0 {
                     "running"
@@ -1050,7 +1432,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         let _ = resolution_task.await;
     }
     let ended_at_ms = now_ms();
-    let registered_count = active_tokens.read().await.len();
+    let (membership_count, subscribed_count, peak_subscribed_count) =
+        subscriptions.read().await.counts();
+    let registered_count = subscribed_count;
     let ready_count_at_end = ready_tokens.read().await.len();
     // Session finalization must stay O(1) in journal size. The writer already
     // owns the exact successful-append count and hash-chain state; streaming
@@ -1095,13 +1479,15 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     let append_error_count = append_errors.load(Ordering::SeqCst);
     let parse_error_count = parse_errors.load(Ordering::SeqCst);
     let shard_capacity = profile
-        .shard_capacity(registered_count)
-        .with_activity_infeasible(shard_runtime.capacity_infeasible.load(Ordering::SeqCst));
+        .shard_capacity_for_population(membership_count, subscribed_count, peak_subscribed_count)
+        .with_activity_infeasible(shard_runtime.capacity_infeasible.load(Ordering::SeqCst))
+        .with_retirement_failed(shard_runtime.retirement_failed.load(Ordering::SeqCst));
     let status = collector_status(ready_count, append_error_count, parse_error_count);
     let report = CollectorReport {
         schema: "polyweather.collector_report.v1".to_string(),
         session_id: session_id.clone(),
         profile: profile.name.clone(),
+        profile_sha256: profile_sha256.clone(),
         journal_path: journal_path.to_string_lossy().to_string(),
         manifest_path: manifest_path.to_string_lossy().to_string(),
         started_at_ms,
@@ -1109,7 +1495,10 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         records: records_count,
         append_errors: append_error_count,
         membership_epochs: membership.epochs().len(),
-        registered_tokens: active_tokens.read().await.len(),
+        registered_tokens: membership_count,
+        membership_tokens: membership_count,
+        subscribed_tokens: subscribed_count,
+        peak_subscribed_tokens: peak_subscribed_count,
         ready_tokens: ready_count,
         shard_capacity,
         status: status.to_string(),
@@ -1122,13 +1511,17 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         "schema": "polyweather.collector_manifest.v1",
         "session_id": session_id,
         "profile": profile.name,
+        "profile_sha256": profile_sha256,
         "started_at_ms": started_at_ms,
         "ended_at_ms": ended_at_ms,
         "journal_path": journal_path,
         "records": records_count,
         "parse_errors": parse_error_count,
         "membership_epochs": membership.epochs().len(),
-        "registered_tokens": report.registered_tokens,
+        "registered_tokens": report.membership_tokens,
+        "membership_tokens": report.membership_tokens,
+        "subscribed_tokens": report.subscribed_tokens,
+        "peak_subscribed_tokens": report.peak_subscribed_tokens,
         "ready_tokens": ready_count,
         "shard_capacity": shard_capacity,
         "status": report.status,
@@ -1149,7 +1542,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
         &status_path,
         &session_id,
         report.records,
-        report.registered_tokens,
+        report.membership_tokens,
         report.ready_tokens,
         &shard_capacity,
         report.status.as_str(),
@@ -1177,6 +1570,10 @@ const REBALANCE_MIN_OVER_CHECKS: u32 = 2;
 /// is spread over several ticks instead of making thousands of legs unready
 /// at once.
 const REBALANCE_MAX_SHARDS_PER_TICK: usize = 24;
+/// Cap one coalesced lifecycle-retirement plan. Further queued conditions are
+/// processed on the next select iteration rather than blocking the main loop
+/// on an unbounded close burst.
+const RETIREMENT_BATCH_LIMIT: usize = 64;
 /// Repeated watchdog trips within this window mean reconnecting the same
 /// assignment is not enough; the shard is split into smaller connections.
 const WATCHDOG_TRIP_WINDOW_MS: TimestampMs = 30 * 60 * 1_000;
@@ -1551,17 +1948,118 @@ async fn wait_for_shard_task_drop(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShardRebalanceReason {
+    ConnectionBudget,
+    LatencySplit,
+    Activity,
+    LifecycleRetire,
+}
+
+impl ShardRebalanceReason {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::ConnectionBudget => "connection_budget",
+            Self::LatencySplit => "latency_split",
+            Self::Activity => "activity",
+            Self::LifecycleRetire => "lifecycle_retire",
+        }
+    }
+}
+
+/// Return only the live shards that contain at least one token being retired.
+/// A lifecycle close must not reconnect unaffected shards.
+fn shards_containing_tokens(
+    live: &BTreeMap<u32, ShardHandle>,
+    tokens: &BTreeSet<String>,
+) -> Vec<u32> {
+    live.iter()
+        .filter(|(_, handle)| handle.tokens.iter().any(|token| tokens.contains(token)))
+        .map(|(shard_id, _)| *shard_id)
+        .collect()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LifecycleRetirementPlan {
+    retired_tokens: BTreeSet<String>,
+    condition_ids: Vec<String>,
+    affected_shards: Vec<u32>,
+}
+
+/// Build the complete lifecycle-retirement decision without mutating either the
+/// registry or the live shard topology. The main loop uses this as the only
+/// source of retirement tokens and affected shard ids, keeping duplicate
+/// channel messages, legacy caller tokens and outcome-list history consistent.
+fn lifecycle_retirement_plan(
+    registry: &SubscriptionRegistry,
+    live: &BTreeMap<u32, ShardHandle>,
+    batch: &[ConditionRetirement],
+) -> LifecycleRetirementPlan {
+    let mut tokens = BTreeSet::new();
+    let mut conditions = BTreeSet::new();
+    for retirement in batch {
+        conditions.insert(retirement.condition_id.to_ascii_lowercase());
+        tokens.extend(registry.tokens_for_condition(&retirement.condition_id));
+        tokens.extend(retirement.tokens.iter().cloned());
+    }
+    let retired_tokens = tokens
+        .into_iter()
+        .filter(|token| registry.subscribed().contains(token))
+        .collect::<BTreeSet<_>>();
+    LifecycleRetirementPlan {
+        affected_shards: shards_containing_tokens(live, &retired_tokens),
+        retired_tokens,
+        condition_ids: conditions.into_iter().collect(),
+    }
+}
+
+fn tokens_for_rebalance_plan(
+    live: &BTreeMap<u32, ShardHandle>,
+    over: &[u32],
+    additional_tokens: &[String],
+    excluded_tokens: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut tokens = Vec::new();
+    for shard_id in over {
+        if let Some(handle) = live.get(shard_id) {
+            tokens.extend(handle.tokens.iter().cloned());
+        }
+    }
+    tokens.extend(additional_tokens.iter().cloned());
+    tokens.retain(|token| !excluded_tokens.contains(token));
+    tokens.sort();
+    tokens.dedup();
+    tokens
+}
+
+#[cfg(not(test))]
+const SHARD_DRAIN_ACK_TIMEOUT: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const SHARD_DRAIN_ACK_TIMEOUT: Duration = Duration::from_millis(25);
+#[cfg(not(test))]
+const SHARD_DRAIN_ABORT_GRACE: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const SHARD_DRAIN_ABORT_GRACE: Duration = Duration::from_millis(50);
+
 #[allow(clippy::too_many_arguments)]
 /// Retire the over-limit shards and replan every token they carried.
 ///
 /// The rebalance is journalled before any shard is stopped, so a replay sees
 /// the plan that produced the following gaps and reconnects. Shards that are
 /// within the limit keep their connections and their generation counters.
+///
+/// A handle leaves `live` only after its task future is proven dropped. If a
+/// drain cannot be proven, the still-live handles remain in `live` and the
+/// runtime stops. That failed topology must never be reported as a successful
+/// replacement plan.
 async fn rebalance_shards(
     live: &mut BTreeMap<u32, ShardHandle>,
     over: &[u32],
     latency_split: bool,
     additional_tokens: &[String],
+    excluded_tokens: &BTreeSet<String>,
+    retired_condition_ids: &[String],
+    reason: ShardRebalanceReason,
     profile: &crate::catalog::ProfileSpec,
     runtime: &ShardRuntime,
     weights: BTreeMap<String, u64>,
@@ -1577,15 +2075,7 @@ async fn rebalance_shards(
     }
     // Build the whole plan from immutable references first. The live layout is
     // changed only after the causal record is durable.
-    let mut tokens = Vec::new();
-    for shard_id in over {
-        if let Some(handle) = live.get(shard_id) {
-            tokens.extend(handle.tokens.iter().cloned());
-        }
-    }
-    tokens.extend(additional_tokens.iter().cloned());
-    tokens.sort();
-    tokens.dedup();
+    let tokens = tokens_for_rebalance_plan(live, over, additional_tokens, excluded_tokens);
     let max_tokens = if latency_split {
         profile.latency_split_shard_size.max(1)
     } else {
@@ -1605,13 +2095,6 @@ async fn rebalance_shards(
         .map(|index| first_new_id + index)
         .collect();
     let observed = now_ms();
-    let reason = if !additional_tokens.is_empty() {
-        "connection_budget"
-    } else if latency_split {
-        "latency_split"
-    } else {
-        "activity"
-    };
     // Only the retired tokens' weights are needed to explain this plan.
     // Keeping all several thousand observations would make every rebalance
     // record hundreds of kilobytes for no replay benefit.
@@ -1626,7 +2109,9 @@ async fn rebalance_shards(
         retired_shards: over.to_vec(),
         created_shards: created.clone(),
         plan: plan.clone(),
-        reason: Some(reason.to_string()),
+        reason: Some(reason.as_str().to_string()),
+        retired_tokens: excluded_tokens.iter().cloned().collect(),
+        condition_ids: retired_condition_ids.to_vec(),
         max_tokens_per_shard: Some(max_tokens),
         activity_bucket_ms: Some(ACTIVITY_BUCKET_MS),
         activity_window_buckets: Some(ACTIVITY_WINDOW_BUCKETS),
@@ -1647,6 +2132,7 @@ async fn rebalance_shards(
     {
         // Fail closed: no shard has been stopped and no replacement has been
         // spawned, so the live layout still matches the pre-rebalance journal.
+        runtime.retirement_failed.store(true, Ordering::SeqCst);
         return false;
     }
     event_count.fetch_add(1, Ordering::SeqCst);
@@ -1657,14 +2143,14 @@ async fn rebalance_shards(
     // can journal duplicate deltas from two live subscriptions.
     let mut retired = Vec::new();
     for shard_id in over {
-        if let Some(handle) = live.remove(shard_id) {
+        if let Some(handle) = live.get(shard_id) {
             handle.stop.store(true, Ordering::SeqCst);
             handle.wake.notify_one();
             retired.push((
                 *shard_id,
                 handle.tokens.clone(),
                 Arc::clone(&handle.finished),
-                handle.abort,
+                handle.abort.clone(),
             ));
         }
     }
@@ -1678,8 +2164,8 @@ async fn rebalance_shards(
             let retirement = wait_for_shard_task_drop(
                 &finished,
                 &abort,
-                Duration::from_secs(5),
-                Duration::from_secs(5),
+                SHARD_DRAIN_ACK_TIMEOUT,
+                SHARD_DRAIN_ABORT_GRACE,
             )
             .await;
             if retirement.timed_out {
@@ -1705,8 +2191,20 @@ async fn rebalance_shards(
     });
     let drained = futures_util::future::join_all(waits).await;
     let mut all_dropped = true;
+    let mut undropped = Vec::new();
     for (shard_id, tokens, timed_out, dropped) in drained {
         all_dropped &= dropped;
+        if dropped {
+            // The task future has been dropped; its old ownership is over and
+            // only now may the live topology forget it.
+            live.remove(&shard_id);
+        } else {
+            // Keep the stopped-but-unproven handle in the topology. The
+            // runtime is about to fail closed, and the retained handle tells
+            // status/evidence readers that this shard was not successfully
+            // replaced.
+            undropped.push(shard_id);
+        }
         if timed_out {
             // The task was cancelled before it could journal its final gap.
             // Preserve the handoff evidence and clear readiness centrally.
@@ -1729,12 +2227,55 @@ async fn rebalance_shards(
         // create dual ownership of the same token. Fail the whole collection
         // closed instead of silently risking duplicate books.
         runtime.stop.store(true, Ordering::SeqCst);
+        runtime.retirement_failed.store(true, Ordering::SeqCst);
+        record_last_error(
+            last_error,
+            format!(
+                "shard rebalance failed to prove all retired tasks dropped; retained live handles for shard(s) {undropped:?}"
+            ),
+        )
+        .await;
+        // The plan record above is deliberately durable before stopping the
+        // old tasks. Append an explicit failed outcome as well; otherwise a
+        // reader would see `created_shards`/`plan` and no indication that no
+        // replacement was ever committed.
+        let failure_observed = now_ms();
+        let failure = ShardRebalance {
+            observed_at_ms: failure_observed,
+            token_weights: BTreeMap::new(),
+            max_weight_per_shard: profile.shard_activity_limit,
+            retired_shards: over.to_vec(),
+            created_shards: Vec::new(),
+            plan: Vec::new(),
+            reason: Some("shard_rebalance_failed".to_string()),
+            retired_tokens: excluded_tokens.iter().cloned().collect(),
+            condition_ids: retired_condition_ids.to_vec(),
+            max_tokens_per_shard: Some(max_tokens),
+            activity_bucket_ms: Some(ACTIVITY_BUCKET_MS),
+            activity_window_buckets: Some(ACTIVITY_WINDOW_BUCKETS),
+        };
+        if append_checked(
+            writer,
+            append_errors,
+            last_error,
+            "failed shard rebalance journal append",
+            EventPayload::ShardRebalance(failure),
+            failure_observed,
+            failure_observed,
+            None,
+            1,
+        )
+        .await
+        .is_ok()
+        {
+            event_count.fetch_add(1, Ordering::SeqCst);
+        }
         return false;
     }
     tracing::info!(
         retired = over.len(),
         created = created.len(),
-        reason,
+        reason = reason.as_str(),
         "rebalancing websocket shards by measured activity"
     );
     spawn_shard_tasks_with_plan(
@@ -1986,8 +2527,30 @@ fn append_checked_locked(
     shard: Option<u32>,
     generation: u64,
 ) -> Result<(), JournalError> {
+    append_record_checked_locked(
+        writer,
+        append_errors,
+        payload,
+        received_at_ms,
+        exchange_ts_ms,
+        shard,
+        generation,
+    )
+    .map(|_| ())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn append_record_checked_locked(
+    writer: &mut JournalWriter,
+    append_errors: &AtomicU64,
+    payload: EventPayload,
+    received_at_ms: TimestampMs,
+    exchange_ts_ms: TimestampMs,
+    shard: Option<u32>,
+    generation: u64,
+) -> Result<crate::journal::JournalRecord, JournalError> {
     match writer.append(payload, received_at_ms, exchange_ts_ms, shard, generation) {
-        Ok(_) => Ok(()),
+        Ok(record) => Ok(record),
         Err(error) => {
             append_errors.fetch_add(1, Ordering::SeqCst);
             Err(error)
@@ -2021,6 +2584,71 @@ async fn append_checked(
     };
     match append_result {
         Ok(_) => Ok(()),
+        Err(error) => {
+            record_last_error(last_error, format!("{context}: {error}")).await;
+            Err(error)
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn append_condition_lifecycle(
+    writer: &Arc<Mutex<JournalWriter>>,
+    append_errors: &Arc<AtomicU64>,
+    last_error: &Arc<Mutex<LastErrorHistory>>,
+    states: &Arc<Mutex<ConditionLifecycleRegistry>>,
+    context: &str,
+    event: LifecycleEvent,
+    received_at_ms: TimestampMs,
+    shard: Option<u32>,
+    generation: u64,
+) -> Result<Option<u64>, JournalError> {
+    let append_result = {
+        let mut writer = writer.lock().await;
+        let mut lifecycle_states = states.lock().await;
+        let condition_key = event.condition_id.to_ascii_lowercase();
+        let stale = lifecycle_states.get(&condition_key).is_some_and(|state| {
+            event.exchange_ts_ms < state.latest_exchange_ts_ms
+                || (state.terminal
+                    && event.exchange_ts_ms <= state.terminal_at_ms.unwrap_or(event.exchange_ts_ms))
+        });
+        if stale {
+            Ok(None)
+        } else {
+            let record = append_record_checked_locked(
+                &mut writer,
+                append_errors,
+                EventPayload::Lifecycle(event.clone()),
+                received_at_ms,
+                event.exchange_ts_ms,
+                shard,
+                generation,
+            );
+            if let Ok(record) = &record {
+                let terminal = matches!(
+                    event.state,
+                    LifecycleState::Closed | LifecycleState::Resolved
+                );
+                let latest_exchange_ts_ms = lifecycle_states
+                    .get(&condition_key)
+                    .map_or(event.exchange_ts_ms, |previous| {
+                        previous.latest_exchange_ts_ms.max(event.exchange_ts_ms)
+                    });
+                lifecycle_states.insert(
+                    condition_key,
+                    ConditionLifecycleState {
+                        journal_sequence: record.sequence,
+                        terminal,
+                        terminal_at_ms: terminal.then_some(event.exchange_ts_ms),
+                        latest_exchange_ts_ms,
+                    },
+                );
+            }
+            record.map(|record| Some(record.sequence))
+        }
+    };
+    match append_result {
+        Ok(sequence) => Ok(sequence),
         Err(error) => {
             record_last_error(last_error, format!("{context}: {error}")).await;
             Err(error)
@@ -3046,27 +3674,6 @@ fn queue_resolution_candidate(
     }
 }
 
-/// Append one public lifecycle record and only then mark the condition as
-/// emitted. Marking first would permanently suppress the retry after a
-/// transient journal append failure, leaving the condition's legs uncovered
-/// for the rest of the window.
-///
-/// Returns `true` when this call appended a record.
-fn try_emit_lifecycle<E>(
-    emitted: &mut BTreeSet<String>,
-    condition_id: &str,
-    append: impl FnOnce() -> Result<(), E>,
-) -> bool {
-    if emitted.contains(condition_id) {
-        return false;
-    }
-    if append().is_err() {
-        return false;
-    }
-    emitted.insert(condition_id.to_string());
-    true
-}
-
 fn select_resolution_batch(
     pending: &BTreeMap<String, MarketMetadata>,
     settled: &BTreeSet<String>,
@@ -3103,9 +3710,10 @@ async fn resolution_loop(
     event_count: Arc<AtomicU64>,
     append_errors: Arc<AtomicU64>,
     last_error: Arc<Mutex<LastErrorHistory>>,
+    condition_lifecycle: Arc<Mutex<ConditionLifecycleRegistry>>,
+    retirement_tx: tokio::sync::mpsc::UnboundedSender<ConditionRetirement>,
     interval: Duration,
 ) {
-    let mut lifecycle_emitted = BTreeSet::new();
     // Rotate through the pending set. Gamma can keep a closed condition
     // unresolved (or return an ambiguous 0.5/0.5 row) for a long time; always
     // taking the first 20 condition IDs would starve every lexicographically
@@ -3163,32 +3771,68 @@ async fn resolution_loop(
                     }
                     let observed = now_ms();
                     if resolution.closed && resolution.closed_time_ms.is_some() {
-                        if !lifecycle_emitted.contains(condition_id) {
-                            let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
-                            let lifecycle_payload = EventPayload::Lifecycle(LifecycleEvent {
+                        let Some(exchange_ts_ms) = resolution
+                            .closed_time_ms
+                            .filter(|closed_time| *closed_time <= observed)
+                        else {
+                            record_last_error(
+                                &last_error,
+                                format!(
+                                    "resolution poll: future closedTime for {condition_id}; refusing lifecycle evidence"
+                                ),
+                            )
+                            .await;
+                            continue;
+                        };
+                        let close_is_newer = close_lifecycle_is_newer(
+                            &*condition_lifecycle.lock().await,
+                            condition_id,
+                            exchange_ts_ms,
+                        );
+                        if close_is_newer {
+                            let lifecycle_event = LifecycleEvent {
                                 condition_id: condition_id.clone(),
                                 state: LifecycleState::Closed,
                                 exchange_ts_ms,
                                 source: "gamma_closedTime".to_string(),
-                            });
-                            let append_result = append_checked(
+                            };
+                            let append_result = append_condition_lifecycle(
                                 &writer,
                                 &append_errors,
                                 &last_error,
+                                &condition_lifecycle,
                                 "resolution lifecycle append",
-                                lifecycle_payload,
+                                lifecycle_event,
                                 observed,
-                                exchange_ts_ms,
                                 None,
                                 1,
                             )
                             .await;
-                            let appended =
-                                try_emit_lifecycle(&mut lifecycle_emitted, condition_id, || {
-                                    append_result.map(|_| ())
-                                });
-                            if appended {
+                            if let Ok(Some(lifecycle_sequence)) = append_result {
                                 event_count.fetch_add(1, Ordering::SeqCst);
+                                // The lifecycle record is durable before the
+                                // live subscription is retired. A replay can
+                                // therefore close every leg even if the
+                                // process stops during the shard handoff.
+                                let retirement = ConditionRetirement {
+                                    condition_id: condition_id.clone(),
+                                    tokens: market
+                                        .outcomes
+                                        .iter()
+                                        .map(|leg| leg.token_id.clone())
+                                        .collect(),
+                                    lifecycle_sequence,
+                                };
+                                if retirement_tx.send(retirement).is_err() {
+                                    record_last_error(
+                                        &last_error,
+                                        "resolution retirement channel closed; stopping collection before lifecycle evidence can be lost"
+                                            .to_string(),
+                                    )
+                                    .await;
+                                    stop.store(true, Ordering::SeqCst);
+                                    break;
+                                }
                             } else {
                                 continue;
                             }
@@ -3200,7 +3844,19 @@ async fn resolution_loop(
                             let Some(winning_token_id) = resolution.winning_token_id.clone() else {
                                 continue;
                             };
-                            let exchange_ts_ms = resolution.closed_time_ms.unwrap_or(observed);
+                            let Some(exchange_ts_ms) = resolution
+                                .closed_time_ms
+                                .filter(|closed_time| *closed_time <= observed)
+                            else {
+                                record_last_error(
+                                    &last_error,
+                                    format!(
+                                        "resolution poll: future settlement time for {condition_id}; refusing settlement evidence"
+                                    ),
+                                )
+                                .await;
+                                continue;
+                            };
                             let result = append_checked(
                                 &writer,
                                 &append_errors,
@@ -3838,10 +4494,54 @@ async fn enrich_missing_catalog_metadata(
     }
 }
 
+/// Active legs that belong in the live subscription set but are absent from
+/// it. Historical membership is deliberately not used as a delta source: a
+/// retired leg stays in append-only membership forever, while an exact
+/// settlement must never be revived just because an old catalog page still
+/// marks the condition active.
+fn active_catalog_resubscribe_tokens(
+    markets: &[MarketMetadata],
+    registry: &SubscriptionRegistry,
+    settled: &BTreeSet<String>,
+    lifecycle: &ConditionLifecycleRegistry,
+) -> Vec<String> {
+    let mut tokens = BTreeSet::new();
+    for market in markets {
+        if !market.active || market.closed {
+            continue;
+        }
+        if settled
+            .iter()
+            .any(|condition| condition.eq_ignore_ascii_case(&market.condition_id))
+        {
+            continue;
+        }
+        // A catalogs row can lag an exact close. Do not revive a terminal
+        // condition just because its old row still says active; a future
+        // close-to-active observation records a new Active lifecycle first.
+        if lifecycle
+            .get(&market.condition_id.to_ascii_lowercase())
+            .is_some_and(|state| state.terminal)
+        {
+            continue;
+        }
+        for leg in &market.outcomes {
+            if !registry.subscribed().contains(&leg.token_id) {
+                tokens.insert(leg.token_id.clone());
+            }
+        }
+    }
+    tokens.into_iter().collect()
+}
+
 #[derive(Debug, Clone, Default)]
 struct CatalogReconciliation {
     absent_markets: Vec<(String, MarketMetadata)>,
     closed_present_markets: Vec<MarketMetadata>,
+    /// A condition that was previously observed inactive/closed and is now
+    /// active again. This is an observation-time `Active` lifecycle event, not
+    /// an inference from catalog absence.
+    reactivated_markets: Vec<MarketMetadata>,
     metadata_changes: Vec<MarketMetadata>,
 }
 
@@ -3901,6 +4601,11 @@ fn reconcile_catalog(
                 || previous.outcomes != market.outcomes
         });
         if changed {
+            if latest.get(&market.condition_id).is_some_and(|previous| {
+                (!previous.active || previous.closed) && market.active && !market.closed
+            }) {
+                reconciliation.reactivated_markets.push(market.clone());
+            }
             reconciliation.metadata_changes.push(market.clone());
         }
     }
@@ -3916,7 +4621,13 @@ fn reconcile_catalog(
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum CatalogMembershipCommit {
     Unchanged,
-    Admitted(BTreeSet<String>),
+    Admitted {
+        /// All tokens in this append-only membership epoch, including a leg
+        /// that is already subscribed or was retired earlier.
+        membership_tokens: BTreeSet<String>,
+        /// Tokens absent from the live subscription set that need a shard.
+        new_tokens: BTreeSet<String>,
+    },
     Failed,
 }
 
@@ -3966,6 +4677,12 @@ async fn commit_catalog_membership(
         return CatalogMembershipCommit::Failed;
     }
     event_count.fetch_add(1, Ordering::SeqCst);
+    let mut membership_tokens = BTreeSet::new();
+    for market in &epoch.markets {
+        for leg in &market.outcomes {
+            membership_tokens.insert(leg.token_id.clone());
+        }
+    }
     // A token already covered by a live shard must not spawn a duplicate
     // shard; BTreeSet also collapses a leg repeated across two markets in one
     // epoch.
@@ -3977,7 +4694,10 @@ async fn commit_catalog_membership(
             }
         }
     }
-    CatalogMembershipCommit::Admitted(new_tokens)
+    CatalogMembershipCommit::Admitted {
+        membership_tokens,
+        new_tokens,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3985,6 +4705,8 @@ async fn commit_catalog_reconciliation(
     writer: &Arc<Mutex<JournalWriter>>,
     append_errors: &Arc<AtomicU64>,
     last_error: &Arc<Mutex<LastErrorHistory>>,
+    settled_conditions: &Arc<Mutex<BTreeSet<String>>>,
+    condition_lifecycle: &Arc<Mutex<ConditionLifecycleRegistry>>,
     latest_markets: &Arc<RwLock<BTreeMap<String, MarketMetadata>>>,
     page: &[MarketMetadata],
     reconciliation: &CatalogReconciliation,
@@ -4015,6 +4737,49 @@ async fn commit_catalog_reconciliation(
         }
     }
 
+    let settled = settled_conditions.lock().await;
+    for market in &reconciliation.reactivated_markets {
+        if failed_metadata.contains(&market.condition_id) {
+            continue;
+        }
+        if settled
+            .iter()
+            .any(|condition| condition.eq_ignore_ascii_case(&market.condition_id))
+        {
+            // Exact settlement is terminal even if a stale catalog page says
+            // the market became active again.
+            continue;
+        }
+        let append_result = append_condition_lifecycle(
+            writer,
+            append_errors,
+            last_error,
+            condition_lifecycle,
+            &format!(
+                "catalog reactivation lifecycle append for {}",
+                market.condition_id
+            ),
+            crate::model::LifecycleEvent {
+                condition_id: market.condition_id.clone(),
+                state: crate::model::LifecycleState::Active,
+                exchange_ts_ms: received_at_ms,
+                source: "gamma_active_observation".to_string(),
+            },
+            received_at_ms,
+            None,
+            1,
+        )
+        .await;
+        match append_result {
+            Ok(Some(_)) => {
+                event_count.fetch_add(1, Ordering::SeqCst);
+            }
+            Ok(None) | Err(_) => {
+                failed_metadata.insert(market.condition_id.clone());
+            }
+        }
+    }
+
     let mut latest = latest_markets.write().await;
     for market in page {
         if failed_metadata.contains(&market.condition_id) {
@@ -4022,16 +4787,6 @@ async fn commit_catalog_reconciliation(
         }
         latest.insert(market.condition_id.clone(), market.clone());
     }
-}
-
-fn all_tokens(markets: &[crate::model::MarketMetadata]) -> Vec<String> {
-    let mut tokens = BTreeSet::new();
-    for market in markets {
-        for leg in &market.outcomes {
-            tokens.insert(leg.token_id.clone());
-        }
-    }
-    tokens.into_iter().collect()
 }
 
 fn catalog_poll_event(
@@ -4110,6 +4865,9 @@ fn write_status(
         "updated_at_ms": now_ms(),
         "events": events,
         "registered_tokens": registered_tokens,
+        "membership_tokens": shard_capacity.membership_tokens,
+        "subscribed_tokens": shard_capacity.subscribed_tokens,
+        "peak_subscribed_tokens": shard_capacity.peak_subscribed_tokens,
         "ready_tokens": ready_tokens,
         "shard_capacity": shard_capacity,
         "append_errors": append_errors,
@@ -4150,14 +4908,15 @@ mod tests {
         failed_catalog_poll_event, fill_missing_metadata_from_known, last_error_report,
         mark_settled, queue_catalog_resolution_candidates, queue_resolution_candidate,
         reconcile_catalog, record_last_error, resolution_matches_market, select_resolution_batch,
-        shard_loop, shard_loop_with_stop, sweep_condition_trades, trade_loop, try_emit_lifecycle,
-        ConnectGate, RequestPacer, ShardRuntime, TokenActivity, TradeSweepOptions,
-        LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+        shard_loop, shard_loop_with_stop, sweep_condition_trades, trade_loop, ConnectGate,
+        RequestPacer, ShardRuntime, TokenActivity, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT,
+        OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
     use crate::model::{
-        BookDelta, BookSnapshot, Heartbeat, MarketMetadata, OutcomeLeg, TradeSweepEvent,
+        BookDelta, BookSnapshot, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata,
+        OutcomeLeg, TradeSweepEvent,
     };
     use crate::public_api::{GammaMarketResolution, GammaResolutionOutcome};
     use rust_decimal::Decimal;
@@ -4472,7 +5231,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_rebalance_is_journalled_and_replans_the_retired_tokens() {
-        use super::{rebalance_shards, shards_over_limit, ShardHandle};
+        use super::{rebalance_shards, shards_over_limit, ShardHandle, ShardRebalanceReason};
         use crate::journal::JournalReader;
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("events.jsonl");
@@ -4509,6 +5268,7 @@ mod tests {
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -4540,6 +5300,9 @@ mod tests {
             &over,
             false,
             &additional_tokens,
+            &BTreeSet::new(),
+            &[],
+            ShardRebalanceReason::ConnectionBudget,
             &profile,
             &runtime,
             weights,
@@ -4606,10 +5369,104 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn lifecycle_rebalance_journals_retired_tokens_and_only_replaces_affected_shards() {
+        use super::{rebalance_shards, ShardHandle, ShardRebalanceReason};
+        use crate::journal::JournalReader;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&path, "lifecycle-rebalance").expect("journal"),
+        ));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let profile = crate::catalog::ProfileSpec::for_test();
+        let runtime = ShardRuntime {
+            ws_url: "ws://127.0.0.1:9/".to_string(),
+            proxy: None,
+            ready_timeout: Duration::from_millis(100),
+            book_resync: None,
+            latency_watchdog: None,
+            token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
+            watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma"),
+                url::Url::parse("http://127.0.0.1:9/").expect("clob"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data"),
+            )
+            .expect("client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::new(AtomicBool::new(true)),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::new(AtomicU64::new(0)),
+            ready_tokens: Arc::new(RwLock::new(BTreeSet::new())),
+            last_error: Arc::new(Mutex::new(VecDeque::new())),
+        };
+        let mut live = BTreeMap::new();
+        live.insert(
+            7,
+            ShardHandle {
+                shard_id: 7,
+                tokens: vec!["closed".to_string(), "open".to_string()],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
+            },
+        );
+        let mut tasks = Vec::new();
+        let mut next_shard_id = 8u32;
+        let applied = rebalance_shards(
+            &mut live,
+            &[7],
+            false,
+            &[],
+            &BTreeSet::from(["closed".to_string()]),
+            &["0xcondition".to_string()],
+            ShardRebalanceReason::LifecycleRetire,
+            &profile,
+            &runtime,
+            BTreeMap::new(),
+            &mut next_shard_id,
+            &mut tasks,
+            &writer,
+            &append_errors,
+            &last_error,
+            &event_count,
+        )
+        .await;
+        assert!(applied);
+        writer.lock().await.finish("test").expect("finish");
+        let records = JournalReader::open(&path)
+            .expect("open journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read journal");
+        let rebalance = records
+            .iter()
+            .find_map(|record| match &record.payload {
+                EventPayload::ShardRebalance(rebalance) => Some(rebalance),
+                _ => None,
+            })
+            .expect("rebalance record");
+        assert_eq!(rebalance.reason.as_deref(), Some("lifecycle_retire"));
+        assert_eq!(rebalance.retired_tokens, vec!["closed".to_string()]);
+        assert_eq!(rebalance.condition_ids, vec!["0xcondition".to_string()]);
+        assert_eq!(rebalance.plan, vec![vec!["open".to_string()]]);
+        for task in tasks {
+            task.abort();
+        }
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn a_failed_rebalance_append_leaves_the_live_topology_untouched() {
-        use super::{rebalance_shards, ShardHandle};
+        use super::{rebalance_shards, ShardHandle, ShardRebalanceReason};
         let (_dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
@@ -4636,6 +5493,7 @@ mod tests {
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -4663,6 +5521,9 @@ mod tests {
             &[7],
             false,
             &[],
+            &BTreeSet::new(),
+            &[],
+            ShardRebalanceReason::Activity,
             &profile,
             &runtime,
             weights,
@@ -4689,6 +5550,151 @@ mod tests {
         assert_eq!(next_shard_id, 8, "shard ids must not be consumed");
         assert_eq!(append_errors.load(Ordering::SeqCst), 1);
         assert_eq!(event_count.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn a_failed_shard_drain_keeps_undropped_handles_in_the_failed_topology() {
+        use super::{rebalance_shards, ShardHandle, ShardRebalanceReason};
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&path, "drain-failure").expect("journal"),
+        ));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let profile = crate::catalog::ProfileSpec::for_test();
+        let mut live = BTreeMap::new();
+        live.insert(
+            7,
+            ShardHandle {
+                shard_id: 7,
+                tokens: vec!["dropped-a".to_string(), "dropped-b".to_string()],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
+            },
+        );
+        live.insert(
+            8,
+            ShardHandle {
+                shard_id: 8,
+                tokens: vec!["stuck-a".to_string(), "stuck-b".to_string()],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                // No permit is ever emitted: this task cannot be proven dead.
+                finished: Arc::new(tokio::sync::Semaphore::new(0)),
+                abort: test_abort_handle(),
+            },
+        );
+        let runtime = ShardRuntime {
+            ws_url: "ws://127.0.0.1:9/".to_string(),
+            proxy: None,
+            ready_timeout: Duration::from_secs(1),
+            book_resync: None,
+            latency_watchdog: None,
+            token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
+            watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma"),
+                url::Url::parse("http://127.0.0.1:9/").expect("clob"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data"),
+            )
+            .expect("client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::new(AtomicBool::new(false)),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::new(AtomicU64::new(0)),
+            ready_tokens: Arc::new(RwLock::new(BTreeSet::new())),
+            last_error: Arc::new(Mutex::new(VecDeque::new())),
+        };
+        let weights = BTreeMap::from([
+            ("dropped-a".to_string(), 100),
+            ("dropped-b".to_string(), 100),
+            ("stuck-a".to_string(), 100),
+            ("stuck-b".to_string(), 100),
+        ]);
+        let mut tasks = Vec::new();
+        let mut next_shard_id = 9u32;
+        let applied = rebalance_shards(
+            &mut live,
+            &[7, 8],
+            false,
+            &[],
+            &BTreeSet::new(),
+            &[],
+            ShardRebalanceReason::Activity,
+            &profile,
+            &runtime,
+            weights,
+            &mut next_shard_id,
+            &mut tasks,
+            &writer,
+            &append_errors,
+            &last_error,
+            &event_count,
+        )
+        .await;
+        assert!(!applied, "an unproven drain must fail the rebalance");
+        assert!(
+            runtime.stop.load(Ordering::SeqCst),
+            "collection must stop closed"
+        );
+        assert!(
+            runtime.retirement_failed.load(Ordering::SeqCst),
+            "a failed drain must be readiness-blocking"
+        );
+        assert!(
+            !live.contains_key(&7),
+            "a shard proven dropped must leave the live topology"
+        );
+        assert!(
+            live.contains_key(&8),
+            "an undropped shard must remain represented in the failed topology"
+        );
+        assert!(
+            tasks.is_empty(),
+            "no replacement may start after a failed drain"
+        );
+        assert_eq!(next_shard_id, 9, "shard ids must not be consumed");
+        let errors = last_error.lock().await;
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.contains("retained live handles") && error.contains("8")),
+            "the failure must name the retained shard: {errors:?}"
+        );
+        drop(errors);
+        writer
+            .lock()
+            .await
+            .finish("test")
+            .expect("finish failed topology journal");
+        let records = crate::journal::JournalReader::open(&path)
+            .expect("open failed topology journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read failed topology journal");
+        let failed_record = records
+            .iter()
+            .find_map(|record| match &record.payload {
+                EventPayload::ShardRebalance(rebalance)
+                    if rebalance.reason.as_deref() == Some("shard_rebalance_failed") =>
+                {
+                    Some(rebalance)
+                }
+                _ => None,
+            })
+            .expect("failed drain must leave an explicit failed rebalance record");
+        assert!(
+            failed_record.created_shards.is_empty() && failed_record.plan.is_empty(),
+            "a failed rebalance must not claim replacements that were never spawned"
+        );
     }
 
     #[test]
@@ -4815,6 +5821,367 @@ mod tests {
         assert_eq!(available_shard_slots(3, 1, 3), 1);
         assert_eq!(available_shard_slots(1, 0, 3), 2);
         assert_eq!(available_shard_slots(0, 0, 1), 1);
+    }
+
+    #[test]
+    fn lifecycle_retirement_keeps_append_only_membership_but_removes_subscription() {
+        use super::SubscriptionRegistry;
+        let mut registry = SubscriptionRegistry::new([
+            "closed-yes".to_string(),
+            "closed-no".to_string(),
+            "open".to_string(),
+        ]);
+        let retired = registry.retire(&BTreeSet::from(["closed-yes".to_string()]));
+
+        assert_eq!(retired, BTreeSet::from(["closed-yes".to_string()]));
+        assert_eq!(
+            registry.membership,
+            BTreeSet::from([
+                "closed-yes".to_string(),
+                "closed-no".to_string(),
+                "open".to_string()
+            ]),
+            "a terminal close must never erase historical PIT membership"
+        );
+        assert_eq!(
+            registry.subscribed,
+            BTreeSet::from(["closed-no".to_string(), "open".to_string()]),
+            "only the retired leg leaves the live subscription set"
+        );
+        assert_eq!(registry.counts(), (3, 2, 3));
+    }
+
+    #[test]
+    fn retirement_uses_all_tokens_ever_admitted_for_a_condition() {
+        use super::SubscriptionRegistry;
+        let mut first = test_market("0xoutcomes");
+        first.outcomes[0].token_id = "old-token".to_string();
+        let mut registry = SubscriptionRegistry::from_markets(&[first]);
+        let mut changed = test_market("0xoutcomes");
+        changed.outcomes[0].token_id = "new-token".to_string();
+        registry.record_condition_tokens(&[changed]);
+        registry.subscribe(["new-token".to_string()]);
+
+        let retired = registry.retire_condition("0xoutcomes", &[]);
+        assert_eq!(
+            retired,
+            BTreeSet::from(["new-token".to_string(), "old-token".to_string()]),
+            "an outcome-list change must not leave an old leg subscribed after close"
+        );
+        assert!(registry.subscribed.is_empty());
+        assert_eq!(
+            registry.membership,
+            BTreeSet::from(["new-token".to_string(), "old-token".to_string()]),
+            "the historical membership union must remain append-only"
+        );
+    }
+
+    #[tokio::test]
+    async fn lifecycle_retirement_targets_only_shards_containing_closed_legs() {
+        use super::{shards_containing_tokens, ShardHandle};
+        let mut live = BTreeMap::new();
+        for (id, tokens) in [
+            (1u32, vec!["closed".to_string(), "still-open".to_string()]),
+            (2, vec!["other".to_string()]),
+        ] {
+            live.insert(
+                id,
+                ShardHandle {
+                    shard_id: id,
+                    tokens,
+                    stop: Arc::new(AtomicBool::new(false)),
+                    wake: Arc::new(Notify::new()),
+                    finished: test_finished_handle(),
+                    abort: test_abort_handle(),
+                },
+            );
+        }
+        let affected = shards_containing_tokens(&live, &BTreeSet::from(["closed".to_string()]));
+        assert_eq!(affected, vec![1]);
+        assert!(
+            live[&1].tokens.contains(&"still-open".to_string()),
+            "unaffected legs in a shared shard must remain covered by the replacement plan"
+        );
+    }
+
+    #[tokio::test]
+    async fn lifecycle_retirement_plan_coalesces_subscribed_tokens_and_affected_shards() {
+        use super::{
+            lifecycle_retirement_plan, ConditionRetirement, ShardHandle, SubscriptionRegistry,
+        };
+
+        let mut condition_a = test_market("condition-a");
+        condition_a.outcomes = vec![
+            OutcomeLeg {
+                token_id: "condition-a-yes".to_string(),
+                outcome_index: 0,
+                label: "Yes".to_string(),
+            },
+            OutcomeLeg {
+                token_id: "condition-a-no".to_string(),
+                outcome_index: 1,
+                label: "No".to_string(),
+            },
+        ];
+        let mut condition_b = test_market("condition-b");
+        condition_b.outcomes = vec![OutcomeLeg {
+            token_id: "condition-b-yes".to_string(),
+            outcome_index: 0,
+            label: "Yes".to_string(),
+        }];
+        let mut registry = SubscriptionRegistry::new([
+            "condition-a-yes".to_string(),
+            "condition-b-yes".to_string(),
+        ]);
+        registry.record_condition_tokens(&[condition_a, condition_b]);
+        let live = BTreeMap::from([
+            (
+                10,
+                ShardHandle {
+                    shard_id: 10,
+                    tokens: vec!["condition-a-yes".to_string(), "open-token".to_string()],
+                    stop: Arc::new(AtomicBool::new(false)),
+                    wake: Arc::new(Notify::new()),
+                    finished: test_finished_handle(),
+                    abort: test_abort_handle(),
+                },
+            ),
+            (
+                20,
+                ShardHandle {
+                    shard_id: 20,
+                    tokens: vec!["condition-b-yes".to_string()],
+                    stop: Arc::new(AtomicBool::new(false)),
+                    wake: Arc::new(Notify::new()),
+                    finished: test_finished_handle(),
+                    abort: test_abort_handle(),
+                },
+            ),
+        ]);
+
+        let plan = lifecycle_retirement_plan(
+            &registry,
+            &live,
+            &[
+                ConditionRetirement {
+                    condition_id: "condition-a".to_string(),
+                    tokens: vec!["condition-a-no".to_string()],
+                    lifecycle_sequence: 1,
+                },
+                ConditionRetirement {
+                    condition_id: "condition-a".to_string(),
+                    tokens: vec!["condition-a-yes".to_string()],
+                    lifecycle_sequence: 1,
+                },
+                ConditionRetirement {
+                    condition_id: "condition-b".to_string(),
+                    tokens: vec!["condition-b-yes".to_string()],
+                    lifecycle_sequence: 2,
+                },
+            ],
+        );
+
+        assert_eq!(
+            plan.retired_tokens,
+            BTreeSet::from(["condition-a-yes".to_string(), "condition-b-yes".to_string()])
+        );
+        assert_eq!(
+            plan.condition_ids,
+            vec!["condition-a".to_string(), "condition-b".to_string()]
+        );
+        assert_eq!(plan.affected_shards, vec![10, 20]);
+    }
+
+    #[test]
+    fn catalog_reactivation_is_observed_but_absence_is_not() {
+        use super::reconcile_catalog;
+
+        let mut previous = test_market("condition-reopen");
+        previous.active = false;
+        previous.closed = true;
+        let next = test_market("condition-reopen");
+        let latest = BTreeMap::from([(previous.condition_id.clone(), previous)]);
+
+        let reconciliation = reconcile_catalog(&latest, std::slice::from_ref(&next));
+        assert_eq!(reconciliation.reactivated_markets, vec![next]);
+        assert!(reconcile_catalog(&latest, &[])
+            .reactivated_markets
+            .is_empty());
+    }
+
+    #[test]
+    fn lifecycle_emission_requires_a_newer_close_after_reactivation() {
+        use super::{close_lifecycle_is_newer, ConditionLifecycleState};
+
+        let mut states = BTreeMap::from([(
+            "condition".to_string(),
+            ConditionLifecycleState {
+                journal_sequence: 1,
+                terminal: true,
+                terminal_at_ms: Some(100),
+                latest_exchange_ts_ms: 100,
+            },
+        )]);
+        assert!(!close_lifecycle_is_newer(&states, "condition", 100));
+        assert!(close_lifecycle_is_newer(&states, "condition", 200));
+
+        states.insert(
+            "condition".to_string(),
+            ConditionLifecycleState {
+                journal_sequence: 2,
+                terminal: false,
+                terminal_at_ms: None,
+                latest_exchange_ts_ms: 100,
+            },
+        );
+        assert!(
+            close_lifecycle_is_newer(&states, "condition", 100),
+            "an Active observation must re-arm close emission even at the old close timestamp"
+        );
+    }
+
+    #[tokio::test]
+    async fn catalog_resubscription_uses_active_minus_subscribed_and_skips_settled() {
+        use super::{active_catalog_resubscribe_tokens, SubscriptionRegistry};
+        use std::collections::BTreeSet;
+
+        let active = test_market("0xactive");
+        let settled_market = test_market("0xsettled");
+        let closed = {
+            let mut market = test_market("0xclosed");
+            market.closed = true;
+            market
+        };
+        let all_markets = vec![active.clone(), settled_market.clone(), closed.clone()];
+        let active_tokens = active
+            .outcomes
+            .iter()
+            .map(|leg| leg.token_id.clone())
+            .collect::<Vec<_>>();
+
+        let mut registry = SubscriptionRegistry::default();
+        registry.record_condition_tokens(&all_markets);
+        registry.subscribe(active_tokens.iter().cloned());
+        let retired = registry.retire_condition("0xactive", &[]);
+        assert_eq!(retired.len(), active_tokens.len());
+        assert!(
+            active_tokens
+                .iter()
+                .all(|token| registry.membership.contains(token)),
+            "retired legs stay in append-only membership"
+        );
+
+        let settled = BTreeSet::from(["0xsettled".to_string()]);
+        let lifecycle = BTreeMap::new();
+        let resubscribe = active_catalog_resubscribe_tokens(
+            &[active.clone(), settled_market, closed],
+            &registry,
+            &settled,
+            &lifecycle,
+        );
+        assert_eq!(
+            resubscribe, active_tokens,
+            "only active, non-settled legs missing from the live subscription set may be re-added"
+        );
+
+        registry.subscribe(resubscribe);
+        assert!(
+            active_catalog_resubscribe_tokens(
+                std::slice::from_ref(&active),
+                &registry,
+                &settled,
+                &lifecycle
+            )
+            .is_empty(),
+            "a second catalog poll must not duplicate a live subscription"
+        );
+
+        let terminal = BTreeMap::from([(
+            "0xactive".to_string(),
+            super::ConditionLifecycleState {
+                journal_sequence: 3,
+                terminal: true,
+                terminal_at_ms: Some(200),
+                latest_exchange_ts_ms: 200,
+            },
+        )]);
+        assert!(
+            active_catalog_resubscribe_tokens(
+                &[active],
+                &SubscriptionRegistry::default(),
+                &settled,
+                &terminal
+            )
+            .is_empty(),
+            "a stale active catalog row must not revive a terminal lifecycle condition"
+        );
+    }
+
+    #[test]
+    fn stale_retirement_is_rejected_after_a_newer_active_observation() {
+        use super::{retirement_is_current, ConditionLifecycleState, ConditionRetirement};
+
+        let retirement = ConditionRetirement {
+            condition_id: "condition".to_string(),
+            tokens: vec!["token".to_string()],
+            lifecycle_sequence: 7,
+        };
+        let mut states = BTreeMap::from([(
+            "condition".to_string(),
+            ConditionLifecycleState {
+                journal_sequence: 7,
+                terminal: true,
+                terminal_at_ms: Some(100),
+                latest_exchange_ts_ms: 100,
+            },
+        )]);
+        assert!(retirement_is_current(&states, &retirement));
+
+        states.insert(
+            "condition".to_string(),
+            ConditionLifecycleState {
+                journal_sequence: 8,
+                terminal: false,
+                terminal_at_ms: None,
+                latest_exchange_ts_ms: 100,
+            },
+        );
+        assert!(
+            !retirement_is_current(&states, &retirement),
+            "a queued close must not retire a newer active subscription"
+        );
+    }
+
+    #[tokio::test]
+    async fn lifecycle_rebalance_excludes_closed_tokens_and_retains_open_legs() {
+        use super::{tokens_for_rebalance_plan, ShardHandle};
+        let mut live = BTreeMap::new();
+        live.insert(
+            4,
+            ShardHandle {
+                shard_id: 4,
+                tokens: vec![
+                    "closed-yes".to_string(),
+                    "open-yes".to_string(),
+                    "open-no".to_string(),
+                ],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
+            },
+        );
+        let plan = tokens_for_rebalance_plan(
+            &live,
+            &[4],
+            &[],
+            &BTreeSet::from(["closed-yes".to_string()]),
+        );
+        assert_eq!(
+            plan,
+            vec!["open-no".to_string(), "open-yes".to_string()],
+            "the closed leg must be removed while every other leg stays subscribed"
+        );
     }
 
     #[tokio::test]
@@ -6161,29 +7528,68 @@ mod tests {
         });
         assert!(event_is_for_shard(&heartbeat, &tokens));
     }
-    #[test]
-    fn failed_lifecycle_append_is_retried_on_the_next_poll() {
-        // Regression: marking a condition as lifecycle-emitted BEFORE the
-        // journal append succeeds permanently suppresses the retry. The legs
-        // then never get close_condition_coverage, so their active time
-        // accumulates uncovered for the rest of the window.
-        let mut emitted = BTreeSet::new();
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn failed_lifecycle_append_does_not_mark_the_condition_terminal() {
+        use super::{append_condition_lifecycle, ConditionLifecycleState};
+
+        let event = LifecycleEvent {
+            condition_id: "0xcondition".to_string(),
+            state: LifecycleState::Closed,
+            exchange_ts_ms: 100,
+            source: "test".to_string(),
+        };
+        let (_broken_dir, broken) = broken_pipe_journal_writer();
+        let broken = Arc::new(Mutex::new(broken));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let states = Arc::new(Mutex::new(BTreeMap::new()));
+        assert!(append_condition_lifecycle(
+            &broken,
+            &append_errors,
+            &last_error,
+            &states,
+            "lifecycle append",
+            event.clone(),
+            101,
+            None,
+            1,
+        )
+        .await
+        .is_err());
         assert!(
-            !try_emit_lifecycle(&mut emitted, "0xcondition", || Err("disk full".to_string())),
-            "a failed append appends nothing"
+            states.lock().await.is_empty(),
+            "a failed append must not mark the condition terminal"
         );
-        assert!(
-            !emitted.contains("0xcondition"),
-            "a failed append must not mark the condition as emitted"
-        );
-        assert!(
-            try_emit_lifecycle(&mut emitted, "0xcondition", || Ok::<(), String>(())),
-            "the retry must be allowed to append"
-        );
-        assert!(emitted.contains("0xcondition"));
-        assert!(
-            !try_emit_lifecycle(&mut emitted, "0xcondition", || Ok::<(), String>(())),
-            "a successful append must suppress later duplicates"
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let writer =
+            JournalWriter::create(&dir.path().join("lifecycle-retry.jsonl"), "lifecycle-retry")
+                .expect("writer");
+        let writer = Arc::new(Mutex::new(writer));
+        let sequence = append_condition_lifecycle(
+            &writer,
+            &append_errors,
+            &last_error,
+            &states,
+            "lifecycle retry",
+            event,
+            101,
+            None,
+            1,
+        )
+        .await
+        .expect("retry append");
+        let sequence = sequence.expect("new lifecycle record must have a journal sequence");
+        assert!(sequence > 0);
+        assert_eq!(
+            states.lock().await.get("0xcondition"),
+            Some(&ConditionLifecycleState {
+                journal_sequence: sequence,
+                terminal: true,
+                terminal_at_ms: Some(100),
+                latest_exchange_ts_ms: 100,
+            })
         );
     }
 
@@ -6256,6 +7662,63 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn settled_condition_is_not_reactivated_by_a_stale_catalog_row() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("settled-reactivation.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&path, "settled-reactivation").expect("journal"),
+        ));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let condition_lifecycle = Arc::new(Mutex::new(BTreeMap::new()));
+        let mut previous = test_market("0xsettled");
+        previous.active = false;
+        previous.closed = true;
+        let mut next = previous.clone();
+        next.active = true;
+        next.closed = false;
+        let latest_markets = Arc::new(RwLock::new(BTreeMap::from([(
+            previous.condition_id.clone(),
+            previous,
+        )])));
+        let reconciliation = {
+            let latest = latest_markets.read().await;
+            reconcile_catalog(&latest, std::slice::from_ref(&next))
+        };
+        assert_eq!(reconciliation.reactivated_markets.len(), 1);
+        let settled = Arc::new(Mutex::new(BTreeSet::from([next.condition_id.clone()])));
+
+        commit_catalog_reconciliation(
+            &writer,
+            &append_errors,
+            &last_error,
+            &settled,
+            &condition_lifecycle,
+            &latest_markets,
+            std::slice::from_ref(&next),
+            &reconciliation,
+            2,
+            &event_count,
+        )
+        .await;
+        writer.lock().await.finish("test").expect("finish");
+        let records = crate::journal::JournalReader::open(&path)
+            .expect("open journal")
+            .collect::<Result<Vec<_>, _>>()
+            .expect("read journal");
+        assert!(
+            !records.iter().any(|record| matches!(
+                record.payload,
+                EventPayload::Lifecycle(ref event)
+                    if event.condition_id == "0xsettled"
+                        && event.state == LifecycleState::Active
+            )),
+            "an exact-settled condition must not be reopened by a stale catalog row"
+        );
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_gap_append_is_counted_and_surfaced() {
@@ -6315,11 +7778,14 @@ mod tests {
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
         let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
+        let condition_lifecycle = Arc::new(tokio::sync::Mutex::new(BTreeMap::new()));
 
         commit_catalog_reconciliation(
             &writer,
             &append_errors,
             &last_error,
+            &Arc::new(tokio::sync::Mutex::new(BTreeSet::new())),
+            &condition_lifecycle,
             &latest_markets,
             std::slice::from_ref(&next),
             &reconciliation,
@@ -6912,10 +8378,19 @@ mod tests {
             &active,
         )
         .await;
-        let CatalogMembershipCommit::Admitted(new_tokens) = commit else {
+        let CatalogMembershipCommit::Admitted {
+            membership_tokens,
+            new_tokens,
+        } = commit
+        else {
             panic!("expected a committed membership epoch, got {commit:?}");
         };
 
+        assert_eq!(
+            membership_tokens,
+            BTreeSet::from(["token".to_string(), "token-new".to_string()]),
+            "the epoch must report every membership token, not only the subscription delta"
+        );
         assert_eq!(
             new_tokens,
             BTreeSet::from(["token-new".to_string()]),
@@ -7100,6 +8575,7 @@ mod tests {
             latency_watchdog: Some((Duration::from_secs(1), Duration::from_secs(1))),
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7243,6 +8719,7 @@ mod tests {
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7356,6 +8833,7 @@ mod tests {
             latency_watchdog: None,
             token_activity: Arc::new(Mutex::new(TokenActivity::new())),
             capacity_infeasible: Arc::new(AtomicBool::new(false)),
+            retirement_failed: Arc::new(AtomicBool::new(false)),
             watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
             connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
             client: crate::client::PublicClient::with_base_urls(
@@ -7454,12 +8932,17 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("status.json");
         let capacity = ShardCapacity {
+            evidence_complete: true,
             registered_tokens: 6_372,
+            membership_tokens: 6_372,
+            subscribed_tokens: 5_598,
+            peak_subscribed_tokens: 6_372,
             max_websocket_shards: 240,
             shard_size: 25,
             capacity_tokens: 6_000,
             effective_max_tokens_per_shard: 27,
             activity_infeasible: false,
+            retirement_failed: false,
             infeasible: true,
         };
         write_status(
@@ -7470,6 +8953,10 @@ mod tests {
             serde_json::from_slice(&std::fs::read(path).expect("read status")).expect("json");
         assert_eq!(value["shard_capacity"]["infeasible"], true);
         assert_eq!(value["shard_capacity"]["capacity_tokens"], 6_000);
+        assert_eq!(value["membership_tokens"], 6_372);
+        assert_eq!(value["subscribed_tokens"], 5_598);
+        assert_eq!(value["peak_subscribed_tokens"], 6_372);
+        assert_eq!(value["registered_tokens"], 6_372);
         assert_eq!(
             value["shard_capacity"]["effective_max_tokens_per_shard"],
             27

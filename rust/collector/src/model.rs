@@ -315,10 +315,19 @@ pub struct ShardRebalance {
     pub created_shards: Vec<u32>,
     /// The plan itself: one entry per created shard, each listing its tokens.
     pub plan: Vec<Vec<String>>,
-    /// Why the shards were retired: `activity`, `latency_split`, or
-    /// `mixed_activity_and_latency`. Omitted on older journals.
+    /// Why the shards were retired: `connection_budget`, `activity`,
+    /// `latency_split`, or `lifecycle_retire`. Omitted on older journals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Tokens deliberately excluded from the replacement plan because their
+    /// condition reached an exact terminal close. Omitted for ordinary
+    /// activity/latency rebalances that keep every token subscribed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub retired_tokens: Vec<String>,
+    /// Conditions whose exact terminal close caused this retirement. Empty
+    /// for ordinary activity/latency rebalances.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub condition_ids: Vec<String>,
     /// Token-count cap applied to the created shards. A latency split uses a
     /// smaller cap than ordinary activity packing. Omitted on older journals.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -6,9 +6,9 @@ use polyweather_collector::denominators::DenominatorWindow;
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
-    BookSnapshot, CatalogPollEvent, FeeSchedule, Gap, Heartbeat, Level, LifecycleEvent,
-    LifecycleState, MarketMetadata, OutcomeLeg, PublicTrade, PublicTradeSource, SettlementEvent,
-    Side, TickSizeChange, TimestampMs, TradeSweepEvent,
+    BookDelta, BookSnapshot, CatalogPollEvent, FeeSchedule, Gap, Heartbeat, Level, LevelChange,
+    LifecycleEvent, LifecycleState, MarketMetadata, OutcomeLeg, PublicTrade, PublicTradeSource,
+    SettlementEvent, Side, TickSizeChange, TimestampMs, TradeSweepEvent,
 };
 use polyweather_collector::postrun::{
     PostrunResolution, PostrunResolutionEvidence, PostrunResolutionStatus, POSTRUN_SCHEMA,
@@ -281,6 +281,212 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
     let streamed =
         scan_journal_path(&path, Some(&denominators), None, 100).expect("streaming scan");
     assert_eq!(streamed.facts, scan.facts);
+}
+
+#[test]
+fn coverage_reports_unsequenced_book_events_without_claiming_continuity() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("unsequenced-book.jsonl");
+    let session = "unsequenced-book-session";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("unsequenced-delta".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![LevelChange {
+                    price: d("0.40"),
+                    size: d("4"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("unsequenced delta");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+
+    assert_eq!(scan.facts.sequence_continuity.applied_snapshots, 1);
+    assert_eq!(scan.facts.sequence_continuity.sequenced_snapshots, 1);
+    assert_eq!(scan.facts.sequence_continuity.applied_deltas, 1);
+    assert_eq!(scan.facts.sequence_continuity.sequenced_deltas, 0);
+    assert!(!scan.facts.sequence_continuity.proven());
+}
+
+#[test]
+fn coverage_counts_a_queued_delta_applied_while_the_snapshot_lands() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("queued-delta.jsonl");
+    let session = "queued-delta-session";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    // This delta arrives before its snapshot and is therefore queued, then
+    // applied when the snapshot lands. It has no exchange sequence.
+    writer
+        .append(
+            EventPayload::BookDelta(BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: None,
+                hash: Some("queued-unsequenced".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![LevelChange {
+                    price: d("0.40"),
+                    size: d("4"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("queued delta");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            130_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 140_000,
+                sequence: Some(110_001),
+                hash: Some("later-sequenced".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![LevelChange {
+                    price: d("0.40"),
+                    size: d("3"),
+                    side: Side::Buy,
+                }],
+            }),
+            140_000,
+            140_000,
+            Some(0),
+            1,
+        )
+        .expect("later sequenced delta");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+    assert_eq!(scan.facts.sequence_continuity.applied_snapshots, 1);
+    assert_eq!(scan.facts.sequence_continuity.sequenced_snapshots, 1);
+    assert_eq!(scan.facts.sequence_continuity.applied_deltas, 2);
+    assert_eq!(scan.facts.sequence_continuity.sequenced_deltas, 1);
+    assert_eq!(
+        scan.facts.sequence_continuity.sequence_gaps, 1,
+        "a delta-before-snapshot hole is a continuity gap even without a sequence number"
+    );
+    assert!(!scan.facts.sequence_continuity.proven());
+}
+
+#[test]
+fn coverage_counts_a_sequence_jump_even_without_a_separate_gap_record() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("sequence-jump.jsonl");
+    let session = "sequence-jump-session";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let epoch = MembershipJournal::new(session, 100_000)
+        .append(
+            100_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market()],
+        )
+        .expect("membership")
+        .expect("new");
+    writer
+        .append(EventPayload::Membership(epoch), 100_000, 100_000, None, 1)
+        .expect("membership record");
+    writer
+        .append(
+            EventPayload::BookSnapshot(book("token-1", 110_000)),
+            110_000,
+            110_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot");
+    writer
+        .append(
+            EventPayload::BookDelta(BookDelta {
+                token_id: "token-1".to_string(),
+                exchange_ts_ms: 120_000,
+                sequence: Some(110_002),
+                hash: Some("jump".to_string()),
+                best_bid: Some(d("0.40")),
+                best_ask: Some(d("0.45")),
+                changes: vec![LevelChange {
+                    price: d("0.40"),
+                    size: d("4"),
+                    side: Side::Buy,
+                }],
+            }),
+            120_000,
+            120_000,
+            Some(0),
+            1,
+        )
+        .expect("sequence jump");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+
+    assert_eq!(scan.facts.sequence_continuity.sequence_gaps, 1);
+    assert!(!scan.facts.sequence_continuity.proven());
 }
 
 #[test]

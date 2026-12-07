@@ -98,13 +98,37 @@ pub struct ProfileSpec {
 /// grow; readiness treats that state as blocked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShardCapacity {
+    /// True only when the producer wrote the ADR-076/078 capacity proof fields
+    /// from a live collector. Missing legacy fields must not deserialize into a
+    /// synthetic zero-token pass.
+    #[serde(default)]
+    pub evidence_complete: bool,
+    /// Legacy field retained for status compatibility. It is the append-only
+    /// membership count, matching older `registered_tokens` semantics. New
+    /// readers use `membership_tokens` and `subscribed_tokens` explicitly.
     pub registered_tokens: usize,
+    /// Append-only historical membership observed during this session.
+    #[serde(default)]
+    pub membership_tokens: usize,
+    /// Tokens currently assigned to live websocket subscriptions.
+    #[serde(default)]
+    pub subscribed_tokens: usize,
+    /// High-water mark of concurrently subscribed tokens. A session that ever
+    /// exceeded the measured budget remains readiness-blocked even if later
+    /// lifecycle retirement lowers the current population.
+    #[serde(default)]
+    pub peak_subscribed_tokens: usize,
     pub max_websocket_shards: usize,
     pub shard_size: usize,
     pub capacity_tokens: usize,
     pub effective_max_tokens_per_shard: usize,
     #[serde(default)]
     pub activity_infeasible: bool,
+    /// A lifecycle retirement could not be journalled or its old shard could
+    /// not be proven dropped. This is readiness-blocking even if the current
+    /// token population later falls back under the budget.
+    #[serde(default)]
+    pub retirement_failed: bool,
     pub infeasible: bool,
 }
 
@@ -114,6 +138,36 @@ impl ShardCapacity {
         self.activity_infeasible = activity_infeasible;
         self.infeasible |= activity_infeasible;
         self
+    }
+
+    pub fn with_retirement_failed(mut self, retirement_failed: bool) -> Self {
+        self.retirement_failed = retirement_failed;
+        self.infeasible |= retirement_failed;
+        self
+    }
+
+    /// Recompute readiness from the recorded evidence instead of trusting a
+    /// serialized `infeasible` bit. Any missing or internally contradictory
+    /// field fails closed.
+    pub fn readiness_ok(&self) -> bool {
+        if !self.evidence_complete || self.max_websocket_shards == 0 || self.shard_size == 0 {
+            return false;
+        }
+        let capacity_tokens = self.max_websocket_shards.saturating_mul(self.shard_size);
+        let peak = self.peak_subscribed_tokens.max(self.subscribed_tokens);
+        let recomputed_infeasible =
+            peak > capacity_tokens || self.activity_infeasible || self.retirement_failed;
+        self.capacity_tokens == capacity_tokens
+            && self.membership_tokens == self.registered_tokens
+            && self.membership_tokens >= self.subscribed_tokens
+            && self.membership_tokens >= self.peak_subscribed_tokens
+            && self.peak_subscribed_tokens >= self.subscribed_tokens
+            && self.effective_max_tokens_per_shard
+                == peak
+                    .div_ceil(self.max_websocket_shards)
+                    .max(self.shard_size)
+            && self.infeasible == recomputed_infeasible
+            && !recomputed_infeasible
     }
 }
 
@@ -201,29 +255,54 @@ impl ProfileSpec {
         Ok(profile)
     }
 
-    /// Compute the per-connection token budget at the current membership size.
+    /// Compute the per-connection token budget at the current subscription
+    /// size. This compatibility entry point is used by callers that only have
+    /// one population count; the collector uses
+    /// [`Self::shard_capacity_for_population`] so historical membership and
+    /// current subscriptions remain distinct.
     ///
     /// `capacity_tokens = max_websocket_shards * shard_size` is the measured
     /// safe budget. When membership exceeds it, the planner must pack more
     /// tokens into each allowed connection; `effective_max_tokens_per_shard`
     /// exposes the resulting overload instead of hiding it in the planner.
     pub fn shard_capacity(&self, registered_tokens: usize) -> ShardCapacity {
+        self.shard_capacity_for_population(registered_tokens, registered_tokens, registered_tokens)
+    }
+
+    /// Compute capacity from the two populations that must never be
+    /// conflated: append-only membership and the currently subscribed legs.
+    ///
+    /// `peak_subscribed_tokens` is a session high-water mark. Readiness uses
+    /// it conservatively: a later close must not erase evidence that the
+    /// process briefly overloaded the measured connection budget.
+    pub fn shard_capacity_for_population(
+        &self,
+        membership_tokens: usize,
+        subscribed_tokens: usize,
+        peak_subscribed_tokens: usize,
+    ) -> ShardCapacity {
         let max_shards = self.max_websocket_shards.max(1);
         let shard_size = self.shard_size.max(1);
         let capacity_tokens = max_shards.saturating_mul(shard_size);
-        let effective_max_tokens_per_shard = if registered_tokens == 0 {
+        let peak_subscribed_tokens = peak_subscribed_tokens.max(subscribed_tokens);
+        let effective_max_tokens_per_shard = if peak_subscribed_tokens == 0 {
             shard_size
         } else {
-            registered_tokens.div_ceil(max_shards).max(shard_size)
+            peak_subscribed_tokens.div_ceil(max_shards).max(shard_size)
         };
         ShardCapacity {
-            registered_tokens,
+            evidence_complete: true,
+            registered_tokens: membership_tokens,
+            membership_tokens,
+            subscribed_tokens,
+            peak_subscribed_tokens,
             max_websocket_shards: max_shards,
             shard_size,
             capacity_tokens,
             effective_max_tokens_per_shard,
             activity_infeasible: false,
-            infeasible: registered_tokens > capacity_tokens,
+            retirement_failed: false,
+            infeasible: peak_subscribed_tokens > capacity_tokens,
         }
     }
 
@@ -876,6 +955,9 @@ mod tests {
         assert!(!at_limit.infeasible);
         assert_eq!(at_limit.capacity_tokens, 24_000);
         assert_eq!(at_limit.effective_max_tokens_per_shard, 100);
+        assert_eq!(at_limit.membership_tokens, 24_000);
+        assert_eq!(at_limit.subscribed_tokens, 24_000);
+        assert_eq!(at_limit.peak_subscribed_tokens, 24_000);
 
         let over = profile.shard_capacity(24_001);
         assert!(over.infeasible);
@@ -885,6 +967,117 @@ mod tests {
         let activity_over = at_limit.with_activity_infeasible(true);
         assert!(activity_over.activity_infeasible);
         assert!(activity_over.infeasible);
+
+        let retirement_over = at_limit.with_retirement_failed(true);
+        assert!(retirement_over.retirement_failed);
+        assert!(retirement_over.infeasible);
+    }
+
+    #[test]
+    fn capacity_uses_current_subscriptions_not_append_only_membership() {
+        let profile = ProfileSpec {
+            shard_size: 25,
+            max_websocket_shards: 240,
+            ..profile()
+        };
+        let current = profile.shard_capacity_for_population(6_394, 5_708, 5_708);
+        assert_eq!(current.membership_tokens, 6_394);
+        assert_eq!(current.subscribed_tokens, 5_708);
+        assert_eq!(current.registered_tokens, 6_394);
+        assert!(
+            !current.infeasible,
+            "historical subscriptions that have since closed must not block a feasible current population"
+        );
+
+        let over = profile.shard_capacity_for_population(6_394, 6_001, 6_001);
+        assert!(over.infeasible);
+        assert_eq!(over.effective_max_tokens_per_shard, 26);
+
+        let boundary = profile.shard_capacity_for_population(6_394, 6_000, 6_000);
+        assert!(
+            !boundary.infeasible,
+            "exactly max_websocket_shards * shard_size must remain feasible"
+        );
+
+        let peaked = profile.shard_capacity_for_population(6_394, 5_708, 6_001);
+        assert!(
+            peaked.infeasible,
+            "a session high-water mark above the budget must remain visible after retirement"
+        );
+        assert_eq!(peaked.subscribed_tokens, 5_708);
+        assert_eq!(peaked.peak_subscribed_tokens, 6_001);
+    }
+
+    #[test]
+    fn capacity_readiness_rejects_missing_or_inconsistent_evidence() {
+        let profile = ProfileSpec {
+            shard_size: 25,
+            max_websocket_shards: 240,
+            ..profile()
+        };
+        let valid = profile.shard_capacity_for_population(5_708, 5_708, 5_708);
+        assert!(valid.readiness_ok());
+
+        let missing: ShardCapacity = serde_json::from_value(serde_json::json!({
+            "registered_tokens": 5_708,
+            "membership_tokens": 5_708,
+            "subscribed_tokens": 5_708,
+            "peak_subscribed_tokens": 5_708,
+            "max_websocket_shards": 240,
+            "shard_size": 25,
+            "capacity_tokens": 6_000,
+            "effective_max_tokens_per_shard": 25,
+            "activity_infeasible": false,
+            "retirement_failed": false,
+            "infeasible": false
+        }))
+        .expect("legacy capacity parses");
+        assert!(
+            !missing.readiness_ok(),
+            "legacy capacity without evidence_complete must not pass"
+        );
+
+        let mut inconsistent = valid;
+        inconsistent.peak_subscribed_tokens = 6_001;
+        inconsistent.effective_max_tokens_per_shard = 26;
+        inconsistent.infeasible = false;
+        assert!(
+            !inconsistent.readiness_ok(),
+            "a contradictory infeasible=false flag must not hide an over-capacity peak"
+        );
+
+        let mut missing_membership = valid;
+        missing_membership.membership_tokens = 0;
+        assert!(
+            !missing_membership.readiness_ok(),
+            "membership_tokens must agree with the legacy registered_tokens field"
+        );
+
+        let mut impossible_population = valid;
+        impossible_population.membership_tokens = 1;
+        impossible_population.registered_tokens = 1;
+        impossible_population.subscribed_tokens = 2;
+        impossible_population.peak_subscribed_tokens = 2;
+        impossible_population.effective_max_tokens_per_shard = 25;
+        assert!(
+            !impossible_population.readiness_ok(),
+            "the append-only membership set cannot be smaller than the live subscription set"
+        );
+
+        let mut impossible_peak = valid;
+        impossible_peak.membership_tokens = 5;
+        impossible_peak.registered_tokens = 5;
+        impossible_peak.subscribed_tokens = 5;
+        impossible_peak.peak_subscribed_tokens = 9_000;
+        impossible_peak.max_websocket_shards = 1_000;
+        impossible_peak.shard_size = 100;
+        impossible_peak.capacity_tokens = 100_000;
+        impossible_peak.effective_max_tokens_per_shard = 100;
+        impossible_peak.infeasible = false;
+        assert!(
+            !impossible_peak.readiness_ok(),
+            "the historical membership set cannot be smaller than the session subscription peak"
+        );
     }
 
     #[test]

@@ -1,31 +1,125 @@
 #[cfg(unix)]
-#[test]
-fn finalizer_runs_denominator_sweep_before_the_attested_coverage() {
+mod unix {
+    use serde_json::Value;
+    use sha2::{Digest, Sha256};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::process::Command;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Output};
+    use tempfile::TempDir;
 
-    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let script = manifest.join("scripts/finalize_full_window.sh");
-    let dir = tempfile::tempdir().expect("tempdir");
-    let journal = dir.path().join("events.jsonl.gz");
-    fs::write(&journal, b"").expect("journal");
-    fs::write(
-        journal.parent().expect("journal parent").join("manifest.json"),
-        br#"{"schema":"polyweather.collector_manifest.v1","session_id":"test-session","status":"stopped","stop_reason":"duration_complete","append_errors":0,"parse_errors":0}"#,
-    )
-    .expect("manifest");
-    let output = dir.path().join("out");
-    let resolutions = output.join("postrun.json");
-    let fake_log = dir.path().join("calls.log");
-    let fake = dir.path().join("fake-collector.sh");
-    fs::write(
-        &fake,
-        r#"#!/bin/sh
+    struct Fixture {
+        _dir: TempDir,
+        script: PathBuf,
+        journal: PathBuf,
+        profile: PathBuf,
+        profile_sha256: String,
+        fake: PathBuf,
+        log: PathBuf,
+    }
+
+    impl Fixture {
+        fn new() -> Self {
+            let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+            let script = manifest.join("scripts/finalize_full_window.sh");
+            let dir = tempfile::tempdir().expect("tempdir");
+            let journal = dir.path().join("events.jsonl.gz");
+            fs::write(&journal, b"").expect("journal");
+
+            let profile = dir.path().join("weather.toml");
+            let profile_text = "[profile]\nname = \"finalizer-test\"\n";
+            fs::write(&profile, profile_text).expect("profile");
+            let profile_sha256 = format!("{:x}", Sha256::digest(profile_text.as_bytes()));
+            fs::write(
+                journal
+                    .parent()
+                    .expect("journal parent")
+                    .join("manifest.json"),
+                serde_json::to_vec(&serde_json::json!({
+                    "schema": "polyweather.collector_manifest.v1",
+                    "session_id": "test-session",
+                    "profile": "finalizer-test",
+                    "profile_sha256": profile_sha256,
+                    "status": "stopped",
+                    "stop_reason": "duration_complete",
+                    "append_errors": 0,
+                    "parse_errors": 0
+                }))
+                .expect("manifest json"),
+            )
+            .expect("manifest");
+
+            let log = dir.path().join("calls.log");
+            let fake = dir.path().join("fake-collector.sh");
+            fs::write(&fake, FAKE_COLLECTOR).expect("fake collector");
+            let mut permissions = fs::metadata(&fake).expect("fake metadata").permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&fake, permissions).expect("fake executable");
+
+            Self {
+                _dir: dir,
+                script,
+                journal,
+                profile,
+                profile_sha256,
+                fake,
+                log,
+            }
+        }
+
+        fn run(&self, name: &str, extra_env: &[(&str, &str)]) -> Output {
+            let output = self.journal.parent().expect("parent").join(name);
+            let resolutions = output.join("postrun.json");
+            let mut command = Command::new("/bin/zsh");
+            command
+                .arg(&self.script)
+                .args([
+                    self.journal.to_str().expect("journal path"),
+                    "test-session",
+                    output.to_str().expect("output path"),
+                    "token-a:sell:0.40:5",
+                    "token-b:sell:0.45:5",
+                    resolutions.to_str().expect("resolutions path"),
+                ])
+                .env("POLYWEATHER_COLLECTOR_BIN", &self.fake)
+                .env("POLYWEATHER_PROFILE", &self.profile)
+                .env("FAKE_LOG", &self.log)
+                .env("PM_PROXY", "")
+                .env("PM_ALLOW_UNVERIFIED", "0");
+            for (key, value) in extra_env {
+                command.env(key, value);
+            }
+            command.output().expect("run finalizer")
+        }
+
+        fn report(&self, name: &str) -> Value {
+            let path = self
+                .journal
+                .parent()
+                .expect("parent")
+                .join(name)
+                .join("final-report.json");
+            assert!(path.exists(), "missing final report for {name} at {path:?}");
+            serde_json::from_slice(&fs::read(path).expect("final report"))
+                .expect("final report json")
+        }
+    }
+
+    fn failure_reasons(report: &Value) -> Vec<&str> {
+        report
+            .get("failures")
+            .and_then(Value::as_array)
+            .expect("failures array")
+            .iter()
+            .filter_map(|failure| failure.get("reason").and_then(Value::as_str))
+            .collect()
+    }
+
+    const FAKE_COLLECTOR: &str = r#"#!/bin/sh
 set -eu
 cmd=${1:?command}
 shift
-printf '%s %s\n' "$cmd" "$*" >> "$FAKE_LOG"
+printf '%s %s\n' "$cmd" "$*" >> "${FAKE_LOG:-/dev/null}"
 if [ "${1:-}" = "--help" ]; then
   cat <<'HELP'
     --events
@@ -74,6 +168,11 @@ case "$cmd" in
 JSON
     ;;
   coverage)
+    profile=$(arg_after --profile "$@")
+    profile_sha=$(shasum -a 256 "$profile" | awk '{print $1}')
+    if [ "${FAKE_MUTATE_PROFILE:-0}" = "1" ]; then
+      printf '\n# mutated during finalization\n' >> "$profile"
+    fi
     if printf '%s\n' "$*" | grep -q -- '--denominators'; then
       status=MM_BACKTEST_READY
       mm_pass=true
@@ -81,8 +180,21 @@ JSON
       status=DATA_INCOMPLETE
       mm_pass=false
     fi
+    sequence=',"sequence_continuity":{"applied_snapshots":10,"sequenced_snapshots":10,"applied_deltas":1000,"sequenced_deltas":1000,"sequence_gaps":0}'
+    capacity=',"shard_capacity_ok":true,"shard_capacity":{"evidence_complete":true,"registered_tokens":4,"membership_tokens":4,"subscribed_tokens":4,"peak_subscribed_tokens":4,"max_websocket_shards":10,"shard_size":10,"capacity_tokens":100,"effective_max_tokens_per_shard":10,"activity_infeasible":false,"retirement_failed":false,"infeasible":false}'
+    case "${FAKE_COVERAGE_MODE:-complete}" in
+      no-capacity)
+        capacity=',"shard_capacity_ok":false,"shard_capacity":null'
+        ;;
+      no-sequence)
+        sequence=''
+        ;;
+      bad-capacity)
+        capacity=',"shard_capacity_ok":true,"shard_capacity":{"evidence_complete":true,"registered_tokens":4,"membership_tokens":4,"subscribed_tokens":4,"peak_subscribed_tokens":101,"max_websocket_shards":10,"shard_size":10,"capacity_tokens":100,"effective_max_tokens_per_shard":10,"activity_infeasible":false,"retirement_failed":false,"infeasible":false}'
+        ;;
+    esac
     cat <<JSON
-{"schema":"polyweather.coverage_report.v1","session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"reasons":[]}}
+{"schema":"polyweather.coverage_report.v1","profile":{"path":"$profile","sha256":"$profile_sha"},"session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"reasons":[]}$sequence$capacity}
 JSON
     ;;
   denominator-sweep)
@@ -91,95 +203,201 @@ JSON
     printf '%s\n' '{"unique_trades":7}' > "$export_path"
     printf '%s\n' '{"schema":"polyweather.attested_denominators.v1"}' > "$attested_path"
     ;;
-  replay|simulate-portfolio)
-    cat <<JSON
-{"session_id":"test-session","status":"ok","fills":[],"inventory":{}}
-JSON
+  replay)
+    if [ "${FAKE_REPLAY_MODE:-complete}" = "wrong-session" ]; then
+      printf '%s\n' '{"session_id":"other-session","status":"ok"}'
+    elif [ "${FAKE_REPLAY_MODE:-complete}" = "malformed" ]; then
+      printf '%s\n' '{not-json'
+    else
+      printf '%s\n' '{"session_id":"test-session","status":"ok"}'
+    fi
+    ;;
+  simulate-portfolio)
+    case "${FAKE_PORTFOLIO_MODE:-complete}" in
+      narrow)
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"open_orders":[],"unresolved_positions":0}'
+        ;;
+      no-settlement)
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
+        ;;
+      *)
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
+        ;;
+    esac
     ;;
   *)
     echo "unexpected fake command: $cmd" >&2
     exit 64
     ;;
 esac
-"#,
-    )
-    .expect("fake collector");
-    let mut permissions = fs::metadata(&fake).expect("fake metadata").permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(&fake, permissions).expect("fake executable");
+"#;
 
-    let result = Command::new("/bin/zsh")
-        .arg(&script)
-        .args([
-            journal.to_str().expect("journal path"),
-            "test-session",
-            output.to_str().expect("output path"),
-            "token-a:sell:0.40:5",
-            "token-b:sell:0.45:5",
-            resolutions.to_str().expect("resolutions path"),
-        ])
-        .env("POLYWEATHER_COLLECTOR_BIN", &fake)
-        .env("FAKE_LOG", &fake_log)
-        .env("PM_PROXY", "")
-        .env("PM_ALLOW_UNVERIFIED", "0")
-        .output()
-        .expect("run finalizer");
+    #[test]
+    fn finalizer_binds_profile_and_stage_artifacts_and_rejects_incomplete_evidence() {
+        let fixture = Fixture::new();
+        let happy = fixture.run("happy", &[]);
+        assert!(
+            happy.status.success(),
+            "finalizer failed: stdout={} stderr={}",
+            String::from_utf8_lossy(&happy.stdout),
+            String::from_utf8_lossy(&happy.stderr)
+        );
+        let calls = fs::read_to_string(&fixture.log).expect("calls log");
+        assert!(
+            calls
+                .lines()
+                .any(|line| line.starts_with("denominator-sweep ")),
+            "the finalizer must run an independent denominator sweep: {calls}"
+        );
+        assert_eq!(
+            calls
+                .lines()
+                .filter(|line| line.starts_with("coverage ") && !line.contains("--help"))
+                .count(),
+            2,
+            "the finalizer must run pre-denominator coverage and attested final coverage: {calls}"
+        );
+        let final_coverage_call = calls
+            .lines()
+            .rfind(|line| line.starts_with("coverage ") && !line.contains("--help"))
+            .expect("final coverage call");
+        assert!(
+            final_coverage_call.contains("--denominators"),
+            "final coverage must consume the attested denominator: {final_coverage_call}"
+        );
+        let portfolio_call = calls
+            .lines()
+            .find(|line| line.starts_with("simulate-portfolio ") && !line.contains("--help"))
+            .expect("portfolio call");
+        assert!(
+            portfolio_call.contains("--profile")
+                && portfolio_call.contains(fixture.profile.to_str().expect("profile path")),
+            "portfolio simulation must use the bound profile, not a default: {portfolio_call}"
+        );
 
-    assert!(
-        result.status.success(),
-        "finalizer failed: stdout={} stderr={}",
-        String::from_utf8_lossy(&result.stdout),
-        String::from_utf8_lossy(&result.stderr)
-    );
-    let calls = fs::read_to_string(&fake_log).expect("calls log");
-    assert!(
-        calls
-            .lines()
-            .any(|line| line.starts_with("denominator-sweep ")),
-        "the finalizer must run an independent denominator sweep: {calls}"
-    );
-    assert_eq!(
-        calls
-            .lines()
-            .filter(|line| line.starts_with("coverage ") && !line.contains("--help"))
-            .count(),
-        2,
-        "the finalizer must run pre-denominator coverage and attested final coverage: {calls}"
-    );
-    let final_coverage_call = calls
-        .lines()
-        .rfind(|line| line.starts_with("coverage ") && !line.contains("--help"))
-        .expect("final coverage call");
-    assert!(
-        final_coverage_call.contains("--denominators"),
-        "final coverage must consume the attested denominator: {final_coverage_call}"
-    );
-    let report: serde_json::Value =
-        serde_json::from_slice(&fs::read(output.join("final-report.json")).expect("final report"))
-            .expect("final report json");
-    assert_eq!(
-        report
-            .get("readiness")
-            .and_then(|value| value.get("status"))
-            .and_then(serde_json::Value::as_str),
-        Some("MM_BACKTEST_READY"),
-        "the final report must consume the attested coverage, not the pre-denominator scan"
-    );
-    assert_eq!(
-        report
-            .get("journal")
-            .and_then(|value| value.get("stable_during_scan"))
-            .and_then(serde_json::Value::as_bool),
-        Some(true),
-        "the final report must bind the journal bytes before and after every scan"
-    );
-    assert_eq!(
-        report
-            .get("scanner_binary")
-            .and_then(|value| value.get("sha256"))
-            .and_then(serde_json::Value::as_str)
-            .map(str::len),
-        Some(64),
-        "the final report must name the SHA-256 of the scanner binary"
-    );
+        let report = fixture.report("happy");
+        assert_eq!(
+            report
+                .get("readiness")
+                .and_then(|value| value.get("status"))
+                .and_then(Value::as_str),
+            Some("MM_BACKTEST_READY"),
+            "the final report must consume the attested coverage, not the pre-denominator scan"
+        );
+        assert_eq!(
+            report
+                .get("journal")
+                .and_then(|value| value.get("stable_during_scan"))
+                .and_then(Value::as_bool),
+            Some(true),
+            "the final report must bind the journal bytes before and after every scan"
+        );
+        assert_eq!(
+            report
+                .get("scanner_binary")
+                .and_then(|value| value.get("sha256"))
+                .and_then(Value::as_str)
+                .map(str::len),
+            Some(64),
+            "the final report must name the SHA-256 of the scanner binary"
+        );
+        assert_eq!(
+            report
+                .get("collector_profile")
+                .and_then(|value| value.get("sha256"))
+                .and_then(Value::as_str),
+            Some(fixture.profile_sha256.as_str()),
+            "the final report must bind the exact profile used by coverage"
+        );
+        assert_eq!(
+            report
+                .get("collector_manifest")
+                .and_then(|value| value.get("profile_sha256"))
+                .and_then(Value::as_str),
+            Some(fixture.profile_sha256.as_str()),
+            "the collector manifest must bind the same profile"
+        );
+        let artifacts = report
+            .get("stage_artifacts")
+            .and_then(Value::as_object)
+            .expect("stage artifacts");
+        for name in [
+            "final-coverage-pre-denominator.json",
+            "final-coverage.json",
+            "final-replay.json",
+            "final-portfolio.json",
+        ] {
+            assert_eq!(
+                artifacts
+                    .get(name)
+                    .and_then(|value| value.get("sha256"))
+                    .and_then(Value::as_str)
+                    .map(str::len),
+                Some(64),
+                "stage artifact {name} must carry its SHA-256"
+            );
+        }
+
+        let narrow = fixture.run("narrow", &[("FAKE_PORTFOLIO_MODE", "narrow")]);
+        assert!(!narrow.status.success());
+        assert!(
+            failure_reasons(&fixture.report("narrow")).contains(&"portfolio-not-complete"),
+            "execution_complete alone must not certify a settled portfolio"
+        );
+
+        let wrong_session = fixture.run("wrong-session", &[("FAKE_REPLAY_MODE", "wrong-session")]);
+        assert!(!wrong_session.status.success());
+        assert!(
+            failure_reasons(&fixture.report("wrong-session")).contains(&"session-mismatch"),
+            "a replay report from another session must be refused"
+        );
+
+        let malformed = fixture.run("malformed-replay", &[("FAKE_REPLAY_MODE", "malformed")]);
+        assert!(!malformed.status.success());
+        assert!(
+            failure_reasons(&fixture.report("malformed-replay")).contains(&"replay-output-failed"),
+            "a malformed replay artifact must be refused"
+        );
+
+        let no_capacity = fixture.run("no-capacity", &[("FAKE_COVERAGE_MODE", "no-capacity")]);
+        assert!(!no_capacity.status.success());
+        assert!(
+            failure_reasons(&fixture.report("no-capacity"))
+                .contains(&"coverage-capacity-evidence-missing"),
+            "a coverage report without collector capacity evidence must be refused even when it claims readiness"
+        );
+
+        let no_settlement =
+            fixture.run("no-settlement", &[("FAKE_PORTFOLIO_MODE", "no-settlement")]);
+        assert!(!no_settlement.status.success());
+        assert!(
+            failure_reasons(&fixture.report("no-settlement"))
+                .contains(&"portfolio-settlement-events-missing"),
+            "portfolio_complete without exact settlement events must be refused"
+        );
+
+        let no_sequence = fixture.run("no-sequence", &[("FAKE_COVERAGE_MODE", "no-sequence")]);
+        assert!(!no_sequence.status.success());
+        assert!(
+            failure_reasons(&fixture.report("no-sequence"))
+                .contains(&"coverage-sequence-continuity-missing"),
+            "coverage without sequence continuity evidence must be refused"
+        );
+
+        let bad_capacity = fixture.run("bad-capacity", &[("FAKE_COVERAGE_MODE", "bad-capacity")]);
+        assert!(!bad_capacity.status.success());
+        assert!(
+            failure_reasons(&fixture.report("bad-capacity"))
+                .contains(&"coverage-capacity-arithmetic-invalid"),
+            "capacity arithmetic contradictions must be refused"
+        );
+
+        let mutated = fixture.run("profile-mutated", &[("FAKE_MUTATE_PROFILE", "1")]);
+        assert!(!mutated.status.success());
+        assert!(
+            failure_reasons(&fixture.report("profile-mutated"))
+                .contains(&"profile-mutated-during-finalization"),
+            "a profile changed during finalization must invalidate the scan"
+        );
+    }
 }

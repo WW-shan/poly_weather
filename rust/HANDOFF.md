@@ -1,6 +1,6 @@
 # Handoff
 
-Status date: 2026-12-07.
+Status date: 2026-12-08.
 
 ## Current state
 
@@ -19,10 +19,14 @@ release binary is
 `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
 built from clean commit `ed0864e9` (`git_sha=ed0864e9`). **This binary is
-known DATA_BLOCKED:** it predates the hard websocket-shard budget and its live
-status has repeated HTTP 429 handshakes plus hundreds of unready legs. Do not
-promote this session from elapsed time or a clean `SessionEnd`. The user will
-manually rebuild and restart from post-ADR-075/076/077 source.
+known DATA_BLOCKED:** it predates the hard websocket-shard budget, exact-close
+subscription retirement (ADR-078), and the ADR-079 sequence/lifecycle gates;
+its live status has repeated HTTP 429 handshakes plus hundreds of unready legs.
+Do not promote this session from elapsed time or a clean `SessionEnd`. The user
+will manually rebuild and restart from the current source. Even that new run
+remains `DATA_BLOCKED` for MM readiness while the public CLOB feed sends
+`sequence: null`: the sequence-continuity gate cannot be satisfied by more
+collection time or REST repair (ADR-079).
 
 Do not start any other collector or monitor. The only long-running processes
 should be the v17 collector, its `caffeinate` parent, and its single monitor.
@@ -60,8 +64,13 @@ outage (04:59:21-05:23:53 CST, 48 failed polls, maximum complete-poll gap
 1,472,447 ms) violates the 120-second catalog-observation gate. The raw
 journal is retained as measured evidence, but it is not a completed window.
 
-A new post-ADR-075/076/077 run must finish without a >120 s complete-catalog gap,
-must record `shard_capacity.infeasible=false`, and then receive:
+A new post-ADR-079 run must finish without a >120 s complete-catalog gap,
+must record complete capacity evidence with `infeasible=false` and
+`retirement_failed=false`, and must prove exchange-sequence continuity. The
+last condition is currently impossible on the public feed
+(`sequence: null`), so the run can provide diagnostic/replay evidence but
+cannot be called `MM_BACKTEST_READY`. If those source facts are available, it
+must then receive:
 
 1. a point-in-time coverage scan;
 2. a fresh independent trade-denominator sweep and lifecycle-denominator
@@ -258,21 +267,27 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **Fresh seven-day evidence.** The active v17 run is diagnostic only.
-   After the user's manual rebuild/restart from post-ADR-075/076/077 source, let the new session
-   reach a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+1. **Fresh seven-day evidence and the sequence blocker.** The active v17 run
+   is diagnostic only. After the user's manual rebuild/restart from current
+   source, let the new session reach a terminal `SessionEnd`. Before calling it
+   a candidate, verify `sequence_continuity` shows every applied snapshot and
+   owner delta sequenced with zero gaps. The current public feed sends
+   `sequence: null`, so this is `DATA_BLOCKED` no matter how long it runs.
+   If and only if that gate passes, run `finalize_full_window.sh` or the
    equivalent explicit stages: post-run resolution sweep, pre-denominator
    coverage, independent `denominator-sweep`, attested-denominator coverage,
-   arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
-   those exist, `MM_BACKTEST_READY` is not claimed.
+   arbitrary-leg receive-time replay, and settlement-aware multi-leg portfolio
+   replay. Until those exist, `MM_BACKTEST_READY` is not claimed.
 2. **Day-1 checkpoint.** At the new run's 24-hour boundary, review its
    point-in-time snapshot: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
    completeness, resolution progress, storage growth/compression, disk
    reserve, the delivery-latency distribution with its watchdog trip count,
-   the recorded `shard_capacity` (`registered_tokens`, `capacity_tokens`,
-   `effective_max_tokens_per_shard`, `infeasible`), and the
-   `shard_rebalance` records (retired/created shards and the heaviest
+   the recorded `shard_capacity` (`membership_tokens`, `subscribed_tokens`,
+   `peak_subscribed_tokens`, `capacity_tokens`,
+   `effective_max_tokens_per_shard`, `infeasible`, `retirement_failed`), and
+   the `shard_rebalance` records (reason, retired tokens/conditions,
+   retired/created shards, and the heaviest
    per-connection frame rate afterwards). It remains
    `IN_PROGRESS_NOT_COMPLETE`.
 3. **Late-arriving closed-leg gaps.** ADR-075 now retroactively trims ready
@@ -283,13 +298,17 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
    journal for a diagnostic point-in-time view. It must not be used as the
    arbitrary-leg evidence path on a 7-day journal; use the streaming
    receive-clock replay without `--at-ms`.
-5. **Shard capacity.** The live v17 checkpoint reached 6,372 registered
-   tokens against a measured budget of `240 * 25 = 6,000`. ADR-076 records
-   the effective 27-token shard overload and blocks MM readiness. A new
-   seven-day run under the current profile will remain `DATA_BLOCKED` until
-   the host/profile has a measured budget that covers the active universe, or
-   the profile is constrained to a universe that fits. Do not hide this by
-   dropping newly admitted legs or adding unmeasured connections.
+5. **Shard capacity and evidence completeness.** The live v17 checkpoint
+   reached 6,372 historical membership tokens, while a current public catalog
+   probe observed 2,854 active markets / 5,708 active legs. ADR-078 separates
+   historical membership from current subscriptions and retires exact-closed
+   conditions from live shards; readiness gates on
+   `peak_subscribed_tokens <= 240 * 25 = 6,000` and requires
+   `shard_capacity.evidence_complete=true` with
+   `retirement_failed=false`. A failed task drain keeps undropped handles in
+   the failed topology and stops the run; it must not look like a successful
+   replacement. Do not hide a shortfall by dropping newly admitted legs or
+   adding unmeasured connections.
 6. **Clock and journal-segment limits.** Exchange-clock replay is diagnostic,
    not PIT-safe; receive-clock replay is the default evidence path. Coverage
    and replay can read explicitly ordered same-session segments when only the
@@ -307,8 +326,11 @@ dirty worktree. Set `POLYWEATHER_COLLECTOR_BIN` to the release that collected
 the journal (or to the reviewed scanner), and run:
 
 > The paths below are the historical v17 diagnostic commands. They must not be
-> used to issue an `MM_BACKTEST_READY` verdict for v17. Rebuild the finalizer
-> against the new run's immutable binary and session id.
+> used to issue an `MM_BACKTEST_READY` verdict for v17. Its old manifest has no
+> `profile_sha256`, so the current finalizer refuses it as diagnostic only.
+> Rebuild the finalizer against the new run's immutable binary and session id;
+> the current collector writes the profile hash into the manifest and coverage
+> reports.
 
 ```bash
 SESSION=fd40d4262b7f4400bec577a7f28f11af

@@ -7,8 +7,10 @@ hard websocket-shard budget. Live evidence (checkpoint SHA-256
 `75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`) shows
 repeated HTTP 429 handshakes and 774 unready tokens at the 8h45m checkpoint.
 It is not a candidate MM
-window even if it reaches seven calendar days. The post-ADR-075/076/077 source must be rebuilt and manually restarted by the user
-for a new run.
+window even if it reaches seven calendar days. The post-ADR-079 source must be
+rebuilt and manually restarted by the user for a new run, but that new run is
+still `DATA_BLOCKED` for MM readiness while the public feed leaves every
+exchange `sequence` null (ADR-079).
 The historical 24-hour pilot was scanned by the v4 release binary and
 returned `DATA_COMPLETE` for the pilot threshold; its journal has no
 `SessionEnd`, so current-source unverified handling would report
@@ -28,7 +30,9 @@ peak-activity planning and latency-split safety of ADR-071, the catalog and
 replay fail-closed fixes of ADR-073/074, the hard connection budget and
 cross-module gates of ADR-075, the explicit shard-capacity accounting of
 ADR-076, and the second-review PIT, metadata, provenance, and segment-reader
-fixes of ADR-077. v17 predates ADR-075/076/077 and
+fixes of ADR-077, plus the exact-close membership/subscription split and
+incremental retirement of ADR-078 and the sequence/identity gates of
+ADR-079. v17 predates ADR-075/076/077/078/079 and
 is built from clean commit `ed0864e9` with binary SHA-256
 `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
 and writes `data/rust/full-v17`. The first 24 hours are the pilot checkpoint;
@@ -88,6 +92,12 @@ All of the following must hold on the completed journal:
   ready; legs shorter than four hours must have at most 300 seconds of total
   unready time. A leg that never becomes usable fails replay fidelity.
 - No unresolved gap segment exceeds 300 seconds.
+- Exchange-sequence continuity is proven: every applied snapshot and owner
+  delta carries an exchange sequence, with at least one of each and zero
+  sequence gaps. A REST snapshot repairs current state but cannot prove the
+  missing historical interval. The current public CLOB market channel sends
+  `sequence: null`, so no journal from that feed can satisfy this gate; such a
+  window remains `DATA_BLOCKED` regardless of duration.
 - Public touch mismatch ratio is at most 0.5% of book-delta events.
 - `server_time_regression` and touch mismatch are repair signals, not
   missing-data gaps; data readiness keeps the full-depth book, while execution
@@ -117,13 +127,17 @@ All of the following must hold on the completed journal:
   budget cannot be split; its latency and reconnect gaps are reported, not
   silently declared fixed.
 - The completed journal's sibling manifest/status must record
-  `shard_capacity.infeasible=false`. The recorded registered-token high-water
-  (append-only membership) must be at most
-  `max_websocket_shards * shard_size`, and no runtime plan may have exceeded
-  the token or activity ceiling. If the active universe exceeds that measured
-  budget, the planner may keep collecting with a larger effective per-shard
-  token count, but the window is `DATA_BLOCKED` and cannot be called MM-ready
-  (ADR-076). Collection never drops newly admitted legs to satisfy this gate.
+  `shard_capacity.evidence_complete=true`,
+  `shard_capacity.infeasible=false`, and
+  `shard_capacity.retirement_failed=false`. The recorded **peak concurrent
+  subscription** count must be at most `max_websocket_shards * shard_size`,
+  and no runtime plan may have exceeded the token or activity ceiling.
+  `membership_tokens` is append-only history and may legitimately exceed this
+  budget after conditions close; it is not itself a capacity gate. If the
+  peak subscribed population exceeds the measured budget, the window is
+  `DATA_BLOCKED` and cannot be called MM-ready (ADR-076/078). Collection never
+  drops newly admitted legs to satisfy this gate; exact-close retirement only
+  removes already-terminal legs from live subscriptions.
 - Storage is measured from the actual compressed journal, with 7-day
   projection and free-space headroom recorded.
 
@@ -148,6 +162,18 @@ Store compact reviewed evidence under `data/research/rust_collector/`:
    single filled leg is not a completed two-sided hedge and must say so;
 4. retention decision and measured daily/7-day storage growth;
 5. explicit statement of any denominator or evidence limitation.
+
+The finalizer is a mechanical gate, not a human-readiness suggestion: it
+refuses a final scan unless coverage reports `MM_BACKTEST_READY` with
+`mm_pass=true`, carries proven exchange-sequence continuity and complete
+shard-capacity evidence, and matches the profile SHA-256 recorded in the
+collector manifest and coverage report. It
+re-hashes the journal and profile after all scans and records SHA-256 for every
+stage artifact. It refuses wrong-session or malformed stage output and
+portfolio evidence with open orders, unresolved inventory, fewer than two
+filled outcome legs, no exact public settlement event, a missing
+`portfolio_complete`, or any `own_fill_exact=true` claim. A diagnostic or
+`DATA_INCOMPLETE` scan cannot be named a completed MM backtest window.
 
 All formal finalizer evidence must come from one continuous
 `events.jsonl.gz` with one hash chain and one terminal `SessionEnd`. Coverage

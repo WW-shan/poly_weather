@@ -1,7 +1,7 @@
 # Frozen design — generic public-market collector
 
-Status: accepted for implementation, 2026-12-03; amended through ADR-077 on
-2026-12-07.
+Status: accepted for implementation, 2026-12-03; amended through ADR-079 on
+2026-12-08.
 
 ## Why a new app, not a whole-app port
 
@@ -149,8 +149,14 @@ the same result from the same journal regardless of wall-clock timing.
    The `simulate-portfolio` command applies the same queue model across
    repeated `<token>:<buy|sell>:<price>:<size>` orders and reports per-token
    inventory plus any remaining open orders and `execution_complete=false`.
-   Marketable orders that would cross the public touch are rejected because
-   this model only simulates resting maker fills.
+   Orders may schedule an absolute receive-time cancel or cancel/replace; a
+   replace revalidates every submit gate and both scheduled actions run even
+   if no public trade arrives. `ExecutionReport` also reports
+   `settlement_events`, `settled_positions`, and `portfolio_complete`;
+   `portfolio_complete` requires zero unresolved positions and at least one
+   non-zero leg cleared by an exact public settlement, not just
+   `execution_complete`. Marketable orders that would cross the public touch
+   are rejected because this model only simulates resting maker fills.
 
 The simulator is a counterfactual research tool. It must not claim an exact own
 fill, exact queue position, or realized PnL.
@@ -169,6 +175,11 @@ Pilot (`pilot`):
 - all membership changes are append-only and time-ordered;
 - zero unresolved gap segments longer than 5 minutes;
   the longest segment, not the sum of many short outages, is the gate;
+- exchange-sequence continuity is proven: at least one applied snapshot and
+  one applied owner delta, every applied snapshot/delta carries an exchange
+  sequence, and zero sequence gaps are observed. The current public market
+  channel sends `sequence: null`, so its L2 journals are `DATA_BLOCKED` for MM
+  replay; REST repair cannot reconstruct an unobserved historical interval;
 - public trade coverage >= 95% against an auditable condition-scoped public
   trade denominator, with at least one fully successful all-condition sweep;
   an operator-supplied independent count takes precedence when provided;
@@ -178,8 +189,15 @@ Pilot (`pilot`):
 - replay gate passes;
 - websocket book-delta delivery has no negative-latency clock violations and
   meets the configured p90/60-second gates;
-- the collector's sibling status/manifest records a feasible shard capacity
-  (`registered_tokens <= max_websocket_shards * shard_size`);
+- the collector's sibling status/manifest records a feasible shard capacity:
+  `peak_subscribed_tokens <= max_websocket_shards * shard_size`, with
+  `membership_tokens` reported separately (historical membership may exceed
+  the current live subscription budget);
+- an exact terminal `Closed`/settlement observation may retire that
+  condition's legs from live websocket subscriptions after the lifecycle
+  record is durable; append-only membership and replay coverage retain them.
+  Retirement is limited to affected shards, drained before replacement, and
+  recorded as a `shard_rebalance` with `reason=lifecycle_retire`;
 - storage metrics include bytes, events, compression ratio, and daily growth.
 
 Full MM backtest data (`mm_ready`):
@@ -208,8 +226,10 @@ denominator was used. The lifecycle denominator is the set of observed public
 closure/settlement evidence, not a claim that every vanished catalog row was
 resolved. Post-run resolution evidence carries the exact source-journal
 SHA-256 and byte count; coverage and denominator-sweep refuse a same-path
-journal replacement. These are data-audit facts, not private lifecycle or
-exact exchange trade-count claims.
+journal replacement. Coverage reports bind the profile SHA-256, and the
+finalizer re-hashes the profile and journal around every scan and records the
+hash of each stage artifact. These are data-audit facts, not private lifecycle
+or exact exchange trade-count claims.
 
 ## Storage
 

@@ -2564,3 +2564,132 @@ without the new optional post-run hash remains readable but cannot be used to
 issue a new final attestation. The segment reader covers rotated same-session
 files; a restarted process still starts a new session and is not silently
 concatenated.
+
+## ADR-078: Retire closed condition legs from live subscriptions while preserving append-only membership
+
+Status: accepted (2026-12-08)
+
+Context: the v17 checkpoint reported 6,394 registered tokens against a measured
+`240 * 25 = 6,000` token budget, yet a read-only current public catalog probe
+observed 2,854 active markets / 5,708 active legs. The difference is mostly
+append-only historical membership: the collector correctly keeps closed
+conditions in membership for point-in-time replay, but the live shard set was
+also append-only and never removed a condition after its exact close. Keeping
+closed legs subscribed consumes the connection budget for the rest of the
+session and can make a new run look over capacity even when its current active
+universe fits.
+
+Decision:
+
+- `SubscriptionRegistry` tracks three separate facts: append-only
+  `membership` tokens, currently `subscribed` tokens, and the session
+  `peak_subscribed` high-water mark. It also keeps a per-condition union of
+  every token ever admitted for that condition, because an outcome-list change
+  must not leave an old leg subscribed forever after the condition closes.
+- Only a successfully journalled exact Gamma terminal observation may enqueue
+  retirement. A `Lifecycle(Closed)` record from `gamma_closedTime` with a
+  closed timestamp no later than local receipt is followed by a retirement
+  message; catalog absence or a catalog `closed` flag is never terminal
+  evidence. A settlement record remains separate exact evidence.
+- Retirement messages are coalesced into a bounded batch. The main loop finds
+  only shards containing retired tokens, journals a `ShardRebalance` with
+  `reason=lifecycle_retire`, the retired token IDs and condition IDs, then
+  stops and drains those affected tasks before replacements subscribe. All
+  other shards keep their connections and generations. A full-condition
+  retirement may create zero replacement shards.
+- `shard_capacity` reports `evidence_complete`, `membership_tokens`,
+  `subscribed_tokens`, `peak_subscribed_tokens`, `activity_infeasible` and
+  `retirement_failed`. Readiness gates on the peak concurrent subscription
+  high-water against `max_websocket_shards * shard_size`; historical membership
+  may legitimately exceed the budget. Missing or legacy capacity evidence
+  fails closed rather than becoming a pass.
+- A retirement append or task-drain failure sets `retirement_failed` and is
+  readiness-blocking. A handle leaves the live topology only after its task
+  future is proven dropped; an unproven handle remains represented in the
+  failed topology and the runtime stops rather than starting a replacement
+  while an old task may still own a token. A failed drain also appends an
+  explicit `reason=shard_rebalance_failed` record with an empty replacement
+  plan, so the earlier pending plan cannot be mistaken for a committed one. A
+  catalog row that is active again may re-subscribe its legs only when it is
+  not exact-settled and not terminal; closed rows remain membership-only.
+- Closed legs remain in `MembershipJournal` and replay/coverage membership
+  forever. This change affects only live websocket subscriptions.
+
+Consequences: a new session with 5,708 current active legs and 6,394
+historical membership tokens can have feasible live capacity while still
+reporting the larger historical universe. A session whose concurrent
+subscriptions ever exceed the measured budget remains `DATA_BLOCKED` even if
+later closes reduce the current count. No data is sufficient for MM backtest
+readiness without a completed, coverage-verified run and independent
+denominators; this ADR does not change the private-lifecycle, PnL or
+production boundaries.
+
+## ADR-079: Fail-closed sequence, lifecycle-identity, capacity, and settlement evidence
+
+Status: accepted (2026-12-08)
+
+Context: the ADR-078 cross-review found that several individually plausible
+evidence fields could still compose into an unsupported MM-ready claim. A
+public market feed with no exchange sequence could pass as "no gap", a queued
+retirement could act after a newer Active observation, legacy capacity JSON
+could deserialize into a synthetic zero-token pass, `execution_complete` could
+be mistaken for a settled portfolio, and the finalizer did not bind the exact
+profile or every stage artifact. The public market channel currently supplies
+`sequence: null` on its snapshots and price changes.
+
+Decision:
+
+- Readiness requires `SequenceContinuity::proven()`: at least one applied
+  snapshot and one applied owner delta, every applied snapshot and owner delta
+  carries an exchange sequence, and the observed continuity-gap count is zero.
+  Deltas applied from the pre-snapshot queue are counted too, and every
+  recorded invalidation (sequence jump, delta-before-snapshot, generation
+  change, repair-floor rejection, or rebalance timeout) is a continuity gap.
+  Missing sequence evidence is `DATA_BLOCKED`, not "unknown but acceptable".
+  REST repair can restore current book state but cannot reconstruct an
+  unobserved historical sequence interval. The current public feed therefore
+  cannot produce an `MM_BACKTEST_READY` L2 journal under this policy; elapsed
+  days do not change that fact.
+- `ConditionLifecycleState` records the durable lifecycle journal sequence,
+  terminal state, terminal exchange timestamp, and latest exchange timestamp.
+  A close is emitted only when it is newer than the known lifecycle state. A
+  catalog close-to-active transition journals an observed
+  `LifecycleState::Active` with its local observation time; that Active record
+  re-arms a later close. A retirement message carries the producing lifecycle
+  journal sequence and is applied only while that exact record remains current,
+  so a stale queued close cannot retire a newer subscription. A failed
+  lifecycle append leaves the in-memory state unchanged.
+- `ShardCapacity.evidence_complete` is required, along with explicit
+  `membership_tokens`, `subscribed_tokens`, `peak_subscribed_tokens`,
+  `activity_infeasible`, and `retirement_failed`. Missing legacy fields fail
+  closed. A failed shard drain stops the runtime and retains every handle whose
+  task future was not proven dropped; the failed topology is never presented
+  as a successful replacement plan.
+- `ExecutionReport` exposes `settlement_events`, `settled_positions`, and
+  `portfolio_complete`. `portfolio_complete` requires order completion, zero
+  unresolved positions, and at least one non-zero leg position actually
+  cleared by an exact public settlement. Settlement clears the union of every
+  outcome token ever registered for the condition, so an outcome-list change
+  cannot strand inventory in an old leg. Simulated orders support scheduled
+  cancel and replace at absolute receive-time milliseconds; due actions run
+  before the triggering payload, scheduled actions execute even when no public
+  trade arrives, and replace revalidates every submit gate. `own_fill_exact`
+  remains false.
+- `finalize_full_window.sh` binds the profile SHA-256 in the collector
+  manifest and coverage reports, passes that exact profile to portfolio
+  simulation, re-hashes the profile and journal after all scans, records
+  SHA-256 for every stage artifact, requires complete shard capacity evidence
+  with internally consistent arithmetic and proven sequence continuity, and
+  refuses wrong-session or malformed stage output. It requires
+  `MM_BACKTEST_READY` with `mm_pass=true` and settlement-aware portfolio
+  evidence rather than `execution_complete` alone, and it rejects a non-flat
+  inventory. It remains a single-journal-file gate and never concatenates
+  restarted sessions.
+
+Consequences: the current public L2 tape remains `DATA_BLOCKED` for MM replay
+even after a clean seven-day run, because exchange-sequence continuity is not
+observable. More storage or a longer duration cannot repair that missing
+evidence, an independent settlement denominator, or private lifecycle/queue
+facts. v17 remains diagnostic `DATA_BLOCKED`; no `MM_BACKTEST_READY` window
+exists. Private lifecycle/queue/fees stay `DATA_BLOCKED`, PnL stays
+`PNL_PENDING`, and production stays `NO-GO`.

@@ -97,6 +97,11 @@ pub struct BookStats {
     /// These require a fresh snapshot before execution, but the existing
     /// full-depth book is still present for data-readiness accounting.
     pub server_time_regressions: u64,
+    /// Deltas applied from the pre-snapshot queue while applying a snapshot.
+    /// Coverage must count these in the sequence-continuity denominator too.
+    pub applied_queued_deltas: u64,
+    /// Applied queued deltas that had no exchange sequence.
+    pub unsequenced_queued_deltas: u64,
 }
 
 #[derive(Debug, Error)]
@@ -430,12 +435,21 @@ impl BookCache {
             // A newer queued delta from another shard is genuine content the
             // new owner observed after the snapshot was taken. Merge it by
             // content identity instead of discarding it blindly.
+            let delta_had_sequence = delta.sequence.is_some();
             let result = self.apply_delta(
                 &delta,
                 pending_delta.received_ts_ms,
                 pending_delta.shard,
                 pending_delta.generation,
             )?;
+            if result.applied {
+                self.stats.applied_queued_deltas =
+                    self.stats.applied_queued_deltas.saturating_add(1);
+                if !delta_had_sequence {
+                    self.stats.unsequenced_queued_deltas =
+                        self.stats.unsequenced_queued_deltas.saturating_add(1);
+                }
+            }
             if result.gap.is_some() {
                 return Ok(result);
             }

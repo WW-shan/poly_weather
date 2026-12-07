@@ -161,6 +161,7 @@ readiness reports `DATA_INCOMPLETE` or `DATA_BLOCKED`.
 ```bash
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
   --events data/rust/full-v17/weather/<session>/events.jsonl.gz \
+  --profile rust/profiles/weather.toml \
   --order '<yes-token>:sell:<price>:<size>' \
   --order '<no-token>:sell:<price>:<size>' \
   --participation 1 --latency-ms 0
@@ -209,8 +210,11 @@ of aborting the whole report. `final-report.json` is written with
 `FINAL_SCAN_AWAITING_REVIEW`; its readiness field comes from the Rust
 evaluator. Only a reviewed report whose readiness is `MM_BACKTEST_READY` may be
 used for that claim.
-The finalizer reads a completed journal with its `SessionEnd` intact
-(`journal_verified=true`). Set `PM_ALLOW_UNVERIFIED=1` only when deliberately
+The finalizer binds the profile SHA-256 recorded in the collector manifest and
+coverage reports and passes that exact profile to portfolio simulation. The
+current source writes this field; a manifest from an older binary (including
+v17) cannot be used for a new final attestation. The finalizer reads a
+completed journal with its `SessionEnd` intact (`journal_verified=true`). Set `PM_ALLOW_UNVERIFIED=1` only when deliberately
 finalizing an interrupted or pre-SessionEnd pilot; that flag propagates to
 coverage, replay, portfolio, and any resolution sweep and labels the evidence
 unverified.

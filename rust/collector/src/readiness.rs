@@ -78,6 +78,36 @@ pub struct StorageMetrics {
     pub projected_14d_bytes: u64,
 }
 
+/// Exchange-sequence evidence over the public L2 tape.
+///
+/// The public market channel has historically supplied `sequence: null` on
+/// both snapshots and price changes. Counts are kept explicitly so readiness
+/// cannot mistake a receive-time replay that merely ignores a missing sequence
+/// for proof that every exchange update was observed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct SequenceContinuity {
+    pub applied_snapshots: u64,
+    pub sequenced_snapshots: u64,
+    pub applied_deltas: u64,
+    pub sequenced_deltas: u64,
+    pub sequence_gaps: u64,
+}
+
+impl SequenceContinuity {
+    /// True only when every applied snapshot and owner delta carried an
+    /// exchange sequence and no sequence discontinuity was observed. A gap can
+    /// be repaired for current state, but it still leaves an interval whose
+    /// order-book evolution cannot be reconstructed, so it cannot support an
+    /// MM-readiness claim.
+    pub fn proven(&self) -> bool {
+        self.applied_snapshots > 0
+            && self.sequenced_snapshots == self.applied_snapshots
+            && self.applied_deltas > 0
+            && self.sequenced_deltas == self.applied_deltas
+            && self.sequence_gaps == 0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverageFacts {
     pub session_started_at_ms: TimestampMs,
@@ -116,6 +146,10 @@ pub struct CoverageFacts {
     pub collector_append_errors: Option<u64>,
     pub unresolved_gap_seconds: u64,
     pub book_delta_events: u64,
+    /// Exchange-sequence evidence over applied snapshots and owner deltas.
+    /// No sequence proof means the tape is replayable but not complete enough
+    /// for MM backtest readiness.
+    pub sequence_continuity: SequenceContinuity,
     pub touch_mismatch_events: u64,
     pub public_trades: u64,
     pub expected_public_trades: u64,
@@ -302,7 +336,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     }
     if !facts.shard_capacity_ok {
         reasons.push(
-            "collector websocket shard capacity was exceeded: registered token count is above max_websocket_shards * shard_size, so the measured per-connection budget was not met"
+            "collector websocket shard capacity was exceeded: the peak subscribed-token count is above max_websocket_shards * shard_size, so the measured per-connection budget was not met"
                 .to_string(),
         );
     }
@@ -351,6 +385,16 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         reasons.push(format!(
             "touch mismatch fraction {touch_mismatch_fraction} exceeds {}",
             policy.max_touch_mismatch_fraction
+        ));
+    }
+    if !facts.sequence_continuity.proven() {
+        reasons.push(format!(
+            "exchange-sequence continuity is unproven: {} of {} applied snapshots and {} of {} applied owner deltas carried a sequence, with {} sequence gap(s)",
+            facts.sequence_continuity.sequenced_snapshots,
+            facts.sequence_continuity.applied_snapshots,
+            facts.sequence_continuity.sequenced_deltas,
+            facts.sequence_continuity.applied_deltas,
+            facts.sequence_continuity.sequence_gaps,
         ));
     }
     if facts.out_of_scope_events > 0 {
@@ -431,6 +475,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             <= policy.max_short_leg_unready_seconds.saturating_mul(1_000)
         && facts.unresolved_gap_seconds <= policy.max_unresolved_gap_seconds
         && facts.book_delta_events > 0
+        && facts.sequence_continuity.proven()
         && touch_mismatch_fraction <= policy.max_touch_mismatch_fraction
         && delivery_p90_ok
         && delivery_ge_60s_fraction <= policy.max_delivery_ge_60s_fraction
@@ -486,7 +531,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         || facts
             .collector_append_errors
             .is_some_and(|errors| errors > 0)
-        || !facts.shard_capacity_ok;
+        || !facts.shard_capacity_ok
+        || !facts.sequence_continuity.proven();
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

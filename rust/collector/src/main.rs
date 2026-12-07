@@ -216,6 +216,8 @@ enum Command {
         #[arg(long, default_value = "rust/profiles/weather.toml")]
         profile: PathBuf,
         /// Repeatable order spec: <token_id>:<buy|sell>:<price>:<size>
+        /// optionally followed by :<cancel_at_ms> or by
+        /// :<cancel_at_ms|_>:<replace_at_ms|_>:<replace_price|_>:<replace_size|_>
         #[arg(long = "order", required = true, value_parser = parse_order_arg)]
         orders: Vec<SimulationOrderArg>,
         #[arg(long, value_parser = parse_decimal_arg, default_value = "1")]
@@ -239,12 +241,20 @@ struct SimulationOrderArg {
     side: polyweather_collector::model::Side,
     price: rust_decimal::Decimal,
     size: rust_decimal::Decimal,
+    cancel_at_ms: Option<i64>,
+    replace_at_ms: Option<i64>,
+    replace_price: Option<rust_decimal::Decimal>,
+    replace_size: Option<rust_decimal::Decimal>,
 }
 
 fn parse_order_arg(raw: &str) -> Result<SimulationOrderArg, String> {
     let parts = raw.split(':').collect::<Vec<_>>();
-    if parts.len() != 4 {
-        return Err("order must be <token_id>:<buy|sell>:<price>:<size>".to_string());
+    if !matches!(parts.len(), 4 | 5 | 8) {
+        return Err(
+            "order must be <token_id>:<buy|sell>:<price>:<size>[:<cancel_at_ms>] or \
+             <token_id>:<buy|sell>:<price>:<size>:<cancel_at_ms|_>:<replace_at_ms|_>:<replace_price|_>:<replace_size|_>"
+                .to_string(),
+        );
     }
     let token_id = parts[0].trim();
     if token_id.is_empty() {
@@ -267,11 +277,64 @@ fn parse_order_arg(raw: &str) -> Result<SimulationOrderArg, String> {
         .trim()
         .parse::<rust_decimal::Decimal>()
         .map_err(|_| format!("invalid order size {:?}", parts[3]))?;
+    let parse_optional_i64 = |value: &str, field: &str| -> Result<Option<i64>, String> {
+        if value.trim().is_empty() || value.trim() == "_" {
+            return Ok(None);
+        }
+        let parsed = value
+            .trim()
+            .parse::<i64>()
+            .map_err(|_| format!("invalid {field} {:?}", value))?;
+        if parsed < 0 {
+            return Err(format!("{field} must be non-negative"));
+        }
+        Ok(Some(parsed))
+    };
+    let parse_optional_decimal =
+        |value: &str, field: &str| -> Result<Option<rust_decimal::Decimal>, String> {
+            if value.trim().is_empty() || value.trim() == "_" {
+                return Ok(None);
+            }
+            value
+                .trim()
+                .parse::<rust_decimal::Decimal>()
+                .map(Some)
+                .map_err(|_| format!("invalid {field} {:?}", value))
+        };
+    let cancel_at_ms = if parts.len() >= 5 {
+        parse_optional_i64(parts[4], "cancel_at_ms")?
+    } else {
+        None
+    };
+    let (replace_at_ms, replace_price, replace_size) = if parts.len() == 8 {
+        (
+            parse_optional_i64(parts[5], "replace_at_ms")?,
+            parse_optional_decimal(parts[6], "replace_price")?,
+            parse_optional_decimal(parts[7], "replace_size")?,
+        )
+    } else {
+        (None, None, None)
+    };
+    if replace_at_ms.is_some() && (replace_price.is_none() || replace_size.is_none()) {
+        return Err(
+            "a replacement requires replace_at_ms, replace_price and replace_size".to_string(),
+        );
+    }
+    if replace_at_ms.is_none() && (replace_price.is_some() || replace_size.is_some()) {
+        return Err("replace_price/replace_size require replace_at_ms".to_string());
+    }
+    if cancel_at_ms.is_some() && replace_at_ms.is_some() {
+        return Err("cancel_at_ms and replace_at_ms cannot both be scheduled".to_string());
+    }
     Ok(SimulationOrderArg {
         token_id: token_id.to_string(),
         side,
         price,
         size,
+        cancel_at_ms,
+        replace_at_ms,
+        replace_price,
+        replace_size,
     })
 }
 
@@ -818,6 +881,8 @@ async fn main() -> Result<()> {
                     )
                 })
                 .transpose()?;
+            let profile_path = profile.clone();
+            let profile_sha256 = sha256_file(&profile_path)?;
             let profile = load_profile(&profile)?;
             let postrun = resolutions
                 .as_deref()
@@ -869,8 +934,12 @@ async fn main() -> Result<()> {
             };
             if let Some(first) = events.first() {
                 scan.facts.collector_append_errors = collector_append_errors_from_siblings(first);
+                // Capacity evidence is required for a collector-produced
+                // journal. An old session without the object is unknown, not
+                // a pass; readiness must fail closed.
+                scan.facts.shard_capacity_ok = false;
                 if let Some(capacity) = collector_shard_capacity_from_siblings(first) {
-                    scan.facts.shard_capacity_ok = !capacity.infeasible;
+                    scan.facts.shard_capacity_ok = capacity.readiness_ok();
                     scan.shard_capacity = Some(capacity);
                 }
             }
@@ -907,6 +976,10 @@ async fn main() -> Result<()> {
             };
             let value = json!({
                 "schema": "polyweather.coverage_report.v1",
+                "profile": {
+                    "path": profile_path.to_string_lossy(),
+                    "sha256": profile_sha256,
+                },
                 "membership_epochs": scan.membership_epochs,
                 "catalog_polls": scan.catalog_polls,
                 "catalog_incomplete_polls": scan.catalog_incomplete_polls,
@@ -920,6 +993,9 @@ async fn main() -> Result<()> {
                 "collector_append_errors": scan.facts.collector_append_errors,
                 "shard_capacity": scan.shard_capacity,
                 "shard_capacity_ok": scan.facts.shard_capacity_ok,
+                "membership_tokens": scan.shard_capacity.map(|capacity| capacity.membership_tokens),
+                "subscribed_tokens": scan.shard_capacity.map(|capacity| capacity.subscribed_tokens),
+                "peak_subscribed_tokens": scan.shard_capacity.map(|capacity| capacity.peak_subscribed_tokens),
                 "final_heartbeat_ready_tokens": scan.final_heartbeat_ready_tokens,
                 "heartbeat_ready_mismatch": scan.heartbeat_ready_mismatch,
                 "rest_repair_events": scan.rest_repair_events,
@@ -930,6 +1006,7 @@ async fn main() -> Result<()> {
                     "reason": scan.max_gap_reason,
                     "seconds": scan.facts.unresolved_gap_seconds,
                 },
+                    "sequence_continuity": scan.facts.sequence_continuity,
                 "diagnostics": {
                     "gap_reason_counts": scan.gap_reason_counts,
                     "unready_tokens": scan.unready_tokens,
@@ -1218,6 +1295,10 @@ async fn main() -> Result<()> {
                         side: order.side,
                         price: order.price,
                         size: order.size,
+                        cancel_at_ms: order.cancel_at_ms,
+                        replace_at_ms: order.replace_at_ms,
+                        replace_price: order.replace_price,
+                        replace_size: order.replace_size,
                     },
                 )
                 .collect::<Vec<_>>();
@@ -1338,7 +1419,21 @@ fn collector_shard_capacity_from_siblings(journal_path: &Path) -> Option<ShardCa
             continue;
         }
         if let Some(capacity) = value.get("shard_capacity") {
-            if let Ok(capacity) = serde_json::from_value::<ShardCapacity>(capacity.clone()) {
+            if let Ok(mut capacity) = serde_json::from_value::<ShardCapacity>(capacity.clone()) {
+                // Old status/manifest objects only carried the legacy
+                // `registered_tokens` field. Normalize that evidence as the
+                // then-current population instead of reporting zeroes for the
+                // newer explicit fields.
+                if !capacity.evidence_complete
+                    && capacity.membership_tokens == 0
+                    && capacity.subscribed_tokens == 0
+                {
+                    // Read old status files for diagnostics, but never turn
+                    // that compatibility projection into a readiness pass.
+                    capacity.membership_tokens = capacity.registered_tokens;
+                    capacity.subscribed_tokens = capacity.registered_tokens;
+                    capacity.peak_subscribed_tokens = capacity.registered_tokens;
+                }
                 return Some(capacity);
             }
         }
@@ -1687,7 +1782,7 @@ fn collect_exit_is_success(stop_reason: &str, status: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{apply_max_conditions, sweep_is_complete, write_or_print};
+    use super::{apply_max_conditions, parse_order_arg, sweep_is_complete, write_or_print};
     use super::{
         attested_source_sha256, downgrade_unverified_readiness, load_attested_denominators,
         validate_attested_scope, ATTESTED_DENOMINATORS_SCHEMA,
@@ -1754,6 +1849,66 @@ mod tests {
         assert!(capacity.infeasible);
         assert_eq!(capacity.capacity_tokens, 6_000);
         assert_eq!(capacity.effective_max_tokens_per_shard, 27);
+        assert_eq!(capacity.membership_tokens, 6_372);
+        assert_eq!(capacity.subscribed_tokens, 6_372);
+        assert_eq!(capacity.peak_subscribed_tokens, 6_372);
+        assert!(
+            !capacity.readiness_ok(),
+            "legacy capacity evidence must remain readable but must never pass readiness"
+        );
+    }
+
+    #[test]
+    fn collector_health_does_not_fabricate_missing_capacity_evidence() {
+        let dir = tempdir().expect("tempdir");
+        let journal = dir.path().join("events.jsonl.gz");
+        std::fs::write(&journal, b"placeholder").expect("journal placeholder");
+        std::fs::write(
+            dir.path().join("status.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_status.v1",
+                "status": "running",
+                "append_errors": 0
+            }))
+            .expect("status json"),
+        )
+        .expect("status");
+        assert!(
+            collector_shard_capacity_from_siblings(&journal).is_none(),
+            "an old/partial status must remain unknown, not pass capacity"
+        );
+    }
+
+    #[test]
+    fn a_claimed_complete_capacity_cannot_hide_missing_population_fields() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal = dir.path().join("events.jsonl.gz");
+        std::fs::write(&journal, b"placeholder").expect("journal placeholder");
+        std::fs::write(
+            dir.path().join("status.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_status.v1",
+                "status": "running",
+                "append_errors": 0,
+                "shard_capacity": {
+                    "evidence_complete": true,
+                    "registered_tokens": 6372,
+                    "max_websocket_shards": 240,
+                    "shard_size": 25,
+                    "capacity_tokens": 6000,
+                    "effective_max_tokens_per_shard": 27,
+                    "infeasible": false
+                }
+            }))
+            .expect("status json"),
+        )
+        .expect("status");
+        let capacity =
+            collector_shard_capacity_from_siblings(&journal).expect("capacity object is present");
+        assert!(
+            !capacity.readiness_ok(),
+            "a producer claiming evidence_complete must write every explicit population field"
+        );
     }
 
     #[test]
@@ -2253,5 +2408,32 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&path).expect("read evidence"))
                 .expect("written JSON");
         assert_eq!(value, serde_json::json!({"new": true}));
+    }
+
+    #[test]
+    fn portfolio_order_parser_accepts_explicit_cancel_and_replace_schedules() {
+        let cancel = parse_order_arg("token:buy:0.40:5:130000").expect("cancel schedule");
+        assert_eq!(cancel.cancel_at_ms, Some(130_000));
+        assert_eq!(cancel.replace_at_ms, None);
+        assert_eq!(cancel.replace_price, None);
+        assert_eq!(cancel.replace_size, None);
+
+        let replace =
+            parse_order_arg("token:buy:0.40:5:_:130000:0.42:5").expect("replace schedule");
+        assert_eq!(replace.cancel_at_ms, None);
+        assert_eq!(replace.replace_at_ms, Some(130_000));
+        assert_eq!(
+            replace.replace_price,
+            Some(rust_decimal::Decimal::new(42, 2))
+        );
+        assert_eq!(replace.replace_size, Some(rust_decimal::Decimal::new(5, 0)));
+    }
+
+    #[test]
+    fn portfolio_order_parser_rejects_an_incomplete_replace_schedule() {
+        let error = parse_order_arg("token:buy:0.40:5:_:130000:_:5")
+            .expect_err("an incomplete replace must be refused");
+
+        assert!(error.contains("replace_price"), "{error}");
     }
 }

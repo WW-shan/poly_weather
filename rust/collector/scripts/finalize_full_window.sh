@@ -20,7 +20,7 @@ ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 # artifact. The capability probe below always executes this path; existence is
 # never accepted as proof that the binary supports the requested commands.
 BIN=${POLYWEATHER_COLLECTOR_BIN:-"$ROOT/rust/collector/target/release/polyweather-collector"}
-PROFILE="$ROOT/rust/profiles/weather.toml"
+PROFILE=${POLYWEATHER_PROFILE:-"$ROOT/rust/profiles/weather.toml"}
 JOURNAL=${1:?journal path}
 SESSION=${2:?session id}
 OUT_DIR=${3:?output directory}
@@ -73,8 +73,11 @@ export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 # Finalization must use an immutable prebuilt binary, not a fresh build from a
 # mutable worktree. The caller prepares and records the collector release.
 [[ -x "$BIN" ]] || { echo "collector binary is not executable: $BIN" >&2; exit 2; }
+[[ -f "$PROFILE" ]] || { echo "collector profile not found: $PROFILE" >&2; exit 2; }
 BIN_SHA=$(shasum -a 256 "$BIN" | awk '{print $1}')
+PROFILE_SHA=$(shasum -a 256 "$PROFILE" | awk '{print $1}')
 echo "collector binary=$BIN sha256=$BIN_SHA" >> "$OUT_DIR/finalize.log"
+echo "collector profile=$PROFILE sha256=$PROFILE_SHA" >> "$OUT_DIR/finalize.log"
 
 # A completed seven-day journal ends in SessionEnd and must be read with
 # `journal_verified=true`. Do not force the unverified flag on the normal path:
@@ -89,7 +92,7 @@ fi
 COVERAGE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFIED_FLAG[@]}")
 COVERAGE_PRE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFIED_FLAG[@]}")
 REPLAY_ARGS=(replay --events "$JOURNAL" --token "$REPLAY_TOKEN" --clock receive "${UNVERIFIED_FLAG[@]}")
-PORTFOLIO_ARGS=(simulate-portfolio --events "$JOURNAL" \
+PORTFOLIO_ARGS=(simulate-portfolio --events "$JOURNAL" --profile "$PROFILE" \
   --order "$ORDER_A" --order "$ORDER_B" \
   --participation 1 --latency-ms 0 "${UNVERIFIED_FLAG[@]}")
 SWEEP_ARGS=()
@@ -251,6 +254,12 @@ if [[ "$POST_SIZE" != "$SIZE" || "$POST_SHA" != "$SHA" ]]; then
   JOURNAL_MUTATED=1
   echo "FINALIZE_GATE_REFUSED reason=journal-mutated-during-finalization pre_size=$SIZE post_size=$POST_SIZE pre_sha=$SHA post_sha=$POST_SHA" >> "$OUT_DIR/finalize.log"
 fi
+POST_PROFILE_SHA=$(shasum -a 256 "$PROFILE" 2>/dev/null | awk '{print $1}' || true)
+PROFILE_MUTATED=0
+if [[ "$POST_PROFILE_SHA" != "$PROFILE_SHA" ]]; then
+  PROFILE_MUTATED=1
+  echo "FINALIZE_GATE_REFUSED reason=profile-mutated-during-finalization pre_sha=$PROFILE_SHA post_sha=${POST_PROFILE_SHA:-missing}" >> "$OUT_DIR/finalize.log"
+fi
 
 REPORT_STATUS=0
 python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" \
@@ -259,14 +268,17 @@ python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" \
   "$COVERAGE_PRE_STATUS" "$DENOMINATOR_ATTEMPTED" "$DENOMINATOR_STATUS" \
   "$RESOLUTION_STATUS" "$DENOMINATOR_EXPORT" "$ATTESTED_DENOMINATORS" \
   "$EXIT_DENOMINATOR" "$EXIT_POSTRUN" "$EXIT_MANIFEST" "$JOURNAL" "$EXIT_UNVERIFIED" \
-  "$BIN_SHA" "$POST_SIZE" "$POST_SHA" "$JOURNAL_MUTATED" <<'PY' || REPORT_STATUS=$?
+  "$BIN_SHA" "$POST_SIZE" "$POST_SHA" "$JOURNAL_MUTATED" \
+  "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" <<'PY' || REPORT_STATUS=$?
 import json
 import hashlib
 import sys
 from datetime import datetime
+from decimal import Decimal as PyDecimal, InvalidOperation
 from pathlib import Path
 
 out = Path(sys.argv[1])
+EXIT_PREFLIGHT_CODE = 11
 size = int(sys.argv[2])
 sha = sys.argv[3]
 session = sys.argv[4]
@@ -298,6 +310,10 @@ binary_sha = sys.argv[25]
 post_scan_size = int(sys.argv[26])
 post_scan_sha = sys.argv[27]
 journal_mutated = sys.argv[28] == "1"
+profile_path = Path(sys.argv[29])
+profile_sha = sys.argv[30]
+post_profile_sha = sys.argv[31]
+profile_mutated = sys.argv[32] == "1"
 
 def sha256_file(path):
     try:
@@ -384,6 +400,24 @@ def timing(name):
             except (ValueError, IndexError):
                 pass
     return {"wall_seconds": wall, "peak_rss_bytes": rss}
+
+stage_artifact_names = (
+    "final-coverage-pre-denominator.json",
+    "final-coverage-pre-denominator.time",
+    "final-coverage.json",
+    "final-coverage.time",
+    "final-replay.json",
+    "final-replay.time",
+    "final-portfolio.json",
+    "final-portfolio.time",
+)
+stage_artifacts = {
+    name: {
+        "path": str(out / name),
+        "sha256": sha256_file(out / name),
+    }
+    for name in stage_artifact_names
+}
 
 coverage, coverage_failure = load_stage_report(
     "coverage", coverage_status, "final-coverage.json", "final-coverage.time"
@@ -519,6 +553,16 @@ else:
                 "artifact": str(manifest_path),
                 "artifact_error": "expected %s=%r, got %r" % (key, expected, actual),
             })
+    manifest_profile_sha = manifest.get("profile_sha256")
+    if manifest_profile_sha != profile_sha:
+        failures.append({
+            "stage": "collector-manifest",
+            "reason": "manifest-profile-sha256-mismatch",
+            "exit_code": stage_exit["collector-manifest"],
+            "bin_exit_code": 0,
+            "artifact": str(manifest_path),
+            "artifact_error": "expected profile_sha256=%s, got %r" % (profile_sha, manifest_profile_sha),
+        })
 
 def session_failure(stage, result, artifact_name):
     if not isinstance(result, dict) or result.get("status") == "failed":
@@ -545,6 +589,68 @@ for stage, result, artifact_name in (
     if mismatch is not None:
         failures.append(mismatch)
 
+def sequence_continuity_failure(stage, result, artifact_name):
+    continuity = result.get("sequence_continuity") if isinstance(result, dict) else None
+    if not isinstance(continuity, dict):
+        return {
+            "stage": stage,
+            "reason": "coverage-sequence-continuity-missing",
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "coverage report has no sequence_continuity evidence",
+        }
+    try:
+        snapshots = int(continuity["applied_snapshots"])
+        sequenced_snapshots = int(continuity["sequenced_snapshots"])
+        deltas = int(continuity["applied_deltas"])
+        sequenced_deltas = int(continuity["sequenced_deltas"])
+        gaps = int(continuity["sequence_gaps"])
+    except (KeyError, TypeError, ValueError):
+        return {
+            "stage": stage,
+            "reason": "coverage-sequence-continuity-invalid",
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "sequence_continuity fields are missing or non-integer",
+        }
+    if snapshots <= 0 or deltas <= 0 or sequenced_snapshots != snapshots or sequenced_deltas != deltas or gaps != 0:
+        return {
+            "stage": stage,
+            "reason": "coverage-sequence-continuity-unproven",
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "sequence_continuity must prove every applied snapshot/delta sequenced with zero gaps",
+        }
+    return None
+
+def capacity_arithmetic_failure(capacity):
+    try:
+        registered = int(capacity["registered_tokens"])
+        membership = int(capacity["membership_tokens"])
+        subscribed = int(capacity["subscribed_tokens"])
+        peak = int(capacity["peak_subscribed_tokens"])
+        max_shards = int(capacity["max_websocket_shards"])
+        shard_size = int(capacity["shard_size"])
+        capacity_tokens = int(capacity["capacity_tokens"])
+        effective = int(capacity["effective_max_tokens_per_shard"])
+    except (KeyError, TypeError, ValueError):
+        return "shard_capacity arithmetic fields are missing or non-integer"
+    if max_shards <= 0 or shard_size <= 0:
+        return "shard_capacity max_websocket_shards and shard_size must be positive"
+    if membership != registered or membership < subscribed or peak < subscribed or membership < peak:
+        return "shard_capacity populations are inconsistent (registered/membership/subscribed/peak)"
+    if capacity_tokens != max_shards * shard_size:
+        return "shard_capacity.capacity_tokens does not equal max_websocket_shards * shard_size"
+    if peak > capacity_tokens:
+        return "shard_capacity peak exceeds the measured token budget"
+    expected_effective = max(shard_size, (peak + max_shards - 1) // max_shards)
+    if effective != expected_effective:
+        return "shard_capacity.effective_max_tokens_per_shard is inconsistent with the peak population"
+    return None
+
 if coverage_pre_failure is None:
     if coverage_pre.get("schema") != "polyweather.coverage_report.v1":
         failures.append({
@@ -555,6 +661,23 @@ if coverage_pre_failure is None:
             "artifact": str(out / "final-coverage-pre-denominator.json"),
             "artifact_error": "expected schema polyweather.coverage_report.v1, got %r" % coverage_pre.get("schema"),
         })
+    pre_profile = coverage_pre.get("profile")
+    if not isinstance(pre_profile, dict) or pre_profile.get("sha256") != profile_sha:
+        failures.append({
+            "stage": "coverage-pre-denominator",
+            "reason": "coverage-pre-profile-sha256-mismatch",
+            "exit_code": stage_exit["coverage-pre-denominator"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage-pre-denominator.json"),
+            "artifact_error": "pre-denominator coverage was not evaluated against profile sha256 %s" % profile_sha,
+        })
+    pre_continuity_failure = sequence_continuity_failure(
+        "coverage-pre-denominator",
+        coverage_pre,
+        "final-coverage-pre-denominator.json",
+    )
+    if pre_continuity_failure is not None:
+        failures.append(pre_continuity_failure)
 
 if coverage_failure is None:
     if coverage.get("schema") != "polyweather.coverage_report.v1":
@@ -566,6 +689,87 @@ if coverage_failure is None:
             "artifact": str(out / "final-coverage.json"),
             "artifact_error": "expected schema polyweather.coverage_report.v1, got %r" % coverage.get("schema"),
         })
+    coverage_profile = coverage.get("profile")
+    if not isinstance(coverage_profile, dict) or coverage_profile.get("sha256") != profile_sha:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-profile-sha256-mismatch",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "final coverage was not evaluated against profile sha256 %s" % profile_sha,
+        })
+    if coverage.get("shard_capacity_ok") is not True:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-capacity-evidence-missing",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "final coverage must carry collector shard-capacity evidence with evidence_complete=true and readiness_ok",
+        })
+    capacity = coverage.get("shard_capacity")
+    if not isinstance(capacity, dict):
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-capacity-object-missing",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "final coverage has no shard_capacity object",
+        })
+    elif capacity.get("evidence_complete") is not True:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-capacity-evidence-incomplete",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "shard_capacity.evidence_complete must be true",
+        })
+    elif capacity.get("retirement_failed") is not False:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-retirement-failed",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "shard_capacity.retirement_failed must be explicitly false",
+        })
+    elif capacity.get("infeasible") is not False:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-capacity-infeasible",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "shard_capacity.infeasible must be explicitly false",
+        })
+    elif capacity.get("activity_infeasible") is not False:
+        failures.append({
+            "stage": "coverage",
+            "reason": "coverage-activity-infeasible",
+            "exit_code": stage_exit["coverage"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-coverage.json"),
+            "artifact_error": "shard_capacity.activity_infeasible must be explicitly false",
+        })
+    else:
+        arithmetic_error = capacity_arithmetic_failure(capacity)
+        if arithmetic_error is not None:
+            failures.append({
+                "stage": "coverage",
+                "reason": "coverage-capacity-arithmetic-invalid",
+                "exit_code": stage_exit["coverage"],
+                "bin_exit_code": 0,
+                "artifact": str(out / "final-coverage.json"),
+                "artifact_error": arithmetic_error,
+            })
+    continuity_failure = sequence_continuity_failure(
+        "coverage", coverage, "final-coverage.json"
+    )
+    if continuity_failure is not None:
+        failures.append(continuity_failure)
     if not isinstance(coverage.get("readiness"), dict):
         failures.append({
             "stage": "coverage",
@@ -575,6 +779,19 @@ if coverage_failure is None:
             "artifact": str(out / "final-coverage.json"),
             "artifact_error": "coverage report has no readiness object",
         })
+    else:
+        readiness = coverage["readiness"]
+        if readiness.get("status") != "MM_BACKTEST_READY" or readiness.get("mm_pass") is not True:
+            failures.append({
+                "stage": "coverage",
+                "reason": "readiness-not-mm-backtest-ready",
+                "exit_code": stage_exit["coverage"],
+                "bin_exit_code": 0,
+                "artifact": str(out / "final-coverage.json"),
+                "artifact_error": "final coverage readiness=%r, mm_pass=%r; a full-window finalization requires MM_BACKTEST_READY with mm_pass=true" % (
+                    readiness.get("status"), readiness.get("mm_pass")
+                ),
+            })
     if not allow_unverified and coverage.get("journal_verified") is not True:
         failures.append({
             "stage": "coverage",
@@ -585,14 +802,157 @@ if coverage_failure is None:
             "artifact_error": "completed-window coverage must have journal_verified=true unless PM_ALLOW_UNVERIFIED=1",
         })
 
+if portfolio_failure is None:
+    if portfolio.get("execution_complete") is not True:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-execution-incomplete",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report execution_complete must be true",
+        })
+    if portfolio.get("portfolio_complete") is not True:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-not-complete",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio_complete must be true; order completion alone does not prove that inventory was cleared by exact settlement",
+        })
+    settled_positions = portfolio.get("settled_positions")
+    if type(settled_positions) is not int or settled_positions < 2:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-settlement-positions-missing",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "at least two non-zero outcome-leg positions must be cleared by exact settlement, got %r" % (settled_positions,),
+        })
+    settlement_events = portfolio.get("settlement_events")
+    if not isinstance(settlement_events, list) or not settlement_events:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-settlement-events-missing",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report must contain at least one exact public settlement event",
+        })
+    elif any(
+        not isinstance(event, dict)
+        or event.get("source") != "gamma_closedTime_uma_resolved"
+        or not isinstance(event.get("winning_token_id"), str)
+        or not event.get("winning_token_id")
+        for event in settlement_events
+    ):
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-settlement-source-invalid",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "every portfolio settlement event must carry the exact public Gamma source and winning outcome token",
+        })
+    open_orders = portfolio.get("open_orders")
+    if open_orders:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-open-orders",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report still has open orders: %r" % (open_orders,),
+        })
+    inventory = portfolio.get("inventory")
+    if not isinstance(inventory, dict):
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-inventory-missing",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report has no inventory object",
+        })
+    else:
+        def inventory_value_is_zero(value):
+            try:
+                return PyDecimal(str(value)) == 0
+            except (InvalidOperation, ValueError):
+                return False
+        if any(not inventory_value_is_zero(value) for value in inventory.values()):
+            failures.append({
+                "stage": "portfolio",
+                "reason": "portfolio-inventory-not-flat",
+                "exit_code": stage_exit["portfolio"],
+                "bin_exit_code": 0,
+                "artifact": str(out / "final-portfolio.json"),
+                "artifact_error": "portfolio inventory must be flat after exact settlement",
+            })
+    if portfolio.get("unresolved_positions") != 0:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-unresolved-inventory",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report unresolved_positions=%r; a completed hedge or settlement is required" % (portfolio.get("unresolved_positions"),),
+        })
+    fills = portfolio.get("fills")
+    if not isinstance(fills, list) or not fills:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-no-fills",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio report must contain at least one simulated fill",
+        })
+    elif any(fill.get("own_fill_exact") is not False for fill in fills if isinstance(fill, dict)):
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-own-fill-claim",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "public-L2 portfolio fills must never claim own_fill_exact=true",
+        })
+    else:
+        fill_tokens = {
+            fill.get("token_id")
+            for fill in fills
+            if isinstance(fill, dict) and fill.get("token_id")
+        }
+        if len(fill_tokens) < 2:
+            failures.append({
+                "stage": "portfolio",
+                "reason": "portfolio-not-multi-leg",
+                "exit_code": stage_exit["portfolio"],
+                "bin_exit_code": 0,
+                "artifact": str(out / "final-portfolio.json"),
+                "artifact_error": "portfolio evidence must fill at least two distinct outcome legs, got %r" % sorted(fill_tokens),
+            })
+
 if journal_mutated:
     failures.append({
         "stage": "journal-binding",
         "reason": "journal-mutated-during-finalization",
-        "exit_code": EXIT_PREFLIGHT,
+        "exit_code": EXIT_PREFLIGHT_CODE,
         "bin_exit_code": 0,
         "artifact": str(journal_path),
         "artifact_error": "journal size or SHA-256 changed between the pre-scan commitment and the final report",
+    })
+
+if profile_mutated:
+    failures.append({
+        "stage": "profile-binding",
+        "reason": "profile-mutated-during-finalization",
+        "exit_code": EXIT_PREFLIGHT_CODE,
+        "bin_exit_code": 0,
+        "artifact": str(profile_path),
+        "artifact_error": "profile SHA-256 changed between the pre-scan commitment and the final report",
     })
 
 failure_exit = failures[0]["exit_code"] if failures else 0
@@ -620,6 +980,13 @@ doc = {
         "stable_during_scan": not journal_mutated,
     },
     "scanner_binary": {"path": str(bin_path), "sha256": binary_sha},
+    "collector_profile": {
+        "path": str(profile_path),
+        "sha256": profile_sha,
+        "post_scan_sha256": post_profile_sha,
+        "stable_during_scan": not profile_mutated,
+    },
+    "stage_artifacts": stage_artifacts,
     "coverage": coverage,
     "postrun_resolution_evidence": {
         "path": resolutions,
@@ -636,6 +1003,8 @@ doc = {
     },
     "collector_manifest": {
         "path": str(manifest_path),
+        "sha256": sha256_file(manifest_path),
+        "profile_sha256": manifest.get("profile_sha256") if isinstance(manifest, dict) else None,
         "status": manifest.get("status") if isinstance(manifest, dict) else None,
         "append_errors": manifest.get("append_errors") if isinstance(manifest, dict) else None,
         "parse_errors": manifest.get("parse_errors") if isinstance(manifest, dict) else None,

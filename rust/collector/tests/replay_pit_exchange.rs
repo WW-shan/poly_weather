@@ -8,6 +8,7 @@ use polyweather_collector::replay::{
     replay_journal_path, replay_journal_path_for_tokens, ReplayClock, ReplayEngine,
 };
 use rust_decimal::Decimal;
+use std::collections::BTreeMap;
 use std::str::FromStr;
 use tempfile::tempdir;
 
@@ -239,6 +240,8 @@ fn scoped_exchange_replay_keeps_shard_rebalance_evidence_visible() {
                 created_shards: vec![1],
                 plan: vec![vec!["token".to_string()]],
                 reason: Some("activity".to_string()),
+                retired_tokens: Vec::new(),
+                condition_ids: Vec::new(),
                 max_tokens_per_shard: Some(1),
                 activity_bucket_ms: Some(100),
                 activity_window_buckets: Some(3),
@@ -262,6 +265,149 @@ fn scoped_exchange_replay_keeps_shard_rebalance_evidence_visible() {
         Some(500),
         "replay reports must expose the causal rebalance evidence, not only an accessor"
     );
+}
+
+#[test]
+fn retired_leg_remains_in_membership_and_pit_replay_but_leaves_live_scope() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("retired-membership.jsonl");
+    let session = "retired-membership";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    let retired = market("condition-retired", "retired");
+    let open = market("condition-open", "open");
+    let epoch = MembershipJournal::new(session, 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![retired.clone(), open.clone()],
+        )
+        .expect("membership epoch")
+        .expect("new membership");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("retired", 1_010)),
+            1_010,
+            1_010,
+            Some(0),
+            1,
+        )
+        .expect("retired snapshot before close");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("open", 1_010)),
+            1_010,
+            1_010,
+            Some(0),
+            1,
+        )
+        .expect("open snapshot before close");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition-retired".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 1_020,
+                source: "test".to_string(),
+            }),
+            1_020,
+            1_020,
+            None,
+            1,
+        )
+        .expect("close");
+    writer
+        .append(
+            EventPayload::ShardRebalance(ShardRebalance {
+                observed_at_ms: 1_025,
+                token_weights: BTreeMap::from([("retired".to_string(), 10)]),
+                max_weight_per_shard: 100,
+                retired_shards: vec![0],
+                created_shards: vec![1],
+                plan: vec![vec!["open".to_string(), "open-no".to_string()]],
+                reason: Some("lifecycle_retire".to_string()),
+                retired_tokens: vec!["retired".to_string(), "retired-no".to_string()],
+                condition_ids: vec!["condition-retired".to_string()],
+                max_tokens_per_shard: Some(25),
+                activity_bucket_ms: Some(100),
+                activity_window_buckets: Some(3),
+            }),
+            1_025,
+            1_025,
+            None,
+            1,
+        )
+        .expect("rebalance");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("retired", 1_030)),
+            1_030,
+            1_030,
+            Some(1),
+            2,
+        )
+        .expect("retired snapshot after close");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("open", 1_030)),
+            1_030,
+            1_030,
+            Some(1),
+            2,
+        )
+        .expect("open snapshot after close");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut exchange = ReplayEngine::new(ReplayClock::Exchange);
+    let mut saw_retired_before_close = false;
+    for record in &records {
+        exchange.process(record).expect("exchange replay");
+        if matches!(
+            &record.payload,
+            EventPayload::BookSnapshot(book) if book.token_id == "retired"
+        ) && record.exchange_ts_ms == 1_010
+        {
+            assert!(
+                exchange.snapshot("retired").is_some(),
+                "the retired leg must remain replayable at a decision time before its close"
+            );
+            saw_retired_before_close = true;
+        }
+    }
+    assert!(saw_retired_before_close);
+    assert!(
+        exchange
+            .membership()
+            .tokens_at(9_999)
+            .iter()
+            .any(|token| token == "retired"),
+        "retirement must not remove a token from append-only membership"
+    );
+    assert!(
+        exchange.snapshot("retired").is_none(),
+        "the retired leg must leave the live replay scope after its exact close"
+    );
+    assert!(exchange.snapshot("open").is_some());
+    assert_eq!(exchange.summary().shard_rebalances, 1);
+
+    let mut receive = ReplayEngine::new(ReplayClock::Receive);
+    for record in &records {
+        receive.process(record).expect("receive replay");
+    }
+    assert!(
+        receive.summary().out_of_scope_events >= 1,
+        "post-retirement book traffic must be out of scope"
+    );
+    assert!(receive
+        .membership()
+        .tokens_at(9_999)
+        .iter()
+        .any(|token| token == "retired"));
 }
 
 #[test]
