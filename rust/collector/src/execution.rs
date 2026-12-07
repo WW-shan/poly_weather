@@ -474,6 +474,14 @@ impl ExecutionSimulator {
         trade: &PublicTrade,
         received_ts_ms: TimestampMs,
     ) -> Result<Vec<Fill>, ExecutionError> {
+        // A public trade whose exchange timestamp is ahead of the local
+        // observation is not a valid receive-clock event. Do not let it
+        // mutate the hash context or fill a simulated order; journal-stream
+        // callers reject it earlier, while direct simulator callers get a
+        // no-op.
+        if trade.exchange_ts_ms > received_ts_ms {
+            return Ok(Vec::new());
+        }
         self.book
             .set_last_trade_price(&trade.token_id, trade.price, trade.exchange_ts_ms);
         if trade.source != crate::model::PublicTradeSource::DataApi {
