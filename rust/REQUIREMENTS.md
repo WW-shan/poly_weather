@@ -1,6 +1,6 @@
 # Requirements traceability
 
-Status date: 2026-12-06. This is an implementation and evidence map, not an
+Status date: 2026-12-07. This is an implementation and evidence map, not an
 MM-readiness claim. The authoritative readiness verdict is produced by the Rust
 coverage evaluator against a completed window.
 
@@ -19,8 +19,8 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v15 stopped as historical; v16 running |
-| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; v15 11h49m scan passes both 5 s / 60 s gates; v16 live verification pending |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v16 stopped as historical; v17 running |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; v15 11h49m scan passes both 5 s / 60 s gates; v17 live verification pending |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
@@ -51,7 +51,7 @@ coverage evaluator against a completed window.
   over the per-connection limit, v10 still packed heavy markets together, and
   v11/v12 exposed the startup ramp, v13/v14 exposed whole-interval average
   churn, and v15 validated the peak-activity design over 11h49m but hit an
-  external Gamma catalog outage. The v16 run from clean commit `ed0864e9` is
+  external Gamma catalog outage. The v17 run from clean commit `ed0864e9` is
   the only candidate full window; until it closes with `SessionEnd`, a fresh
   denominator-sweep, final coverage, arbitrary-leg replay, and portfolio
   evidence, `MM_BACKTEST_READY` is not claimed.
@@ -65,14 +65,26 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v16 is running in session `fd40d4262b7f4400bec577a7f28f11af` (output
+- v17 is running in session `fd40d4262b7f4400bec577a7f28f11af` (output
   `data/rust/full-v17`, start 2026-12-07 11:22:03 CST, expected end
   2026-12-14 11:22:03 CST). The clean-build binary SHA-256 is
   `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
   from commit `ed0864e9`. It carries the ADR-068 latency watchdog on both
   websocket frame arms, the ADR-071 peak-activity planner and latency-split
   drain, and the delivery-latency readiness gates. This is a running
-  collection, not a readiness verdict.
+  collection, not a readiness verdict. The current source additionally has
+  the ADR-073/074 fail-closed fixes below; those are not in the running
+  binary until a manual restart/build.
+- **Current source readiness hardening (not in the running v17 binary):**
+  catalog keyset protocol/4xx errors are never masked by offset fallback; any
+  offset fallback poll makes the session catalog incomplete; journal schema
+  v2 is emitted (legacy v1 remains readable); replay defers exchange-clock
+  terminal observations until admission/knowledge time; settlement source and
+  winner are validated; a missing or positive collector append-error record
+  blocks readiness; a final heartbeat with fewer ready tokens than coverage
+  blocks fidelity; offset fallback and `ShardRebalance` evidence are exposed
+  in reports. These are source-level guarantees with tests, not live v17
+  proof.
 - v15 (session `677480bdb5f34edaaa64a09740d03fbf`, 11h49m, clean
   interrupted `SessionEnd`) is the strongest interim scan: 5,884 admitted and
   metadata-complete legs, `leg_ready_fraction=0.9989549`,

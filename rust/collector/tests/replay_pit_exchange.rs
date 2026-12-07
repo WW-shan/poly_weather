@@ -1,0 +1,298 @@
+use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
+use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+use polyweather_collector::model::{
+    BookSnapshot, FeeSchedule, Level, LifecycleEvent, LifecycleState, MarketMetadata, OutcomeLeg,
+    SettlementEvent, ShardRebalance,
+};
+use polyweather_collector::replay::{
+    replay_journal_path, replay_journal_path_for_tokens, ReplayClock, ReplayEngine,
+};
+use rust_decimal::Decimal;
+use std::str::FromStr;
+use tempfile::tempdir;
+
+fn d(value: &str) -> Decimal {
+    Decimal::from_str(value).expect("valid decimal")
+}
+
+fn market(condition_id: &str, token_id: &str) -> MarketMetadata {
+    MarketMetadata {
+        condition_id: condition_id.to_string(),
+        event_slug: "weather-event".to_string(),
+        slug: "market".to_string(),
+        question: "question".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("1")),
+        fee_schedule: Some(FeeSchedule {
+            rate: Decimal::ZERO,
+            exponent: 0,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: false,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![
+            OutcomeLeg {
+                token_id: token_id.to_string(),
+                outcome_index: 0,
+                label: "YES".to_string(),
+            },
+            OutcomeLeg {
+                token_id: format!("{token_id}-no"),
+                outcome_index: 1,
+                label: "NO".to_string(),
+            },
+        ],
+        observed_at_ms: 1_000,
+        source: "test".to_string(),
+    }
+}
+
+fn snapshot(token_id: &str, timestamp_ms: i64) -> BookSnapshot {
+    BookSnapshot {
+        token_id: token_id.to_string(),
+        exchange_ts_ms: timestamp_ms,
+        sequence: Some(timestamp_ms as u64),
+        hash: Some(format!("snapshot-{timestamp_ms}")),
+        bids: vec![Level {
+            price: d("0.40"),
+            size: d("5"),
+        }],
+        asks: vec![Level {
+            price: d("0.45"),
+            size: d("5"),
+        }],
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("1")),
+    }
+}
+
+fn append_membership_after_terminal(
+    writer: &mut JournalWriter,
+    session_id: &str,
+    condition_id: &str,
+    token_id: &str,
+) {
+    let epoch = MembershipJournal::new(session_id, 1_000)
+        .append(
+            1_000,
+            None,
+            None,
+            MembershipReason::Startup,
+            vec![market(condition_id, token_id)],
+        )
+        .expect("membership epoch")
+        .expect("new membership");
+    writer
+        .append(EventPayload::Membership(epoch), 1_000, 1_000, None, 1)
+        .expect("membership record");
+}
+
+fn assert_terminal_before_membership_is_preserved(engine: ReplayEngine) {
+    assert!(
+        engine.lifecycle().contains_key("condition"),
+        "a lifecycle observed after its exchange timestamp but before membership must not be lost"
+    );
+    assert_eq!(
+        engine.settlements().len(),
+        1,
+        "a settlement observed after its exchange timestamp but before membership must not be lost"
+    );
+    assert_eq!(
+        engine.summary().future_observed_events,
+        2,
+        "both terminal observations must be counted as future-observed deferrals"
+    );
+    assert!(
+        engine.snapshot("token").is_none(),
+        "the deferred terminal must close the condition before the later book event is applied"
+    );
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        1,
+        "the post-terminal book event must be out of scope after the terminal is applied"
+    );
+}
+
+fn run_terminal_before_membership(scoped: bool) {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("terminal-before-membership.jsonl");
+    let session = "terminal-before-membership";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+
+    // Exchange order puts both terminal records before the membership that
+    // admits their condition, even though the collector received them earlier.
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "condition".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 500,
+                source: "gamma_closedTime".to_string(),
+            }),
+            900,
+            500,
+            None,
+            1,
+        )
+        .expect("closed lifecycle");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition".to_string(),
+                winning_token_id: "token".to_string(),
+                resolved_at_ms: 600,
+                source: "gamma".to_string(),
+            }),
+            950,
+            600,
+            None,
+            1,
+        )
+        .expect("settlement");
+    append_membership_after_terminal(&mut writer, session, "condition", "token");
+    writer
+        .append(
+            EventPayload::BookSnapshot(snapshot("token", 1_100)),
+            1_100,
+            1_100,
+            Some(0),
+            1,
+        )
+        .expect("book after membership");
+    writer.finish("test").expect("finish");
+
+    let engine = if scoped {
+        let tokens = vec!["token".to_string()];
+        replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
+            .expect("scoped replay")
+            .0
+    } else {
+        replay_journal_path(ReplayClock::Exchange, &path, 100).expect("full replay")
+    };
+    assert_terminal_before_membership_is_preserved(engine);
+}
+
+#[test]
+fn full_exchange_replay_preserves_terminal_before_admission() {
+    run_terminal_before_membership(false);
+}
+
+#[test]
+fn scoped_exchange_replay_preserves_terminal_before_target_admission() {
+    run_terminal_before_membership(true);
+}
+
+#[test]
+fn scoped_exchange_replay_counts_never_admitted_terminal_as_out_of_scope() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("never-admitted-terminal.jsonl");
+    let mut writer = JournalWriter::create(&path, "never-admitted-terminal").expect("writer");
+    writer
+        .append(
+            EventPayload::Lifecycle(LifecycleEvent {
+                condition_id: "missing-condition".to_string(),
+                state: LifecycleState::Closed,
+                exchange_ts_ms: 500,
+                source: "test".to_string(),
+            }),
+            900,
+            500,
+            None,
+            1,
+        )
+        .expect("unadmitted lifecycle");
+    writer.finish("test").expect("finish");
+
+    let tokens = vec!["missing-token".to_string()];
+    let (engine, _) = replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
+        .expect("scoped replay");
+    assert!(engine.membership().epochs().is_empty());
+    assert!(
+        engine.lifecycle().is_empty(),
+        "a terminal whose condition is never admitted must never alter lifecycle state"
+    );
+    assert_eq!(engine.summary().future_observed_events, 1);
+    assert_eq!(
+        engine.summary().out_of_scope_events,
+        1,
+        "the deferred terminal must be counted instead of silently disappearing"
+    );
+}
+
+#[test]
+fn scoped_exchange_replay_keeps_shard_rebalance_evidence_visible() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("shard-rebalance.jsonl");
+    let mut writer = JournalWriter::create(&path, "shard-rebalance").expect("writer");
+    writer
+        .append(
+            EventPayload::ShardRebalance(ShardRebalance {
+                observed_at_ms: 500,
+                token_weights: [("token".to_string(), 7)].into(),
+                max_weight_per_shard: 10,
+                retired_shards: vec![0],
+                created_shards: vec![1],
+                plan: vec![vec!["token".to_string()]],
+                reason: Some("activity".to_string()),
+                max_tokens_per_shard: Some(1),
+                activity_bucket_ms: Some(100),
+                activity_window_buckets: Some(3),
+            }),
+            500,
+            500,
+            None,
+            1,
+        )
+        .expect("rebalance");
+    writer.finish("test").expect("finish");
+
+    let tokens = vec!["token".to_string()];
+    let (engine, _) = replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
+        .expect("scoped replay");
+    assert_eq!(engine.shard_rebalances(), 1);
+    assert_eq!(engine.last_shard_rebalance_observed_at_ms(), Some(500));
+    assert_eq!(engine.summary().shard_rebalances, 1);
+    assert_eq!(
+        engine.summary().last_shard_rebalance_observed_at_ms,
+        Some(500),
+        "replay reports must expose the causal rebalance evidence, not only an accessor"
+    );
+}
+
+#[test]
+fn replay_rejects_a_settlement_winner_outside_the_admitted_condition() {
+    let dir = tempdir().expect("temp dir");
+    let path = dir.path().join("bad-settlement-winner.jsonl");
+    let session = "bad-settlement-winner";
+    let mut writer = JournalWriter::create(&path, session).expect("writer");
+    append_membership_after_terminal(&mut writer, session, "condition", "token");
+    writer
+        .append(
+            EventPayload::Settlement(SettlementEvent {
+                condition_id: "condition".to_string(),
+                winning_token_id: "not-an-outcome".to_string(),
+                resolved_at_ms: 1_100,
+                source: "gamma_closedTime_uma_resolved".to_string(),
+            }),
+            1_100,
+            1_100,
+            None,
+            1,
+        )
+        .expect("settlement");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("records");
+    let mut engine = ReplayEngine::new(ReplayClock::Receive);
+    let error = records
+        .iter()
+        .find_map(|record| engine.process(record).err())
+        .expect("a settlement winner outside the admitted condition must fail replay");
+    assert!(error.to_string().contains("winner"), "{error}");
+    assert!(engine.settlements().is_empty());
+}

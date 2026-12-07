@@ -281,6 +281,10 @@ pub struct CatalogPollEvent {
     /// True only when the complete fetched page parsed without quarantine and
     /// no configured market limit discarded rows.
     pub complete: bool,
+    /// Which pagination path produced the catalog observation. Omitted for
+    /// keyset records so existing journal bytes and hashes remain unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pagination: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -13,7 +13,7 @@ use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
     sweep_public_trade_denominator, DenominatorSweepOptions, DenominatorWindow,
 };
-use polyweather_collector::journal::{read_journal, JournalRecord};
+use polyweather_collector::journal::{read_journal, EventPayload, JournalRecord};
 use polyweather_collector::model::MarketMetadata;
 use polyweather_collector::postrun::{
     read_membership_snapshot, resolution_from_gamma, PostrunResolutionEvidence, POSTRUN_SCHEMA,
@@ -722,6 +722,8 @@ async fn main() -> Result<()> {
                     "touch_mismatches": engine.summary().touch_mismatches,
                     "reconnects": engine.summary().reconnects,
                     "ready_tokens": engine.summary().ready_tokens,
+                    "shard_rebalances": engine.summary().shard_rebalances,
+                    "last_shard_rebalance_observed_at_ms": engine.summary().last_shard_rebalance_observed_at_ms,
                     "canonical_public_trades": engine.trades().len(),
                     "settlements": engine.settlements().len(),
                     "lifecycle_conditions": engine.lifecycle().len(),
@@ -856,6 +858,9 @@ async fn main() -> Result<()> {
                     postrun.as_ref(),
                 )?
             };
+            if let Some(first) = events.first() {
+                scan.facts.collector_append_errors = collector_append_errors_from_siblings(first);
+            }
             if scan.facts.storage.is_none() {
                 let duration_ms = scan
                     .facts
@@ -894,10 +899,14 @@ async fn main() -> Result<()> {
                 "catalog_incomplete_polls": scan.catalog_incomplete_polls,
                 "catalog_complete": scan.facts.catalog_complete,
                 "catalog_complete_polls": scan.catalog_complete_polls,
+                "catalog_offset_fallback_polls": scan.catalog_offset_fallback_polls,
                 "catalog_max_gap_ms": scan.catalog_max_gap_ms,
                 "postrun_missing_conditions": scan.postrun_missing_conditions,
                 "postrun_invalid_conditions": scan.postrun_invalid_conditions,
                 "resolution_evidence_complete": scan.facts.resolution_evidence_complete,
+                "collector_append_errors": scan.facts.collector_append_errors,
+                "final_heartbeat_ready_tokens": scan.final_heartbeat_ready_tokens,
+                "heartbeat_ready_mismatch": scan.heartbeat_ready_mismatch,
                 "rest_repair_events": scan.rest_repair_events,
                 "rest_repair_failed_events": scan.rest_repair_failed_events,
                 "event_types": scan.event_types,
@@ -918,6 +927,7 @@ async fn main() -> Result<()> {
                     "cross_shard_snapshots": scan.cross_shard_snapshots,
                     "postrun_closes_applied": scan.postrun_closes_applied,
                     "postrun_settlements_applied": scan.postrun_settlements_applied,
+                    "postrun_future_observed_terminals": scan.postrun_future_observed_terminals,
                     "late_gaps_after_close": scan.late_gaps_after_close,
                 },
                 "postrun_resolution_evidence": {
@@ -927,10 +937,13 @@ async fn main() -> Result<()> {
                 "replay": {
                     "records": scan.replay.records,
                     "out_of_scope_events": scan.replay.out_of_scope_events,
+                    "future_observed_events": scan.replay.future_observed_events,
                     "gaps": scan.replay.gaps,
                     "touch_mismatches": scan.replay.touch_mismatches,
                     "reconnects": scan.replay.reconnects,
                     "ready_tokens": scan.replay.ready_tokens,
+                    "shard_rebalances": scan.replay.shard_rebalances,
+                    "last_shard_rebalance_observed_at_ms": scan.replay.last_shard_rebalance_observed_at_ms,
                 },
                 "facts": {
                     "session_started_at_ms": scan.facts.session_started_at_ms,
@@ -1214,11 +1227,62 @@ fn load_profile(path: &Path) -> Result<ProfileSpec> {
     ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))
 }
 
+/// Read the collector's own append-error counter from the session directory.
+///
+/// A hash-valid journal cannot prove that an append the collector intended to
+/// make actually reached disk. The manifest is authoritative after a clean
+/// stop; `status.json` is the live checkpoint used for in-progress scans.
+fn collector_append_errors_from_siblings(journal_path: &Path) -> Option<u64> {
+    let parent = journal_path.parent()?;
+    for name in ["manifest.json", "status.json"] {
+        let path = parent.join(name);
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if !schema.starts_with("polyweather.collector_") {
+            continue;
+        }
+        if let Some(errors) = value
+            .get("append_errors")
+            .and_then(serde_json::Value::as_u64)
+        {
+            return Some(errors);
+        }
+    }
+    None
+}
+
+fn ensure_no_records_after_terminal(
+    previous: &[JournalRecord],
+    next_path: &std::path::Path,
+) -> Result<()> {
+    if previous
+        .last()
+        .is_some_and(|record| matches!(record.payload, EventPayload::SessionEnd(_)))
+    {
+        bail!(
+            "journal files continue after a terminal SessionEnd marker before {}",
+            next_path.display()
+        );
+    }
+    Ok(())
+}
+
 fn load_records(paths: &[PathBuf]) -> Result<Vec<JournalRecord>> {
     let mut records: Vec<JournalRecord> = Vec::new();
     let mut session_id: Option<String> = None;
     let mut previous_hash: Option<String> = None;
     for path in paths {
+        if !records.is_empty() {
+            ensure_no_records_after_terminal(&records, path)?;
+        }
         let chunk = read_journal(path).with_context(|| format!("read {}", path.display()))?;
         for record in &chunk {
             match &session_id {
@@ -1540,13 +1604,64 @@ mod tests {
         attested_source_sha256, downgrade_unverified_readiness, load_attested_denominators,
         validate_attested_scope, ATTESTED_DENOMINATORS_SCHEMA,
     };
-    use super::{collect_exit_is_success, filter_records, ClockArg};
+    use super::{
+        collect_exit_is_success, collector_append_errors_from_siblings,
+        ensure_no_records_after_terminal, filter_records, ClockArg,
+    };
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
     use polyweather_collector::model::{
         BookSnapshot, Heartbeat, LifecycleEvent, LifecycleState, MarketMetadata,
     };
     use tempfile::tempdir;
+
+    #[test]
+    fn collector_health_reports_sibling_append_errors() {
+        let dir = tempdir().expect("tempdir");
+        let journal = dir.path().join("events.jsonl.gz");
+        std::fs::write(&journal, b"placeholder").expect("journal placeholder");
+        std::fs::write(
+            dir.path().join("status.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_status.v1",
+                "status": "degraded",
+                "append_errors": 3,
+            }))
+            .expect("status json"),
+        )
+        .expect("status");
+        assert_eq!(
+            collector_append_errors_from_siblings(&journal),
+            Some(3),
+            "coverage must consume the collector's append-error counter"
+        );
+    }
+
+    #[test]
+    fn a_multi_file_journal_cannot_continue_after_a_terminal_marker() {
+        use polyweather_collector::journal::{JournalRecord, SessionEnd};
+
+        let previous = [JournalRecord {
+            schema: "polyweather.journal_record.v2".to_string(),
+            session_id: "session".to_string(),
+            sequence: 1,
+            shard: None,
+            generation: 0,
+            received_at_ms: 1_000,
+            exchange_ts_ms: 1_000,
+            payload: EventPayload::SessionEnd(SessionEnd {
+                reason: "duration_complete".to_string(),
+                acknowledged_records: 0,
+                unflushed_records: 0,
+            }),
+            prev_hash: None,
+            record_hash: "unused".to_string(),
+        }];
+        let error =
+            ensure_no_records_after_terminal(&previous, std::path::Path::new("part-2.jsonl"))
+                .expect_err("records in a later file must not continue after SessionEnd");
+        assert!(error.to_string().contains("SessionEnd"), "{error}");
+    }
 
     #[test]
     fn an_unverified_journal_cannot_keep_an_mm_ready_claim() {

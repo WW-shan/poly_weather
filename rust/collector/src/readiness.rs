@@ -110,6 +110,10 @@ pub struct CoverageFacts {
     pub unready_at_end_legs: u64,
     /// Feed events for tokens that were never admitted by membership.
     pub out_of_scope_events: u64,
+    /// Collector manifest/status append-error count. `None` means no sibling
+    /// health record was available, so a journal-only scan cannot prove that
+    /// every intended event was persisted.
+    pub collector_append_errors: Option<u64>,
     pub unresolved_gap_seconds: u64,
     pub book_delta_events: u64,
     pub touch_mismatch_events: u64,
@@ -279,6 +283,16 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
                 .to_string(),
         );
     }
+    match facts.collector_append_errors {
+        Some(0) => {}
+        Some(errors) => reasons.push(format!(
+            "collector reported {errors} journal append error(s); the journal may be missing required events"
+        )),
+        None => reasons.push(
+            "collector append-error evidence is missing; journal-only completeness is unverified"
+                .to_string(),
+        ),
+    }
     if !facts.replay_pass {
         reasons.push("replay gate failed".to_string());
     }
@@ -387,6 +401,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.catalog_complete
         && facts.catalog_max_gap_ms <= policy.max_catalog_gap_seconds.saturating_mul(1_000)
         && facts.resolution_evidence_complete
+        && facts.collector_append_errors == Some(0)
         && facts.replay_pass
         && facts.replay_fidelity_pass
         && facts.leg_ready_ms <= facts.leg_active_ms
@@ -446,7 +461,10 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         || !facts.membership_monotonic
         || !facts.replay_pass
         || !facts.replay_fidelity_pass
-        || facts.out_of_scope_events > 0;
+        || facts.out_of_scope_events > 0
+        || facts
+            .collector_append_errors
+            .is_some_and(|errors| errors > 0);
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

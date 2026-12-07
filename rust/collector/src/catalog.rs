@@ -220,6 +220,21 @@ impl ProfileSpec {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogPagination {
+    Keyset,
+    OffsetFallback,
+}
+
+impl CatalogPagination {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Keyset => "keyset",
+            Self::OffsetFallback => "offset_fallback",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogPage {
     pub observed_at_ms: TimestampMs,
@@ -228,6 +243,17 @@ pub struct CatalogPage {
     /// Conditions dropped because the page described them two incompatible
     /// ways. Retained so a caller can surface the skip instead of losing it.
     pub conflicting_conditions: Vec<String>,
+    /// Which Gamma pagination path produced this snapshot. A failed keyset
+    /// request may be recovered from the legacy offset route for availability,
+    /// but that route cannot prove point-in-time completeness under concurrent
+    /// mutation. The journal must preserve the distinction.
+    pub pagination: CatalogPagination,
+}
+
+impl CatalogPage {
+    pub fn pagination_complete(&self) -> bool {
+        self.pagination == CatalogPagination::Keyset
+    }
 }
 
 #[derive(Debug, Error)]
@@ -322,6 +348,7 @@ pub fn parse_catalog_page(
         },
         markets: by_condition.into_values().collect(),
         conflicting_conditions,
+        pagination: CatalogPagination::Keyset,
     })
 }
 

@@ -49,7 +49,7 @@ the latest `status.json` is the live heartbeat, not a completed pilot report.
 Start only after the 24-hour pilot has been scanned with the latest release
 binary and its measured storage projection fits the volume with the reserve.
 The v2-v5 runs were stopped as historical `DATA_INCOMPLETE` (ADR-066,
-ADR-068). The active seven-day run is v16: session
+ADR-068). The active seven-day run is v17: session
 `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, tmux
 `polyweather-full-7d-v17`, binary
 `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`. Do not start a second

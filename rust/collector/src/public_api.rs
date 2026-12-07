@@ -11,6 +11,8 @@ pub enum PublicApiError {
     Protocol(String),
     #[error("public api transport error: {0}")]
     Transport(String),
+    #[error("public api HTTP status {status}: {message}")]
+    HttpStatus { status: u16, message: String },
     #[error("public api incomplete books response: missing {missing_token_ids:?}")]
     IncompleteBooks {
         returned_token_ids: Vec<String>,
@@ -24,7 +26,9 @@ impl PublicApiError {
             Self::IncompleteBooks {
                 returned_token_ids, ..
             } => Some(returned_token_ids),
-            Self::Json(_) | Self::Protocol(_) | Self::Transport(_) => None,
+            Self::Json(_) | Self::Protocol(_) | Self::Transport(_) | Self::HttpStatus { .. } => {
+                None
+            }
         }
     }
 }

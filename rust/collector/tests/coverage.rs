@@ -238,7 +238,7 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
                 condition_id: "condition-1".to_string(),
                 winning_token_id: "token-1".to_string(),
                 resolved_at_ms: 150_000,
-                source: "test".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             150_001,
             150_000,
@@ -342,7 +342,7 @@ fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
                 condition_id: "condition-1".to_string(),
                 winning_token_id: "token-1".to_string(),
                 resolved_at_ms: 160,
-                source: "test".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             161,
             160,
@@ -2637,7 +2637,7 @@ fn a_settlement_alone_closes_coverage_for_its_condition() {
                 condition_id: "condition-1".to_string(),
                 winning_token_id: "token-1".to_string(),
                 resolved_at_ms: 150_000,
-                source: "test".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             150_000,
             150_000,
@@ -3409,7 +3409,7 @@ fn a_settlement_bounds_coverage_at_its_resolution_time_not_its_receive_time() {
                 condition_id: "condition-1".to_string(),
                 winning_token_id: "token-1".to_string(),
                 resolved_at_ms: 115_000,
-                source: "gamma".to_string(),
+                source: "gamma_closedTime_uma_resolved".to_string(),
             }),
             120_000,
             115_000,
@@ -4500,6 +4500,7 @@ fn an_incomplete_catalog_poll_survives_into_coverage_facts() {
                 truncated: false,
                 error: None,
                 complete: false,
+                pagination: Some("offset_fallback".to_string()),
             }),
             100,
             100,
@@ -4526,6 +4527,10 @@ fn an_incomplete_catalog_poll_survives_into_coverage_facts() {
 
     assert_eq!(scan.catalog_polls, 1);
     assert_eq!(scan.catalog_incomplete_polls, 1);
+    assert_eq!(
+        scan.catalog_offset_fallback_polls, 1,
+        "the coverage report must retain that the page came from the non-PIT offset fallback"
+    );
     assert!(!scan.facts.catalog_complete);
     assert_eq!(
         scan.event_types.get("catalog_poll"),

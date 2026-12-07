@@ -8,7 +8,7 @@ use crate::model::{
 };
 use rust_decimal::{Decimal, RoundingStrategy};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use thiserror::Error;
 
 pub const PUBLIC_L2_TOUCH_CONSERVATIVE_V1: &str = "public_l2_touch_conservative_v1";
@@ -103,6 +103,16 @@ pub struct ExecutionSimulator {
     cash: Decimal,
     fees: Decimal,
     settled_markets: std::collections::BTreeSet<String>,
+    /// Canonical public-trade identities already applied. Overlapping Data API
+    /// sweeps and reconnect repairs legitimately repeat the same fill; without
+    /// this guard each repeat could consume maker queue and create inventory a
+    /// second time.
+    public_trade_keys: HashSet<String>,
+    /// Highest occurrence ordinal journaled per ambiguous payload tuple. Rows
+    /// without a canonical trade id are only distinguishable by their ordinal
+    /// inside one sweep, so the simulator mirrors the replay deduplicator.
+    ambiguous_high_water: BTreeMap<String, u64>,
+    sweep_occurrences: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Error)]
@@ -123,7 +133,38 @@ impl ExecutionSimulator {
             cash: Decimal::ZERO,
             fees: Decimal::ZERO,
             settled_markets: std::collections::BTreeSet::new(),
+            public_trade_keys: HashSet::new(),
+            ambiguous_high_water: BTreeMap::new(),
+            sweep_occurrences: BTreeMap::new(),
         }
+    }
+
+    /// Close one Data API sweep. Rows without a canonical trade id restart
+    /// their per-payload occurrence ordinals; the high-water marks persist so
+    /// an overlapping re-sweep of the same rows is suppressed.
+    pub fn reset_public_trade_sweep(&mut self) {
+        self.sweep_occurrences.clear();
+    }
+
+    fn accept_public_trade_identity(&mut self, trade: &PublicTrade) -> bool {
+        if trade.trade_id.is_some() {
+            return self
+                .public_trade_keys
+                .insert(crate::model::trade_identity_key(trade));
+        }
+        let payload = crate::model::trade_payload_key(trade);
+        let occurrence_index = {
+            let next = self.sweep_occurrences.entry(payload.clone()).or_insert(0);
+            let index = *next;
+            *next = next.saturating_add(1);
+            index
+        };
+        let high_water = self.ambiguous_high_water.entry(payload).or_insert(0);
+        if occurrence_index < *high_water {
+            return false;
+        }
+        *high_water = occurrence_index.saturating_add(1);
+        true
     }
 
     pub fn register_market(&mut self, market: &MarketMetadata) {
@@ -380,6 +421,9 @@ impl ExecutionSimulator {
         received_ts_ms: TimestampMs,
     ) -> Result<Vec<Fill>, ExecutionError> {
         if trade.source != crate::model::PublicTradeSource::DataApi {
+            return Ok(Vec::new());
+        }
+        if !self.accept_public_trade_identity(trade) {
             return Ok(Vec::new());
         }
         let cancel_ids = self
@@ -915,6 +959,9 @@ where
                 if target_tokens.contains(&trade.token_id) {
                     simulator.on_public_trade(trade, record.received_at_ms)?;
                 }
+            }
+            EventPayload::TradeSweep(_) => {
+                simulator.reset_public_trade_sweep();
             }
             EventPayload::Gap(gap) => {
                 if target_tokens.contains(&gap.token_id) {

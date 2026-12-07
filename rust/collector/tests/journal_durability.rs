@@ -328,3 +328,98 @@ fn a_finished_journal_records_the_pre_finish_buffer_and_is_still_complete() {
         other => panic!("expected SessionEnd, got {other:?}"),
     }
 }
+
+#[test]
+fn a_plain_journal_missing_its_final_newline_is_rejected() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("missing-final-newline.jsonl");
+    {
+        let mut writer = JournalWriter::create(&path, "session-newline").expect("create");
+        append_many(&mut writer, 4);
+        writer.finish("duration_complete").expect("finish");
+    }
+    let mut bytes = std::fs::read(&path).expect("read journal");
+    assert_eq!(bytes.last(), Some(&b'\n'), "writer must terminate records");
+    bytes.pop();
+    std::fs::write(&path, bytes).expect("rewrite truncated tail");
+
+    let error = read_journal(&path)
+        .expect_err("a plain journal without its final record newline must fail closed");
+    let message = error.to_string();
+    assert!(
+        message.contains("newline")
+            || message.contains("incomplete")
+            || message.contains("SessionEnd"),
+        "the error must explain the truncated tail, got: {message}"
+    );
+}
+
+#[test]
+fn directory_sync_reports_a_missing_parent_instead_of_silently_succeeding() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("missing-parent").join("events.jsonl");
+    let error = polyweather_collector::journal::sync_parent_dir(&path)
+        .expect_err("a missing parent directory cannot be fsynced");
+    assert!(!error.to_string().is_empty());
+}
+
+#[test]
+fn newly_written_journals_declare_the_current_schema_version() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("schema-v2.jsonl");
+    {
+        let mut writer = JournalWriter::create(&path, "schema-session").expect("create");
+        append_many(&mut writer, 2);
+        writer.finish("duration_complete").expect("finish");
+    }
+    let first = std::fs::read_to_string(&path)
+        .expect("read")
+        .lines()
+        .next()
+        .expect("first record")
+        .to_string();
+    let value: serde_json::Value = serde_json::from_str(&first).expect("json");
+    assert_eq!(
+        value["schema"], "polyweather.journal_record.v2",
+        "new optional payload fields require a schema version old readers can reject before hashing"
+    );
+}
+
+#[test]
+fn the_reader_still_accepts_legacy_v1_journals() {
+    use polyweather_collector::journal::{JournalRecord, SessionEnd};
+    use sha2::{Digest, Sha256};
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("legacy-v1.jsonl");
+    let mut record = JournalRecord {
+        schema: "polyweather.journal_record.v1".to_string(),
+        session_id: "legacy".to_string(),
+        sequence: 1,
+        shard: None,
+        generation: 0,
+        received_at_ms: 1_000,
+        exchange_ts_ms: 1_000,
+        payload: EventPayload::SessionEnd(SessionEnd {
+            reason: "duration_complete".to_string(),
+            acknowledged_records: 0,
+            unflushed_records: 0,
+        }),
+        prev_hash: None,
+        record_hash: String::new(),
+    };
+    let mut canonical = record.clone();
+    canonical.record_hash.clear();
+    record.record_hash = hex::encode(Sha256::digest(
+        serde_json::to_vec(&canonical).expect("canonical json"),
+    ));
+    std::fs::write(
+        &path,
+        format!("{}\n", serde_json::to_string(&record).expect("record json")),
+    )
+    .expect("write legacy record");
+
+    let records = read_journal(&path).expect("legacy v1 must remain readable");
+    assert_eq!(records.len(), 1);
+    assert!(matches!(records[0].payload, EventPayload::SessionEnd(_)));
+}

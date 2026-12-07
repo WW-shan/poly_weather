@@ -235,6 +235,13 @@ impl FixtureServer {
     where
         F: FnMut(usize, &RecordedRequest) -> Value + Send + 'static,
     {
+        Self::start_with_status(move |index, request| (200, responder(index, request)))
+    }
+
+    fn start_with_status<F>(mut responder: F) -> Self
+    where
+        F: FnMut(usize, &RecordedRequest) -> (u16, Value) + Send + 'static,
+    {
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind fixture server");
         listener
             .set_nonblocking(true)
@@ -258,10 +265,10 @@ impl FixtureServer {
                         if let Ok(request) = read_http_request(&mut stream) {
                             let recorded = parse_request(&request);
                             thread_requests.lock().unwrap().push(recorded.clone());
-                            let body = serde_json::to_vec(&responder(request_index, &recorded))
-                                .expect("fixture json");
+                            let (status, response) = responder(request_index, &recorded);
+                            let body = serde_json::to_vec(&response).expect("fixture json");
                             request_index += 1;
-                            let _ = write_http_json(&mut stream, &body);
+                            let _ = write_http_json(&mut stream, status, &body);
                         }
                     }
                     Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
@@ -347,9 +354,15 @@ fn parse_request(request: &[u8]) -> RecordedRequest {
     }
 }
 
-fn write_http_json(stream: &mut TcpStream, body: &[u8]) -> std::io::Result<()> {
+fn write_http_json(stream: &mut TcpStream, status: u16, body: &[u8]) -> std::io::Result<()> {
+    let reason = match status {
+        200 => "OK",
+        404 => "Not Found",
+        503 => "Service Unavailable",
+        _ => "Error",
+    };
     let headers = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
     stream
@@ -457,4 +470,114 @@ async fn catalog_fetch_fails_on_a_repeated_next_cursor() {
         2,
         "the loop must stop after detecting the repeated cursor"
     );
+}
+
+#[tokio::test]
+async fn catalog_fetch_uses_offset_after_exhausted_keyset_server_failures() {
+    let server = FixtureServer::start_with_status(move |_, request| match request.path.as_str() {
+        "/events/keyset" => (503, json!({"error": "keyset unavailable"})),
+        "/events" => (
+            200,
+            json!([event(json!([market(
+                "0xoffset", "offset", true, false, true
+            )]))]),
+        ),
+        path => panic!("unexpected catalog path: {path}"),
+    });
+
+    let page = client(&server)
+        .fetch_catalog(&profile(true, false), 1_000)
+        .await
+        .expect("offset fallback should recover a keyset transport failure");
+
+    assert_eq!(condition_ids(&page), vec!["0xoffset"]);
+    assert_eq!(page.pagination.as_str(), "offset_fallback");
+    assert!(!page.pagination_complete());
+    let requests = server.requests();
+    assert_eq!(
+        requests.len(),
+        4,
+        "three keyset attempts plus one offset fallback"
+    );
+    assert!(requests[..3]
+        .iter()
+        .all(|request| request.path == "/events/keyset"));
+    assert_eq!(requests[3].path, "/events");
+    assert_eq!(
+        requests[3].query.get("offset").map(String::as_str),
+        Some("0")
+    );
+}
+
+#[tokio::test]
+async fn catalog_fetch_does_not_mask_a_keyset_client_status_with_offset_fallback() {
+    let server = FixtureServer::start_with_status(move |_, request| match request.path.as_str() {
+        "/events/keyset" => (404, json!({"error": "keyset endpoint removed"})),
+        "/events" => (
+            200,
+            json!([event(json!([market(
+                "0xoffset", "offset", true, false, true
+            )]))]),
+        ),
+        path => panic!("unexpected catalog path: {path}"),
+    });
+
+    let error = client(&server)
+        .fetch_catalog(&profile(true, false), 1_000)
+        .await
+        .expect_err("a 4xx contract response must not be hidden by the offset route");
+
+    assert!(
+        error.to_string().contains("404"),
+        "the original client status must remain visible: {error}"
+    );
+    let requests = server.requests();
+    assert_eq!(
+        requests.len(),
+        1,
+        "the offset route must not be called after 4xx"
+    );
+    assert_eq!(requests[0].path, "/events/keyset");
+}
+
+#[tokio::test]
+async fn offset_fallback_rejects_a_repeated_full_page_instead_of_claiming_completion() {
+    let events = (0..100)
+        .map(|index| {
+            event(json!([market(
+                &format!("0x{index:03}"),
+                &format!("t{index:03}"),
+                true,
+                false,
+                true
+            )]))
+        })
+        .collect::<Vec<_>>();
+    let server = FixtureServer::start_with_status(move |_, request| match request.path.as_str() {
+        "/events/keyset" => (503, json!({"error": "keyset unavailable"})),
+        "/events" => (200, json!(events)),
+        path => panic!("unexpected catalog path: {path}"),
+    });
+
+    let error = client(&server)
+        .fetch_catalog(&profile(true, false), 1_000)
+        .await
+        .expect_err("a repeated offset page is not a complete catalog");
+
+    assert!(
+        error.to_string().contains("repeated a page"),
+        "error must name the repeated page: {error}"
+    );
+    let requests = server.requests();
+    assert_eq!(
+        requests.len(),
+        5,
+        "three keyset attempts plus exactly two offset pages before repetition"
+    );
+    assert!(requests[..3]
+        .iter()
+        .all(|request| request.path == "/events/keyset"));
+    assert!(requests[3..]
+        .iter()
+        .all(|request| request.path == "/events"));
 }

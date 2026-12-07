@@ -11,7 +11,7 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 `SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
 simulation, and a coverage/readiness evaluator.
 
-**v16 seven-day collection is running.** Session
+**v17 seven-day collection is running.** Session
 `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
 2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
 tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`. The
@@ -21,10 +21,10 @@ release binary is
 built from clean commit `ed0864e9` (`git_sha=ed0864e9`).
 
 Do not start any other collector or monitor. The only long-running processes
-should be the v16 collector, its `caffeinate` parent, and its single monitor.
+should be the v17 collector, its `caffeinate` parent, and its single monitor.
 No cron job or weather LaunchAgent is installed.
 
-## Why v16 exists
+## Why v17 exists
 
 ADR-071 replaced the whole-interval activity average with a rolling five-minute
 window of ten-second **peak** buckets, because v14's 81-minute run still had 71
@@ -53,7 +53,7 @@ outage (04:59:21-05:23:53 CST, 48 failed polls, maximum complete-poll gap
 1,472,447 ms) violates the 120-second catalog-observation gate. The raw
 journal is retained as measured evidence, but it is not a completed window.
 
-v16 must finish without a >120 s complete-catalog gap and then receive:
+v17 must finish without a >120 s complete-catalog gap and then receive:
 
 1. a point-in-time coverage scan;
 2. a fresh independent trade-denominator sweep and lifecycle-denominator
@@ -250,7 +250,7 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **v16 seven-day evidence.** Let v16 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+1. **v17 seven-day evidence.** Let v17 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
    equivalent explicit stages: post-run resolution sweep, pre-denominator
    coverage, independent `denominator-sweep`, attested-denominator coverage,
    arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
@@ -303,13 +303,13 @@ $BIN denominator-sweep --events "$RAW/events.jsonl.gz" \
   --coverage "$RAW/coverage-pre-denominator.json" \
   --postrun "$RAW/postrun-resolutions.json" \
   --out-export "$RAW/denominator-trade-export.json" \
-  --out-attested data/research/rust_collector/full_7d_v16_attested_denominators.json \
+  --out-attested data/research/rust_collector/full_7d_v17_attested_denominators.json \
   --proxy socks5://127.0.0.1:10808
 $BIN coverage --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --denominators data/research/rust_collector/full_7d_v16_attested_denominators.json \
+  --denominators data/research/rust_collector/full_7d_v17_attested_denominators.json \
   --resolutions "$RAW/postrun-resolutions.json" \
-  > data/research/rust_collector/full_7d_v16_coverage.json
+  > data/research/rust_collector/full_7d_v17_coverage.json
 ```
 
 Every fill must remain `own_fill_exact=false`; the execution report's `cash`

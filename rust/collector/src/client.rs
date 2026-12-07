@@ -1,4 +1,4 @@
-use crate::catalog::{parse_catalog_page, CatalogPage, ProfileSpec};
+use crate::catalog::{parse_catalog_page, CatalogPage, CatalogPagination, ProfileSpec};
 use crate::model::{BookSnapshot, TimestampMs};
 use crate::public_api::{
     parse_books_response, parse_clob_market_metadata, parse_gamma_resolution_page,
@@ -179,20 +179,22 @@ impl PublicClient {
     /// transient one.
     async fn get_with_retry(&self, url: Url) -> Result<reqwest::Response, PublicApiError> {
         let mut last_error = None;
+        let mut last_server_status = None;
         for attempt in 0..3u32 {
             match self.http.get(url.clone()).send().await {
                 Ok(response) if response.status().is_success() => return Ok(response),
                 Ok(response) if response.status().is_server_error() => {
+                    last_server_status = Some(response.status().as_u16());
                     last_error = Some(PublicApiError::Transport(format!(
                         "GET {url} returned HTTP {}",
                         response.status()
                     )));
                 }
                 Ok(response) => {
-                    return Err(PublicApiError::Transport(format!(
-                        "GET {url} returned HTTP {}",
-                        response.status()
-                    )))
+                    return Err(PublicApiError::HttpStatus {
+                        status: response.status().as_u16(),
+                        message: format!("GET {url} returned HTTP {}", response.status()),
+                    })
                 }
                 Err(error) => {
                     last_error = Some(PublicApiError::Transport(error.to_string()));
@@ -201,6 +203,12 @@ impl PublicClient {
             if attempt < 2 {
                 tokio::time::sleep(Duration::from_secs(2u64.pow(attempt + 1))).await;
             }
+        }
+        if let Some(status) = last_server_status {
+            return Err(PublicApiError::HttpStatus {
+                status,
+                message: format!("GET {url} remained unavailable after three attempts"),
+            });
         }
         Err(last_error.unwrap_or_else(|| {
             PublicApiError::Transport(format!("GET {url} failed after three attempts"))
@@ -218,6 +226,50 @@ impl PublicClient {
     /// never a silent truncation. The fixture tests below do not validate a
     /// live collector run against Gamma.
     pub async fn fetch_catalog(
+        &self,
+        profile: &ProfileSpec,
+        observed_at_ms: TimestampMs,
+    ) -> Result<CatalogPage, PublicApiError> {
+        match self
+            .fetch_catalog_keyset(profile, observed_at_ms)
+            .await
+        {
+            Ok(page) => Ok(page),
+            Err(PublicApiError::Transport(keyset_error)) => match self
+                .fetch_catalog_offset(profile, observed_at_ms)
+                .await
+            {
+                Ok(page) => Ok(page),
+                Err(PublicApiError::Transport(offset_error)) => {
+                    Err(PublicApiError::Transport(format!(
+                    "Gamma catalog unavailable: keyset failed: {keyset_error}; offset fallback failed: {offset_error}"
+                    )))
+                }
+                Err(other) => Err(other),
+            },
+            // A 5xx is transient and may hide the keyset route while the
+            // legacy path remains reachable. A 4xx is a contract/auth problem;
+            // masking it with a different pagination route would hide the
+            // actual client defect.
+            Err(PublicApiError::HttpStatus { status, message }) if status >= 500 => {
+                match self.fetch_catalog_offset(profile, observed_at_ms).await {
+                    Ok(page) => Ok(page),
+                    Err(PublicApiError::Transport(offset_error)) => {
+                        Err(PublicApiError::Transport(format!(
+                            "Gamma catalog unavailable: keyset failed: {status} {message}; offset fallback failed: {offset_error}"
+                        )))
+                    }
+                    Err(other) => Err(other),
+                }
+            }
+            // A malformed keyset page, repeated cursor, or other protocol
+            // failure is a contract defect. Falling back would hide it and
+            // could label an unverifiable offset snapshot as complete.
+            Err(other) => Err(other),
+        }
+    }
+
+    async fn fetch_catalog_keyset(
         &self,
         profile: &ProfileSpec,
         observed_at_ms: TimestampMs,
@@ -250,6 +302,10 @@ impl PublicClient {
                     PublicApiError::Transport(message) => {
                         PublicApiError::Transport(format!("Gamma events keyset: {message}"))
                     }
+                    PublicApiError::HttpStatus { status, message } => PublicApiError::HttpStatus {
+                        status,
+                        message: format!("Gamma events keyset: {message}"),
+                    },
                     other => other,
                 })?;
             let page: Value = response
@@ -290,6 +346,102 @@ impl PublicClient {
         });
         parse_catalog_page(profile, &page, observed_at_ms, &source_hash)
             .map_err(|error| PublicApiError::Protocol(error.to_string()))
+    }
+
+    /// Offset-pagination fallback for the Gamma events catalog.
+    ///
+    /// The keyset route has failed independently in production while the
+    /// legacy `/events` route remained reachable. This fallback restarts the
+    /// catalog from page zero and never mixes keyset and offset pages.
+    async fn fetch_catalog_offset(
+        &self,
+        profile: &ProfileSpec,
+        observed_at_ms: TimestampMs,
+    ) -> Result<CatalogPage, PublicApiError> {
+        let mut all_events = Vec::new();
+        let mut offset = 0usize;
+        let mut seen_page_hashes = HashSet::new();
+        let mut reached_terminal_page = false;
+        for _ in 0..CATALOG_MAX_PAGES {
+            let mut url = self
+                .gamma_base
+                .join("/events")
+                .map_err(|error| PublicApiError::Transport(error.to_string()))?;
+            {
+                let mut query = url.query_pairs_mut();
+                query.append_pair("tag_slug", &profile.tag_slug);
+                query.append_pair("closed", Self::catalog_closed_query_value(profile));
+                query.append_pair("limit", &CATALOG_PAGE_LIMIT.to_string());
+                query.append_pair("order", "id");
+                query.append_pair("ascending", "true");
+                query.append_pair("offset", &offset.to_string());
+            }
+            let response = self
+                .get_with_retry(url)
+                .await
+                .map_err(|error| match error {
+                    PublicApiError::Transport(message) => {
+                        PublicApiError::Transport(format!("Gamma events offset: {message}"))
+                    }
+                    PublicApiError::HttpStatus { status, message } => PublicApiError::HttpStatus {
+                        status,
+                        message: format!("Gamma events offset: {message}"),
+                    },
+                    other => other,
+                })?;
+            let payload: Value = response
+                .json()
+                .await
+                .map_err(|error| PublicApiError::Json(error.to_string()))?;
+            let events = Self::catalog_offset_page_events(&payload)?;
+            let page_bytes = serde_json::to_vec(&events)
+                .map_err(|error| PublicApiError::Json(error.to_string()))?;
+            let page_hash = hex::encode(Sha256::digest(&page_bytes));
+            if !seen_page_hashes.insert(page_hash) {
+                return Err(PublicApiError::Protocol(format!(
+                    "Gamma offset pagination repeated a page at offset {offset}; refusing to claim a complete catalog"
+                )));
+            }
+            let page_len = events.len();
+            all_events.extend(events);
+            if page_len < CATALOG_PAGE_LIMIT {
+                reached_terminal_page = true;
+                break;
+            }
+            offset = offset.saturating_add(page_len);
+        }
+        if !reached_terminal_page {
+            return Err(PublicApiError::Protocol(format!(
+                "Gamma offset pagination exceeded {CATALOG_MAX_PAGES} page guard"
+            )));
+        }
+        let canonical = serde_json::to_vec(&all_events)
+            .map_err(|error| PublicApiError::Json(error.to_string()))?;
+        let source_hash = hex::encode(Sha256::digest(canonical));
+        let page = serde_json::json!({
+            "events": all_events,
+            "next_cursor": Value::Null,
+        });
+        let mut page = parse_catalog_page(profile, &page, observed_at_ms, &source_hash)
+            .map_err(|error| PublicApiError::Protocol(error.to_string()))?;
+        page.pagination = CatalogPagination::OffsetFallback;
+        Ok(page)
+    }
+
+    fn catalog_offset_page_events(payload: &Value) -> Result<Vec<Value>, PublicApiError> {
+        if let Some(events) = payload.as_array() {
+            return Ok(events.clone());
+        }
+        payload
+            .get("events")
+            .and_then(Value::as_array)
+            .cloned()
+            .ok_or_else(|| {
+                PublicApiError::Protocol(
+                    "Gamma events offset response must be an array or contain an events array"
+                        .to_string(),
+                )
+            })
     }
 
     fn catalog_closed_query_value(profile: &ProfileSpec) -> &'static str {

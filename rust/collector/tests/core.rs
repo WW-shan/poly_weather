@@ -2095,6 +2095,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         never_ready_legs: 0,
         unready_at_end_legs: 0,
         out_of_scope_events: 0,
+        collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         touch_mismatch_events: 0,
@@ -3289,6 +3290,7 @@ fn denominator_facts() -> CoverageFacts {
         never_ready_legs: 0,
         unready_at_end_legs: 0,
         out_of_scope_events: 0,
+        collector_append_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         touch_mismatch_events: 0,
@@ -3319,6 +3321,28 @@ fn denominator_facts() -> CoverageFacts {
         lifecycle_denominator_basis: LifecycleDenominatorBasis::IndependentSupplied,
         delivery_latency: healthy_delivery(10_000),
     }
+}
+
+#[test]
+fn collector_append_error_evidence_is_required_for_readiness() {
+    let policy = denominator_policy();
+    let mut facts = denominator_facts();
+
+    facts.collector_append_errors = None;
+    let missing = evaluate_readiness(&policy, &facts);
+    assert!(!missing.pilot_pass);
+    assert!(missing
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("append-error evidence is missing")));
+
+    facts.collector_append_errors = Some(2);
+    let failed = evaluate_readiness(&policy, &facts);
+    assert_eq!(failed.status, ReadinessStatus::DataBlocked);
+    assert!(failed
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("2 journal append error")));
 }
 
 #[test]
@@ -3541,7 +3565,7 @@ fn a_late_observed_lifecycle_close_cannot_invalidate_a_book_in_the_past() {
         !engine.lifecycle().contains_key("c-late"),
         "the close is deferred, not applied before it was observed"
     );
-    engine.finish(900_000);
+    engine.finish(900_000).expect("finish deferred replay");
     assert!(
         engine.lifecycle().contains_key("c-late"),
         "the deferred close must become visible at its observation time"
@@ -3612,7 +3636,7 @@ fn a_late_observed_settlement_is_not_replayed_into_the_past() {
         engine.settlements().is_empty(),
         "a settlement observed at 900_000 must not be applied at exchange time 2_000"
     );
-    engine.finish(900_000);
+    engine.finish(900_000).expect("finish deferred replay");
     assert_eq!(
         engine.settlements().len(),
         1,

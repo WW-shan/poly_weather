@@ -15,7 +15,12 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use thiserror::Error;
 
-const JOURNAL_SCHEMA: &str = "polyweather.journal_record.v1";
+const JOURNAL_SCHEMA: &str = "polyweather.journal_record.v2";
+const LEGACY_JOURNAL_SCHEMA: &str = "polyweather.journal_record.v1";
+
+fn is_supported_journal_schema(schema: &str) -> bool {
+    matches!(schema, JOURNAL_SCHEMA | LEGACY_JOURNAL_SCHEMA)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
@@ -223,7 +228,7 @@ fn inspect_complete_tail(bytes: &[u8]) -> Option<TailInspection> {
             continue;
         }
         let record: JournalRecord = serde_json::from_str(line).ok()?;
-        if record.schema != JOURNAL_SCHEMA {
+        if !is_supported_journal_schema(&record.schema) {
             return None;
         }
         if let Some(previous) = previous.as_ref() {
@@ -258,19 +263,20 @@ fn inspect_complete_tail(bytes: &[u8]) -> Option<TailInspection> {
     })
 }
 
-/// Best-effort fsync of the directory containing `path`.
+/// Fsync the directory containing `path` on Unix.
 ///
-/// Some filesystems do not allow opening a directory as a file. The journal
-/// data itself is still synced by `finish()`; this only closes the rename /
-/// directory-entry durability gap where the platform supports it.
+/// A missing or unreadable parent is an error: silently treating a failed
+/// directory fsync as success leaves the journal's directory entry vulnerable
+/// to power loss even after `finish()` has synced the file bytes.
 pub fn sync_parent_dir(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
-        if let Some(parent) = path.parent() {
-            if let Ok(dir) = File::open(parent) {
-                dir.sync_all()?;
-            }
-        }
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let dir = File::open(parent)?;
+        dir.sync_all()?;
     }
     Ok(())
 }
@@ -320,7 +326,7 @@ impl JournalWriter {
         } else {
             JournalSink::Plain(file)
         };
-        let _ = sync_parent_dir(path);
+        sync_parent_dir(path).map_err(|error| JournalError::Io(error.to_string()))?;
         Ok(Self {
             sink,
             path: path.to_path_buf(),
@@ -420,7 +426,7 @@ impl JournalWriter {
             0,
         )?;
         self.sync()?;
-        let _ = sync_parent_dir(&self.path);
+        sync_parent_dir(&self.path).map_err(|error| JournalError::Io(error.to_string()))?;
         Ok(())
     }
 
@@ -505,6 +511,13 @@ impl Iterator for JournalReader {
             if read == 0 {
                 return None;
             }
+            if !line.ends_with('\n') {
+                self.line_number += 1;
+                return Some(Err(JournalError::Incomplete(format!(
+                    "line {}: journal record is not newline-terminated; the file tail is truncated",
+                    self.line_number
+                ))));
+            }
             self.line_number += 1;
             self.logical_bytes = self.logical_bytes.saturating_add(read as u64);
             if line.trim().is_empty() {
@@ -525,7 +538,7 @@ impl Iterator for JournalReader {
                     ))))
                 }
             };
-            if record.schema != JOURNAL_SCHEMA {
+            if !is_supported_journal_schema(&record.schema) {
                 return Some(Err(JournalError::Json(format!(
                     "line {}: unsupported schema {}",
                     self.line_number, record.schema

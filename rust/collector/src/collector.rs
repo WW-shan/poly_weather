@@ -853,7 +853,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             .filter(|shard_id| !latency_set.contains(shard_id))
                             .copied()
                             .collect();
-                        if !latency_over.is_empty() {
+                        let latency_applied = if !latency_over.is_empty() {
                             rebalance_shards(
                                 &mut live_shards,
                                 &latency_over,
@@ -868,10 +868,12 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                                 &last_error,
                                 &event_count,
                             )
-                            .await;
-                        }
+                            .await
+                        } else {
+                            false
+                        };
                         if !activity_over.is_empty() {
-                            rebalance_shards(
+                            let _ = rebalance_shards(
                                 &mut live_shards,
                                 &activity_over,
                                 false,
@@ -889,7 +891,13 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                         }
                         let mut trips = watchdog_trips.lock().await;
                         for shard_id in &over {
-                            trips.remove(shard_id);
+                            // A failed causal append leaves the old shard
+                            // live. Keep its trip history so the next check
+                            // can retry the split instead of requiring two
+                            // fresh watchdog trips.
+                            if latency_set.contains(shard_id) && latency_applied {
+                                trips.remove(shard_id);
+                            }
                         }
                     }
                 }
@@ -1369,6 +1377,38 @@ fn shards_over_limit(
     over.into_iter().map(|(_, shard_id)| shard_id).collect()
 }
 
+struct ShardTaskRetirement {
+    timed_out: bool,
+    dropped: bool,
+}
+
+/// Prove a shard task future is gone before a replacement may subscribe.
+///
+/// The first wait allows cooperative retirement. On timeout the task is
+/// aborted and a second wait requires the drop guard's permit; merely sending
+/// an abort is not proof that a task blocked in connect or REST repair has
+/// actually released its connection and readiness writes.
+async fn wait_for_shard_task_drop(
+    finished: &Arc<tokio::sync::Semaphore>,
+    abort: &tokio::task::AbortHandle,
+    drain_limit: Duration,
+    abort_limit: Duration,
+) -> ShardTaskRetirement {
+    let first_wait = tokio::time::timeout(drain_limit, Arc::clone(finished).acquire_owned()).await;
+    if matches!(first_wait, Ok(Ok(_))) {
+        return ShardTaskRetirement {
+            timed_out: false,
+            dropped: true,
+        };
+    }
+    abort.abort();
+    let abort_wait = tokio::time::timeout(abort_limit, Arc::clone(finished).acquire_owned()).await;
+    ShardTaskRetirement {
+        timed_out: true,
+        dropped: matches!(abort_wait, Ok(Ok(_))),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 /// Retire the over-limit shards and replan every token they carried.
 ///
@@ -1388,9 +1428,9 @@ async fn rebalance_shards(
     append_errors: &Arc<AtomicU64>,
     last_error: &Arc<Mutex<LastErrorHistory>>,
     event_count: &Arc<AtomicU64>,
-) {
+) -> bool {
     if over.is_empty() {
-        return;
+        return false;
     }
     // Build the whole plan from immutable references first. The live layout is
     // changed only after the causal record is durable.
@@ -1453,7 +1493,7 @@ async fn rebalance_shards(
     {
         // Fail closed: no shard has been stopped and no replacement has been
         // spawned, so the live layout still matches the pre-rebalance journal.
-        return;
+        return false;
     }
     event_count.fetch_add(1, Ordering::SeqCst);
 
@@ -1466,28 +1506,77 @@ async fn rebalance_shards(
         if let Some(handle) = live.remove(shard_id) {
             handle.stop.store(true, Ordering::SeqCst);
             handle.wake.notify_one();
-            retired.push((*shard_id, Arc::clone(&handle.done)));
+            retired.push((
+                *shard_id,
+                handle.tokens.clone(),
+                Arc::clone(&handle.finished),
+                handle.abort,
+            ));
         }
     }
-    // Drain the retired tasks concurrently. They may each be in a short
-    // reconnect sleep; waiting on them serially would let one rebalance block
-    // the runtime for minutes.
-    let waits = retired.into_iter().map(|(shard_id, done)| {
+    // Drain the retired tasks concurrently. A `Notify` receipt is not enough:
+    // the task future must actually be dropped before replacements subscribe.
+    // Otherwise an aborted task can still wake from connect/REST repair and
+    // clear readiness after the replacement installed a fresh snapshot.
+    let waits = retired.into_iter().map(|(shard_id, tokens, finished, abort)| {
         let last_error = Arc::clone(last_error);
         async move {
-            if tokio::time::timeout(Duration::from_secs(5), done.notified())
-                .await
-                .is_err()
-            {
+            let retirement = wait_for_shard_task_drop(
+                &finished,
+                &abort,
+                Duration::from_secs(5),
+                Duration::from_secs(5),
+            )
+            .await;
+            if retirement.timed_out {
                 record_last_error(
                     &last_error,
-                    format!("shard {shard_id} did not acknowledge retirement within 5 s"),
+                    format!(
+                        "shard {shard_id} did not acknowledge retirement within 5 s; task aborted"
+                    ),
                 )
                 .await;
             }
+            if !retirement.dropped {
+                record_last_error(
+                    &last_error,
+                    format!(
+                        "shard {shard_id} could not be proven terminated after abort; refusing replacement"
+                    ),
+                )
+                .await;
+            }
+            (shard_id, tokens, retirement.timed_out, retirement.dropped)
         }
     });
-    futures_util::future::join_all(waits).await;
+    let drained = futures_util::future::join_all(waits).await;
+    let mut all_dropped = true;
+    for (shard_id, tokens, timed_out, dropped) in drained {
+        all_dropped &= dropped;
+        if timed_out {
+            // The task was cancelled before it could journal its final gap.
+            // Preserve the handoff evidence and clear readiness centrally.
+            append_gaps(
+                writer,
+                shard_id,
+                0,
+                &tokens,
+                "shard_rebalance_timeout",
+                event_count,
+                &runtime.ready_tokens,
+                append_errors,
+                last_error,
+            )
+            .await;
+        }
+    }
+    if !all_dropped {
+        // Starting any replacement while an old task may still be alive would
+        // create dual ownership of the same token. Fail the whole collection
+        // closed instead of silently risking duplicate books.
+        runtime.stop.store(true, Ordering::SeqCst);
+        return false;
+    }
     tracing::info!(
         retired = over.len(),
         created = created.len(),
@@ -1504,6 +1593,7 @@ async fn rebalance_shards(
         live,
     )
     .await;
+    true
 }
 
 /// One live shard: its id, its tokens, and the handles that retire it.
@@ -1518,7 +1608,22 @@ struct ShardHandle {
     tokens: Vec<String>,
     stop: Arc<AtomicBool>,
     wake: Arc<Notify>,
-    done: Arc<Notify>,
+    /// Semaphore permit emitted only when the task future is dropped. Waiting
+    /// on this, not merely receiving a stop notification, proves that an old
+    /// shard cannot mutate readiness after a replacement starts.
+    finished: Arc<tokio::sync::Semaphore>,
+    /// Cancels the task if it does not acknowledge retirement before the
+    /// bounded drain deadline. This closes the old/new subscription overlap
+    /// window even when the task is blocked in a REST repair or connect.
+    abort: tokio::task::AbortHandle,
+}
+
+struct TaskFinishedGuard(Arc<tokio::sync::Semaphore>);
+
+impl Drop for TaskFinishedGuard {
+    fn drop(&mut self) {
+        self.0.add_permits(1);
+    }
 }
 
 /// Start one websocket shard per planned token group.
@@ -1584,23 +1689,18 @@ async fn spawn_shard_tasks_with_plan(
         *next_shard_id = next_shard_id.saturating_add(1);
         let stop = Arc::new(AtomicBool::new(false));
         let wake = Arc::new(Notify::new());
-        let done = Arc::new(Notify::new());
+        let finished = Arc::new(tokio::sync::Semaphore::new(0));
+        let finished_guard = TaskFinishedGuard(Arc::clone(&finished));
         let runtime = runtime.clone();
         let shard_stop = Arc::clone(&stop);
         let shard_wake = Arc::clone(&wake);
-        let shard_done = Arc::clone(&done);
         let tokens_for_task = shard_tokens.clone();
-        tasks.push(tokio::spawn(async move {
-            shard_loop_with_stop(
-                shard_id,
-                tokens_for_task,
-                runtime,
-                shard_stop,
-                shard_wake,
-                shard_done,
-            )
-            .await;
-        }));
+        let task = tokio::spawn(async move {
+            let _finished_guard = finished_guard;
+            shard_loop_with_stop(shard_id, tokens_for_task, runtime, shard_stop, shard_wake).await;
+        });
+        let abort = task.abort_handle();
+        tasks.push(task);
         live.insert(
             shard_id,
             ShardHandle {
@@ -1608,7 +1708,8 @@ async fn spawn_shard_tasks_with_plan(
                 tokens: shard_tokens,
                 stop,
                 wake,
-                done,
+                finished,
+                abort,
             },
         );
     }
@@ -1835,7 +1936,6 @@ async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
         runtime,
         Arc::new(AtomicBool::new(false)),
         Arc::new(Notify::new()),
-        Arc::new(Notify::new()),
     )
     .await;
 }
@@ -1846,7 +1946,6 @@ async fn shard_loop_with_stop(
     runtime: ShardRuntime,
     shard_stop: Arc<AtomicBool>,
     shard_wake: Arc<Notify>,
-    shard_done: Arc<Notify>,
 ) {
     let ShardRuntime {
         ws_url,
@@ -2122,6 +2221,25 @@ async fn shard_loop_with_stop(
                 }
             }
         }
+        let planned_retirement = shard_stop.load(Ordering::SeqCst) && !stop.load(Ordering::SeqCst);
+        if planned_retirement {
+            // A planned rebalance removes this shard even though the session
+            // continues. Journal the handoff as a real gap and clear readiness
+            // before the replacement subscribes; otherwise replay would keep
+            // using the old book through the interval with no live owner.
+            append_gaps(
+                &writer,
+                shard_id,
+                generation,
+                &tokens,
+                "shard_rebalance",
+                &event_count,
+                &ready_tokens,
+                &append_errors,
+                &last_error,
+            )
+            .await;
+        }
         if stop.load(Ordering::SeqCst) || shard_stop.load(Ordering::SeqCst) {
             break;
         }
@@ -2159,7 +2277,6 @@ async fn shard_loop_with_stop(
         .await;
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
-    shard_done.notify_one();
 }
 
 enum MarketSocket {
@@ -2369,7 +2486,6 @@ async fn append_gaps(
     last_error: &Arc<Mutex<LastErrorHistory>>,
 ) {
     let now = now_ms();
-    let mut appended_tokens = BTreeSet::new();
     for token in tokens {
         let append_result = append_checked(
             writer,
@@ -2396,14 +2512,19 @@ async fn append_gaps(
         )
         .await;
         if append_result.is_ok() {
-            appended_tokens.insert(token.clone());
             event_count.fetch_add(1, Ordering::SeqCst);
         }
     }
+    // Readiness is an in-memory truth claim, not a journal side effect. Once
+    // this shard is disconnected, none of its books are live even if the gap
+    // record cannot be persisted; retaining them would let status and shard
+    // planning act on stale data. The append failure is separately surfaced
+    // through append_errors/last_error and degrades the collector.
+    let disconnected: HashSet<&str> = tokens.iter().map(String::as_str).collect();
     ready_tokens
         .write()
         .await
-        .retain(|token| !appended_tokens.contains(token));
+        .retain(|token| !disconnected.contains(token.as_str()));
 }
 
 struct RepairApplication {
@@ -3713,7 +3834,11 @@ fn catalog_poll_event(
         conflicting_conditions,
         truncated,
         error: None,
-        complete: !truncated && conflicting_conditions == 0 && !page.markets.is_empty(),
+        complete: page.pagination_complete()
+            && !truncated
+            && conflicting_conditions == 0
+            && !page.markets.is_empty(),
+        pagination: (!page.pagination_complete()).then(|| page.pagination.as_str().to_string()),
     }
 }
 
@@ -3727,6 +3852,7 @@ fn failed_catalog_poll_event(observed_at_ms: TimestampMs, error: String) -> Cata
         truncated: false,
         error: Some(error),
         complete: false,
+        pagination: None,
     }
 }
 
@@ -3804,9 +3930,9 @@ mod tests {
         failed_catalog_poll_event, fill_missing_metadata_from_known, last_error_report,
         mark_settled, queue_catalog_resolution_candidates, queue_resolution_candidate,
         reconcile_catalog, record_last_error, resolution_matches_market, select_resolution_batch,
-        shard_loop, sweep_condition_trades, trade_loop, try_emit_lifecycle, ConnectGate,
-        RequestPacer, ShardRuntime, TokenActivity, TradeSweepOptions, LAST_ERROR_HISTORY_LIMIT,
-        OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
+        shard_loop, shard_loop_with_stop, sweep_condition_trades, trade_loop, try_emit_lifecycle,
+        ConnectGate, RequestPacer, ShardRuntime, TokenActivity, TradeSweepOptions,
+        LAST_ERROR_HISTORY_LIMIT, OUT_OF_SCOPE_TOKEN_SAMPLE_LIMIT,
     };
     use crate::clob::ParsedMarketEvent;
     use crate::journal::{EventPayload, JournalWriter};
@@ -3822,6 +3948,44 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::{Mutex, Notify, RwLock};
+
+    fn test_abort_handle() -> tokio::task::AbortHandle {
+        tokio::spawn(async {}).abort_handle()
+    }
+
+    fn test_finished_handle() -> Arc<tokio::sync::Semaphore> {
+        let finished = Arc::new(tokio::sync::Semaphore::new(0));
+        finished.add_permits(1);
+        finished
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn aborted_shard_task_is_not_retired_until_its_future_drops() {
+        use super::{wait_for_shard_task_drop, TaskFinishedGuard};
+        let finished = Arc::new(tokio::sync::Semaphore::new(0));
+        let guard = TaskFinishedGuard(Arc::clone(&finished));
+        let task = tokio::spawn(async move {
+            let _guard = guard;
+            tokio::time::sleep(Duration::from_secs(60)).await;
+        });
+        let abort = task.abort_handle();
+        let retirement = wait_for_shard_task_drop(
+            &finished,
+            &abort,
+            Duration::from_millis(20),
+            Duration::from_secs(2),
+        )
+        .await;
+        assert!(retirement.timed_out, "the cooperative drain must time out");
+        assert!(
+            retirement.dropped,
+            "abort must be followed by proof that the task future dropped"
+        );
+        assert!(task
+            .await
+            .expect_err("task must be cancelled")
+            .is_cancelled());
+    }
 
     #[cfg(unix)]
     use super::append_trade_once;
@@ -3997,7 +4161,8 @@ mod tests {
                 tokens: vec!["a".to_string(), "b".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
                 wake: Arc::new(Notify::new()),
-                done: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
             },
         );
         live.insert(
@@ -4007,7 +4172,8 @@ mod tests {
                 tokens: vec!["solo".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
                 wake: Arc::new(Notify::new()),
-                done: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
             },
         );
         let trips = Arc::new(Mutex::new(BTreeMap::new()));
@@ -4060,7 +4226,8 @@ mod tests {
                     tokens: tokens.iter().map(|t| t.to_string()).collect(),
                     stop: Arc::new(AtomicBool::new(false)),
                     wake: Arc::new(Notify::new()),
-                    done: Arc::new(Notify::new()),
+                    finished: test_finished_handle(),
+                    abort: test_abort_handle(),
                 },
             );
         }
@@ -4109,10 +4276,10 @@ mod tests {
                 tokens: vec!["hot-a".to_string(), "hot-b".to_string(), "cold".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
                 wake: Arc::new(Notify::new()),
-                done: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
             },
         );
-        live.get(&7).expect("shard").done.notify_one();
         let runtime = ShardRuntime {
             ws_url: "ws://127.0.0.1:9/".to_string(),
             proxy: None,
@@ -4145,7 +4312,7 @@ mod tests {
         assert_eq!(over, vec![7]);
         let mut tasks = Vec::new();
         let mut next_shard_id = 8u32;
-        rebalance_shards(
+        let applied = rebalance_shards(
             &mut live,
             &over,
             false,
@@ -4160,6 +4327,10 @@ mod tests {
             &event_count,
         )
         .await;
+        assert!(
+            applied,
+            "a durable rebalance must report that it was applied"
+        );
         // The retired shard's stop flag is set and it is no longer live.
         assert!(!live.contains_key(&7));
         // The two hot tokens cannot share a shard under the 1_000 ceiling
@@ -4228,7 +4399,8 @@ mod tests {
                 tokens: vec!["hot-a".to_string(), "hot-b".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
                 wake: Arc::new(Notify::new()),
-                done: Arc::new(Notify::new()),
+                finished: test_finished_handle(),
+                abort: test_abort_handle(),
             },
         );
         let runtime = ShardRuntime {
@@ -4260,7 +4432,7 @@ mod tests {
         weights.insert("hot-b".to_string(), 900);
         let mut tasks = Vec::new();
         let mut next_shard_id = 8u32;
-        rebalance_shards(
+        let applied = rebalance_shards(
             &mut live,
             &[7],
             false,
@@ -4275,6 +4447,10 @@ mod tests {
             &event_count,
         )
         .await;
+        assert!(
+            !applied,
+            "a failed causal append must report no applied rebalance"
+        );
         assert!(
             live.contains_key(&7),
             "the retired shard must stay live when the causal record cannot be journalled"
@@ -5436,6 +5612,7 @@ mod tests {
             source_sha256: Some("sha".to_string()),
             markets: vec![market],
             conflicting_conditions: vec!["0xbad: malformed row".to_string()],
+            pagination: crate::catalog::CatalogPagination::Keyset,
         };
         let conflicted = catalog_poll_event(&page, 1_000, false);
         assert!(!conflicted.complete);
@@ -5461,6 +5638,17 @@ mod tests {
             !catalog_poll_event(&empty_page, 1_000, false).complete,
             "a periodic empty catalog page cannot prove the active universe"
         );
+
+        let fallback_page = crate::catalog::CatalogPage {
+            pagination: crate::catalog::CatalogPagination::OffsetFallback,
+            ..clean_page
+        };
+        let fallback = catalog_poll_event(&fallback_page, 1_000, false);
+        assert!(
+            !fallback.complete,
+            "offset pagination is an availability fallback, not completeness proof"
+        );
+        assert_eq!(fallback.pagination.as_deref(), Some("offset_fallback"));
     }
 
     #[test]
@@ -5687,7 +5875,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
-    async fn failed_gap_append_keeps_the_token_ready() {
+    async fn failed_gap_append_still_clears_the_disconnected_token_from_readiness() {
         let (_dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let token = "token-gap".to_string();
@@ -5711,8 +5899,8 @@ mod tests {
         .await;
 
         assert!(
-            ready_tokens.read().await.contains(&token),
-            "a gap whose journal append failed must remain ready in memory"
+            !ready_tokens.read().await.contains(&token),
+            "a disconnected token cannot remain advertised as ready merely because the gap journal append failed"
         );
         assert_eq!(
             event_count.load(AtomicOrdering::SeqCst),
@@ -6658,6 +6846,114 @@ mod tests {
                 .any(|record| matches!(record.payload, EventPayload::BookDelta(_))),
             "frames received before the trip must remain in the journal"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_planned_shard_stop_journals_a_gap_and_clears_ready_tokens() {
+        use futures_util::{SinkExt, StreamExt};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind websocket fixture");
+        let address = listener.local_addr().expect("fixture address");
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.expect("accept websocket");
+            let mut socket = tokio_tungstenite::accept_async(stream)
+                .await
+                .expect("websocket handshake");
+            let _ = socket.next().await;
+            let dump = serde_json::json!([{
+                "event_type": "book",
+                "asset_id": "token-1",
+                "timestamp": crate::collector::now_ms().to_string(),
+                "bids": [{"price": "0.49", "size": "5"}],
+                "asks": [{"price": "0.51", "size": "5"}],
+                "hash": "planned-stop-dump",
+            }]);
+            socket
+                .send(Message::Text(dump.to_string().into()))
+                .await
+                .expect("send initial book");
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        });
+
+        let dir = tempfile::tempdir().expect("tempdir");
+        let journal_path = dir.path().join("events.jsonl");
+        let writer = Arc::new(Mutex::new(
+            JournalWriter::create(&journal_path, "planned-shard-stop").expect("journal"),
+        ));
+        let stop = Arc::new(AtomicBool::new(false));
+        let shard_stop = Arc::new(AtomicBool::new(false));
+        let wake = Arc::new(Notify::new());
+        let ready_tokens = Arc::new(RwLock::new(BTreeSet::new()));
+        let runtime = ShardRuntime {
+            ws_url: format!("ws://{address}"),
+            proxy: None,
+            ready_timeout: Duration::from_secs(2),
+            book_resync: None,
+            latency_watchdog: None,
+            token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma fixture"),
+                url::Url::parse("http://127.0.0.1:9/").expect("clob fixture"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data fixture"),
+            )
+            .expect("fixture client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::clone(&stop),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::new(AtomicU64::new(0)),
+            ready_tokens: Arc::clone(&ready_tokens),
+            last_error: Arc::new(Mutex::new(VecDeque::new())),
+        };
+        let handle = tokio::spawn(shard_loop_with_stop(
+            7,
+            vec!["token-1".to_string()],
+            runtime,
+            shard_stop.clone(),
+            wake.clone(),
+        ));
+
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if ready_tokens.read().await.contains("token-1") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the initial book must become ready");
+
+        shard_stop.store(true, Ordering::SeqCst);
+        wake.notify_one();
+        tokio::time::timeout(Duration::from_secs(3), handle)
+            .await
+            .expect("retired shard must stop promptly")
+            .expect("shard task");
+        writer.lock().await.finish("test").expect("finish journal");
+
+        assert!(
+            ready_tokens.read().await.is_empty(),
+            "a retired shard must not leave its tokens advertised as ready"
+        );
+        let records = crate::journal::read_journal(&journal_path).expect("read journal");
+        let gaps = records
+            .iter()
+            .filter_map(|record| match &record.payload {
+                EventPayload::Gap(gap) => Some(gap),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(gaps.len(), 1, "the retirement must be journaled as a gap");
+        assert_eq!(gaps[0].reason, "shard_rebalance");
+        assert_eq!(gaps[0].token_id, "token-1");
+        server.abort();
     }
 
     /// A frame that cannot be parsed at the top level is real data loss just

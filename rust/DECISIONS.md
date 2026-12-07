@@ -2300,3 +2300,105 @@ and returned token IDs, so replay can see that a retry happened. A token that
 is genuinely absent from both the batch and the smaller retries remains
 unready and must be diagnosed separately; this change does not invent an empty
 book or relax the startup gate.
+
+## ADR-073: Keep catalog fallback, rebalance handoff, and trip history fail-closed
+
+Status: accepted (2026-12-07)
+
+Context: the keyset Gamma catalog endpoint can fail independently while the
+legacy offset endpoint remains reachable. A fallback is useful for
+availability, but offset pagination cannot prove point-in-time completeness
+under concurrent mutation. Separately, a planned shard retirement stopped the
+old task without journaling the handoff gap; a task that missed the five-second
+drain bound could still overlap its replacement, and watchdog-trip history was
+cleared even when the causal rebalance append failed. Those paths could leave
+readiness claimed over an unowned interval.
+
+Decision:
+
+- Call the offset catalog route only after a keyset `Transport` failure. A
+  keyset JSON or protocol defect (including a repeated cursor or malformed
+  page) is returned directly and never masked by the fallback.
+- Mark every offset fallback page `CatalogPagination::OffsetFallback`. A
+  `CatalogPollEvent` produced from it is never complete, even when the page
+  parses cleanly, and it carries `pagination="offset_fallback"` in the journal.
+- Reject a repeated offset page rather than looping to the page guard or
+  presenting deduplicated partial data as complete.
+- On a planned shard retirement, journal a `shard_rebalance` gap and clear the
+  retired tokens from `ready_tokens` before the replacement subscribes. If a
+  retired task misses the five-second drain bound, abort it and write a
+  `shard_rebalance_timeout` gap centrally before spawning replacements.
+- Only clear watchdog-trip history for latency splits whose causal
+  `ShardRebalance` append and replacement actually succeeded.
+- Keep `ShardRebalance` records in a target-leg scoped replay as causal
+  evidence; the replay engine may ignore their state effect, but the evidence
+  must not disappear.
+
+Consequences: a keyset outage can still keep the collector alive through the
+offset route, but the resulting catalog polls are explicitly incomplete and
+cannot satisfy the catalog-observation gate. A planned rebalance has a
+journaled readiness gap even when the old task is delayed or cancelled. If an
+append fails, the live topology and trip history remain unchanged so the next
+tick can retry. No private queue, exact own fill, PnL, or production claim is
+introduced.
+
+## ADR-074: Fail closed on unprovable PIT, settlement, and persistence evidence
+
+Status: accepted (2026-12-07)
+
+Context: a source-level review found several ways a journal could look cleaner
+than its evidence supported. Exchange-clock replay checked admission before
+deferring a late terminal, so a lifecycle/settlement that sorted before its
+membership epoch could disappear. Scoped replay filtered terminal records
+before the target condition set existed. Coverage accepted any settlement
+label, a missing post-run sweep was treated as complete, a final heartbeat
+could be ignored while stale ready time ran to session end, and journal-only
+coverage could not see collector append errors. The execution simulator also
+lacked the replay deduplicator's overlapping-sweep protection. Separately,
+old readers could not safely hash new optional journal fields, and a shard
+abort was not proof that the old task future had dropped before replacement.
+
+Decision:
+
+- Exchange-clock replay defers any Lifecycle/Settlement whose
+  `received_at_ms` is later than its decision time before checking admission.
+  Deferred records wait until the condition is admitted; never-admitted
+  records are counted out of scope at finish. Scoped replay retains all
+  terminal records so one can be evaluated after its membership arrives.
+- Replay validates that a settlement winner is an admitted outcome of its
+  condition and returns an error for an invalid winner. Coverage additionally
+  requires the exact public source `gamma_closedTime_uma_resolved`, and
+  otherwise fails replay and does not increment `settled_legs`.
+- A post-run resolution sweep is required for `resolution_evidence_complete`;
+  a valid journal-internal settlement is event-time evidence, not an
+  independent full-condition denominator. Post-run observations remain
+  separate and are reported as future-observed terminals rather than
+  backfilled into replay.
+- A final heartbeat whose ready-token count is below coverage's live-ready
+  count fails replay fidelity. A silent tail cannot extend a stale ready
+  interval and still claim a clean recovery.
+- Collector append-error evidence is read from the sibling manifest/status
+  file. Missing evidence makes readiness incomplete; a positive count makes
+  it `DATA_BLOCKED`. Coverage reports expose the value.
+- Catalog offset pagination remains availability-only. A 4xx or keyset
+  protocol/JSON defect is not masked by fallback; 5xx/transport may fall back,
+  but any fallback poll makes the session catalog incomplete.
+- New journals declare `polyweather.journal_record.v2`; readers accept v1 and
+  v2. This lets old readers reject new optional payload fields by schema
+  before they hit a hash mismatch. Plain journals must end each record with a
+  newline, and directory fsync errors propagate from journal creation/finish.
+- Shard retirement waits on a drop-guard permit emitted only when the task
+  future is destroyed. A timed-out task is aborted; if its future still cannot
+  be proven gone, the collector stops rather than starting a duplicate owner.
+- Execution simulation reuses the same canonical/occurrence public-trade
+  deduplication as replay, so overlapping trade sweeps cannot consume queue
+  or create inventory twice.
+- Journal append failure clears readiness for the disconnected tokens even
+  when the gap record cannot be persisted; the append counter and sibling
+  health record preserve the failure for coverage.
+
+Consequences: a transient unprovable catalog snapshot, missing health record,
+missing post-run sweep, stale heartbeat, or malformed settlement blocks a
+readiness claim even when the journal hash chain is intact. These checks do
+not create private queue/order data, exact own fills, PnL, or production
+authority; `DATA_BLOCKED`, `PNL_PENDING`, and `NO-GO` remain unchanged.

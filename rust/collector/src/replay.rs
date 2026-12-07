@@ -27,6 +27,11 @@ pub struct ReplaySummary {
     pub touch_mismatches: u64,
     pub reconnects: u64,
     pub ready_tokens: usize,
+    /// Causal shard reassignment records retained by the replay. They do not
+    /// mutate book state, but their presence proves a target-leg replay kept
+    /// the handoff evidence instead of filtering it away.
+    pub shard_rebalances: u64,
+    pub last_shard_rebalance_observed_at_ms: Option<TimestampMs>,
     pub last_received_at_ms: Option<TimestampMs>,
 }
 
@@ -57,6 +62,8 @@ pub struct ReplayEngine {
     /// the exchange-clock order. Keys preserve receive time and journal order;
     /// entries are applied when replay reaches that receive time.
     deferred_terminal_events: BTreeMap<(TimestampMs, u64), DeferredTerminalEvent>,
+    shard_rebalances: u64,
+    last_shard_rebalance_observed_at_ms: Option<TimestampMs>,
     summary: ReplaySummary,
 }
 
@@ -64,6 +71,15 @@ pub struct ReplayEngine {
 enum DeferredTerminalEvent {
     Lifecycle(LifecycleEvent),
     Settlement(SettlementEvent),
+}
+
+impl DeferredTerminalEvent {
+    fn condition_id(&self) -> &str {
+        match self {
+            Self::Lifecycle(event) => &event.condition_id,
+            Self::Settlement(event) => &event.condition_id,
+        }
+    }
 }
 
 #[derive(Debug, Error)]
@@ -89,6 +105,8 @@ impl ReplayEngine {
             active_tokens: std::collections::BTreeSet::new(),
             scope_cache: None,
             deferred_terminal_events: BTreeMap::new(),
+            shard_rebalances: 0,
+            last_shard_rebalance_observed_at_ms: None,
             summary: ReplaySummary::default(),
         }
     }
@@ -112,7 +130,7 @@ impl ReplayEngine {
         // time. Otherwise a close observed later in receive order could be
         // applied before an earlier record that happens to have a higher
         // exchange timestamp.
-        self.flush_deferred_terminal_events(record.received_at_ms, record.sequence);
+        self.flush_deferred_terminal_events(record.received_at_ms, record.sequence)?;
 
         match &record.payload {
             EventPayload::Membership(epoch) => {
@@ -137,6 +155,11 @@ impl ReplayEngine {
                     }
                     self.register_market(market, record.shard.unwrap_or(0), record.generation);
                 }
+                // A terminal record can sort before the membership record that
+                // admits its condition under exchange-clock replay. Retry due
+                // deferrals now that this epoch has made the condition visible;
+                // otherwise a later book event would incorrectly precede it.
+                self.flush_deferred_terminal_events(record.received_at_ms, record.sequence)?;
             }
             EventPayload::CatalogPoll(_) => {}
             EventPayload::MarketMetadata(market) => {
@@ -236,7 +259,17 @@ impl ReplayEngine {
                 self.trades.push(trade.clone());
             }
             EventPayload::Lifecycle(event) => {
-                if !self.condition_is_admitted(&event.condition_id) {
+                let admitted = self.condition_is_admitted(&event.condition_id);
+                let future_observed = record.received_at_ms > decision_time;
+                if self.clock == ReplayClock::Exchange && future_observed {
+                    self.summary.future_observed_events += 1;
+                    self.deferred_terminal_events.insert(
+                        (record.received_at_ms, record.sequence),
+                        DeferredTerminalEvent::Lifecycle(event.clone()),
+                    );
+                    return Ok(());
+                }
+                if !admitted {
                     self.summary.out_of_scope_events += 1;
                     return Ok(());
                 }
@@ -249,26 +282,12 @@ impl ReplayEngine {
                 // would invalidate books that were genuinely tradable then.
                 // An observation may only affect decisions taken at or after it
                 // was received.
-                if record.received_at_ms > decision_time {
-                    self.summary.future_observed_events += 1;
-                    self.deferred_terminal_events.insert(
-                        (record.received_at_ms, record.sequence),
-                        DeferredTerminalEvent::Lifecycle(event.clone()),
-                    );
-                    return Ok(());
-                }
                 self.apply_lifecycle_event(event);
             }
             EventPayload::Settlement(settlement) => {
-                if !self.condition_is_admitted(&settlement.condition_id) {
-                    self.summary.out_of_scope_events += 1;
-                    return Ok(());
-                }
-                // Same point-in-time guard as lifecycle: an exact settlement
-                // observed after the decision time must not be replayed into
-                // the past, or inventory would be cleared against prices that
-                // were still live.
-                if record.received_at_ms > decision_time {
+                let admitted = self.condition_is_admitted(&settlement.condition_id);
+                let future_observed = record.received_at_ms > decision_time;
+                if self.clock == ReplayClock::Exchange && future_observed {
                     self.summary.future_observed_events += 1;
                     self.deferred_terminal_events.insert(
                         (record.received_at_ms, record.sequence),
@@ -276,7 +295,15 @@ impl ReplayEngine {
                     );
                     return Ok(());
                 }
-                self.apply_settlement_event(settlement);
+                if !admitted {
+                    self.summary.out_of_scope_events += 1;
+                    return Ok(());
+                }
+                // Same point-in-time guard as lifecycle: an exact settlement
+                // observed after the decision time must not be replayed into
+                // the past, or inventory would be cleared against prices that
+                // were still live.
+                self.apply_settlement_event(settlement)?;
             }
             EventPayload::Gap(gap) => {
                 if self.in_scope(&gap.token_id, decision_time) {
@@ -287,7 +314,11 @@ impl ReplayEngine {
             EventPayload::Reconnect(_) => {
                 self.summary.reconnects += 1;
             }
-            EventPayload::RestRepair(_) | EventPayload::ShardRebalance(_) => {}
+            EventPayload::RestRepair(_) => {}
+            EventPayload::ShardRebalance(rebalance) => {
+                self.shard_rebalances = self.shard_rebalances.saturating_add(1);
+                self.last_shard_rebalance_observed_at_ms = Some(rebalance.observed_at_ms);
+            }
             EventPayload::TradeSweep(_) => {
                 // Trades are appended before the pass summary; the summary
                 // closes one writer pass and ordinals restart for the next.
@@ -314,6 +345,8 @@ impl ReplayEngine {
         let mut summary = self.summary.clone();
         summary.ready_tokens = self.books.stats().ready_tokens;
         summary.touch_mismatches = self.books.stats().touch_mismatches;
+        summary.shard_rebalances = self.shard_rebalances;
+        summary.last_shard_rebalance_observed_at_ms = self.last_shard_rebalance_observed_at_ms;
         summary
     }
 
@@ -333,45 +366,91 @@ impl ReplayEngine {
         &self.membership
     }
 
+    pub fn shard_rebalances(&self) -> u64 {
+        self.shard_rebalances
+    }
+
+    pub fn last_shard_rebalance_observed_at_ms(&self) -> Option<TimestampMs> {
+        self.last_shard_rebalance_observed_at_ms
+    }
+
     /// Apply deferred terminal events whose local observation time is at or
     /// before `now_ms`. Exchange-clock replay can see a close/settlement with
     /// an exchange timestamp earlier than its local receive timestamp; the
     /// event must not affect decisions made before it was observed.
-    pub fn finish(&mut self, now_ms: TimestampMs) {
-        self.flush_deferred_terminal_events_through(now_ms);
+    pub fn finish(&mut self, now_ms: TimestampMs) -> Result<(), ReplayError> {
+        self.finalize_deferred_terminal_events(now_ms)
     }
 
     /// Apply deferred events strictly before the current knowledge point.
     /// Records sharing a receive timestamp are ordered by journal sequence;
     /// the current record itself is not yet visible.
-    fn flush_deferred_terminal_events(&mut self, received_at_ms: TimestampMs, sequence: u64) {
+    fn flush_deferred_terminal_events(
+        &mut self,
+        received_at_ms: TimestampMs,
+        sequence: u64,
+    ) -> Result<(), ReplayError> {
         let due: Vec<(TimestampMs, u64)> = self
             .deferred_terminal_events
             .range(..(received_at_ms, sequence))
             .map(|(key, _)| *key)
             .collect();
-        self.apply_deferred_keys(due);
+        self.apply_deferred_keys(due)
     }
 
-    /// Apply every deferred event observed at or before the final knowledge
-    /// time. Used only when replay ends.
-    fn flush_deferred_terminal_events_through(&mut self, received_at_ms: TimestampMs) {
+    /// Resolve every deferred event observed at or before the final knowledge
+    /// time. Events whose condition was never admitted remain out of scope and
+    /// are counted here rather than being silently lost.
+    fn finalize_deferred_terminal_events(
+        &mut self,
+        received_at_ms: TimestampMs,
+    ) -> Result<(), ReplayError> {
         let due: Vec<(TimestampMs, u64)> = self
             .deferred_terminal_events
             .range(..=(received_at_ms, u64::MAX))
             .map(|(key, _)| *key)
             .collect();
-        self.apply_deferred_keys(due);
+        for key in due {
+            let Some(event) = self.deferred_terminal_events.remove(&key) else {
+                continue;
+            };
+            if self.condition_is_admitted(event.condition_id()) {
+                self.apply_deferred_terminal_event(event)?;
+            } else {
+                self.summary.out_of_scope_events += 1;
+            }
+        }
+        Ok(())
     }
 
-    fn apply_deferred_keys(&mut self, due: Vec<(TimestampMs, u64)>) {
+    fn apply_deferred_keys(&mut self, due: Vec<(TimestampMs, u64)>) -> Result<(), ReplayError> {
         for key in due {
-            match self.deferred_terminal_events.remove(&key) {
-                Some(DeferredTerminalEvent::Lifecycle(event)) => self.apply_lifecycle_event(&event),
-                Some(DeferredTerminalEvent::Settlement(settlement)) => {
-                    self.apply_settlement_event(&settlement)
-                }
-                None => {}
+            let Some(event) = self.deferred_terminal_events.remove(&key) else {
+                continue;
+            };
+            if self.condition_is_admitted(event.condition_id()) {
+                self.apply_deferred_terminal_event(event)?;
+            } else {
+                // Keep the evidence pending. A later membership epoch can
+                // still admit this condition at the same or a later knowledge
+                // point; `finish()` counts it out of scope if none does.
+                self.deferred_terminal_events.insert(key, event);
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_deferred_terminal_event(
+        &mut self,
+        event: DeferredTerminalEvent,
+    ) -> Result<(), ReplayError> {
+        match event {
+            DeferredTerminalEvent::Lifecycle(event) => {
+                self.apply_lifecycle_event(&event);
+                Ok(())
+            }
+            DeferredTerminalEvent::Settlement(settlement) => {
+                self.apply_settlement_event(&settlement)
             }
         }
     }
@@ -417,7 +496,18 @@ impl ReplayEngine {
         }
     }
 
-    fn apply_settlement_event(&mut self, settlement: &SettlementEvent) {
+    fn apply_settlement_event(&mut self, settlement: &SettlementEvent) -> Result<(), ReplayError> {
+        let winner_is_outcome = self
+            .markets_by_token
+            .get(&settlement.winning_token_id)
+            .is_some_and(|market| market.condition_id == settlement.condition_id)
+            && self.admitted_tokens.contains(&settlement.winning_token_id);
+        if !winner_is_outcome {
+            return Err(ReplayError::Message(format!(
+                "settlement winner {} is not an admitted outcome of condition {}",
+                settlement.winning_token_id, settlement.condition_id
+            )));
+        }
         self.settlements.push(settlement.clone());
         // An exact settlement is terminal: the condition's legs stop being
         // tradable and leave replay scope, exactly as they do on a lifecycle
@@ -436,6 +526,7 @@ impl ReplayEngine {
             self.active_tokens.remove(&token);
         }
         self.scope_cache = None;
+        Ok(())
     }
 
     fn register_market(&mut self, market: &MarketMetadata, shard: u32, generation: u64) {
@@ -511,7 +602,6 @@ pub fn replay_journal_path_for_tokens(
         .iter()
         .cloned()
         .collect::<std::collections::BTreeSet<_>>();
-    let mut target_conditions = std::collections::BTreeSet::new();
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
@@ -522,40 +612,28 @@ pub fn replay_journal_path_for_tokens(
         total_records += 1;
         last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         let keep = match &record.payload {
-            EventPayload::Membership(epoch) => {
-                for market in &epoch.markets {
-                    if market
-                        .outcomes
-                        .iter()
-                        .any(|leg| target_tokens.contains(&leg.token_id))
-                    {
-                        target_conditions.insert(market.condition_id.clone());
-                    }
-                }
-                true
-            }
+            EventPayload::Membership(_) => true,
             EventPayload::CatalogPoll(_) => false,
-            EventPayload::MarketMetadata(market) => {
-                if market
-                    .outcomes
-                    .iter()
-                    .any(|leg| target_tokens.contains(&leg.token_id))
-                {
-                    target_conditions.insert(market.condition_id.clone());
-                    true
-                } else {
-                    false
-                }
-            }
+            EventPayload::MarketMetadata(market) => market
+                .outcomes
+                .iter()
+                .any(|leg| target_tokens.contains(&leg.token_id)),
             EventPayload::BookSnapshot(snapshot) => target_tokens.contains(&snapshot.token_id),
             EventPayload::BookDelta(delta) => target_tokens.contains(&delta.token_id),
             EventPayload::TickSizeChange(change) => target_tokens.contains(&change.token_id),
             EventPayload::PublicTrade(trade) => target_tokens.contains(&trade.token_id),
-            EventPayload::Lifecycle(event) => target_conditions.contains(&event.condition_id),
-            EventPayload::Settlement(event) => target_conditions.contains(&event.condition_id),
+            // Terminal records are rare. Retain all of them in a scoped replay:
+            // a terminal can sort before the membership\/metadata record that
+            // would establish its condition, and the engine alone can decide
+            // whether it is admissible at the relevant knowledge time.
+            EventPayload::Lifecycle(_) | EventPayload::Settlement(_) => true,
             EventPayload::Gap(gap) => target_tokens.contains(&gap.token_id),
             EventPayload::Reconnect(_) | EventPayload::RestRepair(_) => true,
-            EventPayload::ShardRebalance(_) => false,
+            // A scoped replay must retain the causal reassignment evidence
+            // even though the engine itself does not mutate book state for
+            // this record. Dropping it would make a target-leg replay unable
+            // to explain why a token moved between shards.
+            EventPayload::ShardRebalance(_) => true,
             EventPayload::TradeSweep(_) => true,
             EventPayload::Heartbeat(_) => false,
             EventPayload::SessionEnd(_) => true,
@@ -564,7 +642,7 @@ pub fn replay_journal_path_for_tokens(
             engine.process(&record)?;
         }
     }
-    engine.finish(last_received_at_ms);
+    engine.finish(last_received_at_ms)?;
     engine.flush_pending_mismatches(last_received_at_ms);
     Ok((engine, total_records))
 }
@@ -587,7 +665,7 @@ pub fn replay_journal_path(
         last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         engine.process(&record)?;
     }
-    engine.finish(last_received_at_ms);
+    engine.finish(last_received_at_ms)?;
     engine.flush_pending_mismatches(last_received_at_ms);
     Ok(engine)
 }
@@ -612,7 +690,7 @@ pub fn replay_records(
         last_received_at_ms = last_received_at_ms.max(record.received_at_ms);
         engine.process(record)?;
     }
-    engine.finish(last_received_at_ms);
+    engine.finish(last_received_at_ms)?;
     engine.flush_pending_mismatches(last_received_at_ms);
     Ok(engine)
 }

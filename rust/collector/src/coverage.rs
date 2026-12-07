@@ -72,6 +72,9 @@ pub struct CoverageScan {
     pub catalog_polls: u64,
     pub catalog_incomplete_polls: u64,
     pub catalog_complete_polls: u64,
+    /// Catalog observations served by the legacy offset fallback. They are
+    /// useful for availability, but cannot prove point-in-time completeness.
+    pub catalog_offset_fallback_polls: u64,
     pub catalog_max_gap_ms: u64,
     pub postrun_missing_conditions: u64,
     pub postrun_invalid_conditions: u64,
@@ -110,6 +113,15 @@ pub struct CoverageScan {
     pub worst_leg_startup_latency_ms: Option<u64>,
     pub postrun_closes_applied: usize,
     pub postrun_settlements_applied: usize,
+    /// Post-run terminal rows whose observation time follows their exchange
+    /// close. These are intentionally applied only as separate post-run
+    /// evidence and never backfilled into the event-time replay.
+    pub postrun_future_observed_terminals: u64,
+    /// Most recent collector heartbeat's in-memory ready-token count. The
+    /// heartbeat is a coarse but independent cross-check against a coverage
+    /// scan that silently extends a stale ready interval to session end.
+    pub final_heartbeat_ready_tokens: Option<usize>,
+    pub heartbeat_ready_mismatch: bool,
     /// Gap observations received after their leg's exchange-time close but
     /// whose triggering exchange timestamp lies inside the active window.
     /// The interval engine is receive-order based, so these cannot be
@@ -196,6 +208,11 @@ impl IndependentDenominators {
 struct TokenCoverage {
     active_start_ms: TimestampMs,
     active_end_ms: Option<TimestampMs>,
+    /// Closed spans between a terminal observation and a later
+    /// `LifecycleState::Active` observation. The scanner is receive-ordered,
+    /// so a closed leg can re-enter the live scope; those closed spans must be
+    /// excluded from both active and post-first-ready active denominators.
+    inactive_intervals: Vec<(TimestampMs, TimestampMs)>,
     last_accounted_ms: TimestampMs,
     ready: bool,
     /// Receive time at which this leg *first* became usable, or `None` if it
@@ -249,6 +266,7 @@ impl TokenCoverage {
         Self {
             active_start_ms,
             active_end_ms: None,
+            inactive_intervals: Vec::new(),
             last_accounted_ms: active_start_ms,
             ready: false,
             first_ready_at_ms: None,
@@ -265,6 +283,41 @@ impl TokenCoverage {
 
     fn is_closed(&self) -> bool {
         self.active_end_ms.is_some()
+    }
+
+    /// Record a non-active span, merging overlapping/adjacent spans so the
+    /// denominator subtraction cannot double-count a repeated close.
+    fn add_inactive_interval(&mut self, start_ms: TimestampMs, end_ms: TimestampMs) {
+        if end_ms <= start_ms {
+            return;
+        }
+        self.inactive_intervals.push((start_ms, end_ms));
+        self.inactive_intervals
+            .sort_unstable_by_key(|(start, end)| (*start, *end));
+
+        let mut merged: Vec<(TimestampMs, TimestampMs)> =
+            Vec::with_capacity(self.inactive_intervals.len());
+        for (start, end) in self.inactive_intervals.drain(..) {
+            if let Some((_, last_end)) = merged.last_mut() {
+                if start <= *last_end {
+                    *last_end = (*last_end).max(end);
+                    continue;
+                }
+            }
+            merged.push((start, end));
+        }
+        self.inactive_intervals = merged;
+    }
+
+    fn inactive_ms(&self, start_ms: TimestampMs, end_ms: TimestampMs) -> u64 {
+        self.inactive_intervals
+            .iter()
+            .map(|(inactive_start, inactive_end)| {
+                let overlap_start = (*inactive_start).max(start_ms);
+                let overlap_end = (*inactive_end).min(end_ms);
+                overlap_end.saturating_sub(overlap_start).max(0) as u64
+            })
+            .sum()
     }
 
     // `settle_ready` itself does not check `active_end_ms`; every mutating
@@ -426,6 +479,10 @@ impl TokenCoverage {
         !self.ready || self.repair_required
     }
 
+    fn is_live_ready_at_end(&self) -> bool {
+        !self.is_closed() && self.ready && !self.repair_required
+    }
+
     fn mark_gap(&mut self, now_ms: TimestampMs, reason: &str) {
         if self.is_closed() {
             self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
@@ -438,6 +495,23 @@ impl TokenCoverage {
             self.gap_reason = Some(reason.to_string());
         }
         self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+    }
+
+    /// Re-open a leg after a lifecycle says the condition is active again.
+    ///
+    /// The terminal observation remains banked in `inactive_intervals`, while
+    /// `active_end_ms` is cleared so subsequent snapshots can be applied. The
+    /// ready flag is intentionally not restored until a fresh snapshot proves
+    /// the book is usable again.
+    fn reopen_at(&mut self, now_ms: TimestampMs) -> bool {
+        let Some(closed_at) = self.active_end_ms.take() else {
+            return false;
+        };
+        let reopened_at = now_ms.max(closed_at);
+        self.add_inactive_interval(closed_at, reopened_at);
+        self.ready = false;
+        self.last_accounted_ms = self.last_accounted_ms.max(now_ms);
+        true
     }
 
     /// Close the leg, or tighten an existing close if the new evidence points
@@ -576,7 +650,8 @@ impl TokenCoverage {
 
     fn active_ms(&self, end_ms: TimestampMs) -> u64 {
         let stop = self.active_end_ms.unwrap_or(end_ms);
-        stop.saturating_sub(self.active_start_ms).max(0) as u64
+        let gross = stop.saturating_sub(self.active_start_ms).max(0) as u64;
+        gross.saturating_sub(self.inactive_ms(self.active_start_ms, stop))
     }
 
     /// Time from membership observation to the first usable full-depth book.
@@ -594,7 +669,8 @@ impl TokenCoverage {
     fn post_first_ready_active_ms(&self, end_ms: TimestampMs) -> u64 {
         let stop = self.active_end_ms.unwrap_or(end_ms);
         let start = self.first_ready_at_ms.unwrap_or(stop);
-        stop.saturating_sub(start).max(0) as u64
+        let gross = stop.saturating_sub(start).max(0) as u64;
+        gross.saturating_sub(self.inactive_ms(start, stop))
     }
 }
 
@@ -835,8 +911,12 @@ where
     let (postrun_missing_conditions, postrun_invalid_conditions) = postrun
         .map(PostrunResolutionEvidence::resolution_health)
         .unwrap_or((0, 0));
+    // The journal's own settlement records are useful event-time evidence, but
+    // they cannot prove that every admitted condition received an independent
+    // post-run resolution check after the window. Absence of a post-run
+    // sweep is therefore incomplete, not a vacuous pass.
     let resolution_evidence_complete =
-        postrun_missing_conditions == 0 && postrun_invalid_conditions == 0;
+        postrun.is_some() && postrun_missing_conditions == 0 && postrun_invalid_conditions == 0;
     let mut ended_at_ms = started_at_ms;
     let mut record_count = 0u64;
 
@@ -880,8 +960,13 @@ where
     let mut event_types: BTreeMap<String, u64> = BTreeMap::new();
     let mut membership_epochs = 0usize;
     let mut late_gaps_after_close = 0u64;
+    let mut future_observed_events = 0u64;
+    let mut final_heartbeat_ready_tokens = None;
+    let mut shard_rebalances = 0u64;
+    let mut last_shard_rebalance_observed_at_ms = None;
     let mut catalog_polls = 0u64;
     let mut catalog_incomplete_polls = 0u64;
+    let mut catalog_offset_fallback_polls = 0u64;
     let mut catalog_complete_timestamps: Vec<TimestampMs> = Vec::new();
     let mut rest_repair_events = 0u64;
     let mut rest_repair_failed_events = 0u64;
@@ -899,6 +984,13 @@ where
         ended_at_ms = ended_at_ms.max(record.received_at_ms);
         let kind = payload_kind(&record.payload).to_string();
         *event_types.entry(kind).or_insert(0) += 1;
+        if matches!(
+            &record.payload,
+            EventPayload::Lifecycle(_) | EventPayload::Settlement(_)
+        ) && record.received_at_ms > record.exchange_ts_ms
+        {
+            future_observed_events = future_observed_events.saturating_add(1);
+        }
 
         match &record.payload {
             EventPayload::Membership(epoch) => {
@@ -938,6 +1030,9 @@ where
             }
             EventPayload::CatalogPoll(poll) => {
                 catalog_polls = catalog_polls.saturating_add(1);
+                if poll.pagination.as_deref() == Some("offset_fallback") {
+                    catalog_offset_fallback_polls = catalog_offset_fallback_polls.saturating_add(1);
+                }
                 if poll.complete {
                     catalog_complete_timestamps.push(poll.observed_at_ms);
                 } else {
@@ -1150,6 +1245,21 @@ where
                                 market.closed = false;
                             }
                         }
+                        for (token, market) in &markets_by_token {
+                            if market.condition_id == event.condition_id {
+                                if let Some(coverage) = token_coverage.get_mut(token) {
+                                    // A late-arriving Active record whose
+                                    // exchange timestamp predates the close is
+                                    // stale state, not a real reopening.
+                                    if coverage
+                                        .active_end_ms
+                                        .is_some_and(|closed_at| event.exchange_ts_ms >= closed_at)
+                                    {
+                                        coverage.reopen_at(event.exchange_ts_ms);
+                                    }
+                                }
+                            }
+                        }
                     }
                     LifecycleState::Inactive => {
                         inactive_conditions.insert(event.condition_id.clone());
@@ -1186,6 +1296,17 @@ where
             EventPayload::Settlement(event) => {
                 if !condition_is_admitted(&markets_by_token, &token_coverage, &event.condition_id) {
                     out_of_scope += 1;
+                    continue;
+                }
+                if event.source != EXACT_PUBLIC_SETTLEMENT_SOURCE
+                    || !settlement_winner_is_admitted(
+                        &markets_by_token,
+                        &token_coverage,
+                        &event.condition_id,
+                        &event.winning_token_id,
+                    )
+                {
+                    replay_ok = false;
                     continue;
                 }
                 inactive_conditions.remove(&event.condition_id);
@@ -1244,7 +1365,13 @@ where
                     rest_repair_failed_events = rest_repair_failed_events.saturating_add(1);
                 }
             }
-            EventPayload::Heartbeat(_) | EventPayload::ShardRebalance(_) => {}
+            EventPayload::Heartbeat(heartbeat) => {
+                final_heartbeat_ready_tokens = Some(heartbeat.ready_tokens);
+            }
+            EventPayload::ShardRebalance(rebalance) => {
+                shard_rebalances = shard_rebalances.saturating_add(1);
+                last_shard_rebalance_observed_at_ms = Some(rebalance.observed_at_ms);
+            }
             EventPayload::SessionEnd(_) => {}
             EventPayload::TickSizeChange(change) => {
                 if let Some(coverage) = token_coverage.get_mut(&change.token_id) {
@@ -1287,8 +1414,20 @@ where
 
     let mut postrun_closes_applied = 0usize;
     let mut postrun_settlements_applied = 0usize;
+    let mut postrun_future_observed_terminals = 0u64;
     if let Some(postrun) = postrun {
         for condition in &postrun.conditions {
+            if condition
+                .closed_time_ms
+                .is_some_and(|closed_at| condition.observed_at_ms > closed_at)
+            {
+                postrun_future_observed_terminals =
+                    postrun_future_observed_terminals.saturating_add(1);
+            }
+            if condition.exact_settlement && condition.source != EXACT_POSTRUN_SETTLEMENT_SOURCE {
+                replay_ok = false;
+                continue;
+            }
             let valid_status = match condition.status {
                 PostrunResolutionStatus::Closed => condition.closed && !condition.exact_settlement,
                 PostrunResolutionStatus::Settled => {
@@ -1604,23 +1743,32 @@ where
         .filter(|(_, coverage)| coverage.is_unusable())
         .map(|(token, _)| token.clone())
         .collect::<Vec<_>>();
+    let live_ready_tokens = token_coverage
+        .values()
+        .filter(|coverage| coverage.is_live_ready_at_end())
+        .count();
+    let heartbeat_ready_mismatch = final_heartbeat_ready_tokens
+        .is_some_and(|heartbeat_ready| heartbeat_ready < live_ready_tokens);
     let replay = ReplaySummary {
         records: record_count,
         out_of_scope_events: out_of_scope,
         duplicate_public_trades,
-        // The coverage scan replays in receive order, so no record is ever
-        // observed after its own decision time.
-        future_observed_events: 0,
+        future_observed_events,
         gaps,
         touch_mismatches: books.stats().touch_mismatches,
         reconnects,
         ready_tokens: books.stats().ready_tokens,
+        shard_rebalances,
+        last_shard_rebalance_observed_at_ms,
         last_received_at_ms: Some(ended_at_ms),
     };
     let replay_pass = replay_ok && record_count > 0;
     // Fidelity is a separate question from integrity: a journal can be
-    // perfectly intact and still be unusable because legs never became ready.
-    let replay_fidelity_pass = replay_pass && unready_tokens.is_empty();
+    // perfectly intact and still be unusable because legs never became ready,
+    // or because coverage extends a stale ready interval past a final
+    // heartbeat that says the collector no longer holds those books.
+    let replay_fidelity_pass =
+        replay_pass && unready_tokens.is_empty() && !heartbeat_ready_mismatch;
     let membership_monotonic =
         membership_monotonic && membership.epochs().len() == membership_epochs;
 
@@ -1638,6 +1786,7 @@ where
             never_ready_legs,
             unready_at_end_legs,
             out_of_scope_events: out_of_scope,
+            collector_append_errors: None,
             unresolved_gap_seconds,
             book_delta_events,
             touch_mismatch_events: books.stats().touch_mismatches,
@@ -1652,7 +1801,8 @@ where
             replay_pass,
             replay_fidelity_pass,
             membership_monotonic,
-            catalog_complete: !catalog_complete_timestamps.is_empty(),
+            catalog_complete: !catalog_complete_timestamps.is_empty()
+                && catalog_offset_fallback_polls == 0,
             catalog_max_gap_ms,
             resolution_evidence_complete,
             storage,
@@ -1665,6 +1815,7 @@ where
         catalog_polls,
         catalog_incomplete_polls,
         catalog_complete_polls: catalog_complete_timestamps.len() as u64,
+        catalog_offset_fallback_polls,
         catalog_max_gap_ms,
         postrun_missing_conditions,
         postrun_invalid_conditions,
@@ -1693,6 +1844,9 @@ where
         worst_leg_startup_latency_ms,
         postrun_closes_applied,
         postrun_settlements_applied,
+        postrun_future_observed_terminals,
+        final_heartbeat_ready_tokens,
+        heartbeat_ready_mismatch,
         late_gaps_after_close,
     })
 }
@@ -1712,6 +1866,7 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             never_ready_legs: 0,
             unready_at_end_legs: 0,
             out_of_scope_events: 0,
+            collector_append_errors: None,
             unresolved_gap_seconds: 0,
             book_delta_events: 0,
             touch_mismatch_events: 0,
@@ -1739,6 +1894,7 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
         catalog_polls: 0,
         catalog_incomplete_polls: 0,
         catalog_complete_polls: 0,
+        catalog_offset_fallback_polls: 0,
         catalog_max_gap_ms: 0,
         postrun_missing_conditions: 0,
         postrun_invalid_conditions: 0,
@@ -1767,8 +1923,31 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
         worst_leg_startup_latency_ms: None,
         postrun_closes_applied: 0,
         postrun_settlements_applied: 0,
+        postrun_future_observed_terminals: 0,
+        final_heartbeat_ready_tokens: None,
+        heartbeat_ready_mismatch: false,
         late_gaps_after_close: 0,
     }
+}
+
+/// The only journal settlement provenance that carries both Gamma's exact
+/// `closedTime` and UMA's resolved winner. Other labels are not exact
+/// settlement evidence even when they are marked as a settlement payload.
+const EXACT_PUBLIC_SETTLEMENT_SOURCE: &str = "gamma_closedTime_uma_resolved";
+/// Exact post-run Gamma resolution evidence has a separate provenance label
+/// because it is not replayed into event time.
+const EXACT_POSTRUN_SETTLEMENT_SOURCE: &str = "gamma_postrun";
+
+fn settlement_winner_is_admitted(
+    markets_by_token: &BTreeMap<String, MarketMetadata>,
+    token_coverage: &BTreeMap<String, TokenCoverage>,
+    condition_id: &str,
+    winning_token_id: &str,
+) -> bool {
+    markets_by_token
+        .get(winning_token_id)
+        .is_some_and(|market| market.condition_id == condition_id)
+        && token_coverage.contains_key(winning_token_id)
 }
 
 fn condition_is_admitted(

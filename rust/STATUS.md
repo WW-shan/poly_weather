@@ -2,9 +2,9 @@
 
 Status date: 2026-12-07.
 
-## Current verdict (v16 running, 2026-12-07)
+## Current verdict (v17 running, 2026-12-07)
 
-- **v16 is the active seven-day public-data run.** Session
+- **v17 is the active seven-day public-data run.** Session
   `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
   2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
   tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`.
@@ -12,9 +12,20 @@ Status date: 2026-12-07.
   `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
   `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
   built from clean commit `ed0864e9` (`git_sha=ed0864e9`). Repository HEAD
-  `762d903a` contains only a comment clarification after that build; the
-  running binary and its provenance are unchanged. It is the only collector
-  running; there is no cron job and no weather LaunchAgent.
+  `a9b7549e` contains only documentation/evidence commits after that build;
+  the running binary and its provenance are unchanged. It is the only
+  collector running; there is no cron job and no weather LaunchAgent.
+- **v17 30-minute point-in-time snapshot (`DATA_BLOCKED`, not final):**
+  `data/research/rust_collector/2026-12-07_v17_initial_30min_snapshot.json`
+  records 5,095,235 records / 548,258,877 compressed bytes, 4,634 registered
+  legs, 4,568 ready legs, 75 unready at the instant,
+  `minimum_leg_ready_fraction=0.994897...`, `replay_fidelity_pass=false`,
+  `journal_verified=false` (APFS clone of a running journal), and readiness
+  `DATA_BLOCKED`. It is diagnostic evidence only, not a completed-window
+  denominator.
+- **Live launch checkpoint (2026-12-07 ~14:54 CST):** the active session has
+  ~34.9M journalled events, 5,822 registered tokens, 5,815 ready tokens,
+  `append_errors=0`, `parse_errors=0`. This is runtime health, not readiness.
 - **v16 startup finding (superseded, ADR-072):** v16 admitted 4,700 legs but
   left 22 never ready. The batch `/books` repair response omitted those token
   IDs on every retry, while an individual public request for one of them
@@ -65,11 +76,21 @@ Status date: 2026-12-07.
   none after 10:42 CST; watchdog reconnects stopped after 00:30 CST. The
   layout eventually carried roughly 500 live shards. The v14 reconnect churn
   (0.88/min) fell to 26 reconnects in 11h49m (0.037/min).
-- **Verification:** `cargo fmt --check`, `cargo test --all-targets`
-  (326 passed, 0 failed), and
-  `cargo clippy --all-targets -- -D warnings` all pass on the release commit.
+- **Current-source hardening (ADR-073/074, not in the running v17 binary):**
+  keyset 4xx/protocol/JSON failures no longer fall through to offset
+  pagination; any offset fallback poll makes catalog coverage incomplete;
+  exchange-clock replay defers terminal records until admission/knowledge
+  time and scoped replay retains them; exact settlement source/winner
+  validation and a required post-run sweep fail closed; journal schema v2
+  keeps legacy v1 readable; append-error health, final-heartbeat readiness,
+  task-drop-before-replacement, and execution trade deduplication are covered
+  by the test suite.
+- **Verification (current source, not the running v17 binary):**
+  `cargo fmt --check`, `cargo test --all-targets` (356 passed, 0 failed),
+  and `cargo clippy --all-targets -- -D warnings` all pass. Historical
+  verification at release commit `ed0864e9` was 326 tests.
 - **Remaining truth:** no 24-hour or seven-day window has passed every gate.
-  The v16 run must complete, then receive a fresh independent denominator
+  The v17 run must complete, then receive a fresh independent denominator
   sweep, post-run Gamma resolution evidence, final coverage, arbitrary-leg
   replay, multi-leg portfolio replay, and a retention decision. Until then
   the verdict is `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
