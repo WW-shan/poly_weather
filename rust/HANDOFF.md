@@ -12,13 +12,13 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 simulation, and a coverage/readiness evaluator.
 
 **v16 seven-day collection is running.** Session
-`742c1cb3d1a94c5da8b7e228d6f0d9f9`, output `data/rust/full-v16`, started
-2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST. PID `35945`,
-tmux `polyweather-full-7d-v16`, monitor `polyweather-monitor-7d-v16`. The
+`fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
+2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
+tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`. The
 release binary is
-`data/rust/bin/7863a198-bc67cb4f/polyweather-collector`, SHA-256
-`bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`,
-built from clean commit `7863a198` (`git_sha=7863a198`).
+`data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
+`2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
+built from clean commit `ed0864e9` (`git_sha=ed0864e9`).
 
 Do not start any other collector or monitor. The only long-running processes
 should be the v16 collector, its `caffeinate` parent, and its single monitor.
@@ -67,23 +67,23 @@ v16 must finish without a >120 s complete-catalog gap and then receive:
 
 ```bash
 cd /Users/ww/Project/poly_weather
-S=742c1cb3d1a94c5da8b7e228d6f0d9f9
-RAW=data/rust/full-v16/weather/$S
-BIN=data/rust/bin/7863a198-bc67cb4f/polyweather-collector
+S=fd40d4262b7f4400bec577a7f28f11af
+RAW=data/rust/full-v17/weather/$S
+BIN=data/rust/bin/ed0864e9-2b3a885b/polyweather-collector
 
 # Live status (2 s heartbeat file)
 cat $RAW/status.json
 
 # Immutable point-in-time coverage snapshot
 POLYWEATHER_COLLECTOR_BIN=$BIN rust/collector/scripts/window_snapshot.sh \
-  $RAW/events.jsonl.gz data/rust/full-v16-snapshots/manual.json manual $S
+  $RAW/events.jsonl.gz data/rust/full-v17-snapshots/manual.json manual $S
 
 # 24-hour checkpoint is written by the monitor at
-# data/rust/full-v16-snapshots/day-1.json around 2026-12-08 11:01 CST.
+# data/rust/full-v17-snapshots/day-1.json around 2026-12-08 11:22 CST.
 
 # Final scan after the collector exits
 $BIN coverage --events $RAW/events.jsonl.gz \
-  --profile rust/profiles/weather.toml > data/rust/full-v16/final-coverage.json
+  --profile rust/profiles/weather.toml > data/rust/full-v17/final-coverage.json
 ```
 
 Never delete the raw journal while it is the active candidate. Raw journals
@@ -253,7 +253,7 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
    arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
    those exist, `MM_BACKTEST_READY` is not claimed.
 2. **Day-1 checkpoint.** At the 24-hour boundary, review
-   `data/rust/full-v16-snapshots/day-1.json`: catalog complete-poll count and
+   `data/rust/full-v17-snapshots/day-1.json`: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
    completeness, resolution progress, storage growth/compression, disk
    reserve, the delivery-latency distribution with its watchdog trip count,
@@ -279,12 +279,12 @@ dirty worktree. Set `POLYWEATHER_COLLECTOR_BIN` to the release that collected
 the journal (or to the reviewed scanner), and run:
 
 ```bash
-SESSION=742c1cb3d1a94c5da8b7e228d6f0d9f9
-RAW=data/rust/full-v16/weather/$SESSION
-BIN=data/rust/bin/7863a198-bc67cb4f/polyweather-collector
+SESSION=fd40d4262b7f4400bec577a7f28f11af
+RAW=data/rust/full-v17/weather/$SESSION
+BIN=data/rust/bin/ed0864e9-2b3a885b/polyweather-collector
 
 rust/collector/scripts/finalize_full_window.sh \
-  "$RAW/events.jsonl.gz" "$SESSION" data/rust/full-v16-final \
+  "$RAW/events.jsonl.gz" "$SESSION" data/rust/full-v17-final \
   '<token-a>:sell:<maker-price>:<size>' \
   '<token-b>:buy:<maker-price>:<size>' \
   "$RAW/postrun-resolutions.json"

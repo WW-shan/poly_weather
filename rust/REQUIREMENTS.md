@@ -51,7 +51,7 @@ coverage evaluator against a completed window.
   over the per-connection limit, v10 still packed heavy markets together, and
   v11/v12 exposed the startup ramp, v13/v14 exposed whole-interval average
   churn, and v15 validated the peak-activity design over 11h49m but hit an
-  external Gamma catalog outage. The v16 run from clean commit `7863a198` is
+  external Gamma catalog outage. The v16 run from clean commit `ed0864e9` is
   the only candidate full window; until it closes with `SessionEnd`, a fresh
   denominator-sweep, final coverage, arbitrary-leg replay, and portfolio
   evidence, `MM_BACKTEST_READY` is not claimed.
@@ -65,11 +65,11 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v16 is running in session `742c1cb3d1a94c5da8b7e228d6f0d9f9` (output
-  `data/rust/full-v16`, start 2026-12-07 11:01:12 CST, expected end
-  2026-12-14 11:01:12 CST). The clean-build binary SHA-256 is
-  `bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`
-  from commit `7863a198`. It carries the ADR-068 latency watchdog on both
+- v16 is running in session `fd40d4262b7f4400bec577a7f28f11af` (output
+  `data/rust/full-v17`, start 2026-12-07 11:22:03 CST, expected end
+  2026-12-14 11:22:03 CST). The clean-build binary SHA-256 is
+  `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
+  from commit `ed0864e9`. It carries the ADR-068 latency watchdog on both
   websocket frame arms, the ADR-071 peak-activity planner and latency-split
   drain, and the delivery-latency readiness gates. This is a running
   collection, not a readiness verdict.

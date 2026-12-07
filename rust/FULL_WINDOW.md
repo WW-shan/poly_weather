@@ -1,7 +1,7 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active, v16 running** (session `742c1cb3d1a94c5da8b7e228d6f0d9f9`,
-started 2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST).
+Status: **active, v16 running** (session `fd40d4262b7f4400bec577a7f28f11af`,
+started 2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST).
 The historical 24-hour pilot was scanned by the v4 release binary and returned
 `DATA_COMPLETE` for the pilot threshold. Earlier full-window attempts are
 historical only: v3, v4, v5 through v12, v13, v14 and v15 all ended before the
@@ -16,9 +16,9 @@ Gamma outage violates the 120 s catalog-observation gate.
 The v16 contract is the v3 contract plus the delivery-latency gates of
 ADR-068, the 25-token shard policy of ADR-069, the per-token peak-activity
 planning and latency-split safety of ADR-071, and the widened connection
-ramp. v16 is built from clean commit `7863a198` with binary SHA-256
-`bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`
-and writes `data/rust/full-v16`. The first 24 hours are the pilot checkpoint;
+ramp. v16 is built from clean commit `ed0864e9` with binary SHA-256
+`2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`
+and writes `data/rust/full-v17`. The first 24 hours are the pilot checkpoint;
 the remaining five days continue only if the 24h storage, catalog-gap,
 leg-readiness, delivery-latency, replay, and trade-sweep gates pass. This is a
 data-readiness contract, not a PnL or production claim.
@@ -37,7 +37,7 @@ data-readiness contract, not a PnL or production claim.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v16 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v17 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 

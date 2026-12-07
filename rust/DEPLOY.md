@@ -50,9 +50,9 @@ Start only after the 24-hour pilot has been scanned with the latest release
 binary and its measured storage projection fits the volume with the reserve.
 The v2-v5 runs were stopped as historical `DATA_INCOMPLETE` (ADR-066,
 ADR-068). The active seven-day run is v16: session
-`742c1cb3d1a94c5da8b7e228d6f0d9f9`, output `data/rust/full-v16`, tmux
-`polyweather-full-7d-v16`, binary
-`data/rust/bin/7863a198-bc67cb4f/polyweather-collector`. Do not start a second
+`fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, tmux
+`polyweather-full-7d-v17`, binary
+`data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`. Do not start a second
 collector while it is live. Use a fresh output root and
 a distinct tmux name for any later run:
 
@@ -127,14 +127,14 @@ this unit. Use a separate reviewed change for any additional source.
 
 # v6 seven-day run (substitute the launched session path).
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
-  --events data/rust/full-v16/weather/<session>/events.jsonl.gz \
-  --out data/rust/full-v16/weather/<session>/postrun-resolutions.json \
+  --events data/rust/full-v17/weather/<session>/events.jsonl.gz \
+  --out data/rust/full-v17/weather/<session>/postrun-resolutions.json \
   --proxy socks5://127.0.0.1:10808
 
 ./rust/collector/target/release/polyweather-collector coverage \
-  --events data/rust/full-v16/weather/<session>/events.jsonl.gz \
+  --events data/rust/full-v17/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
-  --resolutions data/rust/full-v16/weather/<session>/postrun-resolutions.json
+  --resolutions data/rust/full-v17/weather/<session>/postrun-resolutions.json
 ```
 
 `--denominators` is mandatory whenever either expected count is supplied. The
@@ -156,7 +156,7 @@ readiness reports `DATA_INCOMPLETE` or `DATA_BLOCKED`.
 
 ```bash
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
-  --events data/rust/full-v16/weather/<session>/events.jsonl.gz \
+  --events data/rust/full-v17/weather/<session>/events.jsonl.gz \
   --order '<yes-token>:sell:<price>:<size>' \
   --order '<no-token>:sell:<price>:<size>' \
   --participation 1 --latency-ms 0
@@ -188,13 +188,13 @@ arguments:
 ```bash
 # v6 run: one point-in-time coverage snapshot per 24h boundary.
 rust/collector/scripts/monitor_full_7d.sh \
-  data/rust/full-v16/weather/<session>/events.jsonl.gz \
-  <session> data/rust/full-v16-snapshots <collector-pid> <start-epoch-seconds>
+  data/rust/full-v17/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-v17-snapshots <collector-pid> <start-epoch-seconds>
 
 # After the process has ended at/after the 7-day deadline.
 rust/collector/scripts/finalize_full_window.sh \
-  data/rust/full-v16/weather/<session>/events.jsonl.gz \
-  <session> data/rust/full-v16-snapshots \
+  data/rust/full-v17/weather/<session>/events.jsonl.gz \
+  <session> data/rust/full-v17-snapshots \
   '<token-a>:buy:<maker-price>:<size>' \
   '<token-b>:sell:<maker-price>:<size>'
 ```
@@ -220,7 +220,7 @@ pilot gate fails it writes `launch-decision.json` with the reasons and does
 not launch. This path is for a future pilot-to-window transition; its tmux names are
 fixed at `polyweather-full-7d` and `polyweather-monitor-7d`. Always pass a
 fresh output root; never reuse `data/rust/full`, the historical
-`data/rust/full-v2`, or the active `data/rust/full-v16`.
+`data/rust/full-v2`, or the active `data/rust/full-v17`.
 
 ```bash
 mkdir -p data/rust/full-next
@@ -241,6 +241,6 @@ marketable taker orders, so do not replace these prices with crossing prices.
 
 ```bash
 rust/collector/scripts/select_maker_orders.sh \
-  data/rust/full-v16/weather/<session>/events.jsonl.gz \
-  <seven-day-end-epoch-ms> > data/rust/full-v16/maker-orders.txt
+  data/rust/full-v17/weather/<session>/events.jsonl.gz \
+  <seven-day-end-epoch-ms> > data/rust/full-v17/maker-orders.txt
 ```

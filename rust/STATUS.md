@@ -5,14 +5,22 @@ Status date: 2026-12-07.
 ## Current verdict (v16 running, 2026-12-07)
 
 - **v16 is the active seven-day public-data run.** Session
-  `742c1cb3d1a94c5da8b7e228d6f0d9f9`, output `data/rust/full-v16`, started
-  2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST. PID `35945`,
-  tmux `polyweather-full-7d-v16`, monitor `polyweather-monitor-7d-v16`.
+  `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
+  2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
+  tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`.
   The release binary is
-  `data/rust/bin/7863a198-bc67cb4f/polyweather-collector`, SHA-256
-  `bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`,
-  built from clean commit `7863a198` (`git_sha=7863a198`). It is the only
+  `data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
+  `2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
+  built from clean commit `ed0864e9` (`git_sha=ed0864e9`). It is the only
   collector running; there is no cron job and no weather LaunchAgent.
+- **v16 startup finding (superseded, ADR-072):** v16 admitted 4,700 legs but
+  left 22 never ready. The batch `/books` repair response omitted those token
+  IDs on every retry, while an individual public request for one of them
+  returned a full-depth book with bids and asks. The repair loop was retrying
+  the same batch three times. ADR-072 retries omitted tokens in chunks of four
+  and merges the recovered books. v17, built from clean commit `ed0864e9`,
+  reached 4,634/4,634 ready legs with zero append/parse errors and a clean
+  last_error at its first live check.
 - **v15 11h49m measurement (superseded, DATA_INCOMPLETE):** session
   `677480bdb5f34edaaa64a09740d03fbf`, ended with a clean interrupted
   `SessionEnd`, 9.883 GB compressed, 89,856,057 records. The full scan found
@@ -35,7 +43,7 @@ Status date: 2026-12-07.
   moving shards every ten minutes, and single-token shards that could not be
   split were recreated repeatedly. That measurement is the reason for
   ADR-071.
-- **ADR-071 fix (commit `6ad21e3d`, hardened in `7863a198`):** shard planning
+- **ADR-071 fix (commit `6ad21e3d`, hardened in `ed0864e9`):** shard planning
   now uses a rolling five-minute window of ten-second per-token peak buckets
   (800 book-delta records per 10 s hard ceiling, 480 packing target), checks
   every 30 s, requires two consecutive over-limit checks, retires at most 24
