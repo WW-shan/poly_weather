@@ -33,6 +33,14 @@ Do not start any other collector or monitor. The only long-running processes
 should be the v17 collector, its `caffeinate` parent, and its single monitor.
 No cron job or weather LaunchAgent is installed.
 
+**Current-source replay audit (2026-12-08):** the archived v15 journal was
+replayed with the current release: `89,856,057` records, `pit_safe=true`,
+`journal_verified=true`, but the selected old leg is `execution_ready=false`
+and `repair_required=true` because v15 predates complete public hash context.
+Evidence: `data/research/rust_collector/2026-12-08_v15_current_source_replay.json`
+(SHA-256 `d244bc49aefd2b3f0665915140ffd57d9596cedfef1f3d527463d46a5d618061`).
+This is fail-closed diagnostic evidence, not a completed-window replay pass.
+
 **Current source release (2026-12-08):** clean commit `b5104433` builds
 `data/rust/bin/b5104433-25fb5676/polyweather-collector`, SHA-256
 `25fb5676d1ea4a1960eab46e5d6a86995b5a0ee062f443ff165ab1d4c54a4898`.

@@ -32,6 +32,16 @@ Status date: 2026-12-08.
   hash sample. These are source-level tests, not a completed-window
   `MM_BACKTEST_READY` claim.
 
+- **Current-source replay audit (2026-12-08):** the current release
+  replayed the archived v15 journal (`89,856,057` records) with
+  `--clock receive`; the report is
+  `data/research/rust_collector/2026-12-08_v15_current_source_replay.json`
+  (SHA-256 `d244bc49aefd2b3f0665915140ffd57d9596cedfef1f3d527463d46a5d618061`).
+  It is `pit_safe=true` and `journal_verified=true`, but the selected old leg
+  ends `execution_ready=false`/`repair_required=true` because the historical
+  journal predates the complete public hash context. This is correct
+  fail-closed behavior, not a completed-window replay pass.
+
 - **Current source release (2026-12-08):** clean commit `b5104433` builds
   `data/rust/bin/b5104433-25fb5676/polyweather-collector`, SHA-256
   `25fb5676d1ea4a1960eab46e5d6a86995b5a0ee062f443ff165ab1d4c54a4898`.
