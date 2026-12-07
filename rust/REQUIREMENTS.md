@@ -19,8 +19,8 @@ coverage evaluator against a completed window.
 | Multi-leg inventory, latency, cancel, partial fills, fees, settlement | `ExecutionSimulator` and streaming portfolio replay | execution/core tests including cancel, exact settlement, lifecycle-close handling, and closed/non-accepting market rejection | implemented; public-only queue proxy |
 | Explicit queue model | `public_l2_touch_conservative_v1`; every fill `own_fill_exact=false` | queue-consumption, marketable-order rejection, and fill tests | implemented |
 | Storage measurement and retention | compressed WAL, fast storage metrics, `FULL_WINDOW.md` retention rule | storage tests; live pilot measurements | implemented; final window pending |
-| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v12 stopped as historical; v13 running |
-| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; live verification pending in v13 |
+| Readiness standard | `FULL_WINDOW.md`, `ReadinessPolicy`, evaluator statuses, catalog observation-gap policy, delivery-latency gates | readiness unit tests; coverage reports | implemented; 24h pilot is `DATA_COMPLETE`; v2-v15 stopped as historical; v16 running |
+| Delivery latency | per-shard latency watchdog on text and binary frames; `DeliveryLatency` distribution in coverage; p90 and >=60 s readiness gates | watchdog unit and binary-frame integration tests; latency distribution test; readiness gate tests; live v7 journal | implemented; v15 11h49m scan passes both 5 s / 60 s gates; v16 live verification pending |
 | Catalog poll journal and all-active admission | `CatalogPollEvent`, `scan_journal` catalog facts, `max_catalog_gap_seconds` | catalog completeness, failed-poll, empty-page, quarantine, and active-paused admission tests | implemented; v2 predates it, so v2 is `DATA_INCOMPLETE` |
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
@@ -49,10 +49,12 @@ coverage evaluator against a completed window.
   missed binary frames, v6 was blind to string timestamps, v7 to the object
   frame shape, v8 counted the initial book dump, and v9 used 100-token shards
   over the per-connection limit, v10 still packed heavy markets together, and
-  v11/v12 exposed the startup ramp; all are historical. The v13 run from
-  clean commit `412a8752` is the only candidate full window; until it closes with
-  `SessionEnd`, a fresh denominator-sweep, final coverage, arbitrary-leg
-  replay, and portfolio evidence, `MM_BACKTEST_READY` is not claimed.
+  v11/v12 exposed the startup ramp, v13/v14 exposed whole-interval average
+  churn, and v15 validated the peak-activity design over 11h49m but hit an
+  external Gamma catalog outage. The v16 run from clean commit `7863a198` is
+  the only candidate full window; until it closes with `SessionEnd`, a fresh
+  denominator-sweep, final coverage, arbitrary-leg replay, and portfolio
+  evidence, `MM_BACKTEST_READY` is not claimed.
 - Post-v4 fixes (ADR-049..059): cross-shard content merge/snapshot handoff,
   typed denominators, replay admission/deferred ordering, final-mismatch
   fidelity, catalog admission failure isolation, live-snapshot labeling,
@@ -63,14 +65,22 @@ coverage evaluator against a completed window.
 
 ## Current evidence
 
-- v13 is running in session `b33d9f72fd1240cda3417d620059abdf` (output
-  `data/rust/full-v13`, start 2026-12-06 21:08:08 CST, expected end
-  2026-12-13 21:08:08 CST). The clean-build binary SHA-256 is
-  `3d4cfebe2d538e57c1219a0bd675dacee5022676ccd20c6931f050e399efc68f`
-  from commit `412a8752`. It carries the ADR-068 latency watchdog on both
-  websocket frame arms with the live object/string wire shape, and the
-  delivery-latency readiness gates. This is a
-  running collection, not a readiness verdict.
+- v16 is running in session `742c1cb3d1a94c5da8b7e228d6f0d9f9` (output
+  `data/rust/full-v16`, start 2026-12-07 11:01:12 CST, expected end
+  2026-12-14 11:01:12 CST). The clean-build binary SHA-256 is
+  `bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`
+  from commit `7863a198`. It carries the ADR-068 latency watchdog on both
+  websocket frame arms, the ADR-071 peak-activity planner and latency-split
+  drain, and the delivery-latency readiness gates. This is a running
+  collection, not a readiness verdict.
+- v15 (session `677480bdb5f34edaaa64a09740d03fbf`, 11h49m, clean
+  interrupted `SessionEnd`) is the strongest interim scan: 5,884 admitted and
+  metadata-complete legs, `leg_ready_fraction=0.9989549`,
+  `minimum_leg_ready_fraction=0.9984677`, 27.282 s maximum startup latency,
+  39 s maximum unresolved gap, 0.1862% touch mismatch, replay and
+  replay-fidelity pass, 99.8084% of deltas within 5 s and 0.000703% at least
+  60 s late. It is `DATA_INCOMPLETE` because of duration, missing independent
+  denominators, and a 24m32s external Gamma catalog outage.
 - Superseded sessions: v3 `7d8afc63...` (43m46s, interrupted by a host
   restart; scans `DATA_BLOCKED` under the delivery-latency gates with 74.25%
   of deltas within 5 s and 7.76% at least 60 s late), v4 `61e6cfd4...`
@@ -80,8 +90,11 @@ coverage evaluator against a completed window.
   read only array frames), v8 `ad4f51b8...` (13 min, initial-dump reconnect
   storm), v9 `6bd84c29...` (27 min, shards over the per-connection limit), v10
   `c7ef5e10...` (23 min, heavy markets packed together), v11 `867bc3cc...`
-  (18 min, startup pacing), v12 `d26f7e60...` (4 min, connection ramp). All have clean interrupted
-  `SessionEnd` records and are historical `DATA_INCOMPLETE`.
+  (18 min, startup pacing), v12 `d26f7e60...` (4 min, connection ramp), v13
+  `b33d9f72...` and v14 `e468f416...` (whole-interval activity churn), and v15
+  `677480bdb5f34edaaa64a09740d03fbf` (11h49m, external Gamma outage). All have
+  clean interrupted `SessionEnd` records and are historical
+  `DATA_INCOMPLETE`.
 - The historical 24-hour pilot `df16ff5b45364a08b6af073ca71beab4` remains
   readable only with `--allow-unverified-journal` because it has no
   `SessionEnd` (`journal_verified=false`). Its scan is point-in-time evidence,

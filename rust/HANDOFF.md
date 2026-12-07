@@ -1,6 +1,6 @@
 # Handoff
 
-Status date: 2026-12-06.
+Status date: 2026-12-07.
 
 ## Current state
 
@@ -11,51 +11,83 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 `SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
 simulation, and a coverage/readiness evaluator.
 
-**v13 seven-day collection is running.** Session
-`7d69c994c34049089e3c1568c8cc55f9`, output `data/rust/full-v13`, started
-2026-12-06 19:30:25 CST, expected end 2026-12-13 19:30:25 CST. PID `9171`,
-tmux `polyweather-full-7d-v13`, monitor `polyweather-monitor-7d-v13`. The
-release binary SHA-256 is
-`3d4cfebe2d538e57c1219a0bd675dacee5022676ccd20c6931f050e399efc68f`
-(built from clean commit `412a8752`, embedded `git_sha=412a8752`),
-preserved under `data/rust/bin/412a8752-3d4cfebe/polyweather-collector`.
-At launch the live catalog admitted 5,884 legs.
+**v16 seven-day collection is running.** Session
+`742c1cb3d1a94c5da8b7e228d6f0d9f9`, output `data/rust/full-v16`, started
+2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST. PID `35945`,
+tmux `polyweather-full-7d-v16`, monitor `polyweather-monitor-7d-v16`. The
+release binary is
+`data/rust/bin/7863a198-bc67cb4f/polyweather-collector`, SHA-256
+`bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`,
+built from clean commit `7863a198` (`git_sha=7863a198`).
 
-Why v13 exists (ADR-068 to ADR-070): an independent audit of the v3 journal found websocket
-book deltas arriving with p90 44.5 s and 7.8% at least 60 s late, growing on
-connections that were never replaced. The delay is in the proxy/upstream path,
-not the collector (idle process, sub-second REST, an independent Python probe
-saw the same). v3 was interrupted by a host restart at 43m46s and v4 was
-stopped at 1h40m after the audit; both have clean interrupted `SessionEnd`
-records and are historical `DATA_INCOMPLETE`. The fix is a per-shard latency
-watchdog (10 s threshold, 60 s dwell, 20-sample minimum) plus two readiness
-gates (p90 <= 5 s; >=60 s share <= 0.1%). The first fix (`36af7aa`) only
-watched text frames while the live feed sends binary frames; v5 ran 18 minutes
-without a single trip and was stopped. The second (`ccaf1542`) covered both
-arms but read `timestamp` only as a JSON number while the live feed sends a
-string; v6 ran 12 minutes without a trip. The third (`7be4dae7`) accepted both
-timestamp forms but read only the array frame shape, while a live
-`price_change` is a single JSON object; v7 ran 10 minutes without a trip.
-The fourth (`f472b32d`) read the live shape but also counted the initial book
-dump, whose timestamp is the book's last change; a fresh connection therefore
-looked backlogged and v8 reconnected three shards 34-57 times in eight
-minutes. `2ca6ec0a` observes only `price_change` frames (v9). v9 then showed the
-structural cause: connections above about 90 frames/s are backlogged on the
-proxy/upstream path and reconnecting cannot fix them, so `c44d1fdb` uses
-25-token shards, a 5 s / 30 s backstop watchdog, and a gated `/books` repair
-path (v10). v10 still had nine connections over the limit because traffic
-concentrates in a few markets, so `865f1753` re-plans over-limit shards from
-measured per-token activity every ten minutes (v11). v11 then showed a 93 s
-startup latency: the 4-way/100 ms connection ramp itself took ~90 s for 240
-shards, so `412a8752` ramps 16 connects at 25 ms; that is what v13 runs.
+Do not start any other collector or monitor. The only long-running processes
+should be the v16 collector, its `caffeinate` parent, and its single monitor.
+No cron job or weather LaunchAgent is installed.
 
-The v13 latency distribution must be verified on the live journal, not assumed: look for
-`gap_reason_counts.latency_watchdog` and reconnects named `latency_watchdog`
-in the 24-hour snapshot, together with `facts.delivery_latency`. A watchdog
-that never trips while p90 is high means it is not seeing the backlog.
+## Why v16 exists
 
-Do not start any other collector or monitor. The only processes that should
-exist are the v13 collector and its single monitor.
+ADR-071 replaced the whole-interval activity average with a rolling five-minute
+window of ten-second **peak** buckets, because v14's 81-minute run still had 71
+watchdog reconnects and rebalanced every ten minutes without clearing the
+short bursts that create a websocket backlog. v15 measured the new design for
+11h49m: 271 rebalances in the first hours decayed to none after 10:42 CST, and
+watchdog reconnects stopped after 00:30 CST. Its full scan is strong evidence
+for the shard design:
+
+- `leg_ready_fraction=0.9989549`; `minimum_leg_ready_fraction=0.9984677`
+- `max_startup_latency_ms=27,282`
+- `never_ready_legs=0`; `unready_at_end_legs=0`
+- `unresolved_gap_seconds=39`; `touch_mismatch_fraction=0.0018621`
+- `replay_pass=true`; `replay_fidelity_pass=true`
+- delivery 99.8084% within 5 s; 0.000703% at least 60 s late
+- 1,120 exact-settled legs; 24,961 public trades; 560/560 self-consistent
+  lifecycle closes
+- storage 20.08 GB/day compressed; projected 7-day size 140.59 GB
+
+v15 is still `DATA_INCOMPLETE`, not `MM_BACKTEST_READY`: it is 11h49m long,
+it has no independent trade or lifecycle denominator, and one external Gamma
+outage (04:59:21-05:23:53 CST, 48 failed polls, maximum complete-poll gap
+1,472,447 ms) violates the 120-second catalog-observation gate. The raw
+journal is retained as measured evidence, but it is not a completed window.
+
+v16 must finish without a >120 s complete-catalog gap and then receive:
+
+1. a point-in-time coverage scan;
+2. a fresh independent trade-denominator sweep and lifecycle-denominator
+   attestation;
+3. post-run Gamma resolution evidence (`resolution-sweep`) marked
+   `postrun=true`;
+4. an arbitrary-leg receive-time replay with `replay --token`;
+5. a multi-leg portfolio replay with partial fills, fees, inventory,
+   cancel/replace and settlement;
+6. a retention/storage decision;
+7. the final `finalize_full_window.sh` gate.
+
+## Operator commands
+
+```bash
+cd /Users/ww/Project/poly_weather
+S=742c1cb3d1a94c5da8b7e228d6f0d9f9
+RAW=data/rust/full-v16/weather/$S
+BIN=data/rust/bin/7863a198-bc67cb4f/polyweather-collector
+
+# Live status (2 s heartbeat file)
+cat $RAW/status.json
+
+# Immutable point-in-time coverage snapshot
+POLYWEATHER_COLLECTOR_BIN=$BIN rust/collector/scripts/window_snapshot.sh \
+  $RAW/events.jsonl.gz data/rust/full-v16-snapshots/manual.json manual $S
+
+# 24-hour checkpoint is written by the monitor at
+# data/rust/full-v16-snapshots/day-1.json around 2026-12-08 11:01 CST.
+
+# Final scan after the collector exits
+$BIN coverage --events $RAW/events.jsonl.gz \
+  --profile rust/profiles/weather.toml > data/rust/full-v16/final-coverage.json
+```
+
+Never delete the raw journal while it is the active candidate. Raw journals
+stay under ignored `data/rust/`; only compact reviewed evidence is committed.
 
 ## Historical v2 (superseded by ADR-066)
 
@@ -215,13 +247,13 @@ strict v5 rescan evidence are recorded in `rust/STATUS.md` and
 
 ## Remaining open items
 
-1. **v13 seven-day evidence.** Let v13 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
+1. **v16 seven-day evidence.** Let v16 run to a terminal `SessionEnd`. Then run `finalize_full_window.sh` or the
    equivalent explicit stages: post-run resolution sweep, pre-denominator
    coverage, independent `denominator-sweep`, attested-denominator coverage,
    arbitrary-leg receive-time replay, and multi-leg portfolio replay. Until
    those exist, `MM_BACKTEST_READY` is not claimed.
 2. **Day-1 checkpoint.** At the 24-hour boundary, review
-   `data/rust/full-v13-snapshots/day-1.json`: catalog complete-poll count and
+   `data/rust/full-v16-snapshots/day-1.json`: catalog complete-poll count and
    max gap, ready coverage, gap duration, repair state, trade-sweep
    completeness, resolution progress, storage growth/compression, disk
    reserve, the delivery-latency distribution with its watchdog trip count,
@@ -247,12 +279,12 @@ dirty worktree. Set `POLYWEATHER_COLLECTOR_BIN` to the release that collected
 the journal (or to the reviewed scanner), and run:
 
 ```bash
-SESSION=<v7-session-id>
-RAW=data/rust/full-v13/weather/$SESSION
-BIN=rust/collector/target/release/polyweather-collector
+SESSION=742c1cb3d1a94c5da8b7e228d6f0d9f9
+RAW=data/rust/full-v16/weather/$SESSION
+BIN=data/rust/bin/7863a198-bc67cb4f/polyweather-collector
 
 rust/collector/scripts/finalize_full_window.sh \
-  "$RAW/events.jsonl.gz" "$SESSION" data/rust/full-v3-final \
+  "$RAW/events.jsonl.gz" "$SESSION" data/rust/full-v16-final \
   '<token-a>:sell:<maker-price>:<size>' \
   '<token-b>:buy:<maker-price>:<size>' \
   "$RAW/postrun-resolutions.json"
@@ -268,13 +300,13 @@ $BIN denominator-sweep --events "$RAW/events.jsonl.gz" \
   --coverage "$RAW/coverage-pre-denominator.json" \
   --postrun "$RAW/postrun-resolutions.json" \
   --out-export "$RAW/denominator-trade-export.json" \
-  --out-attested data/research/rust_collector/full_7d_v13_attested_denominators.json \
+  --out-attested data/research/rust_collector/full_7d_v16_attested_denominators.json \
   --proxy socks5://127.0.0.1:10808
 $BIN coverage --events "$RAW/events.jsonl.gz" \
   --profile rust/profiles/weather.toml \
-  --denominators data/research/rust_collector/full_7d_v13_attested_denominators.json \
+  --denominators data/research/rust_collector/full_7d_v16_attested_denominators.json \
   --resolutions "$RAW/postrun-resolutions.json" \
-  > data/research/rust_collector/full_7d_v13_coverage.json
+  > data/research/rust_collector/full_7d_v16_coverage.json
 ```
 
 Every fill must remain `own_fill_exact=false`; the execution report's `cash`

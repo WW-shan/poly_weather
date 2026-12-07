@@ -1,108 +1,67 @@
 # Implementation status
 
-Status date: 2026-12-06.
+Status date: 2026-12-07.
 
-## Current verdict (v13 running, 2026-12-06)
+## Current verdict (v16 running, 2026-12-07)
 
-- **Audit outcome:** the audit that produced `CatalogPollEvent`, mixed-session
-  rejection, fail-closed replay/tick handling, the corrected short-leg gate,
-  same-price queue accounting, and the catalog observation-gap policy found
-  that v2 cannot be attested as an MM window. Its binary predates the catalog
-  poll journal and was built from a dirty worktree. v2 was stopped on
-  2026-12-06 at about 15:43 CST after 3h36m and 3.87 GB compressed. Its journal has no `SessionEnd`; it is retained as historical
-  point-in-time evidence only and must be scanned with
-  `--allow-unverified-journal`. It is `DATA_INCOMPLETE` and never a completed
-  seven-day window.
-- **Delivery-latency defect (ADR-068):** an independent audit of the v3
-  journal found websocket book deltas arriving with p90 44.5 s, p99 385 s and
-  7.8% at least 60 s late. The backlog is per connection and grows until that
-  connection is replaced; v3 never reconnected and drifted to 538 s, while a
-  reconnect storm in v4 cleared every backlogged connection. The collector was
-  idle throughout, single REST requests took 0.5-1 s, and an independent
-  Python websocket probe through the same proxy saw the same latency, so the
-  delay is in the proxy/upstream delivery path, not in the collector. A
-  receive-time replay applies a frame when it arrives, so this was a material
-  defect for MM replay.
-- **Fix (commit `36af7aa`, ADR-068):** each websocket shard now carries a
-  latency watchdog that drops a connection whose frames keep arriving at least
-  10 s late for 60 s (at least 20 samples), journalling a `latency_watchdog`
-  gap and reconnect. The coverage scan measures the delivery-latency
-  distribution in constant memory, and readiness now requires p90 <= 5 s and
-  a >=60 s share <= 0.1%. Under these gates v3 scans `DATA_BLOCKED` (74.25%
-  within 5 s, 7.76% at least 60 s late); that is the correct verdict for it.
-- **Per-connection throughput limit (ADR-069):** with the watchdog finally
-  observing live traffic (v9), the p90 still exceeded the 5 s gate in most
-  minutes. Sorting connections by frame rate showed a sharp limit: connections
-  at or below about 85 frames/s (57 KB/s) had 0-5% late frames, connections
-  above about 95 frames/s (63 KB/s) had 25-100%. The busiest shards were the
-  backlogged ones, and reconnecting did not help because every generation of
-  the same shard carried the same traffic. The fix is structural: 25 tokens
-  per websocket connection instead of 100 (busiest shard near 40 frames/s),
-  the watchdog tightened to 5 s / 30 s as a backstop, and a process-wide
-  `/books` gate (8 in flight, 50 ms spacing) for the larger shard count.
-  240 concurrent connections from this host were verified to connect and
-  stream.
-- **Activity-planned shards (ADR-070):** 25-token shards brought the median
-  delivery latency down to 0.29 s but v10 still had nine connections above the
-  per-connection limit, because traffic concentrates in a few markets: one
-  market's two outcome legs produced 22,000-43,000 frames in a shard while its
-  other 23 tokens were almost silent, so equal-count shards still packed two
-  heavy markets together. The collector now counts book frames per token and
-  every ten minutes re-plans any shard whose measured load exceeds 24,000 frames
-  per window (about 40 frames/s), packing tokens largest-first into new shards
-  and journalling a `ShardRebalance` record with the weights and the plan.
-- **Startup pacing (v12 measurement):** v11's 15-minute scan showed a 93.4 s
-  maximum startup latency against the 90 s gate. The `/books` gate was widened
-  for the first 120 s (10 ms start spacing), but the binding constraint was
-  the websocket connection ramp: first-snapshot time correlated 0.84 with
-  shard id at 331 ms per shard, so the 4-way/100 ms ramp itself took about
-  90 s for 240 shards. The ramp is now 16 concurrent connects with a 25 ms
-  stagger.
-- **v13:** running since 2026-12-06 21:08:08 CST in session
-  `b33d9f72fd1240cda3417d620059abdf`, output `data/rust/full-v13`; expected end
-  2026-12-13 21:08:08 CST. PID `18041`, tmux `polyweather-full-7d-v13`,
-  monitor `polyweather-monitor-7d-v13`. The binary SHA-256 is
-  `3d4cfebe2d538e57c1219a0bd675dacee5022676ccd20c6931f050e399efc68f`, built
-  from clean commit `412a8752`, preserved under
-  `data/rust/bin/412a8752-3d4cfebe/polyweather-collector`. At launch the live
-  catalog admitted 5,884 legs; every leg had its first full-depth snapshot
-  within 27.9 s (p50 14.8 s), inside the 90 s startup gate. v13 is the only
-  candidate MM window; its 24-hour checkpoint and the final gates decide
-  whether the activity-planned shards keep the latency distribution inside
-  the gates for the whole window.
-- **Superseded sessions:** v3 (`7d8afc63a6c24607b5bfb7e45d2f4d8c`, 43m46s,
-  7.32 M records) ended with a clean `SessionEnd(reason=interrupted)` when the
-  host was restarted; it scanned `journal_verified=true` but `DATA_BLOCKED`
-  (two legs unready at the interrupted stop, and the delivery-latency gates).
-  v4 (`61e6cfd491f140f7b56527af2f86f764`, 1h40m, 16.1 M records, binary
-  `6254c97c...`) was stopped deliberately after the latency audit showed
-  backlogged connections (p90 58 s, three connections at 54-261 s); it also
-  has a clean interrupted `SessionEnd`; v5 (`73ca5c3748ce43ca811de81ed1475110`,
-  18 min, binary `cad77315...`) was stopped for the binary-frame watchdog fix,
-  and v6 (`7d69c994c34049089e3c1568c8cc55f9`, 12 min, binary `011d559b...`)
-  for the string-timestamp fix, and v7 (`0e4659399f6d4c18aceace5af788b761`,
-  10 min, binary `548cac46...`) for the object-frame fix, and v8
-  (`ad4f51b8d22145678435faf1d0b2f35e`, 13 min, binary `d4288f34...`) for the
-  initial-dump reconnect storm, and v9 (`6bd84c294b5c448e99ecbe841b6a4c01`,
-  27 min, binary `1da3c224...`) for the per-connection throughput fix, v10
-  (`c7ef5e10a27f4680a9e9eb4293cebd90`, 23 min, binary `a041930e...`) for the
-  activity-planned shard fix, v11 (`867bc3ccba1142b087ca3cf891f01c3d`, 18 min,
-  binary `ab6da216...`) for the startup pacing fix and v12
-  (`d26f7e6090e14c3ba64096f2760ee942`, 4 min, binary `56c0eb71...`) for the
-  connection ramp fix; all ended cleanly. All are historical `DATA_INCOMPLETE`
-  evidence and never MM windows.
-- **Readiness status:** `MM_BACKTEST_READY` is **not claimed**. v5 is
-  collecting, not complete. Private lifecycle/queue/fees remain
-  `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production remains `NO-GO`.
-- **Historical v2:** the earlier corrective v2 run is now superseded by
-  ADR-066. Its smoke and 83-minute checkpoints remain evidence that the
-  pipeline can scan and replay a live journal, not evidence of catalog
-  completeness or MM readiness.
-- **Operational note:** the live `last_error` channel can show a large
-  `dropped_below_since_ms` count from a trade sweep. After ADR-067 these are
-  rows before the session start, not in-window trade loss; the independent
-  denominator sweep is the authority for in-window trade coverage. The status
-  field remains bounded history and is not itself a readiness gate.
+- **v16 is the active seven-day public-data run.** Session
+  `742c1cb3d1a94c5da8b7e228d6f0d9f9`, output `data/rust/full-v16`, started
+  2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST. PID `35945`,
+  tmux `polyweather-full-7d-v16`, monitor `polyweather-monitor-7d-v16`.
+  The release binary is
+  `data/rust/bin/7863a198-bc67cb4f/polyweather-collector`, SHA-256
+  `bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`,
+  built from clean commit `7863a198` (`git_sha=7863a198`). It is the only
+  collector running; there is no cron job and no weather LaunchAgent.
+- **v15 11h49m measurement (superseded, DATA_INCOMPLETE):** session
+  `677480bdb5f34edaaa64a09740d03fbf`, ended with a clean interrupted
+  `SessionEnd`, 9.883 GB compressed, 89,856,057 records. The full scan found
+  `leg_ready_fraction=0.9989549`, `minimum_leg_ready_fraction=0.9984677`
+  (both above 0.995), `max_startup_latency_ms=27,282`, `never_ready_legs=0`,
+  `unready_at_end_legs=0`, `max_short_leg_unready_ms=25,678`,
+  `unresolved_gap_seconds=39`, `touch_mismatch_fraction=0.0018621`,
+  `replay_pass=true`, `replay_fidelity_pass=true`, 1,120 exact-settled legs,
+  24,961 public trades, and 560/560 self-consistent lifecycle closes.
+  Delivery latency was 99.8084% within 5 s, with 0.000703% at least 60 s late;
+  both ADR-068 gates pass. The run is **not** a completed window: it is
+  11h49m and it recorded one external Gamma outage from 04:59:21 to 05:23:53
+  CST (48 failed polls, maximum complete-poll gap 1,472,447 ms), so the
+  120-second catalog-observation gate fails and the verdict is
+  `DATA_INCOMPLETE`. Storage measured 20.08 GB/day compressed
+  (`projected_7d_bytes=140,589,712,277`).
+- **v14 81m measurement (superseded):** the whole-interval activity plan
+  (ADR-070) kept the global latency gates but still produced 71 watchdog
+  reconnects and 8 rebalances in 81 minutes. The last rebalances were still
+  moving shards every ten minutes, and single-token shards that could not be
+  split were recreated repeatedly. That measurement is the reason for
+  ADR-071.
+- **ADR-071 fix (commit `6ad21e3d`, hardened in `7863a198`):** shard planning
+  now uses a rolling five-minute window of ten-second per-token peak buckets
+  (800 book-delta records per 10 s hard ceiling, 480 packing target), checks
+  every 30 s, requires two consecutive over-limit checks, retires at most 24
+  shards per check, and latency-splits a shard only after two watchdog trips
+  in 30 minutes. A single-token shard is never re-created by the latency
+  splitter because it cannot be split. Rebalances are journalled before any
+  shard is stopped, fail closed on a journal append error, drain retired
+  tasks concurrently before replacements subscribe, and re-plan latency and
+  activity offenders in separate groups.
+- **v15 stability evidence:** 271 total rebalances retired 485 shards and
+  created 1,082 during the first hours, then decayed to 3-6 per hour and
+  none after 10:42 CST; watchdog reconnects stopped after 00:30 CST. The
+  layout eventually carried roughly 500 live shards. The v14 reconnect churn
+  (0.88/min) fell to 26 reconnects in 11h49m (0.037/min).
+- **Verification:** `cargo fmt --check`, `cargo test --all-targets`
+  (326 passed, 0 failed), and
+  `cargo clippy --all-targets -- -D warnings` all pass on the release commit.
+- **Remaining truth:** no 24-hour or seven-day window has passed every gate.
+  The v16 run must complete, then receive a fresh independent denominator
+  sweep, post-run Gamma resolution evidence, final coverage, arbitrary-leg
+  replay, multi-leg portfolio replay, and a retention decision. Until then
+  the verdict is `DATA_INCOMPLETE`/`DATA_BLOCKED` as appropriate, never
+  `MM_BACKTEST_READY`. Private lifecycle, exact queue position, private
+  fills, cancel/replace confirmations, private fees and private resolution
+  timestamps remain `DATA_BLOCKED`; PnL remains `PNL_PENDING`; production
+  remains `NO-GO`.
 
 ## Historical detailed verdict
 

@@ -1,29 +1,27 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **active, v13 running** (session `b33d9f72fd1240cda3417d620059abdf`,
-started 2026-12-06 21:08:08 CST, expected end 2026-12-13 21:08:08 CST). The
-24-hour pilot was scanned by the v4 release binary at `git_sha=47b2ec2` and
-returned `DATA_COMPLETE` for the pilot threshold. The earlier full-window
-attempts are historical only: `6932bf61...` (11h51m, all-or-nothing `/books`
-repair defect), v2 `127b81de...` (3h36m, binary predates `CatalogPollEvent`),
-v3 `7d8afc63...` (43m46s, interrupted by a host restart; its journal also
-fails the delivery-latency gates with p90 44.5 s and 7.8% of deltas at least
-60 s late), v4 `61e6cfd4...` (1h40m, stopped after the latency audit) and v5
-`73ca5c37...` (18 min, the first watchdog build only observed text frames
-while the live feed sends binary frames). None is a completed window.
+Status: **active, v16 running** (session `742c1cb3d1a94c5da8b7e228d6f0d9f9`,
+started 2026-12-07 11:01:12 CST, expected end 2026-12-14 11:01:12 CST).
+The historical 24-hour pilot was scanned by the v4 release binary and returned
+`DATA_COMPLETE` for the pilot threshold. Earlier full-window attempts are
+historical only: v3, v4, v5 through v12, v13, v14 and v15 all ended before the
+seven-day boundary. The strongest interim measurement is v15 (11h49m):
+`leg_ready_fraction=0.9989549`, `minimum_leg_ready_fraction=0.9984677`,
+27.282 s maximum startup latency, 39 s maximum unresolved gap, 0.1862% touch
+mismatch, replay and replay-fidelity pass, 99.8084% of book deltas within 5 s,
+and 0.000703% at least 60 s late. v15 is still `DATA_INCOMPLETE`: it is short,
+it lacks independent trade/lifecycle denominators, and a 24m32s external
+Gamma outage violates the 120 s catalog-observation gate.
 
-The v13 contract is the v3 contract plus the delivery-latency gates of
-ADR-068, the 25-token shard policy of ADR-069, the activity-planned
-rebalance of ADR-070 and the widened connection ramp. v13 is built from clean
-commit `412a8752` with binary SHA-256
-`3d4cfebe2d538e57c1219a0bd675dacee5022676ccd20c6931f050e399efc68f`
-and writes `data/rust/full-v13`. The first 24 hours are the pilot checkpoint;
+The v16 contract is the v3 contract plus the delivery-latency gates of
+ADR-068, the 25-token shard policy of ADR-069, the per-token peak-activity
+planning and latency-split safety of ADR-071, and the widened connection
+ramp. v16 is built from clean commit `7863a198` with binary SHA-256
+`bc67cb4f425dbc1dfb62acc8de6d7fa98b2a38de0df20a568e1e5bbbcac3283b`
+and writes `data/rust/full-v16`. The first 24 hours are the pilot checkpoint;
 the remaining five days continue only if the 24h storage, catalog-gap,
 leg-readiness, delivery-latency, replay, and trade-sweep gates pass. This is a
-data-readiness contract, not a PnL or production claim. Amended before
-activation (2026-12-03): settled legs require exact settlement evidence, and
-trade-coverage reports must state whether their denominator is independent or
-a self-audit estimate.
+data-readiness contract, not a PnL or production claim.
 
 ## Window
 
@@ -39,7 +37,7 @@ a self-audit estimate.
   ```bash
   ./rust/collector/target/release/polyweather-collector collect \
     --profile rust/profiles/weather.toml \
-    --out data/rust/full-v13 --duration 7d --min-free-gib 40 \
+    --out data/rust/full-v16 --duration 7d --min-free-gib 40 \
     --proxy socks5://127.0.0.1:10808
   ```
 
@@ -96,8 +94,11 @@ All of the following must hold on the completed journal:
 - Websocket book-delta delivery latency (`received_at_ms - exchange_ts_ms`)
   has p90 at most 5 s and at most 0.1% of deltas delivered at least 60 s late
   (ADR-068). The collector reconnects a shard whose latency stays at or above
-  10 s for 60 s; those reconnects appear as `latency_watchdog` gaps and are
-  part of the honest cost of keeping the distribution inside the gate.
+  5 s for 30 s; those reconnects appear as `latency_watchdog` gaps and are
+  part of the honest cost of keeping the distribution inside the gate. A
+  single outcome leg whose own traffic exceeds the measured per-connection
+  budget cannot be split; its latency and reconnect gaps are reported, not
+  silently declared fixed.
 - Storage is measured from the actual compressed journal, with 7-day
   projection and free-space headroom recorded.
 
@@ -123,19 +124,14 @@ Store compact reviewed evidence under `data/research/rust_collector/`:
 Raw journals remain under ignored `data/rust/` and are never committed.
 
 ## Retention
-
-The pre-registered conservative envelope was 210-224 GB for seven days. The
-2026-12-06 11h51m historical point-in-time scan measured about 20.59 GB/day
-compressed; the v2 3h36m journal grew to 3.87 GB, consistent with that rate.
-The v3 7-day projection is therefore about 144-170 GB and remains a running
-estimate. v13 is the primary artifact once launched. Keep v13 first; keep the
-completed 24-hour pilot as historical evidence while it fits with the
-configured 40 GiB reserve, and remove interrupted full-window journals (v2
-through v12) only under the rule below when space requires it. If free space is below the reserve, preserve
-compact coverage/replay evidence and a hash-bound sample first, then remove the
-interrupted historical full journal before v2 or the 24-hour pilot. Never
-prune silently and never delete the research/execution/settlement code or
-reports.
+v15 measured 20.08 GB/day compressed over 11h49m, a seven-day projection of
+about 140.59 GB. The active v16 run starts with 251 GiB free and the collector
+stops itself if free space falls below 40 GiB. Keep v16 first; keep v15 and
+the completed historical pilot while they fit inside the reserve. Remove
+interrupted historical full journals only under an explicit, recorded
+retention decision after compact coverage/replay evidence and a hash-bound
+sample have been preserved. Never prune silently and never delete the
+research/execution/settlement/audit code or reports.
 
 ## Blocked and pending facts
 
