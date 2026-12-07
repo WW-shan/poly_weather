@@ -73,6 +73,15 @@ Status date: 2026-12-07.
   shard is stopped, fail closed on a journal append error, drain retired
   tasks concurrently before replacements subscribe, and re-plan latency and
   activity offenders in separate groups.
+- **Current-source regression scan of the v15 journal:** clean release
+  `692d9e9c` (`binary SHA-256 38580b0e...`) scanned all 89,856,057 records and
+  reported `future_observed_events=1120`, `shard_rebalances=271`,
+  `collector_append_errors=0`, `heartbeat_ready_mismatch=false`, and replay
+  fidelity true. It remains `DATA_INCOMPLETE` because the historical run has
+  a 1,472,447 ms catalog gap, no post-run resolution sweep, no independent
+  trade/lifecycle denominator, and only 11h49m duration. Evidence:
+  `data/research/rust_collector/2026-12-07_v15_11h49m_current_source_coverage.json`
+  (SHA-256 `32f3f9cb272d5bb2e833bba61c13b94532242288559615a7cef5b14b811a9a8b`).
 - **v15 stability evidence:** 271 total rebalances retired 485 shards and
   created 1,082 during the first hours, then decayed to 3-6 per hour and
   none after 10:42 CST; watchdog reconnects stopped after 00:30 CST. The
