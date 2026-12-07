@@ -43,10 +43,10 @@ Status date: 2026-12-08.
   journal predates the complete public hash context. This is correct
   fail-closed behavior, not a completed-window replay pass.
 
-- **Current source release (2026-12-08):** clean commit `abf5beb3` builds
-  `data/rust/bin/abf5beb3-deac18fd/polyweather-collector`, SHA-256
-  `deac18fd6fa64cfa895ed7ead2a37ebf591ae74c83f718c6a23b9981f3b180a9`.
-  This is the candidate binary for a fresh post-ADR-083 run; it is not the
+- **Current source release (2026-12-08):** clean commit `39c593ae` builds
+  `data/rust/bin/39c593ae-bee22e6c/polyweather-collector`, SHA-256
+  `bee22e6c8e73e2541d134092cb4f483091e6e374f736a3e3489d9ccb1b2f2ab8`.
+  This is the candidate binary for a fresh post-ADR-084 run; it is not the
   running v17 binary and has no completed-window evidence yet.
 
 - **v17 is the active seven-day public-data run.** Session
