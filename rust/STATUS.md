@@ -65,6 +65,17 @@ Status date: 2026-12-08.
   `MM_BACKTEST_READY` claim.
 
 
+- **Post-ADR-087 clean-build candidate (2026-12-08):** commit
+  `a70c9c4aa29c0264ef8498ae49b2551ec8c4a8c1` built
+  `data/rust/bin/a70c9c4a-c3a71df3/polyweather-collector` with `git_sha`
+  `a70c9c4a`, binary SHA-256
+  `c3a71df3d634f1b575a9ca08f508b52d24274b6f962d063b244740d4279739da`
+  (12,815,912 bytes). The binding record is
+  `data/research/rust_collector/2026-12-08_post_adr087_candidate_build.json`.
+  It was built from a clean worktree after 454 passing tests. It has not been
+  launched; the active v17 process and its `DATA_BLOCKED` evidence were not
+  touched.
+
 - **Current source release (2026-12-08):** clean commit `39c593ae` builds
   `data/rust/bin/39c593ae-bee22e6c/polyweather-collector`, SHA-256
   `bee22e6c8e73e2541d134092cb4f483091e6e374f736a3e3489d9ccb1b2f2ab8`.

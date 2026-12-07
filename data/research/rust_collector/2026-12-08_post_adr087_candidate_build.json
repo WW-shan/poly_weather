@@ -1,0 +1,35 @@
+{
+  "schema": "polyweather.candidate_build_provenance.v1",
+  "recorded_at_local": "2026-12-08T15:50:00+0800",
+  "recorded_by": "codex_analyst",
+  "source_commit": "a70c9c4aa29c0264ef8498ae49b2551ec8c4a8c1",
+  "source_commit_subject": "Enforce explicit continuity policy and immutable evidence bundles",
+  "worktree_clean_at_build": true,
+  "binary": {
+    "path": "data/rust/bin/a70c9c4a-c3a71df3/polyweather-collector",
+    "sha256": "c3a71df3d634f1b575a9ca08f508b52d24274b6f962d063b244740d4279739da",
+    "bytes": 12815912,
+    "build_info": {
+      "schema": "polyweather.build_info.v1",
+      "binary_version": "0.1.0",
+      "git_sha": "a70c9c4aa29c0264ef8498ae49b2551ec8c4a8c1",
+      "binary_sha256": "c3a71df3d634f1b575a9ca08f508b52d24274b6f962d063b244740d4279739da"
+    }
+  },
+  "verification": {
+    "cargo_fmt_check": "pass",
+    "cargo_clippy_all_targets_deny_warnings": "pass",
+    "cargo_test_all_targets": "454 passed, 0 failed, 21 suites",
+    "shell_syntax": "all rust/collector/scripts/*.sh parse"
+  },
+  "collector_launch": {
+    "status": "NOT_STARTED",
+    "note": "This is a clean-build candidate only. The running v17 collector was not touched."
+  },
+  "readiness": {
+    "mm_backtest_ready": false,
+    "private_lifecycle_queue_fees": "DATA_BLOCKED",
+    "pnl": "PNL_PENDING",
+    "production": "NO-GO"
+  }
+}
