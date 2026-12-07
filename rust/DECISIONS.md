@@ -2231,7 +2231,9 @@ Decision:
 - Check every 30 seconds, but retire a shard only after two consecutive checks
   over the ceiling. Retire at most 24 shards per check so a large first
   rebalance is spread over several ticks instead of making thousands of legs
-  unready at once.
+  unready at once. The guard rejects a one-check fluctuation, not every short
+  burst: a burst remains the peak of the five-minute window and is
+  deliberately isolated after the second check.
 - Track latency-watchdog trips per shard. Two trips inside 30 minutes means
   reconnecting the same assignment is a demonstrated non-fix; that shard is
   retired in the next check and re-planned with `latency_split_shard_size`

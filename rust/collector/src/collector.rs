@@ -1087,7 +1087,9 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
 const ACTIVITY_BUCKET_MS: u64 = 10_000;
 const ACTIVITY_WINDOW_BUCKETS: usize = 30;
 /// A shard must stay over the ceiling for this many consecutive checks before
-/// it is retired, so one isolated burst does not trigger a reconnect wave.
+/// it is retired, so a one-check fluctuation does not trigger a reconnect
+/// wave. A burst that remains the peak of the five-minute window is still
+/// isolated after the second check; that is deliberate.
 const REBALANCE_MIN_OVER_CHECKS: u32 = 2;
 /// At most this many shards are retired in one check. A large first rebalance
 /// is spread over several ticks instead of making thousands of legs unready
