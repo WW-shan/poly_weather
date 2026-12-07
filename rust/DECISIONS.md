@@ -2851,6 +2851,9 @@ Decision:
   `execution_ready_tokens` separately from structural readiness.
 - Replay reports also expose the book-level hash/BBO counters, so a final
   verified snapshot cannot hide an earlier unverified or mismatching interval.
+- Replay reports carry `journal_verified` and its note, so an
+  `--allow-unverified-journal` diagnostic cannot be mistaken for a completed
+  terminal journal.
 - Coverage inserts a snapshot into the REST-repair backing window only after
   it applied without a gap and is usable under the selected continuity policy.
   Repair claims must have internally consistent requested/returned/applied

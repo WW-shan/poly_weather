@@ -32,9 +32,9 @@ Status date: 2026-12-08.
   hash sample. These are source-level tests, not a completed-window
   `MM_BACKTEST_READY` claim.
 
-- **Current source release (2026-12-08):** clean commit `2b4100ff` builds
-  `data/rust/bin/2b4100ff-7e7e1370/polyweather-collector`, SHA-256
-  `7e7e1370eb9bf06fcc49cf0848a29d4c4ae5007c36475c41f679e77d236b7dcb`.
+- **Current source release (2026-12-08):** clean commit `b5104433` builds
+  `data/rust/bin/b5104433-25fb5676/polyweather-collector`, SHA-256
+  `25fb5676d1ea4a1960eab46e5d6a86995b5a0ee062f443ff165ab1d4c54a4898`.
   This is the candidate binary for a fresh post-ADR-083 run; it is not the
   running v17 binary and has no completed-window evidence yet.
 
