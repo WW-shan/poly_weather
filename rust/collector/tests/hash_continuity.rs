@@ -682,3 +682,279 @@ fn metadata_hash_context_changes_require_a_verified_event() {
     assert_eq!(books.stats().hash_context_pending_tokens, 0);
     assert!(!books.snapshot("token").expect("view").repair_required);
 }
+
+#[test]
+fn replay_cli_applies_the_profile_hash_continuity_policy() {
+    use polyweather_collector::journal::JournalWriter;
+    use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+    use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg};
+    use serde_json::Value;
+    use std::path::PathBuf;
+    use tempfile::tempdir;
+
+    let dir = tempdir().expect("tempdir");
+    let journal = dir.path().join("events.jsonl");
+    let mut writer = JournalWriter::create(&journal, "replay-policy").expect("writer");
+    let market = MarketMetadata {
+        condition_id: "0xabc".to_string(),
+        event_slug: "event".to_string(),
+        slug: "market".to_string(),
+        question: "Question?".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        neg_risk: Some(false),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: false,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![OutcomeLeg {
+            token_id: "token".to_string(),
+            outcome_index: 0,
+            label: "YES".to_string(),
+        }],
+        observed_at_ms: 100,
+        source: "test".to_string(),
+    };
+    let epoch = MembershipJournal::new("replay-policy", 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market])
+        .expect("membership")
+        .expect("new epoch");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    let mut unverified = snapshot();
+    unverified.hash = None;
+    writer
+        .append(
+            EventPayload::BookSnapshot(unverified),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot record");
+    writer.finish("test").expect("finish");
+
+    let profile = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../profiles/weather.toml")
+        .canonicalize()
+        .expect("profile path");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_polyweather-collector"))
+        .arg("replay")
+        .arg("--events")
+        .arg(&journal)
+        .arg("--token")
+        .arg("token")
+        .arg("--profile")
+        .arg(&profile)
+        .output()
+        .expect("run replay");
+    assert!(
+        output.status.success(),
+        "replay failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).expect("replay JSON");
+    assert_eq!(
+        report["continuity_policy"],
+        Value::String("public_hash_bbo_resync_v1".to_string())
+    );
+    assert_eq!(report["hash_verification_required"], Value::Bool(true));
+    assert_eq!(
+        report["snapshots"]["token"]["repair_required"],
+        Value::Bool(true),
+        "an unverified book must not look replay/execution-ready under the profile policy"
+    );
+    assert_eq!(
+        report["snapshots"]["token"]["execution_ready"],
+        Value::Bool(false),
+        "the report must expose execution readiness separately from structural book readiness"
+    );
+    assert_eq!(
+        report["summary"]["execution_ready_tokens"],
+        Value::from(0),
+        "an unverified book must not be counted as execution-ready"
+    );
+    assert_eq!(
+        report["summary"]["hash_unverified_snapshots"],
+        Value::from(1),
+        "the replay report must carry the unverified snapshot denominator"
+    );
+    assert_eq!(report["summary"]["hash_mismatches"], Value::from(0));
+}
+
+#[test]
+fn library_replay_entry_points_apply_hash_verification() {
+    use polyweather_collector::journal::{read_journal, JournalWriter};
+    use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+    use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg};
+    use polyweather_collector::replay::{
+        replay_journal_path_with_hash_verification, replay_records_with_hash_verification,
+        ReplayClock,
+    };
+    use tempfile::tempdir;
+
+    let dir = tempdir().expect("tempdir");
+    let journal = dir.path().join("events.jsonl");
+    let mut writer = JournalWriter::create(&journal, "replay-policy-library").expect("writer");
+    let market = MarketMetadata {
+        condition_id: "0xabc".to_string(),
+        event_slug: "event".to_string(),
+        slug: "market".to_string(),
+        question: "Question?".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        neg_risk: Some(false),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: false,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![OutcomeLeg {
+            token_id: "token".to_string(),
+            outcome_index: 0,
+            label: "YES".to_string(),
+        }],
+        observed_at_ms: 100,
+        source: "test".to_string(),
+    };
+    let epoch = MembershipJournal::new("replay-policy-library", 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market])
+        .expect("membership")
+        .expect("new epoch");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    let mut unverified = snapshot();
+    unverified.hash = None;
+    writer
+        .append(
+            EventPayload::BookSnapshot(unverified),
+            1_000,
+            1_000,
+            Some(0),
+            1,
+        )
+        .expect("snapshot record");
+    writer.finish("test").expect("finish");
+
+    let journal_engine =
+        replay_journal_path_with_hash_verification(ReplayClock::Receive, &journal, 100, true)
+            .expect("journal replay");
+    assert!(
+        journal_engine
+            .snapshot("token")
+            .expect("journal view")
+            .repair_required
+    );
+
+    let records = read_journal(&journal).expect("read journal");
+    let record_engine = replay_records_with_hash_verification(ReplayClock::Receive, &records, true)
+        .expect("record replay");
+    assert!(
+        record_engine
+            .snapshot("token")
+            .expect("record view")
+            .repair_required
+    );
+}
+
+#[test]
+fn unverified_snapshot_cannot_back_a_rest_repair_applied_claim() {
+    use polyweather_collector::coverage::scan_journal_with_postrun_and_policy;
+    use polyweather_collector::journal::{read_journal, JournalWriter};
+    use polyweather_collector::membership::{MembershipJournal, MembershipReason};
+    use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg, RestRepair};
+    use tempfile::tempdir;
+
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("events.jsonl");
+    let mut writer = JournalWriter::create(&path, "unverified-repair-backing").expect("writer");
+    let market = MarketMetadata {
+        condition_id: "0xabc".to_string(),
+        event_slug: "event".to_string(),
+        slug: "market".to_string(),
+        question: "Question?".to_string(),
+        active: true,
+        closed: false,
+        accepting_orders: true,
+        end_time_ms: None,
+        tick_size: Some(d("0.01")),
+        min_order_size: Some(d("5")),
+        neg_risk: Some(false),
+        fee_schedule: Some(FeeSchedule {
+            rate: d("0"),
+            exponent: 1,
+            taker_only: true,
+            rebate_rate: None,
+            fees_enabled: false,
+            source: "test".to_string(),
+        }),
+        outcomes: vec![OutcomeLeg {
+            token_id: "token".to_string(),
+            outcome_index: 0,
+            label: "YES".to_string(),
+        }],
+        observed_at_ms: 100,
+        source: "test".to_string(),
+    };
+    let epoch = MembershipJournal::new("unverified-repair-backing", 100)
+        .append(100, None, None, MembershipReason::Startup, vec![market])
+        .expect("membership")
+        .expect("new epoch");
+    writer
+        .append(EventPayload::Membership(epoch), 100, 100, None, 1)
+        .expect("membership record");
+    let mut unverified = snapshot();
+    unverified.hash = None;
+    writer
+        .append(EventPayload::BookSnapshot(unverified), 300, 300, Some(0), 1)
+        .expect("snapshot record");
+    writer
+        .append(
+            EventPayload::RestRepair(RestRepair {
+                shard: 0,
+                token_ids: vec!["token".to_string()],
+                received_at_ms: 300,
+                trigger: Some("periodic_resync".to_string()),
+                ok: true,
+                error: None,
+                returned_token_ids: vec!["token".to_string()],
+                applied_token_ids: vec!["token".to_string()],
+            }),
+            300,
+            300,
+            Some(0),
+            1,
+        )
+        .expect("repair record");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read journal");
+    let scan = scan_journal_with_postrun_and_policy(&records, None, None, None, true)
+        .expect("strict scan");
+    assert_eq!(scan.rest_repair_returned_token_events, 1);
+    assert_eq!(
+        scan.rest_repair_applied_token_events, 0,
+        "a hash-unverified snapshot must not back an applied repair claim"
+    );
+    assert_eq!(
+        scan.rest_repair_unbacked_applied_token_events, 1,
+        "the repair claim must be visible as unbacked"
+    );
+}

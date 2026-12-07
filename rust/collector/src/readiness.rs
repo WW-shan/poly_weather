@@ -365,12 +365,14 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     let negative_delivery_ok = facts.delivery_latency.negative == 0;
     let exchange_sequence_proven = facts.sequence_continuity.exchange_sequence_proven();
     let public_hash_bbo_available = facts.sequence_continuity.public_hash_bbo_evidence()
+        && facts.rest_repair_returned_token_events > 0
         && facts.rest_repair_applied_token_events > 0
         && facts.rest_repair_periodic_applied_token_events > 0
         && facts.rest_repair_unbacked_applied_token_events == 0
         && facts.hash_context_pending_tokens == 0
         && facts.rest_repair_failed_events < facts.rest_repair_events;
     let public_hash_bbo_complete = facts.sequence_continuity.public_hash_bbo_evidence()
+        && facts.rest_repair_returned_token_events > 0
         && facts.rest_repair_applied_token_events > 0
         && facts.rest_repair_periodic_applied_token_events > 0
         && facts.rest_repair_unbacked_applied_token_events == 0

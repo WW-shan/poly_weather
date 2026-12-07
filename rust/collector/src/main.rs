@@ -20,7 +20,8 @@ use polyweather_collector::postrun::{
 };
 use polyweather_collector::readiness::{evaluate_readiness, ReadinessPolicy};
 use polyweather_collector::replay::{
-    replay_journal_path, replay_journal_path_for_tokens, replay_records, ReplayClock,
+    replay_journal_path_for_tokens_with_hash_verification,
+    replay_journal_path_with_hash_verification, replay_records_with_hash_verification, ReplayClock,
 };
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -141,6 +142,11 @@ enum Command {
         clock: ClockArg,
         #[arg(long)]
         at_ms: Option<i64>,
+        /// Profile whose continuity policy governs replay book readiness.
+        /// When omitted, the repository profile is located from the current
+        /// working directory or executable path.
+        #[arg(long)]
+        profile: Option<PathBuf>,
     },
     /// Evaluate data coverage and MM readiness without making a PnL claim.
     Coverage {
@@ -727,25 +733,47 @@ async fn main() -> Result<()> {
             token,
             clock,
             at_ms,
+            profile,
         } => {
             let replay_clock = match clock {
                 ClockArg::Receive => ReplayClock::Receive,
                 ClockArg::Exchange => ReplayClock::Exchange,
             };
+            let profile = load_profile(&profile.unwrap_or_else(default_profile_path))?;
+            let require_hash_verification =
+                profile.continuity_policy == "public_hash_bbo_resync_v1";
             let (engine, input_records) =
                 if events.len() == 1 && events[0].is_file() && at_ms.is_none() {
                     if token.is_empty() {
-                        let engine = replay_journal_path(replay_clock, &events[0], 100_000)?;
+                        let engine = replay_journal_path_with_hash_verification(
+                            replay_clock,
+                            &events[0],
+                            100_000,
+                            require_hash_verification,
+                        )?;
                         let records = engine.summary().records;
                         (engine, records)
                     } else {
-                        replay_journal_path_for_tokens(replay_clock, &events[0], &token, 100_000)?
+                        replay_journal_path_for_tokens_with_hash_verification(
+                            replay_clock,
+                            &events[0],
+                            &token,
+                            100_000,
+                            require_hash_verification,
+                        )?
                     }
                 } else {
                     let records = load_records(&events)?;
                     let filtered = filter_records(&records, clock, at_ms);
                     let count = filtered.len() as u64;
-                    (replay_records(replay_clock, &filtered)?, count)
+                    (
+                        replay_records_with_hash_verification(
+                            replay_clock,
+                            &filtered,
+                            require_hash_verification,
+                        )?,
+                        count,
+                    )
                 };
             let snapshots = token
                 .iter()
@@ -758,6 +786,7 @@ async fn main() -> Result<()> {
                                 "shard": view.shard,
                                 "generation": view.generation,
                                 "ready": view.ready,
+                                "execution_ready": view.ready && !view.repair_required,
                                 "repair_required": view.repair_required,
                                 "version": view.version,
                                 "best_bid": view.best_bid.map(|v| v.to_string()),
@@ -783,6 +812,8 @@ async fn main() -> Result<()> {
                 "schema": "polyweather.replay_report.v1",
                 "clock": clock_name,
                 "pit_safe": matches!(clock, ClockArg::Receive),
+                "continuity_policy": profile.continuity_policy,
+                "hash_verification_required": require_hash_verification,
                 "records": input_records,
                 "summary": {
                     "records": engine.summary().records,
@@ -793,6 +824,14 @@ async fn main() -> Result<()> {
                     "touch_mismatches": engine.summary().touch_mismatches,
                     "reconnects": engine.summary().reconnects,
                     "ready_tokens": engine.summary().ready_tokens,
+                    "execution_ready_tokens": engine.execution_ready_tokens(),
+                    "hash_verified_snapshots": engine.book_stats().hash_verified_snapshots,
+                    "hash_unverified_snapshots": engine.book_stats().hash_unverified_snapshots,
+                    "hash_verified_deltas": engine.book_stats().hash_verified_deltas,
+                    "hash_unverified_deltas": engine.book_stats().hash_unverified_deltas,
+                    "hash_mismatches": engine.book_stats().hash_mismatches,
+                    "bbo_verified_deltas": engine.book_stats().bbo_verified_deltas,
+                    "hash_context_pending_tokens": engine.book_stats().hash_context_pending_tokens,
                     "shard_rebalances": engine.summary().shard_rebalances,
                     "last_shard_rebalance_observed_at_ms": engine.summary().last_shard_rebalance_observed_at_ms,
                     "canonical_public_trades": engine.trades().len(),
@@ -1327,6 +1366,31 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+fn default_profile_path() -> PathBuf {
+    let relative = Path::new("rust/profiles/weather.toml");
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors() {
+            let candidate = ancestor.join(relative);
+            if candidate.is_file() {
+                return candidate;
+            }
+        }
+    }
+    if let Ok(executable) = std::env::current_exe() {
+        for ancestor in executable.ancestors() {
+            for candidate in [
+                ancestor.join("profiles/weather.toml"),
+                ancestor.join(relative),
+            ] {
+                if candidate.is_file() {
+                    return candidate;
+                }
+            }
+        }
+    }
+    PathBuf::from(relative)
 }
 
 fn load_profile(path: &Path) -> Result<ProfileSpec> {

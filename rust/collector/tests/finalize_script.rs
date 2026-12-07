@@ -269,8 +269,10 @@ JSON
       printf '%s\n' '{"session_id":"other-session","status":"ok"}'
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "malformed" ]; then
       printf '%s\n' '{not-json'
+    elif [ "${FAKE_REPLAY_MODE:-complete}" = "empty" ]; then
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"summary":{"records":0},"snapshots":{}}'
     else
-      printf '%s\n' '{"session_id":"test-session","status":"ok"}'
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
     fi
     ;;
   simulate-portfolio)
@@ -328,6 +330,15 @@ esac
         assert!(
             final_coverage_call.contains("--denominators"),
             "final coverage must consume the attested denominator: {final_coverage_call}"
+        );
+        let replay_call = calls
+            .lines()
+            .find(|line| line.starts_with("replay ") && !line.contains("--help"))
+            .expect("replay call");
+        assert!(
+            replay_call.contains("--profile")
+                && replay_call.contains(fixture.profile.to_str().expect("profile path")),
+            "replay must use the bound profile continuity policy, not a default: {replay_call}"
         );
         let portfolio_call = calls
             .lines()
@@ -421,6 +432,14 @@ esac
         assert!(
             failure_reasons(&fixture.report("malformed-replay")).contains(&"replay-output-failed"),
             "a malformed replay artifact must be refused"
+        );
+
+        let empty_replay = fixture.run("empty-replay", &[("FAKE_REPLAY_MODE", "empty")]);
+        assert!(!empty_replay.status.success());
+        assert!(
+            failure_reasons(&fixture.report("empty-replay"))
+                .contains(&"replay-evidence-incomplete"),
+            "a replay with no records or usable target snapshot must be refused"
         );
 
         let no_capacity = fixture.run("no-capacity", &[("FAKE_COVERAGE_MODE", "no-capacity")]);

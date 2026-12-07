@@ -106,9 +106,9 @@ All of the following must hold on the completed journal:
     verified against the reconstructed full-depth book after applying it, every
     applied delta has an exchange BBO that matches the reconstructed touch,
     zero continuity gaps were observed, at least one successful full-depth
-    REST repair returned and durably applied a snapshot with zero failed
-    repairs, and every tick-size/minimum-size/neg-risk change has a later
-    verified snapshot/delta.
+    REST repair returned and durably applied a snapshot, at least one
+    non-initial periodic repair was applied, zero repairs failed, and every
+    tick-size/minimum-size/neg-risk change has a later verified snapshot/delta.
     An initial REST anchor must run before the first websocket frame so the
     hash context is point-in-time. Merely carrying a `hash`/BBO field is not
     evidence; unknown or mismatching hashes, empty repairs, or pending tick

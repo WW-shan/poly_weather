@@ -1227,6 +1227,21 @@ impl BookCache {
         })
     }
 
+    /// Number of books that can actually be used by the execution simulator
+    /// under the current policy. This is stricter than `ready_tokens`: a
+    /// structurally complete book with a missing/unverified hash is not
+    /// execution-usable when hash verification is required.
+    pub fn execution_ready_tokens(&self) -> usize {
+        self.states
+            .values()
+            .filter(|state| {
+                state.ready
+                    && !state.repair_required
+                    && !(self.require_hash_verification && !state.hash_verified)
+            })
+            .count()
+    }
+
     pub fn is_registered(&self, token_id: &str) -> bool {
         self.states.contains_key(token_id)
     }

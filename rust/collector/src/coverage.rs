@@ -1291,10 +1291,16 @@ where
                 if poll.pagination.as_deref() == Some("offset_fallback") {
                     catalog_offset_fallback_polls = catalog_offset_fallback_polls.saturating_add(1);
                 }
-                if poll.complete {
+                if poll.complete_evidence_consistent() {
                     catalog_complete_timestamps.push(poll.observed_at_ms);
                 } else {
                     catalog_incomplete_polls = catalog_incomplete_polls.saturating_add(1);
+                    if poll.complete {
+                        // A complete bit contradicted by the rest of the
+                        // record is not a benign incomplete poll; it is
+                        // invalid evidence and must fail replay integrity.
+                        replay_ok = false;
+                    }
                 }
             }
             EventPayload::MarketMetadata(market) => {
@@ -1336,8 +1342,6 @@ where
                     record.shard.unwrap_or(0),
                     record.received_at_ms,
                 );
-                snapshot_context.insert(snapshot_key.clone());
-                snapshot_context_order.push_back(snapshot_key);
                 let Some(coverage) = token_coverage.get_mut(&snapshot.token_id) else {
                     out_of_scope += 1;
                     continue;
@@ -1445,6 +1449,15 @@ where
                         // ready interval immediately, not after one more
                         // credited event.
                         coverage.mark_book_usable(true, repair_required, record.received_at_ms);
+                        // Only a full-depth snapshot that actually applied and
+                        // is usable under the selected continuity policy can
+                        // back a REST-repair applied-token claim. Inserting the
+                        // key before `apply_snapshot` let a stale, cross-shard
+                        // or hash-unverified record impersonate repair evidence.
+                        if !repair_required {
+                            snapshot_context.insert(snapshot_key.clone());
+                            snapshot_context_order.push_back(snapshot_key);
+                        }
                     }
                     Ok(result) => {
                         let stale = matches!(
@@ -1866,25 +1879,42 @@ where
                             rest_repair_returned_token_events.saturating_add(1);
                     }
                     if !repair.applied_token_ids.is_empty() {
+                        let requested: BTreeSet<&str> =
+                            repair.token_ids.iter().map(String::as_str).collect();
+                        let returned: BTreeSet<&str> = repair
+                            .returned_token_ids
+                            .iter()
+                            .map(String::as_str)
+                            .collect();
+                        let applied: BTreeSet<&str> = repair
+                            .applied_token_ids
+                            .iter()
+                            .map(String::as_str)
+                            .collect();
+                        let declared_ids_consistent =
+                            returned.is_subset(&requested) && applied.is_subset(&returned);
                         let mut matched_keys = Vec::new();
-                        let backed = repair.applied_token_ids.iter().all(|token| {
-                            let low = (
-                                token.clone(),
-                                repair.shard,
-                                repair.received_at_ms.saturating_sub(5_000),
-                            );
-                            let high = (
-                                token.clone(),
-                                repair.shard,
-                                repair.received_at_ms.saturating_add(5_000),
-                            );
-                            if let Some(key) = snapshot_context.range(low..=high).next().cloned() {
-                                matched_keys.push(key);
-                                true
-                            } else {
-                                false
-                            }
-                        });
+                        let backed = declared_ids_consistent
+                            && repair.applied_token_ids.iter().all(|token| {
+                                let low = (
+                                    token.clone(),
+                                    repair.shard,
+                                    repair.received_at_ms.saturating_sub(5_000),
+                                );
+                                let high = (
+                                    token.clone(),
+                                    repair.shard,
+                                    repair.received_at_ms.saturating_add(5_000),
+                                );
+                                if let Some(key) =
+                                    snapshot_context.range(low..=high).next().cloned()
+                                {
+                                    matched_keys.push(key);
+                                    true
+                                } else {
+                                    false
+                                }
+                            });
                         if !backed {
                             rest_repair_unbacked_applied_token_events =
                                 rest_repair_unbacked_applied_token_events.saturating_add(1);

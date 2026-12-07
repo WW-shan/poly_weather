@@ -4003,6 +4003,14 @@ fn public_hash_bbo_resync_continuity_requires_verified_hashes() {
 
     facts.sequence_continuity.hash_verified_deltas = 10_000;
     facts.sequence_continuity.hash_unverified_deltas = 0;
+    facts.rest_repair_returned_token_events = 0;
+    let no_returned_repair = evaluate_readiness(&policy, &facts);
+    assert_eq!(
+        no_returned_repair.status,
+        ReadinessStatus::DataBlocked,
+        "an applied repair claim without a returned full-depth book must not satisfy continuity"
+    );
+    facts.rest_repair_returned_token_events = 10;
     facts.rest_repair_failed_events = 1;
     let incomplete = evaluate_readiness(&policy, &facts);
     assert_eq!(incomplete.status, ReadinessStatus::DataIncomplete);

@@ -91,7 +91,7 @@ if [[ "$ALLOW_UNVERIFIED" == "1" ]]; then
 fi
 COVERAGE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFIED_FLAG[@]}")
 COVERAGE_PRE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFIED_FLAG[@]}")
-REPLAY_ARGS=(replay --events "$JOURNAL" --token "$REPLAY_TOKEN" --clock receive "${UNVERIFIED_FLAG[@]}")
+REPLAY_ARGS=(replay --events "$JOURNAL" --profile "$PROFILE" --token "$REPLAY_TOKEN" --clock receive "${UNVERIFIED_FLAG[@]}")
 PORTFOLIO_ARGS=(simulate-portfolio --events "$JOURNAL" --profile "$PROFILE" \
   --order "$ORDER_A" --order "$ORDER_B" \
   --participation 1 --latency-ms 0 "${UNVERIFIED_FLAG[@]}")
@@ -269,7 +269,7 @@ python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" \
   "$RESOLUTION_STATUS" "$DENOMINATOR_EXPORT" "$ATTESTED_DENOMINATORS" \
   "$EXIT_DENOMINATOR" "$EXIT_POSTRUN" "$EXIT_MANIFEST" "$JOURNAL" "$EXIT_UNVERIFIED" \
   "$BIN_SHA" "$POST_SIZE" "$POST_SHA" "$JOURNAL_MUTATED" \
-  "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" <<'PY' || REPORT_STATUS=$?
+  "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" "$REPLAY_TOKEN" <<'PY' || REPORT_STATUS=$?
 import json
 import hashlib
 import sys
@@ -314,6 +314,7 @@ profile_path = Path(sys.argv[29])
 profile_sha = sys.argv[30]
 post_profile_sha = sys.argv[31]
 profile_mutated = sys.argv[32] == "1"
+replay_token = sys.argv[33]
 
 def sha256_file(path):
     try:
@@ -588,6 +589,60 @@ for stage, result, artifact_name in (
     mismatch = session_failure(stage, result, artifact_name)
     if mismatch is not None:
         failures.append(mismatch)
+
+def replay_evidence_failure(result, artifact_name, token):
+    if not isinstance(result, dict):
+        return {
+            "stage": "replay",
+            "reason": "replay-evidence-incomplete",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay report is not an object",
+        }
+    if result.get("pit_safe") is not True:
+        return {
+            "stage": "replay",
+            "reason": "replay-evidence-incomplete",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "receive-clock replay must be PIT-safe",
+        }
+    summary = result.get("summary")
+    try:
+        records = int(summary["records"]) if isinstance(summary, dict) else 0
+    except (KeyError, TypeError, ValueError):
+        records = 0
+    if records <= 0:
+        return {
+            "stage": "replay",
+            "reason": "replay-evidence-incomplete",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay report processed no records",
+        }
+    snapshots = result.get("snapshots")
+    snapshot = snapshots.get(token) if isinstance(snapshots, dict) else None
+    if not isinstance(snapshot, dict) or (
+        snapshot.get("ready") is not True
+        or snapshot.get("execution_ready") is not True
+        or snapshot.get("repair_required") is not False
+    ):
+        return {
+            "stage": "replay",
+            "reason": "replay-evidence-incomplete",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay target has no execution-ready snapshot",
+        }
+    return None
+
+replay_evidence = replay_evidence_failure(replay, "final-replay.json", replay_token)
+if replay_evidence is not None:
+    failures.append(replay_evidence)
 
 def sequence_continuity_failure(stage, result, artifact_name):
     continuity = result.get("sequence_continuity") if isinstance(result, dict) else None

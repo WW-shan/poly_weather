@@ -4,29 +4,33 @@ Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
-- **Source update 2026-12-08 (ADR-080/081):** the current source adds a
+- **Source update 2026-12-08 (ADR-080/083):** the current source adds a
   fail-closed `public_hash_bbo_resync_v1` continuity basis for the public
   feed's `sequence: null` shape. It reconstructs the exchange orderbook-summary
   SHA-1 for every applied snapshot and delta, requires the exchange BBO to
   match, and requires at least one successful non-empty full-depth REST repair
-  whose snapshot was durably applied, with zero failed repairs. An initial
-  REST anchor runs before the first websocket frame so the missing hash context
-  (`last_trade_price`, `neg_risk`, `version`, minimum size) is available
-  point-in-time. A tick-size/minimum-size/neg-risk change requires a later
-  verified event, and
-  execution refuses unverified books under the fallback policy. It does not
-  claim exact exchange sequence, private own queue, or exact own fills. v17
-  predates this change; no completed run has used it yet, so no
-  `MM_BACKTEST_READY` evidence exists.
+  whose snapshot was durably applied, with at least one non-initial periodic
+  applied repair and zero failed repairs. An initial REST anchor runs before
+  the first websocket frame so the missing hash context (`last_trade_price`,
+  `neg_risk`, `version`, minimum size) is available point-in-time. A
+  tick-size/minimum-size/neg-risk change requires a later verified event, and
+  execution refuses unverified books under the fallback policy. ADR-082/083
+  make the same policy apply to the standalone `replay` CLI and finalizer,
+  distinguish structural `ready` from `execution_ready`, reject contradictory
+  catalog-complete evidence, and require applied REST snapshots to be genuinely
+  applied and policy-usable. It does not claim exact exchange sequence,
+  private own queue, or exact own fills. v17 predates this change; no completed
+  run has used it yet, so no `MM_BACKTEST_READY` evidence exists.
 
-- **Source verification 2026-12-08 (ADR-080/081):** `cargo fmt --all -- --check`,
+- **Source verification 2026-12-08 (ADR-080/083):** `cargo fmt --all -- --check`,
   `cargo clippy --all-targets -- -D warnings`, and `cargo test --all-targets`
-  passed; the full suite was repeated three times. New tests cover catalog
-  admission ordering, empty/unbacked/initial-only REST repair evidence,
-  public-hash finalizer branches, initial tick/metadata hash-context changes,
-  execution refusal of unverified books, and a current public REST hash sample.
-  These are source-level tests, not a completed-window `MM_BACKTEST_READY`
-  claim.
+  passed with 449 tests. New tests cover catalog admission ordering,
+  contradictory catalog-complete evidence, empty/unbacked/initial-only REST
+  repair evidence, unverified snapshot repair-backing refusal, public-hash
+  finalizer branches, initial tick/metadata hash-context changes, execution
+  refusal of unverified books, replay profile policy, and a current public REST
+  hash sample. These are source-level tests, not a completed-window
+  `MM_BACKTEST_READY` claim.
 
 - **v17 is the active seven-day public-data run.** Session
   `fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started

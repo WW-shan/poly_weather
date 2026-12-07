@@ -383,6 +383,20 @@ pub struct CatalogPollEvent {
     pub pagination: Option<String>,
 }
 
+impl CatalogPollEvent {
+    /// A complete poll must not contradict its own completeness bit. The
+    /// writer sets `complete=false` for failed, truncated, conflicting, or
+    /// non-keyset pages; the reader re-checks these fields so a corrupt or
+    /// legacy record cannot create a synthetic complete catalog observation.
+    pub fn complete_evidence_consistent(&self) -> bool {
+        self.complete
+            && self.error.is_none()
+            && !self.truncated
+            && self.conflicting_conditions == 0
+            && self.pagination.is_none()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Reconnect {
     pub shard: u32,

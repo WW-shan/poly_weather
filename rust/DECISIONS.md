@@ -2800,3 +2800,70 @@ produce a full seven-day journal with verified hash/BBO evidence, successful
 applied REST anchors, independent denominators, post-run resolution evidence,
 replay/portfolio evidence, and storage measurements. Until then the status
 remains `DATA_BLOCKED` / `DATA_INCOMPLETE`, `PNL_PENDING`, and `NO-GO`.
+
+## ADR-082: Replay uses the profile's continuity policy
+
+Status: accepted (2026-12-08)
+
+Context: ADR-081 made coverage and execution honor
+`public_hash_bbo_resync_v1`, but the standalone `replay` command still
+constructed a default `BookCache` with hash verification disabled. A replay
+report could therefore show an unverified public book as replay-ready even
+when the same profile made execution and coverage refuse it. The finalizer
+also invoked `replay` without passing its bound profile, so a non-weather
+profile would silently use the weather default continuity policy.
+
+Decision:
+
+- `ReplayEngine` exposes `set_require_hash_verification`. The policy-aware
+  replay entry points apply it before processing any journal record.
+- The `replay` CLI accepts `--profile` (defaulting to the weather profile),
+  loads its `continuity_policy`, and uses the same hash/BBO requirement as
+  coverage and execution. Replay reports name both the policy and whether
+  hash verification was required.
+- `finalize_full_window.sh` passes the exact bound profile to its arbitrary-leg
+  replay stage, and its script test requires that binding.
+- Legacy replay helpers remain as explicit no-policy diagnostic entry points;
+  evidence-producing callers must use the policy-aware functions.
+
+Consequences: an unverified or mismatching public book can no longer appear in
+a replay report as if it were replay-ready under the selected profile. This
+does not establish a completed window or exact own fills; it only makes the
+existing fail-closed policy consistent across coverage, replay, execution and
+the finalizer.
+
+## ADR-083: Make replay and repair evidence self-checking
+
+Status: accepted (2026-12-08)
+
+Context: a read-only cross-audit found three remaining evidence edges after
+ADR-082: the replay report exposed structural `ready`/`ready_tokens` without
+an execution-usable distinction, REST-repair backing could be satisfied by a
+snapshot record that was stale, out-of-scope, or hash-unverified, and catalog
+coverage trusted a contradictory `CatalogPollEvent.complete=true` bit. These
+could make a diagnostic report look healthier than the data actually was.
+
+Decision:
+
+- `BookCache` exposes `execution_ready_tokens`, which excludes books that are
+  structurally ready but `repair_required` or hash-unverified under the
+  selected policy. Replay reports expose per-snapshot `execution_ready` and
+  `execution_ready_tokens` separately from structural readiness.
+- Replay reports also expose the book-level hash/BBO counters, so a final
+  verified snapshot cannot hide an earlier unverified or mismatching interval.
+- Coverage inserts a snapshot into the REST-repair backing window only after
+  it applied without a gap and is usable under the selected continuity policy.
+  Repair claims must have internally consistent requested/returned/applied
+  token sets and a matching applied snapshot.
+- `CatalogPollEvent::complete_evidence_consistent` rechecks the completeness
+  bit against `truncated`, `conflicting_conditions`, `error`, and pagination.
+  A contradictory complete poll is counted as invalid, fails replay integrity,
+  and cannot create a complete catalog observation.
+- `finalize_full_window.sh` verifies that its arbitrary-leg replay is
+  receive-clock PIT-safe, processes records, and ends with an execution-ready
+  target snapshot; a zero-record or unusable replay fails the finalizer.
+
+Consequences: these are still public-data, conservative checks. They do not
+prove private queue position or exact own fills, and they do not make an
+incomplete window ready. They close additional paths where an unverified book
+or contradictory journal evidence could otherwise be promoted by a report.

@@ -1,4 +1,4 @@
-use crate::book::{BookCache, BookView};
+use crate::book::{BookCache, BookStats, BookView};
 use crate::journal::{EventPayload, JournalOrder, JournalRecord, OrderedJournalReader};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
@@ -164,6 +164,14 @@ impl ReplayEngine {
             last_shard_rebalance_observed_at_ms: None,
             summary: ReplaySummary::default(),
         }
+    }
+
+    /// Apply the same continuity requirement as the coverage scanner and
+    /// execution simulator. With this enabled, an unverified or mismatching
+    /// public hash/BBO book is exposed as repair-required rather than looking
+    /// replay-ready.
+    pub fn set_require_hash_verification(&mut self, required: bool) {
+        self.books.set_require_hash_verification(required);
     }
 
     pub fn process(&mut self, record: &JournalRecord) -> Result<(), ReplayError> {
@@ -420,6 +428,18 @@ impl ReplayEngine {
     /// mismatch would remain a silent pending state.
     pub fn flush_pending_mismatches(&mut self, now_ms: TimestampMs) {
         let _ = self.books.flush_pending_mismatches(now_ms);
+    }
+
+    pub fn execution_ready_tokens(&self) -> usize {
+        self.books.execution_ready_tokens()
+    }
+
+    /// Book-level continuity counters for an evidence report. Coverage uses
+    /// its own streaming equivalent; replay needs these counters so a
+    /// final-state snapshot cannot hide an earlier unverified/mismatching
+    /// interval.
+    pub fn book_stats(&self) -> BookStats {
+        self.books.stats()
     }
 
     pub fn summary(&self) -> ReplaySummary {
@@ -695,6 +715,16 @@ pub fn replay_journal_path_for_tokens(
     tokens: &[String],
     max_buffer: usize,
 ) -> Result<(ReplayEngine, u64), ReplayError> {
+    replay_journal_path_for_tokens_with_hash_verification(clock, path, tokens, max_buffer, false)
+}
+
+pub fn replay_journal_path_for_tokens_with_hash_verification(
+    clock: ReplayClock,
+    path: &std::path::Path,
+    tokens: &[String],
+    max_buffer: usize,
+    require_hash_verification: bool,
+) -> Result<(ReplayEngine, u64), ReplayError> {
     let order = match clock {
         ReplayClock::Receive => JournalOrder::Receive,
         ReplayClock::Exchange => JournalOrder::Exchange,
@@ -706,6 +736,7 @@ pub fn replay_journal_path_for_tokens(
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
+    engine.set_require_hash_verification(require_hash_verification);
     let mut total_records = 0u64;
     let mut last_received_at_ms = 0;
     for item in reader {
@@ -724,7 +755,7 @@ pub fn replay_journal_path_for_tokens(
             EventPayload::TickSizeChange(change) => target_tokens.contains(&change.token_id),
             EventPayload::PublicTrade(trade) => target_tokens.contains(&trade.token_id),
             // Terminal records are rare. Retain all of them in a scoped replay:
-            // a terminal can sort before the membership\/metadata record that
+            // a terminal can sort before the membership/metadata record that
             // would establish its condition, and the engine alone can decide
             // whether it is admissible at the relevant knowledge time.
             EventPayload::Lifecycle(_) | EventPayload::Settlement(_) => true,
@@ -753,6 +784,15 @@ pub fn replay_journal_path(
     path: &std::path::Path,
     max_buffer: usize,
 ) -> Result<ReplayEngine, ReplayError> {
+    replay_journal_path_with_hash_verification(clock, path, max_buffer, false)
+}
+
+pub fn replay_journal_path_with_hash_verification(
+    clock: ReplayClock,
+    path: &std::path::Path,
+    max_buffer: usize,
+    require_hash_verification: bool,
+) -> Result<ReplayEngine, ReplayError> {
     let order = match clock {
         ReplayClock::Receive => JournalOrder::Receive,
         ReplayClock::Exchange => JournalOrder::Exchange,
@@ -760,6 +800,7 @@ pub fn replay_journal_path(
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
+    engine.set_require_hash_verification(require_hash_verification);
     let mut last_received_at_ms = 0;
     for item in reader {
         let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
@@ -775,7 +816,16 @@ pub fn replay_records(
     clock: ReplayClock,
     records: &[JournalRecord],
 ) -> Result<ReplayEngine, ReplayError> {
+    replay_records_with_hash_verification(clock, records, false)
+}
+
+pub fn replay_records_with_hash_verification(
+    clock: ReplayClock,
+    records: &[JournalRecord],
+    require_hash_verification: bool,
+) -> Result<ReplayEngine, ReplayError> {
     let mut engine = ReplayEngine::new(clock);
+    engine.set_require_hash_verification(require_hash_verification);
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| {
         (

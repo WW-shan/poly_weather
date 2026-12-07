@@ -4872,3 +4872,56 @@ fn coverage_hash_policy_marks_unverified_books_unusable() {
     );
     assert!(!strict_scan.facts.replay_fidelity_pass);
 }
+
+#[test]
+fn contradictory_catalog_poll_evidence_is_not_counted_as_complete() {
+    let dir = tempdir().expect("tempdir");
+    let path = dir.path().join("catalog-contradictory.jsonl");
+    let mut writer = JournalWriter::create(&path, "catalog-contradictory").expect("writer");
+    writer
+        .append(
+            EventPayload::CatalogPoll(CatalogPollEvent {
+                observed_at_ms: 100,
+                source_sha256: Some("catalog-sha".to_string()),
+                admitted_markets: 1,
+                admitted_legs: 2,
+                conflicting_conditions: 1,
+                truncated: true,
+                error: None,
+                complete: true,
+                pagination: Some("offset_fallback".to_string()),
+            }),
+            100,
+            100,
+            None,
+            1,
+        )
+        .expect("catalog poll");
+    writer
+        .append(
+            EventPayload::Heartbeat(Heartbeat {
+                received_at_ms: 200,
+                registered_tokens: 0,
+                ready_tokens: 0,
+            }),
+            200,
+            200,
+            None,
+            1,
+        )
+        .expect("heartbeat");
+    writer.finish("test").expect("finish");
+
+    let records = read_journal(&path).expect("read");
+    let scan = scan_journal(&records, None, None).expect("scan");
+    assert_eq!(scan.catalog_polls, 1);
+    assert_eq!(scan.catalog_incomplete_polls, 1);
+    assert!(
+        !scan.facts.catalog_complete,
+        "a contradictory complete=true poll must not satisfy catalog completeness"
+    );
+    assert!(
+        !scan.facts.replay_pass,
+        "invalid catalog evidence must fail the replay integrity gate"
+    );
+}
