@@ -2238,12 +2238,29 @@ Decision:
   (5) tokens per created connection, regardless of its average load. This is
   the backstop for a proxy/upstream path that degrades below the measured
   rate limit.
-- `ShardRebalance` records now carry `reason` (`activity`, `latency_split`, or
-  `mixed_activity_and_latency`), `max_tokens_per_shard`, and the activity
-  bucket geometry. These fields are optional so pre-ADR-071 journals replay
-  unchanged. The record stores weights only for the retired tokens; storing
-  all several thousand observations made every rebalance record unnecessarily
-  large.
+- `ShardRebalance` records now carry `reason` (`activity` or `latency_split`),
+  `max_tokens_per_shard`, and the activity bucket geometry. These fields are
+  optional so pre-ADR-071 journals replay unchanged. The record stores weights
+  only for the retired tokens; storing all several thousand observations made
+  every rebalance record unnecessarily large.
+- The rebalance is built from immutable live handles and the `ShardRebalance`
+  record is appended **before** any shard is stopped. If that append fails, no
+  handle is removed, no stop flag is set, and no replacement is spawned. After
+  a successful append, every retired task is woken and drained concurrently
+  (five-second acknowledgement bound) before its replacement subscribes. This
+  prevents an old task from clearing `ready_tokens` after a new snapshot has
+  landed and prevents two live subscriptions from journalling duplicate
+  deltas.
+- Latency-split shards and activity-over-limit shards are re-planned in
+  separate groups in the same tick. The five-token latency cap must never be
+  applied to ordinary activity shards, and latency offenders are selected
+  before the per-tick retirement cap so they cannot be starved.
+- A single outcome leg can exceed the per-connection byte budget on its own.
+  v15 measured one Moscow temperature leg at 189 KB/s in a one-second bucket
+  while its ten-second average was only 40 KB/s; no sharding can split one
+  token. Such a leg is outside the activity planner's control. It remains a
+  residual to be reported explicitly; it must not be described as handled just
+  because a watchdog reconnect eventually follows it.
 
 Consequences: the first peak-based rebalance can retire far more shards than
 the average-based v14 rebalance (the v14 journal implies roughly 80-110

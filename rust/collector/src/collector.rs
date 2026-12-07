@@ -17,7 +17,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use thiserror::Error;
 use tokio::net::TcpStream;
-use tokio::sync::{Mutex, RwLock, Semaphore};
+use tokio::sync::{Mutex, Notify, RwLock, Semaphore};
 use tokio::task::JoinHandle;
 use tokio_rustls::rustls::pki_types::ServerName;
 use tokio_rustls::rustls::{ClientConfig, RootCertStore};
@@ -810,8 +810,8 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                 if let Some(weights) = weights {
                     let candidates =
                         shards_over_limit(&live_shards, &weights, profile.shard_activity_limit);
-                    let mut over = Vec::new();
                     let mut next_streak = BTreeMap::new();
+                    let mut activity_over = Vec::new();
                     for shard_id in candidates {
                         let streak = over_streak
                             .get(&shard_id)
@@ -820,7 +820,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                             .saturating_add(1);
                         next_streak.insert(shard_id, streak);
                         if streak >= REBALANCE_MIN_OVER_CHECKS {
-                            over.push(shard_id);
+                            activity_over.push(shard_id);
                         }
                     }
                     over_streak = next_streak;
@@ -832,32 +832,61 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
                     )
                     .await;
                     let latency_set: BTreeSet<u32> = latency_split.iter().copied().collect();
-                    for shard_id in latency_split {
-                        if !over.contains(&shard_id) {
+                    // Latency-split shards are selected first: they are
+                    // already known to have failed several reconnects and
+                    // must not be starved by the per-tick retirement cap.
+                    let mut over: Vec<u32> = latency_split;
+                    for shard_id in activity_over {
+                        if !latency_set.contains(&shard_id) {
                             over.push(shard_id);
                         }
                     }
-                    // `shards_over_limit` is worst-first; latency split ids
-                    // appended above have no load order but are rare. The cap
-                    // keeps any one check from making thousands of legs
-                    // unready simultaneously.
                     over.truncate(REBALANCE_MAX_SHARDS_PER_TICK);
                     if !over.is_empty() {
-                        rebalance_shards(
-                            &mut live_shards,
-                            &over,
-                            &latency_set,
-                            &profile,
-                            &shard_runtime,
-                            weights,
-                            &mut next_shard_id,
-                            &mut tasks,
-                            &writer,
-                            &append_errors,
-                            &last_error,
-                            &event_count,
-                        )
-                        .await;
+                        let latency_over: Vec<u32> = over
+                            .iter()
+                            .filter(|shard_id| latency_set.contains(shard_id))
+                            .copied()
+                            .collect();
+                        let activity_over: Vec<u32> = over
+                            .iter()
+                            .filter(|shard_id| !latency_set.contains(shard_id))
+                            .copied()
+                            .collect();
+                        if !latency_over.is_empty() {
+                            rebalance_shards(
+                                &mut live_shards,
+                                &latency_over,
+                                true,
+                                &profile,
+                                &shard_runtime,
+                                weights.clone(),
+                                &mut next_shard_id,
+                                &mut tasks,
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                &event_count,
+                            )
+                            .await;
+                        }
+                        if !activity_over.is_empty() {
+                            rebalance_shards(
+                                &mut live_shards,
+                                &activity_over,
+                                false,
+                                &profile,
+                                &shard_runtime,
+                                weights,
+                                &mut next_shard_id,
+                                &mut tasks,
+                                &writer,
+                                &append_errors,
+                                &last_error,
+                                &event_count,
+                            )
+                            .await;
+                        }
                         let mut trips = watchdog_trips.lock().await;
                         for shard_id in &over {
                             trips.remove(shard_id);
@@ -1103,6 +1132,11 @@ impl TokenActivity {
 
     fn observe(&mut self, token: &str, at_ms: TimestampMs) {
         let bucket = (at_ms.max(0) as u64) / self.bucket_ms;
+        // Received time is normally monotonic. A backward clock step must not
+        // fold an old frame into the current bucket and inflate its peak.
+        if bucket < self.current_bucket {
+            return;
+        }
         self.advance_to(bucket);
         if self.started_bucket.is_none() {
             self.started_bucket = Some(bucket);
@@ -1126,10 +1160,11 @@ impl TokenActivity {
         }
         self.current_bucket = bucket;
         let cutoff = bucket.saturating_sub(self.window_buckets as u64);
+        let window_filled = bucket >= self.window_buckets as u64;
         self.history.retain(|_, queue| {
             while queue
                 .front()
-                .is_some_and(|(stored_bucket, _)| *stored_bucket <= cutoff)
+                .is_some_and(|(stored_bucket, _)| window_filled && *stored_bucket <= cutoff)
             {
                 queue.pop_front();
             }
@@ -1148,11 +1183,12 @@ impl TokenActivity {
             return None;
         }
         let cutoff = bucket.saturating_sub(self.window_buckets as u64);
+        let window_filled = bucket >= self.window_buckets as u64;
         let mut peaks = BTreeMap::new();
         for (token, queue) in &self.history {
             let peak = queue
                 .iter()
-                .filter(|(stored_bucket, _)| *stored_bucket > cutoff)
+                .filter(|(stored_bucket, _)| !window_filled || *stored_bucket > cutoff)
                 .map(|(_, count)| *count)
                 .max()
                 .unwrap_or(0);
@@ -1201,7 +1237,11 @@ async fn latency_split_shards(
     let mut split: Vec<u32> = trips
         .iter()
         .filter(|(shard_id, queue)| {
-            live.contains_key(shard_id)
+            // A one-token shard cannot be split further; recreating it only
+            // adds a gap. Leave it to the watchdog, which can still move it to
+            // a fresh proxy path, and record the residual in the journal.
+            live.get(shard_id)
+                .is_some_and(|handle| handle.tokens.len() > 1)
                 && queue
                     .iter()
                     .filter(|earlier| now_ms.saturating_sub(**earlier) <= WATCHDOG_TRIP_WINDOW_MS)
@@ -1336,7 +1376,7 @@ fn shards_over_limit(
 async fn rebalance_shards(
     live: &mut BTreeMap<u32, ShardHandle>,
     over: &[u32],
-    latency_split: &BTreeSet<u32>,
+    latency_split: bool,
     profile: &crate::catalog::ProfileSpec,
     runtime: &ShardRuntime,
     weights: BTreeMap<String, u64>,
@@ -1350,20 +1390,17 @@ async fn rebalance_shards(
     if over.is_empty() {
         return;
     }
+    // Build the whole plan from immutable references first. The live layout is
+    // changed only after the causal record is durable.
     let mut tokens = Vec::new();
     for shard_id in over {
-        if let Some(handle) = live.remove(shard_id) {
+        if let Some(handle) = live.get(shard_id) {
             tokens.extend(handle.tokens.iter().cloned());
-            handle.stop.store(true, Ordering::SeqCst);
         }
     }
     tokens.sort();
     tokens.dedup();
-    let has_latency_split = over.iter().any(|shard_id| latency_split.contains(shard_id));
-    let has_activity_split = over
-        .iter()
-        .any(|shard_id| !latency_split.contains(shard_id));
-    let max_tokens = if has_latency_split {
+    let max_tokens = if latency_split {
         profile.latency_split_shard_size.max(1)
     } else {
         profile.shard_size.max(1)
@@ -1374,10 +1411,10 @@ async fn rebalance_shards(
         .map(|index| first_new_id + index)
         .collect();
     let observed = now_ms();
-    let reason = match (has_activity_split, has_latency_split) {
-        (true, true) => "mixed_activity_and_latency",
-        (false, true) => "latency_split",
-        _ => "activity",
+    let reason = if latency_split {
+        "latency_split"
+    } else {
+        "activity"
     };
     // Only the retired tokens' weights are needed to explain this plan.
     // Keeping all several thousand observations would make every rebalance
@@ -1398,7 +1435,7 @@ async fn rebalance_shards(
         activity_bucket_ms: Some(ACTIVITY_BUCKET_MS),
         activity_window_buckets: Some(ACTIVITY_WINDOW_BUCKETS),
     };
-    let appended = append_checked(
+    if append_checked(
         writer,
         append_errors,
         last_error,
@@ -1409,13 +1446,50 @@ async fn rebalance_shards(
         None,
         1,
     )
-    .await;
-    if appended.is_ok() {
-        event_count.fetch_add(1, Ordering::SeqCst);
+    .await
+    .is_err()
+    {
+        // Fail closed: no shard has been stopped and no replacement has been
+        // spawned, so the live layout still matches the pre-rebalance journal.
+        return;
     }
+    event_count.fetch_add(1, Ordering::SeqCst);
+
+    // Stop and drain every retired task before the replacements subscribe.
+    // A retired task writes one final gap and REST repair; letting it overlap
+    // the new task can clear readiness after the new snapshot has landed and
+    // can journal duplicate deltas from two live subscriptions.
+    let mut retired = Vec::new();
+    for shard_id in over {
+        if let Some(handle) = live.remove(shard_id) {
+            handle.stop.store(true, Ordering::SeqCst);
+            handle.wake.notify_one();
+            retired.push((*shard_id, Arc::clone(&handle.done)));
+        }
+    }
+    // Drain the retired tasks concurrently. They may each be in a short
+    // reconnect sleep; waiting on them serially would let one rebalance block
+    // the runtime for minutes.
+    let waits = retired.into_iter().map(|(shard_id, done)| {
+        let last_error = Arc::clone(last_error);
+        async move {
+            if tokio::time::timeout(Duration::from_secs(5), done.notified())
+                .await
+                .is_err()
+            {
+                record_last_error(
+                    &last_error,
+                    format!("shard {shard_id} did not acknowledge retirement within 5 s"),
+                )
+                .await;
+            }
+        }
+    });
+    futures_util::future::join_all(waits).await;
     tracing::info!(
         retired = over.len(),
         created = created.len(),
+        reason,
         "rebalancing websocket shards by measured activity"
     );
     spawn_shard_tasks_with_plan(
@@ -1430,11 +1504,19 @@ async fn rebalance_shards(
     .await;
 }
 
-/// One live shard: its id, its tokens, and the flag that retires it.
+/// One live shard: its id, its tokens, and the handles that retire it.
+///
+/// `stop` is the fast flag checked in hot paths; `wake` interrupts a select
+/// that is waiting for socket traffic; `done` lets a rebalance wait until the
+/// retired task has journalled its final gap and REST repair before starting a
+/// replacement. Without the drain, an old task can clear a token from
+/// `ready_tokens` after the new shard has already installed a fresh snapshot.
 struct ShardHandle {
     shard_id: u32,
     tokens: Vec<String>,
     stop: Arc<AtomicBool>,
+    wake: Arc<Notify>,
+    done: Arc<Notify>,
 }
 
 /// Start one websocket shard per planned token group.
@@ -1499,11 +1581,23 @@ async fn spawn_shard_tasks_with_plan(
         let shard_id = *next_shard_id;
         *next_shard_id = next_shard_id.saturating_add(1);
         let stop = Arc::new(AtomicBool::new(false));
+        let wake = Arc::new(Notify::new());
+        let done = Arc::new(Notify::new());
         let runtime = runtime.clone();
         let shard_stop = Arc::clone(&stop);
+        let shard_wake = Arc::clone(&wake);
+        let shard_done = Arc::clone(&done);
         let tokens_for_task = shard_tokens.clone();
         tasks.push(tokio::spawn(async move {
-            shard_loop_with_stop(shard_id, tokens_for_task, runtime, shard_stop).await;
+            shard_loop_with_stop(
+                shard_id,
+                tokens_for_task,
+                runtime,
+                shard_stop,
+                shard_wake,
+                shard_done,
+            )
+            .await;
         }));
         live.insert(
             shard_id,
@@ -1511,6 +1605,8 @@ async fn spawn_shard_tasks_with_plan(
                 shard_id,
                 tokens: shard_tokens,
                 stop,
+                wake,
+                done,
             },
         );
     }
@@ -1731,7 +1827,15 @@ async fn append_market_event(
 
 #[cfg(test)]
 async fn shard_loop(shard_id: u32, tokens: Vec<String>, runtime: ShardRuntime) {
-    shard_loop_with_stop(shard_id, tokens, runtime, Arc::new(AtomicBool::new(false))).await;
+    shard_loop_with_stop(
+        shard_id,
+        tokens,
+        runtime,
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(Notify::new()),
+        Arc::new(Notify::new()),
+    )
+    .await;
 }
 
 async fn shard_loop_with_stop(
@@ -1739,6 +1843,8 @@ async fn shard_loop_with_stop(
     tokens: Vec<String>,
     runtime: ShardRuntime,
     shard_stop: Arc<AtomicBool>,
+    shard_wake: Arc<Notify>,
+    shard_done: Arc<Notify>,
 ) {
     let ShardRuntime {
         ws_url,
@@ -1849,6 +1955,9 @@ async fn shard_loop_with_stop(
                 break;
             }
             tokio::select! {
+                _ = shard_wake.notified() => {
+                    break;
+                }
                 _ = heartbeat.tick() => {
                     if let Err(error) = socket.send(Message::Text("PING".into())).await {
                         record_last_error(&last_error, format!("shard {shard_id} ping: {error}")).await;
@@ -2048,6 +2157,7 @@ async fn shard_loop_with_stop(
         .await;
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
+    shard_done.notify_one();
 }
 
 enum MarketSocket {
@@ -3709,7 +3819,7 @@ mod tests {
     };
     use std::sync::Arc;
     use std::time::Duration;
-    use tokio::sync::{Mutex, RwLock};
+    use tokio::sync::{Mutex, Notify, RwLock};
 
     #[cfg(unix)]
     use super::append_trade_once;
@@ -3870,7 +3980,8 @@ mod tests {
             activity.snapshot(9_999).is_none(),
             "a partial bucket is not a measurement window"
         );
-        assert!(activity.snapshot(10_000).is_some());
+        let peaks = activity.snapshot(10_000).expect("a full bucket");
+        assert_eq!(peaks.get("t"), Some(&1));
     }
 
     #[tokio::test]
@@ -3883,6 +3994,18 @@ mod tests {
                 shard_id: 1,
                 tokens: vec!["a".to_string(), "b".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                done: Arc::new(Notify::new()),
+            },
+        );
+        live.insert(
+            2,
+            ShardHandle {
+                shard_id: 2,
+                tokens: vec!["solo".to_string()],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                done: Arc::new(Notify::new()),
             },
         );
         let trips = Arc::new(Mutex::new(BTreeMap::new()));
@@ -3893,7 +4016,13 @@ mod tests {
             "one trip is not enough to prove reconnect is a non-fix"
         );
         record_watchdog_trip(&trips, 1, now - 2_000).await;
-        assert_eq!(latency_split_shards(&live, &trips, now, 2).await, vec![1]);
+        record_watchdog_trip(&trips, 2, now - 1_000).await;
+        record_watchdog_trip(&trips, 2, now - 2_000).await;
+        assert_eq!(
+            latency_split_shards(&live, &trips, now, 2).await,
+            vec![1],
+            "a one-token shard cannot be split and must stay on the watchdog path"
+        );
         // A trip outside the thirty-minute window must age out.
         let later = now + super::WATCHDOG_TRIP_WINDOW_MS + 1;
         assert!(latency_split_shards(&live, &trips, later, 2)
@@ -3928,6 +4057,8 @@ mod tests {
                     shard_id: id,
                     tokens: tokens.iter().map(|t| t.to_string()).collect(),
                     stop: Arc::new(AtomicBool::new(false)),
+                    wake: Arc::new(Notify::new()),
+                    done: Arc::new(Notify::new()),
                 },
             );
         }
@@ -3975,8 +4106,11 @@ mod tests {
                 shard_id: 7,
                 tokens: vec!["hot-a".to_string(), "hot-b".to_string(), "cold".to_string()],
                 stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                done: Arc::new(Notify::new()),
             },
         );
+        live.get(&7).expect("shard").done.notify_one();
         let runtime = ShardRuntime {
             ws_url: "ws://127.0.0.1:9/".to_string(),
             proxy: None,
@@ -4012,7 +4146,7 @@ mod tests {
         rebalance_shards(
             &mut live,
             &over,
-            &BTreeSet::new(),
+            false,
             &profile,
             &runtime,
             weights,
@@ -4072,6 +4206,84 @@ mod tests {
         for task in tasks {
             task.abort();
         }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_failed_rebalance_append_leaves_the_live_topology_untouched() {
+        use super::{rebalance_shards, ShardHandle};
+        let (_dir, writer) = broken_pipe_journal_writer();
+        let writer = Arc::new(Mutex::new(writer));
+        let append_errors = Arc::new(AtomicU64::new(0));
+        let event_count = Arc::new(AtomicU64::new(0));
+        let last_error = Arc::new(Mutex::new(VecDeque::new()));
+        let profile = crate::catalog::ProfileSpec::for_test();
+        let mut live = BTreeMap::new();
+        live.insert(
+            7,
+            ShardHandle {
+                shard_id: 7,
+                tokens: vec!["hot-a".to_string(), "hot-b".to_string()],
+                stop: Arc::new(AtomicBool::new(false)),
+                wake: Arc::new(Notify::new()),
+                done: Arc::new(Notify::new()),
+            },
+        );
+        let runtime = ShardRuntime {
+            ws_url: "ws://127.0.0.1:9/".to_string(),
+            proxy: None,
+            ready_timeout: Duration::from_secs(1),
+            book_resync: None,
+            latency_watchdog: None,
+            token_activity: Arc::new(Mutex::new(TokenActivity::new())),
+            watchdog_trips: Arc::new(Mutex::new(BTreeMap::new())),
+            connect_gate: Arc::new(ConnectGate::new(1, Duration::ZERO)),
+            client: crate::client::PublicClient::with_base_urls(
+                None,
+                url::Url::parse("http://127.0.0.1:9/").expect("gamma"),
+                url::Url::parse("http://127.0.0.1:9/").expect("clob"),
+                url::Url::parse("http://127.0.0.1:9/").expect("data"),
+            )
+            .expect("client"),
+            writer: Arc::clone(&writer),
+            stop: Arc::new(AtomicBool::new(true)),
+            event_count: Arc::new(AtomicU64::new(0)),
+            append_errors: Arc::new(AtomicU64::new(0)),
+            parse_errors: Arc::new(AtomicU64::new(0)),
+            ready_tokens: Arc::new(RwLock::new(BTreeSet::new())),
+            last_error: Arc::new(Mutex::new(VecDeque::new())),
+        };
+        let mut weights = BTreeMap::new();
+        weights.insert("hot-a".to_string(), 900);
+        weights.insert("hot-b".to_string(), 900);
+        let mut tasks = Vec::new();
+        let mut next_shard_id = 8u32;
+        rebalance_shards(
+            &mut live,
+            &[7],
+            false,
+            &profile,
+            &runtime,
+            weights,
+            &mut next_shard_id,
+            &mut tasks,
+            &writer,
+            &append_errors,
+            &last_error,
+            &event_count,
+        )
+        .await;
+        assert!(
+            live.contains_key(&7),
+            "the retired shard must stay live when the causal record cannot be journalled"
+        );
+        assert!(
+            tasks.is_empty(),
+            "no replacement may start after a failed append"
+        );
+        assert_eq!(next_shard_id, 8, "shard ids must not be consumed");
+        assert_eq!(append_errors.load(Ordering::SeqCst), 1);
+        assert_eq!(event_count.load(Ordering::SeqCst), 0);
     }
 
     #[test]
