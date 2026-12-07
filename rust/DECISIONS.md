@@ -1317,7 +1317,8 @@ opt-in is still required; the change does not authorize an automatic launch.
 Consequences: a 24h pilot with only the short-window ready-fraction defect can
 be evaluated for a documented exception, while a short or broken pilot still
 cannot. The 7-day run was not started by this change and must remain a separate
-supervised operator action.
+supervised operator action. Superseded for current-source launches by ADR-086:
+there is no operator exception path today.
 
 ## ADR-043: A delta older than a full snapshot is stale, not a live feed regression
 
@@ -2897,3 +2898,87 @@ Consequences: direct API and journal-stream callers cannot create a fill from
 a trade observed before the simulated order arrived. This is a conservative
 public-L2 model; any unavailable clock-calibration or queue-position facts
 remain outside the readiness claim.
+
+## ADR-085: Require an explicit continuity policy at every evidence-producing library entry
+
+Status: accepted (2026-12-08)
+
+Context: the CLI and finalizer selected `public_hash_bbo_resync_v1` for the
+weather profile, but the library still exposed convenience functions in
+`replay`, `coverage`, and `execution` that silently defaulted to no public-hash
+verification (or to `exchange_sequence_required`). A library caller could
+therefore construct a report whose books were structurally ready but not
+execution-ready under the selected profile.
+
+Decision: add the typed `book::ContinuityPolicy` enum and require it on every
+public replay, coverage, and execution entry point. There are no boolean
+`require_hash_verification` defaults and no implicit profile lookup. The
+selected policy is recorded in replay engines, coverage scans, and execution
+reports, including `hash_verification_required`. `BookCache` enforces
+`exchange_sequence_required` as a real sequence gate (missing sequence is
+repair-required), and execution refuses a book with a pending touch mismatch
+or without verified BBO/hash evidence under the public-hash policy. Direct
+low-level `BookCache`/simulator construction remains available for unit tests,
+but its report names its own policy rather than implying a profile was applied.
+
+Consequences: a caller must choose `ExchangeSequenceRequired` or
+`PublicHashBboResyncV1` at the call site. A compile error, not a silent
+diagnostic default, catches a missing policy. This does not claim exact private
+queue or fills; it only keeps public hash verification fail-closed across
+library and CLI paths.
+
+## ADR-086: Bind every current evidence script to an immutable binary
+
+Status: accepted (2026-12-08)
+
+Context: `start_full_7d_after_pilot.sh`, `coverage_with_postrun.sh`, and
+`window_snapshot.sh` could fall back to `rust/collector/target/release`, a path
+that can change after a pilot scan and before a launch or final attestation.
+The launch script also exposed an old-resolver exception path. The finalizer
+hashed its scanner binary but did not verify that stage reports named that same
+binary.
+
+Decision:
+- The new `build-info` CLI command emits the running executable's SHA-256 and
+  build-time git SHA.
+- Every evidence script requires `POLYWEATHER_COLLECTOR_BIN`, rejects paths
+  containing `/target/`, executes `build-info`, and verifies the reported
+  executable digest.
+- The pilot-to-full launch additionally requires a clean tracked worktree,
+  verifies the binary's git SHA equals HEAD, verifies the pilot coverage report
+  was produced by that exact binary and profile, writes a
+  `launch-provenance.json`, and never passes the historical
+  `--allow-exception` flag.
+- The finalizer verifies that coverage, replay, and portfolio reports name its
+  exact binary digest and journal byte size, that replay/portfolio policy and
+  profile hashes match coverage, and that the collector manifest names the same
+  collector binary and git commit.
+
+Consequences: a pilot scan, launch decision, seven-day collector, and final
+scan cannot silently cross a binary replacement. Historical exceptions must be
+run as explicit historical diagnostics outside these current-evidence scripts,
+not as an automatic launch path.
+
+## ADR-087: Classify missing source evidence as DATA_BLOCKED
+
+Status: accepted (2026-12-08)
+
+Context: `DESIGN.md` distinguishes a measured shortfall (`DATA_INCOMPLETE`)
+from missing required source evidence (`DATA_BLOCKED`), but readiness marked a
+missing complete catalog observation, missing post-run resolution evidence, and
+missing independent denominators as merely incomplete.
+
+Decision: readiness is `DATA_BLOCKED` when the journal lacks:
+- a complete catalog observation;
+- post-run resolution evidence with no missing/inconsistent rows;
+- collector append-error evidence;
+- an independent public-trade denominator;
+- an independent lifecycle-close denominator.
+
+Duration, ready-fraction, maximum catalog-gap, latency, touch-mismatch, and
+storage-size shortfalls remain `DATA_INCOMPLETE` because the evidence exists
+but does not meet the configured policy.
+
+Consequences: a scan without the evidence needed to make any finite coverage
+claim cannot be presented as merely “not long enough.” It must be repaired or
+re-collected. Neither status is `MM_BACKTEST_READY`.

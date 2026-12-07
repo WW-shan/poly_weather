@@ -1,6 +1,6 @@
 # Frozen design — generic public-market collector
 
-Status: accepted for implementation, 2026-12-03; amended through ADR-081 on
+Status: accepted for implementation, 2026-12-03; amended through ADR-087 on
 2026-12-08.
 
 ## Why a new app, not a whole-app port

@@ -1,3 +1,4 @@
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::coverage::scan_journal_with_postrun;
 use polyweather_collector::coverage::{scan_journal, CoverageScan};
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
@@ -107,7 +108,13 @@ fn append_membership(
 
 fn scan_written_journal(path: &Path) -> CoverageScan {
     let records = read_journal(path).expect("read journal");
-    scan_journal(&records, None, None).expect("scan journal")
+    scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan journal")
 }
 
 fn settlement(condition_id: &str, winning_token_id: &str, source: &str) -> EventPayload {
@@ -907,8 +914,14 @@ fn postrun_evidence_generated_before_the_journal_end_is_not_complete() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&evidence))
-        .expect("scan with stale postrun evidence");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&evidence),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan with stale postrun evidence");
     assert!(
         !scan.facts.resolution_evidence_complete,
         "post-run evidence generated before the journal ended cannot prove a post-window sweep"

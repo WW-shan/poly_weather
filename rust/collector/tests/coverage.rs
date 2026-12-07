@@ -1,6 +1,7 @@
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::coverage::{
     measure_storage, scan_journal, scan_journal_path, scan_journal_with_postrun,
-    scan_journal_with_postrun_and_policy, IndependentDenominators, TradeDenominatorBasis,
+    IndependentDenominators, TradeDenominatorBasis,
 };
 use polyweather_collector::denominators::DenominatorWindow;
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
@@ -267,7 +268,13 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
         },
     )
     .expect("denominators");
-    let scan = scan_journal(&records, Some(&denominators), None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        Some(&denominators),
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.admitted_legs, 2);
     assert_eq!(scan.facts.metadata_complete_legs, 2);
     assert_eq!(scan.facts.public_trades, 1);
@@ -284,8 +291,14 @@ fn coverage_measures_ready_and_gap_intervals_per_leg() {
         scan.trade_denominator_basis,
         TradeDenominatorBasis::IndependentSupplied
     );
-    let streamed =
-        scan_journal_path(&path, Some(&denominators), None, 100).expect("streaming scan");
+    let streamed = scan_journal_path(
+        &path,
+        Some(&denominators),
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("streaming scan");
     assert_eq!(streamed.facts, scan.facts);
 }
 
@@ -341,7 +354,13 @@ fn coverage_reports_unsequenced_book_events_without_claiming_continuity() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.facts.sequence_continuity.applied_snapshots, 1);
     assert_eq!(scan.facts.sequence_continuity.sequenced_snapshots, 1);
@@ -425,7 +444,13 @@ fn coverage_counts_a_queued_delta_applied_while_the_snapshot_lands() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.sequence_continuity.applied_snapshots, 1);
     assert_eq!(scan.facts.sequence_continuity.sequenced_snapshots, 1);
     assert_eq!(scan.facts.sequence_continuity.applied_deltas, 2);
@@ -489,7 +514,13 @@ fn coverage_counts_a_sequence_jump_even_without_a_separate_gap_record() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.facts.sequence_continuity.sequence_gaps, 1);
     assert!(!scan.facts.sequence_continuity.proven());
@@ -564,7 +595,13 @@ fn settled_legs_require_exact_settlement_not_a_closed_lifecycle_alone() {
         .expect("settlement");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 2);
     assert_eq!(scan.facts.settled_legs, 2);
 }
@@ -607,7 +644,13 @@ fn active_event_clusters_exclude_a_market_closed_during_the_window() {
     writer.finish("test").expect("finish");
 
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.facts.active_event_clusters, 1);
 }
@@ -688,7 +731,13 @@ fn completed_trade_sweep_supplies_the_self_audit_denominator() {
         .expect("sweep");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.public_trades, 2);
     assert_eq!(scan.facts.expected_public_trades, 2);
     assert_eq!(scan.facts.trade_sweeps_total, 1);
@@ -856,7 +905,13 @@ fn truncated_trade_sweep_never_counts_as_complete() {
         .expect("sweep");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.trade_sweeps_total, 1);
     assert_eq!(scan.facts.trade_sweeps_complete, 0);
 }
@@ -911,7 +966,14 @@ fn streaming_coverage_scan_reports_logical_bytes_without_a_second_pass() {
             .expect("append");
     }
     writer.finish("test").expect("finish");
-    let scan = scan_journal_path(&path, None, None, 100_000).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100_000,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     let measured =
         measure_storage(std::slice::from_ref(&path), writer.sequence(), 1_000).expect("measure");
     assert_eq!(scan.logical_bytes, measured.logical_bytes);
@@ -1012,7 +1074,13 @@ fn coverage_ignores_duplicate_cross_shard_feed_deltas() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.facts.leg_active_ms, 18_000);
     assert_eq!(scan.facts.leg_ready_ms, 16_000);
@@ -1076,7 +1144,13 @@ fn coverage_reports_the_delivery_latency_distribution() {
     }
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     let latency = &scan.facts.delivery_latency;
     assert_eq!(latency.samples, 4);
     assert_eq!(latency.negative, 0);
@@ -1139,7 +1213,13 @@ fn coverage_ignores_duplicate_cross_shard_feed_snapshots() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.cross_shard_snapshots, 1);
     assert_eq!(scan.facts.leg_ready_ms, 8_000);
@@ -1189,7 +1269,14 @@ fn short_leg_startup_latency_is_separate_from_post_first_book_ready_fraction() {
         )
         .expect("heartbeat");
     writer.finish("test").expect("finish");
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.leg_active_ms, 100_000);
     assert_eq!(scan.facts.leg_ready_ms, 63_000);
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
@@ -1270,7 +1357,13 @@ fn readiness_uses_the_longest_gap_segment_not_the_sum_of_short_gaps() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     // token-1 had two repaired outages: 2s and 4s. The readiness metric is the
     // longest single outage, not the 6s sum; overall unavailability is already
     // represented by the ready fraction.
@@ -1345,7 +1438,14 @@ fn postrun_exact_resolution_closes_coverage_without_backdating_book_state() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
     assert_eq!(scan.facts.lifecycle_closes_expected, 1);
     assert_eq!(scan.facts.settled_legs, 2);
@@ -1409,7 +1509,14 @@ fn postrun_resolution_after_the_window_is_not_applied_to_window_coverage() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1456,8 +1563,14 @@ fn incomplete_postrun_evidence_is_refused() {
         swept_conditions: 0,
         sweep_complete: false,
     };
-    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
-        .expect_err("incomplete post-run evidence must be refused");
+    let error = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("incomplete post-run evidence must be refused");
     assert!(
         error.to_string().contains("incomplete or inconsistent"),
         "unexpected error: {error}"
@@ -1538,8 +1651,14 @@ fn postrun_evidence_must_cover_the_journals_full_admitted_condition_set() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
-        .expect_err("post-run subset must not be accepted");
+    let error = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("post-run subset must not be accepted");
     assert!(
         error.to_string().contains("journal membership has 2"),
         "unexpected error: {error}"
@@ -1600,7 +1719,14 @@ fn postrun_close_for_a_non_admitted_condition_is_not_applied() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1675,7 +1801,14 @@ fn postrun_close_does_not_double_count_an_event_time_close() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.lifecycle_closes_observed, 1);
     assert_eq!(scan.postrun_closes_applied, 0);
     assert_eq!(scan.postrun_settlements_applied, 0);
@@ -1710,7 +1843,14 @@ fn coverage_rejects_postrun_evidence_from_a_different_session() {
         sweep_complete: true,
     };
 
-    assert!(scan_journal_with_postrun(&records, None, None, Some(&postrun)).is_err());
+    assert!(scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired
+    )
+    .is_err());
 }
 
 #[test]
@@ -1768,7 +1908,14 @@ fn coverage_ignores_postrun_close_without_a_closed_flag() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
@@ -1829,7 +1976,14 @@ fn coverage_ignores_postrun_close_with_an_invalid_status() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
     assert_eq!(scan.postrun_closes_applied, 0);
@@ -1900,7 +2054,13 @@ fn stale_deltas_do_not_invalidate_an_existing_book() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.leg_ready_ms, 40_000);
     assert!(scan.gap_reason_counts.is_empty());
     assert!(scan.unready_tokens.is_empty());
@@ -1940,7 +2100,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_000,
-                sequence: None,
+                sequence: Some(110_001),
                 hash: Some("mismatch".to_string()),
                 best_bid: Some(d("0.40")),
                 best_ask: Some(d("0.45")),
@@ -1963,7 +2123,7 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_250,
-                sequence: None,
+                sequence: Some(110_002),
                 hash: Some("mismatch-2".to_string()),
                 best_bid: Some(d("0.40")),
                 best_ask: Some(d("0.45")),
@@ -2003,7 +2163,13 @@ fn touch_mismatch_is_a_repair_signal_not_a_data_readiness_gap() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.touch_mismatch_events, 2);
     // token-1 has full-depth data [110_000, 130_000] = 20s and token-2 has
     // [110_000, 130_000] = 20s. The 120_250..125_000 `repair_required` span is
@@ -2085,7 +2251,13 @@ fn stale_snapshot_is_ignored_instead_of_creating_a_coverage_gap() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.unresolved_gap_seconds, 0);
     assert_eq!(scan.facts.leg_ready_ms, 400);
 }
@@ -2135,7 +2307,14 @@ fn replay_fidelity_fails_when_legs_never_became_ready() {
         .expect("gap");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert!(
         !scan.facts.replay_fidelity_pass,
         "a leg that never became ready must not pass replay fidelity"
@@ -2171,7 +2350,7 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
                 EventPayload::BookSnapshot(BookSnapshot {
                     token_id: token.to_string(),
                     exchange_ts_ms: 150,
-                    sequence: None,
+                    sequence: Some(1),
                     hash: None,
                     tick_size: None,
                     min_order_size: None,
@@ -2197,7 +2376,14 @@ fn replay_fidelity_passes_for_a_fully_ready_journal() {
     }
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert!(
         scan.facts.replay_fidelity_pass,
         "a journal where every admitted leg is ready must pass replay fidelity"
@@ -2268,7 +2454,14 @@ fn a_closed_leg_that_never_became_ready_fails_fidelity_and_worst_leg_fraction() 
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.leg_ready_ms, 2_000_000);
     assert_eq!(scan.facts.leg_active_ms, 2_001_000);
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ZERO);
@@ -2330,7 +2523,14 @@ fn out_of_scope_feed_events_do_not_inflate_readiness_denominators() {
         .expect("out-of-scope trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.replay.out_of_scope_events, 2);
     assert_eq!(scan.facts.out_of_scope_events, 2);
     assert_eq!(scan.facts.book_delta_events, 0);
@@ -2398,7 +2598,14 @@ fn out_of_scope_metadata_and_terminal_events_cannot_create_admitted_legs() {
         .expect("out-of-scope settlement");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.admitted_legs, 1);
     assert_eq!(scan.facts.settled_legs, 0);
     assert_eq!(scan.facts.lifecycle_closes_observed, 0);
@@ -2505,7 +2712,14 @@ fn a_late_event_after_close_cannot_add_ready_time() {
         .expect("late snapshot");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert!(
         scan.facts.leg_ready_ms <= scan.facts.leg_active_ms,
         "ready time must never exceed active time: ready={} active={}",
@@ -2562,7 +2776,14 @@ fn a_duplicate_public_trade_does_not_inflate_the_coverage_trade_count() {
         .expect("duplicate trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.public_trades, 1,
         "the duplicate must not be counted as a second public trade"
@@ -2606,7 +2827,14 @@ fn a_distinct_public_trade_at_the_same_timestamp_is_not_deduplicated() {
         .expect("second trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.public_trades, 2);
     assert_eq!(scan.replay.duplicate_public_trades, 0);
 }
@@ -2728,7 +2956,14 @@ fn a_postrun_close_earlier_than_the_last_book_event_cannot_make_ready_time_excee
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.postrun_closes_applied, 1);
     assert_eq!(scan.postrun_settlements_applied, 1);
 
@@ -2826,7 +3061,14 @@ fn a_post_close_book_event_cannot_rescue_a_leg_that_was_never_ready() {
         sweep_complete: true,
     };
 
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.postrun_closes_applied, 1);
     assert_eq!(
         scan.facts.never_ready_legs, 2,
@@ -2905,7 +3147,13 @@ fn a_settlement_alone_closes_coverage_for_its_condition() {
         .expect("snapshot after settlement");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.admitted_legs, 1);
     // Active window is [100_000, 150_000]: the settlement ends it.
     assert_eq!(
@@ -2984,7 +3232,7 @@ fn a_repair_required_book_keeps_data_ready_and_reports_repair_time() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_000,
-                sequence: None,
+                sequence: Some(110_001),
                 hash: Some("mismatch".to_string()),
                 // The book produced by `changes` keeps its best bid at 0.40
                 // (the snapshot level), but the delta declares 0.50. That
@@ -3011,7 +3259,7 @@ fn a_repair_required_book_keeps_data_ready_and_reports_repair_time() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_250,
-                sequence: None,
+                sequence: Some(110_002),
                 hash: Some("mismatch-2".to_string()),
                 best_bid: Some(d("0.40")),
                 best_ask: Some(d("0.45")),
@@ -3052,7 +3300,13 @@ fn a_repair_required_book_keeps_data_ready_and_reports_repair_time() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     // token-1: full-depth data is present 110_000..140_000 (30s), even while
     // its touch mismatch makes execution refuse the book. token-2 is ready
@@ -3117,7 +3371,7 @@ fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_000,
-                sequence: None,
+                sequence: Some(110_001),
                 hash: Some("mismatch".to_string()),
                 // The book produced by `changes` keeps its best bid at 0.40
                 // (the snapshot level), but the delta declares 0.50. That
@@ -3144,7 +3398,7 @@ fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
             EventPayload::BookDelta(polyweather_collector::model::BookDelta {
                 token_id: "token-1".to_string(),
                 exchange_ts_ms: 120_250,
-                sequence: None,
+                sequence: Some(110_002),
                 hash: Some("mismatch-2".to_string()),
                 best_bid: Some(d("0.40")),
                 best_ask: Some(d("0.45")),
@@ -3175,7 +3429,13 @@ fn a_leg_that_ends_the_window_unusable_fails_replay_fidelity() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(
         scan.unready_tokens,
@@ -3268,7 +3528,13 @@ fn unresolved_gap_seconds_rounds_up_so_a_sub_second_overshoot_cannot_pass() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(
         scan.facts.unresolved_gap_seconds, 301,
@@ -3344,7 +3610,14 @@ fn a_tick_size_change_to_an_unaligned_tick_keeps_data_ready() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
         "the full-depth book remains data-ready after an unaligned tick change; execution is separate"
@@ -3444,7 +3717,14 @@ fn a_server_time_regression_delta_keeps_data_ready() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.server_time_regressions, 1);
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
@@ -3523,7 +3803,14 @@ fn a_delta_older_than_a_fresh_snapshot_does_not_close_the_ready_interval() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.server_time_regressions, 0);
     assert_eq!(
         scan.facts.leg_ready_ms, 90_000,
@@ -3601,7 +3888,14 @@ fn a_lifecycle_close_bounds_coverage_at_its_exchange_time_not_its_receive_time()
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.leg_active_ms, 15_000,
         "the active window must end at the exchange close, not the observation time"
@@ -3678,7 +3972,14 @@ fn a_settlement_bounds_coverage_at_its_resolution_time_not_its_receive_time() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.leg_active_ms, 15_000);
     assert_eq!(scan.facts.leg_ready_ms, 5_000);
     assert_eq!(scan.facts.settled_legs, 1);
@@ -3769,7 +4070,14 @@ fn postrun_close_tightens_an_event_time_close_that_was_observed_late() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     // Two legs: 2 x (100_000 -> 110_000) and 2 x (105_000 -> 110_000).
     assert_eq!(
         scan.facts.leg_active_ms, 20_000,
@@ -3851,7 +4159,14 @@ fn postrun_close_removes_closed_books_from_the_ready_count() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let scan = scan_journal_with_postrun(&records, None, None, Some(&postrun)).expect("scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.replay.ready_tokens, 0,
         "a condition resolved mid-window must not leave its books counted ready at the end"
@@ -3972,7 +4287,14 @@ fn identical_public_trades_without_ids_are_counted_separately() {
         .expect("second sweep");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.public_trades, 3,
         "two same-payload fills without a trade id are two fills, not one"
@@ -4086,7 +4408,14 @@ fn a_repeated_ambiguous_trade_in_an_overlapping_sweep_is_suppressed() {
         .expect("second sweep");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.public_trades, 2,
         "an overlapping sweep must not re-count rows already recorded"
@@ -4158,7 +4487,14 @@ fn worst_leg_diagnostic_names_the_lowest_fraction_leg() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.minimum_leg_ready_fraction, Decimal::ONE);
     assert_eq!(scan.facts.max_short_leg_unready_ms, 90_000);
     assert_eq!(scan.worst_leg_token, Some("token-3".to_string()));
@@ -4242,7 +4578,14 @@ fn a_gap_invalidates_the_cache_so_a_lagging_repair_snapshot_can_close_it() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.unresolved_gap_seconds, 0,
         "the lagging repair snapshot must close the gap"
@@ -4283,7 +4626,14 @@ fn public_trades_before_the_session_window_do_not_inflate_the_numerator() {
         .expect("pre-window trade");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.public_trades, 0);
     assert_eq!(scan.public_trades_before_window, 1);
 }
@@ -4346,7 +4696,14 @@ fn pre_window_sweep_rows_do_not_inflate_the_self_audit_trade_denominator() {
         .expect("sweep");
     writer.finish("test").expect("finish");
 
-    let scan = scan_journal_path(&path, None, None, 100).expect("scan");
+    let scan = scan_journal_path(
+        &path,
+        None,
+        None,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.facts.public_trades, 1);
     assert_eq!(scan.public_trades_before_window, 1);
     assert_eq!(
@@ -4420,7 +4777,13 @@ fn a_final_pending_touch_mismatch_invalidates_replay_fidelity() {
     writer.finish("test").expect("finish");
 
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.facts.touch_mismatch_events, 1,
         "the single mismatching delta is diagnosed"
@@ -4498,8 +4861,14 @@ fn postrun_evidence_with_a_mismatched_token_set_is_rejected() {
         swept_conditions: 1,
         sweep_complete: true,
     };
-    let error = scan_journal_with_postrun(&records, None, None, Some(&postrun))
-        .expect_err("mismatched token set must fail closed");
+    let error = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        Some(&postrun),
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("mismatched token set must fail closed");
     assert!(
         error.to_string().contains("token set"),
         "unexpected error: {error}"
@@ -4575,7 +4944,13 @@ fn independent_denominators_are_typed_and_journal_scoped() {
         },
     )
     .expect("valid typed denominator");
-    let scan = scan_journal(&records, Some(&correct), None).expect("matching scope");
+    let scan = scan_journal(
+        &records,
+        Some(&correct),
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("matching scope");
     assert_eq!(
         scan.trade_denominator_basis,
         TradeDenominatorBasis::IndependentSupplied
@@ -4598,8 +4973,13 @@ fn independent_denominators_are_typed_and_journal_scoped() {
         },
     )
     .expect("valid typed denominator");
-    let error =
-        scan_journal(&records, Some(&wrong_session), None).expect_err("wrong session must fail");
+    let error = scan_journal(
+        &records,
+        Some(&wrong_session),
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("wrong session must fail");
     assert!(error.to_string().contains("session"), "{error}");
 
     let wrong_window = IndependentDenominators::new(
@@ -4615,8 +4995,13 @@ fn independent_denominators_are_typed_and_journal_scoped() {
         },
     )
     .expect("valid typed denominator");
-    let error =
-        scan_journal(&records, Some(&wrong_window), None).expect_err("wrong window must fail");
+    let error = scan_journal(
+        &records,
+        Some(&wrong_window),
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("wrong window must fail");
     assert!(error.to_string().contains("window"), "{error}");
 
     let stale_observed = IndependentDenominators::new(
@@ -4632,8 +5017,13 @@ fn independent_denominators_are_typed_and_journal_scoped() {
         },
     )
     .expect("typed denominator with stale observation time");
-    let error = scan_journal(&records, Some(&stale_observed), None)
-        .expect_err("denominator observed before journal end must fail");
+    let error = scan_journal(
+        &records,
+        Some(&stale_observed),
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("denominator observed before journal end must fail");
     assert!(
         error.to_string().contains("predates journal end"),
         "{error}"
@@ -4702,7 +5092,13 @@ fn a_gap_observed_after_close_with_in_window_exchange_time_is_counted_as_a_limit
     writer.finish("test").expect("finish");
 
     let records = polyweather_collector::journal::read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(
         scan.late_gaps_after_close, 1,
         "a gap detected after close but with an in-window exchange time must be visible as a limitation"
@@ -4747,8 +5143,13 @@ fn mixed_session_records_are_rejected_instead_of_merged() {
 
     let mut records = read_journal(&path_a).expect("read a");
     records.extend(read_journal(&path_b).expect("read b"));
-    let error = scan_journal(&records, None, None)
-        .expect_err("mixed session records must not produce a synthetic coverage report");
+    let error = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("mixed session records must not produce a synthetic coverage report");
     assert!(
         error.to_string().contains("session"),
         "the error must identify the session mismatch: {error}"
@@ -4795,7 +5196,13 @@ fn an_incomplete_catalog_poll_survives_into_coverage_facts() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
 
     assert_eq!(scan.catalog_polls, 1);
     assert_eq!(scan.catalog_incomplete_polls, 1);
@@ -4854,9 +5261,21 @@ fn coverage_hash_policy_marks_unverified_books_unusable() {
         .expect("heartbeat");
     writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("read");
-    let default_scan = scan_journal(&records, None, None).expect("default scan");
-    let strict_scan = scan_journal_with_postrun_and_policy(&records, None, None, None, true)
-        .expect("strict scan");
+    let default_scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("default scan");
+    let strict_scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        None,
+        ContinuityPolicy::PublicHashBboResyncV1,
+    )
+    .expect("strict scan");
     assert!(
         default_scan.facts.leg_ready_ms > 0,
         "default diagnostic scanning preserves data-readability"
@@ -4913,7 +5332,13 @@ fn contradictory_catalog_poll_evidence_is_not_counted_as_complete() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let scan = scan_journal(&records, None, None).expect("scan");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scan");
     assert_eq!(scan.catalog_polls, 1);
     assert_eq!(scan.catalog_incomplete_polls, 1);
     assert!(

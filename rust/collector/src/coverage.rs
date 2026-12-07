@@ -1,4 +1,4 @@
-use crate::book::BookCache;
+use crate::book::{BookCache, ContinuityPolicy};
 use crate::catalog::ShardCapacity;
 use crate::denominators::DenominatorWindow;
 use crate::journal::{
@@ -69,6 +69,11 @@ impl TradeDenominatorBasis {
 pub struct CoverageScan {
     pub facts: CoverageFacts,
     pub replay: ReplaySummary,
+    /// Continuity policy selected before the journal was scanned.
+    pub continuity_policy: String,
+    /// True when verified public hash/BBO context was required for a book to
+    /// count as execution-ready.
+    pub hash_verification_required: bool,
     /// Collector-recorded shard-capacity evidence from its manifest/status
     /// sibling files. Library-only scans leave this unknown (`None`).
     pub shard_capacity: Option<ShardCapacity>,
@@ -840,8 +845,9 @@ pub fn scan_journal(
     records: &[JournalRecord],
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError> {
-    scan_journal_with_postrun(records, denominators, storage, None)
+    scan_journal_with_postrun(records, denominators, storage, None, continuity_policy)
 }
 
 pub fn scan_journal_with_postrun(
@@ -849,16 +855,7 @@ pub fn scan_journal_with_postrun(
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
-) -> Result<CoverageScan, CoverageError> {
-    scan_journal_with_postrun_and_policy(records, denominators, storage, postrun, false)
-}
-
-pub fn scan_journal_with_postrun_and_policy(
-    records: &[JournalRecord],
-    denominators: Option<&IndependentDenominators>,
-    storage: Option<StorageMetrics>,
-    postrun: Option<&PostrunResolutionEvidence>,
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError> {
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
@@ -867,7 +864,7 @@ pub fn scan_journal_with_postrun_and_policy(
         denominators,
         storage,
         postrun,
-        require_hash_verification,
+        continuity_policy,
     )
 }
 
@@ -876,8 +873,16 @@ pub fn scan_journal_path(
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     max_buffer: usize,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError> {
-    scan_journal_path_with_postrun(path, denominators, storage, max_buffer, None)
+    scan_journal_path_with_postrun(
+        path,
+        denominators,
+        storage,
+        max_buffer,
+        None,
+        continuity_policy,
+    )
 }
 
 pub fn scan_journal_path_with_postrun(
@@ -886,24 +891,7 @@ pub fn scan_journal_path_with_postrun(
     storage: Option<StorageMetrics>,
     max_buffer: usize,
     postrun: Option<&PostrunResolutionEvidence>,
-) -> Result<CoverageScan, CoverageError> {
-    scan_journal_path_with_postrun_and_policy(
-        path,
-        denominators,
-        storage,
-        max_buffer,
-        postrun,
-        false,
-    )
-}
-
-pub fn scan_journal_path_with_postrun_and_policy(
-    path: &std::path::Path,
-    denominators: Option<&IndependentDenominators>,
-    storage: Option<StorageMetrics>,
-    max_buffer: usize,
-    postrun: Option<&PostrunResolutionEvidence>,
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError> {
     let mut reader = OrderedJournalReader::open(path, JournalOrder::Receive, max_buffer)
         .map_err(|error| CoverageError::Message(error.to_string()))?;
@@ -912,7 +900,7 @@ pub fn scan_journal_path_with_postrun_and_policy(
         denominators,
         storage,
         postrun,
-        require_hash_verification,
+        continuity_policy,
     )?;
     scan.logical_bytes = reader.logical_bytes();
     Ok(scan)
@@ -1039,11 +1027,12 @@ pub fn scan_journal_iter<I>(
     records: I,
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError>
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
 {
-    scan_journal_iter_with_postrun(records, denominators, storage, None)
+    scan_journal_iter_with_postrun(records, denominators, storage, None, continuity_policy)
 }
 
 pub fn scan_journal_iter_with_postrun<I>(
@@ -1051,11 +1040,18 @@ pub fn scan_journal_iter_with_postrun<I>(
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError>
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
 {
-    scan_journal_iter_with_postrun_and_policy(records, denominators, storage, postrun, false)
+    scan_journal_iter_with_postrun_and_policy(
+        records,
+        denominators,
+        storage,
+        postrun,
+        continuity_policy,
+    )
 }
 
 pub fn scan_journal_iter_with_postrun_and_policy<I>(
@@ -1063,7 +1059,7 @@ pub fn scan_journal_iter_with_postrun_and_policy<I>(
     denominators: Option<&IndependentDenominators>,
     storage: Option<StorageMetrics>,
     postrun: Option<&PostrunResolutionEvidence>,
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<CoverageScan, CoverageError>
 where
     I: IntoIterator<Item = Result<JournalRecord, JournalError>>,
@@ -1075,7 +1071,7 @@ where
                 "independent denominators cannot be applied to an empty journal".to_string(),
             ));
         }
-        return Ok(empty_coverage(storage));
+        return Ok(empty_coverage(storage, continuity_policy));
     };
     let first = first
         .as_ref()
@@ -1156,7 +1152,7 @@ where
     let mut markets_by_token: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut token_coverage: BTreeMap<String, TokenCoverage> = BTreeMap::new();
     let mut books = BookCache::new(10_000);
-    books.set_require_hash_verification(require_hash_verification);
+    books.set_continuity_policy(continuity_policy);
     let mut membership_monotonic = true;
     let mut replay_ok = true;
     let mut trade_count = 0u64;
@@ -2343,6 +2339,7 @@ where
         touch_mismatches: books.stats().touch_mismatches,
         reconnects,
         ready_tokens: books.stats().ready_tokens,
+        execution_ready_tokens: books.execution_ready_tokens(),
         shard_rebalances,
         last_shard_rebalance_observed_at_ms,
         last_received_at_ms: Some(ended_at_ms),
@@ -2405,6 +2402,8 @@ where
             delivery_latency,
         },
         replay,
+        continuity_policy: continuity_policy.as_str().to_string(),
+        hash_verification_required: continuity_policy.requires_hash_verification(),
         shard_capacity: None,
         membership_epochs,
         catalog_polls,
@@ -2450,7 +2449,10 @@ where
     })
 }
 
-fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
+fn empty_coverage(
+    storage: Option<StorageMetrics>,
+    continuity_policy: ContinuityPolicy,
+) -> CoverageScan {
     CoverageScan {
         facts: CoverageFacts {
             session_started_at_ms: 0,
@@ -2498,6 +2500,8 @@ fn empty_coverage(storage: Option<StorageMetrics>) -> CoverageScan {
             delivery_latency: DeliveryLatency::default(),
         },
         replay: ReplaySummary::default(),
+        continuity_policy: continuity_policy.as_str().to_string(),
+        hash_verification_required: continuity_policy.requires_hash_verification(),
         shard_capacity: None,
         membership_epochs: 0,
         catalog_polls: 0,

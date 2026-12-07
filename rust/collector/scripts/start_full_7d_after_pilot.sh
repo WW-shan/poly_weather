@@ -1,29 +1,74 @@
 #!/bin/zsh
 # Wait for a completed 24h pilot and its coverage scan, then start the 7-day
-# public collector only when the evaluator reports pilot_pass=true, or when the
-# explicitly allowed old-binary resolver-starvation exception applies.
+# public collector only when the evaluator reports pilot_pass=true. There is no
+# old-binary exception path: current-source evidence must bind the pilot scan,
+# the launch decision, and the new collector to one immutable binary digest.
 #
 # Usage:
-#   start_full_7d_after_pilot.sh <pilot-pid> <pilot-start-epoch> <pilot-out-dir> <full-out-root> [allow-old-resolver-exception]
+#   start_full_7d_after_pilot.sh <pilot-pid> <pilot-start-epoch> <pilot-out-dir> <full-out-root>
 #
 # Set DRY_RUN=1 to evaluate the pilot decision without launching the collector.
 set -euo pipefail
 
+if [[ $# -ne 4 ]]; then
+  echo "usage: $0 <pilot-pid> <pilot-start-epoch> <pilot-out-dir> <full-out-root>" >&2
+  exit 2
+fi
+
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-PILOT_PID=${1:?pilot pid}
-PILOT_START_EPOCH=${2:?pilot start epoch seconds}
-PILOT_OUT=${3:?pilot snapshot directory}
-FULL_OUT=${4:?full output root}
-ALLOW_OLD_RESOLVER_EXCEPTION=${5:-0}
+PILOT_PID=$1
+PILOT_START_EPOCH=$2
+PILOT_OUT=$3
+FULL_OUT=$4
 DRY_RUN=${DRY_RUN:-0}
-PROFILE="$ROOT/rust/profiles/weather.toml"
-BIN="$ROOT/rust/collector/target/release/polyweather-collector"
+PROFILE=${POLYWEATHER_PROFILE:-"$ROOT/rust/profiles/weather.toml"}
+BIN=${POLYWEATHER_COLLECTOR_BIN:?set POLYWEATHER_COLLECTOR_BIN to the immutable collector binary that produced the pilot scan}
+case "$BIN" in
+  */target/*)
+    echo "refusing a mutable target/ binary; copy the reviewed release to an immutable path first: $BIN" >&2
+    exit 2
+    ;;
+esac
 PROXY=${PM_PROXY:-socks5://127.0.0.1:10808}
 EXPECTED_END=$((PILOT_START_EPOCH + 24 * 60 * 60))
 COVERAGE="$PILOT_OUT/final-coverage-24h.json"
 
+[[ -f "$PROFILE" ]] || { echo "profile not found: $PROFILE" >&2; exit 2; }
+[[ -x "$BIN" ]] || { echo "collector binary not executable: $BIN" >&2; exit 2; }
+PROFILE_NAME=$(python3 -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["name"])' "$PROFILE") || {
+  echo "profile does not declare a valid name: $PROFILE" >&2
+  exit 2
+}
+if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
+  echo "refusing launch from a dirty tracked worktree; commit the reviewed source first" >&2
+  exit 2
+fi
+HEAD_SHA=$(git -C "$ROOT" rev-parse HEAD)
+BIN_SHA=$(shasum -a 256 "$BIN" | awk '{print $1}')
+PROFILE_SHA=$(shasum -a 256 "$PROFILE" | awk '{print $1}')
+BUILD_INFO=$("$BIN" build-info 2>/dev/null) || {
+  echo "collector binary does not support the required build-info command: $BIN" >&2
+  exit 2
+}
+BIN_GIT_SHA=$(python3 -c 'import json,sys
+try:
+    doc = json.loads(sys.argv[1])
+except Exception as exc:
+    raise SystemExit("build-info is not valid JSON: %s" % exc)
+if doc.get("schema") != "polyweather.build_info.v1":
+    raise SystemExit("build-info schema mismatch")
+if doc.get("binary_sha256") != sys.argv[2]:
+    raise SystemExit("build-info binary_sha256 does not match the executable")
+git_sha = doc.get("git_sha", "unknown")
+if git_sha != sys.argv[3]:
+    raise SystemExit("build-info git_sha %r does not match clean HEAD %s" % (git_sha, sys.argv[3]))
+print(git_sha)' "$BUILD_INFO" "$BIN_SHA" "$HEAD_SHA") || {
+  echo "collector build-info failed provenance verification: $BIN" >&2
+  exit 2
+}
+
 mkdir -p "$FULL_OUT"
-echo "transition start $(date -Iseconds) pid=$PILOT_PID expected_end=$EXPECTED_END" >> "$FULL_OUT/transition.log"
+echo "transition start $(date -Iseconds) pid=$PILOT_PID expected_end=$EXPECTED_END bin=$BIN binary_sha256=$BIN_SHA git_sha=$BIN_GIT_SHA profile_sha256=$PROFILE_SHA" >> "$FULL_OUT/transition.log"
 
 # Every refusal is logged with a stable, greppable prefix and a distinct exit
 # code, so an operator can tell from transition.log alone which check stopped
@@ -134,12 +179,15 @@ fi
 # launch-decision's filter_map(as_str), which would weaken the exception
 # check, so element types are validated too.
 set +e
-COVERAGE_VERDICT=$(python3 - "$COVERAGE" <<'PY'
+COVERAGE_VERDICT=$(python3 - "$COVERAGE" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE_SHA" <<'PY'
 import json
 import os
 import sys
 
 path = sys.argv[1]
+expected_bin_sha = sys.argv[2]
+expected_git_sha = sys.argv[3]
+expected_profile_sha = sys.argv[4]
 
 try:
     size = os.path.getsize(path)
@@ -195,6 +243,35 @@ status = readiness.get("status")
 if not isinstance(status, str):
     problems.append("readiness.status must be a string, got %s" % type(status).__name__)
 
+scan = report.get("scan") if isinstance(report.get("scan"), dict) else None
+profile = report.get("profile")
+if not isinstance(profile, dict) and scan is not None:
+    profile = scan.get("profile")
+if not isinstance(profile, dict):
+    problems.append("profile object is missing")
+elif profile.get("sha256") != expected_profile_sha:
+    problems.append(
+        "profile.sha256 %r does not match %s"
+        % (profile.get("sha256"), expected_profile_sha)
+    )
+
+provenance = report.get("provenance")
+if not isinstance(provenance, dict) and scan is not None:
+    provenance = scan.get("provenance")
+if not isinstance(provenance, dict):
+    problems.append("provenance object is missing")
+else:
+    if provenance.get("binary_sha256") != expected_bin_sha:
+        problems.append(
+            "provenance.binary_sha256 %r does not match immutable binary %s"
+            % (provenance.get("binary_sha256"), expected_bin_sha)
+        )
+    if provenance.get("git_sha") != expected_git_sha:
+        problems.append(
+            "provenance.git_sha %r does not match clean HEAD %s"
+            % (provenance.get("git_sha"), expected_git_sha)
+        )
+
 if problems:
     print("MISSING " + "; ".join(problems))
     raise SystemExit(0)
@@ -229,19 +306,38 @@ esac
 
 # The decision logic lives in the tested Rust binary (launch::decide_launch).
 # A shell re-implementation is how a pilot that exited early was previously
-# allowed to authorize a seven-day window.
-EXCEPTION_FLAG=()
-if [[ "$ALLOW_OLD_RESOLVER_EXCEPTION" == "1" ]]; then
-  EXCEPTION_FLAG=(--allow-exception)
-fi
+# allowed to authorize a seven-day window. Current-source launches never pass
+# the historical resolver exception flag.
 if ! "$BIN" launch-decision \
   --coverage "$COVERAGE" \
-  --out "$FULL_OUT/launch-decision.json" \
-  "${EXCEPTION_FLAG[@]}" >> "$FULL_OUT/transition.log" 2>&1; then
+  --out "$FULL_OUT/launch-decision.json" >> "$FULL_OUT/transition.log" 2>&1; then
   echo "pilot gate did not pass; 7-day launch blocked $(date -Iseconds)" >> "$FULL_OUT/transition.log"
   exit 2
 fi
 
+
+COVERAGE_SHA=$(shasum -a 256 "$COVERAGE" | awk '{print $1}')
+python3 - "$FULL_OUT/launch-provenance.json" "$BIN" "$BIN_SHA" "$BIN_GIT_SHA" \
+  "$HEAD_SHA" "$PROFILE" "$PROFILE_SHA" "$COVERAGE" "$COVERAGE_SHA" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+out, bin_path, bin_sha, git_sha, head_sha, profile_path, profile_sha, coverage_path, coverage_sha = sys.argv[1:10]
+doc = {
+    "schema": "polyweather.launch_provenance.v1",
+    "status": "PILOT_GATE_PASSED",
+    "collector_binary": {"path": bin_path, "sha256": bin_sha},
+    "git_sha": git_sha,
+    "clean_head_sha": head_sha,
+    "profile": {"path": profile_path, "sha256": profile_sha},
+    "pilot_coverage": {"path": coverage_path, "sha256": coverage_sha},
+    "pnl_status": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+}
+Path(out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
+PY
 
 if [[ "$DRY_RUN" == "1" ]]; then
   echo "dry run: launch decision accepted $(date -Iseconds)" >> "$FULL_OUT/transition.log"
@@ -254,8 +350,6 @@ if [[ -f "$FULL_OUT/collector.pid" ]] && kill -0 "$(cat "$FULL_OUT/collector.pid
 fi
 
 cd "$ROOT"
-export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
-cargo build --release --manifest-path rust/collector/Cargo.toml >> "$FULL_OUT/transition.log" 2>&1
 START_EPOCH=$(date +%s)
 mkdir -p "$FULL_OUT"
 LOG="$FULL_OUT/collector.log"
@@ -279,7 +373,7 @@ echo "$START_EPOCH" > "$FULL_OUT/start.epoch"
 
 SESSION_DIR=""
 for _ in {1..120}; do
-  SESSION_DIR=$(find "$FULL_OUT/weather" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort | tail -1)
+  SESSION_DIR=$(find "$FULL_OUT/$PROFILE_NAME" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort | tail -1)
   if [[ -n "$SESSION_DIR" && -f "$SESSION_DIR/status.json" ]]; then
     break
   fi
@@ -294,13 +388,14 @@ JOURNAL="$SESSION_DIR/events.jsonl.gz"
 SNAP_DIR="$FULL_OUT-snapshots"
 mkdir -p "$SNAP_DIR"
 tmux new-session -d -s polyweather-monitor-7d \
-  "cd '$ROOT' && rust/collector/scripts/monitor_full_7d.sh '$JOURNAL' '$SESSION' '$SNAP_DIR' '$FULL_PID' '$START_EPOCH' >> '$SNAP_DIR/monitor-run.log' 2>&1"
+  "cd '$ROOT' && POLYWEATHER_COLLECTOR_BIN='$BIN' POLYWEATHER_PROFILE='$PROFILE' rust/collector/scripts/monitor_full_7d.sh '$JOURNAL' '$SESSION' '$SNAP_DIR' '$FULL_PID' '$START_EPOCH' >> '$SNAP_DIR/monitor-run.log' 2>&1"
 
-python3 - "$FULL_OUT/launch-summary.json" "$SESSION" "$FULL_PID" "$START_EPOCH" "$JOURNAL" <<'PY'
+python3 - "$FULL_OUT/launch-summary.json" "$SESSION" "$FULL_PID" "$START_EPOCH" "$JOURNAL" \
+  "$BIN" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE" "$PROFILE_SHA" "$FULL_OUT/launch-provenance.json" <<'PY'
 import json
 import sys
 
-out, session, pid, start, journal = sys.argv[1:6]
+out, session, pid, start, journal, bin_path, bin_sha, bin_git_sha, profile_path, profile_sha, provenance_path = sys.argv[1:12]
 start = int(start)
 doc = {
     "schema": "polyweather.full_launch_summary.v1",
@@ -310,6 +405,9 @@ doc = {
     "start_epoch": start,
     "expected_end_epoch": start + 7 * 24 * 60 * 60,
     "journal": journal,
+    "collector_binary": {"path": bin_path, "sha256": bin_sha, "git_sha": bin_git_sha},
+    "profile": {"path": profile_path, "sha256": profile_sha},
+    "launch_provenance": provenance_path,
     "monitor_tmux": "polyweather-monitor-7d",
     "collector_tmux": "polyweather-full-7d",
     "pnl_status": "PNL_PENDING",

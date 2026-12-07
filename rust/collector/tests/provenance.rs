@@ -15,6 +15,7 @@
 //! report and the portfolio simulation report, and pin that a scanned journal
 //! records its real size while never recording a fabricated digest.
 
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::execution::{simulate_records, ExecutionReport, SimulationSpec};
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -242,6 +243,14 @@ fn coverage_report_records_the_producing_binary() {
         "coverage report",
     );
     assert_eq!(
+        report["continuity_policy"], "public_hash_bbo_resync_v1",
+        "coverage must expose the continuity policy it applied"
+    );
+    assert_eq!(
+        report["hash_verification_required"], true,
+        "the weather profile's public hash policy must be reflected in the report"
+    );
+    assert_eq!(
         report["facts"]["lifecycle_coverage_basis"], "missing",
         "the coverage report must name where its lifecycle denominator came from"
     );
@@ -291,16 +300,19 @@ fn portfolio_simulation_report_records_the_producing_binary() {
     simulation_journal(&journal);
     let records = read_journal(&journal).expect("read journal");
 
-    let report: ExecutionReport = simulate_records(SimulationSpec {
-        records: &records,
-        token_id: "yes-token",
-        side: Side::Buy,
-        price: d("0.40"),
-        size: d("5"),
-        participation: d("1"),
-        latency_ms: 0,
-        entry_at_ms: None,
-    })
+    let report: ExecutionReport = simulate_records(
+        SimulationSpec {
+            records: &records,
+            token_id: "yes-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
     .expect("simulate a real journal");
 
     let value = serde_json::to_value(&report).expect("serialize report");

@@ -16,10 +16,16 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
-# Tests may point at an incompatible binary without replacing the release
-# artifact. The capability probe below always executes this path; existence is
-# never accepted as proof that the binary supports the requested commands.
-BIN=${POLYWEATHER_COLLECTOR_BIN:-"$ROOT/rust/collector/target/release/polyweather-collector"}
+# Evidence production requires an explicit immutable binary. Never fall back
+# to target/release: that path can be replaced between the collector launch,
+# the scans, and the final attestation.
+BIN=${POLYWEATHER_COLLECTOR_BIN:?set POLYWEATHER_COLLECTOR_BIN to the immutable prebuilt collector binary}
+case "$BIN" in
+  */target/*)
+    echo "refusing a mutable target/ binary; copy the reviewed release to an immutable path first: $BIN" >&2
+    exit 2
+    ;;
+esac
 PROFILE=${POLYWEATHER_PROFILE:-"$ROOT/rust/profiles/weather.toml"}
 JOURNAL=${1:?journal path}
 SESSION=${2:?session id}
@@ -75,8 +81,29 @@ export PATH="$HOME/.rustup/toolchains/stable-aarch64-apple-darwin/bin:$PATH"
 [[ -x "$BIN" ]] || { echo "collector binary is not executable: $BIN" >&2; exit 2; }
 [[ -f "$PROFILE" ]] || { echo "collector profile not found: $PROFILE" >&2; exit 2; }
 BIN_SHA=$(shasum -a 256 "$BIN" | awk '{print $1}')
+BUILD_INFO=$("$BIN" build-info 2>/dev/null) || {
+  echo "collector binary does not support the required build-info command: $BIN" >&2
+  exit 2
+}
+BIN_GIT_SHA=$(python3 -c 'import json,sys
+try:
+    doc = json.loads(sys.argv[1])
+except Exception as exc:
+    raise SystemExit("build-info is not valid JSON: %s" % exc)
+if doc.get("schema") != "polyweather.build_info.v1":
+    raise SystemExit("build-info schema mismatch")
+if doc.get("binary_sha256") != sys.argv[2]:
+    raise SystemExit("build-info binary_sha256 does not match the executable")
+print(doc.get("git_sha", "unknown"))' "$BUILD_INFO" "$BIN_SHA") || {
+  echo "collector build-info failed provenance verification: $BIN" >&2
+  exit 2
+}
+if [[ "$BIN_GIT_SHA" == "unknown" ]]; then
+  echo "collector binary has no clean git provenance (git_sha=unknown): $BIN" >&2
+  exit 2
+fi
 PROFILE_SHA=$(shasum -a 256 "$PROFILE" | awk '{print $1}')
-echo "collector binary=$BIN sha256=$BIN_SHA" >> "$OUT_DIR/finalize.log"
+echo "collector binary=$BIN sha256=$BIN_SHA git_sha=$BIN_GIT_SHA" >> "$OUT_DIR/finalize.log"
 echo "collector profile=$PROFILE sha256=$PROFILE_SHA" >> "$OUT_DIR/finalize.log"
 
 # A completed seven-day journal ends in SessionEnd and must be read with
@@ -269,7 +296,8 @@ python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" \
   "$RESOLUTION_STATUS" "$DENOMINATOR_EXPORT" "$ATTESTED_DENOMINATORS" \
   "$EXIT_DENOMINATOR" "$EXIT_POSTRUN" "$EXIT_MANIFEST" "$JOURNAL" "$EXIT_UNVERIFIED" \
   "$BIN_SHA" "$POST_SIZE" "$POST_SHA" "$JOURNAL_MUTATED" \
-  "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" "$REPLAY_TOKEN" <<'PY' || REPORT_STATUS=$?
+  "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" "$REPLAY_TOKEN" \
+  "$BIN_GIT_SHA" <<'PY' || REPORT_STATUS=$?
 import json
 import hashlib
 import sys
@@ -315,6 +343,7 @@ profile_sha = sys.argv[30]
 post_profile_sha = sys.argv[31]
 profile_mutated = sys.argv[32] == "1"
 replay_token = sys.argv[33]
+bin_git_sha = sys.argv[34]
 
 def sha256_file(path):
     try:
@@ -384,6 +413,49 @@ def load_stage_report(stage, status, artifact_name, time_name):
         "artifact_error": artifact_error,
     }
 
+def provenance_failure(stage, report, artifact_name):
+    artifact = out / artifact_name
+    if not isinstance(report, dict):
+        return {
+            "stage": stage,
+            "reason": "%s-provenance-missing" % stage,
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(artifact),
+            "artifact_error": "report is not an object, so its producing binary is unknown",
+        }
+    provenance = report.get("provenance")
+    if not isinstance(provenance, dict):
+        return {
+            "stage": stage,
+            "reason": "%s-provenance-missing" % stage,
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(artifact),
+            "artifact_error": "report does not identify its producing binary",
+        }
+    if provenance.get("binary_sha256") != binary_sha:
+        return {
+            "stage": stage,
+            "reason": "%s-binary-sha256-mismatch" % stage,
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(artifact),
+            "artifact_error": "report binary_sha256 %r does not match finalizer binary %s"
+            % (provenance.get("binary_sha256"), binary_sha),
+        }
+    if provenance.get("journal_bytes") != size:
+        return {
+            "stage": stage,
+            "reason": "%s-journal-size-mismatch" % stage,
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(artifact),
+            "artifact_error": "report journal_bytes %r does not match completed journal size %d"
+            % (provenance.get("journal_bytes"), size),
+        }
+    return None
+
 def timing(name):
     text = read_text(name)
     wall = None
@@ -445,6 +517,16 @@ failures = [
     )
     if failure is not None
 ]
+
+for stage, report, artifact_name in (
+    ("coverage-pre-denominator", coverage_pre, "final-coverage-pre-denominator.json"),
+    ("coverage", coverage, "final-coverage.json"),
+    ("replay", replay, "final-replay.json"),
+    ("portfolio", portfolio, "final-portfolio.json"),
+):
+    failure = provenance_failure(stage, report, artifact_name)
+    if failure is not None:
+        failures.append(failure)
 
 if allow_unverified:
     failures.append({
@@ -564,6 +646,37 @@ else:
             "artifact": str(manifest_path),
             "artifact_error": "expected profile_sha256=%s, got %r" % (profile_sha, manifest_profile_sha),
         })
+    manifest_binary = manifest.get("collector_binary")
+    if not isinstance(manifest_binary, dict):
+        failures.append({
+            "stage": "collector-manifest",
+            "reason": "manifest-binary-provenance-missing",
+            "exit_code": stage_exit["collector-manifest"],
+            "bin_exit_code": 0,
+            "artifact": str(manifest_path),
+            "artifact_error": "collector manifest does not identify the collector binary",
+        })
+    else:
+        if manifest_binary.get("binary_sha256") != binary_sha:
+            failures.append({
+                "stage": "collector-manifest",
+                "reason": "manifest-binary-sha256-mismatch",
+                "exit_code": stage_exit["collector-manifest"],
+                "bin_exit_code": 0,
+                "artifact": str(manifest_path),
+                "artifact_error": "manifest collector binary_sha256 %r does not match %s"
+                % (manifest_binary.get("binary_sha256"), binary_sha),
+            })
+        if manifest_binary.get("git_sha") != bin_git_sha:
+            failures.append({
+                "stage": "collector-manifest",
+                "reason": "manifest-git-sha-mismatch",
+                "exit_code": stage_exit["collector-manifest"],
+                "bin_exit_code": 0,
+                "artifact": str(manifest_path),
+                "artifact_error": "manifest collector git_sha %r does not match %s"
+                % (manifest_binary.get("git_sha"), bin_git_sha),
+            })
 
 def session_failure(stage, result, artifact_name):
     if not isinstance(result, dict) or result.get("status") == "failed":
@@ -590,7 +703,19 @@ for stage, result, artifact_name in (
     if mismatch is not None:
         failures.append(mismatch)
 
-def replay_evidence_failure(result, artifact_name, token):
+policy_doc = coverage.get("policy") if isinstance(coverage, dict) else None
+expected_policy = policy_doc.get("continuity_policy") if isinstance(policy_doc, dict) else None
+if expected_policy not in ("exchange_sequence_required", "public_hash_bbo_resync_v1"):
+    failures.append({
+        "stage": "coverage",
+        "reason": "coverage-policy-missing",
+        "exit_code": stage_exit["coverage"],
+        "bin_exit_code": 0,
+        "artifact": str(out / "final-coverage.json"),
+        "artifact_error": "coverage report does not expose the readiness policy continuity_policy",
+    })
+
+def replay_evidence_failure(result, artifact_name, token, expected_policy):
     if not isinstance(result, dict):
         return {
             "stage": "replay",
@@ -618,6 +743,36 @@ def replay_evidence_failure(result, artifact_name, token):
             "artifact": str(out / artifact_name),
             "artifact_error": "replay journal must be verified with a terminal SessionEnd",
         }
+    replay_profile = result.get("profile")
+    if not isinstance(replay_profile, dict) or replay_profile.get("sha256") != profile_sha:
+        return {
+            "stage": "replay",
+            "reason": "replay-profile-sha256-mismatch",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay report is not bound to profile sha256 %s" % profile_sha,
+        }
+    if result.get("continuity_policy") != expected_policy:
+        return {
+            "stage": "replay",
+            "reason": "replay-continuity-policy-mismatch",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay continuity_policy %r does not match coverage policy %r"
+            % (result.get("continuity_policy"), expected_policy),
+        }
+    expected_hash = expected_policy == "public_hash_bbo_resync_v1"
+    if result.get("hash_verification_required") is not expected_hash:
+        return {
+            "stage": "replay",
+            "reason": "replay-hash-policy-mismatch",
+            "exit_code": stage_exit["replay"],
+            "bin_exit_code": 0,
+            "artifact": str(out / artifact_name),
+            "artifact_error": "replay hash_verification_required does not match continuity policy",
+        }
     summary = result.get("summary")
     try:
         records = int(summary["records"]) if isinstance(summary, dict) else 0
@@ -632,6 +787,26 @@ def replay_evidence_failure(result, artifact_name, token):
             "artifact": str(out / artifact_name),
             "artifact_error": "replay report processed no records",
         }
+    if expected_hash:
+        for key in (
+            "hash_unverified_snapshots",
+            "hash_unverified_deltas",
+            "hash_mismatches",
+            "hash_context_pending_tokens",
+        ):
+            try:
+                value = int(summary.get(key, -1))
+            except (TypeError, ValueError):
+                value = -1
+            if value != 0:
+                return {
+                    "stage": "replay",
+                    "reason": "replay-hash-continuity-mismatch",
+                    "exit_code": stage_exit["replay"],
+                    "bin_exit_code": 0,
+                    "artifact": str(out / artifact_name),
+                    "artifact_error": "replay summary %s=%r must be zero under public hash policy" % (key, summary.get(key)),
+                }
     snapshots = result.get("snapshots")
     snapshot = snapshots.get(token) if isinstance(snapshots, dict) else None
     if not isinstance(snapshot, dict) or (
@@ -649,9 +824,31 @@ def replay_evidence_failure(result, artifact_name, token):
         }
     return None
 
-replay_evidence = replay_evidence_failure(replay, "final-replay.json", replay_token)
+replay_evidence = replay_evidence_failure(replay, "final-replay.json", replay_token, expected_policy)
 if replay_evidence is not None:
     failures.append(replay_evidence)
+
+if isinstance(portfolio, dict):
+    if portfolio.get("continuity_policy") != expected_policy:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-continuity-policy-mismatch",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio continuity_policy %r does not match coverage policy %r"
+            % (portfolio.get("continuity_policy"), expected_policy),
+        })
+    expected_hash = expected_policy == "public_hash_bbo_resync_v1"
+    if portfolio.get("hash_verification_required") is not expected_hash:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-hash-policy-mismatch",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "portfolio hash_verification_required does not match continuity policy",
+        })
 
 def sequence_continuity_failure(stage, result, artifact_name):
     continuity = result.get("sequence_continuity") if isinstance(result, dict) else None
@@ -1142,7 +1339,7 @@ doc = {
         "post_scan_sha256": post_scan_sha,
         "stable_during_scan": not journal_mutated,
     },
-    "scanner_binary": {"path": str(bin_path), "sha256": binary_sha},
+    "scanner_binary": {"path": str(bin_path), "sha256": binary_sha, "git_sha": bin_git_sha},
     "collector_profile": {
         "path": str(profile_path),
         "sha256": profile_sha,

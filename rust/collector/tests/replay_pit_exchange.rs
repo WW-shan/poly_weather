@@ -1,3 +1,4 @@
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
 use polyweather_collector::membership::{MembershipJournal, MembershipReason};
 use polyweather_collector::model::{
@@ -174,11 +175,23 @@ fn run_terminal_before_membership(scoped: bool) {
 
     let engine = if scoped {
         let tokens = vec!["token".to_string()];
-        replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
-            .expect("scoped replay")
-            .0
+        replay_journal_path_for_tokens(
+            ReplayClock::Exchange,
+            &path,
+            &tokens,
+            100,
+            ContinuityPolicy::ExchangeSequenceRequired,
+        )
+        .expect("scoped replay")
+        .0
     } else {
-        replay_journal_path(ReplayClock::Exchange, &path, 100).expect("full replay")
+        replay_journal_path(
+            ReplayClock::Exchange,
+            &path,
+            100,
+            ContinuityPolicy::ExchangeSequenceRequired,
+        )
+        .expect("full replay")
     };
     assert_terminal_before_membership_is_preserved(engine);
 }
@@ -215,8 +228,14 @@ fn scoped_exchange_replay_counts_never_admitted_terminal_as_out_of_scope() {
     writer.finish("test").expect("finish");
 
     let tokens = vec!["missing-token".to_string()];
-    let (engine, _) = replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
-        .expect("scoped replay");
+    let (engine, _) = replay_journal_path_for_tokens(
+        ReplayClock::Exchange,
+        &path,
+        &tokens,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scoped replay");
     assert!(engine.membership().epochs().is_empty());
     assert!(
         engine.lifecycle().is_empty(),
@@ -260,8 +279,14 @@ fn scoped_exchange_replay_keeps_shard_rebalance_evidence_visible() {
     writer.finish("test").expect("finish");
 
     let tokens = vec!["token".to_string()];
-    let (engine, _) = replay_journal_path_for_tokens(ReplayClock::Exchange, &path, &tokens, 100)
-        .expect("scoped replay");
+    let (engine, _) = replay_journal_path_for_tokens(
+        ReplayClock::Exchange,
+        &path,
+        &tokens,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("scoped replay");
     assert_eq!(engine.shard_rebalances(), 1);
     assert_eq!(engine.last_shard_rebalance_observed_at_ms(), Some(500));
     assert_eq!(engine.summary().shard_rebalances, 1);
@@ -503,7 +528,13 @@ fn stale_active_lifecycle_cannot_reopen_a_closed_condition() {
         .expect("post-close snapshot");
     writer.finish("test").expect("finish");
 
-    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    let engine = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("replay");
     assert!(
         engine.snapshot("token").is_none(),
         "a stale Active record carries an exchange time before the confirmed close and must not reopen the book"
@@ -533,8 +564,13 @@ fn a_terminal_timestamp_ahead_of_its_local_observation_is_rejected() {
         .expect("future lifecycle");
     writer.finish("test").expect("finish");
 
-    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
-        .expect_err("a close stamped ahead of its local receipt must fail replay closed");
+    let error = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("a close stamped ahead of its local receipt must fail replay closed");
     assert!(error.to_string().contains("future"));
 }
 
@@ -582,8 +618,13 @@ fn replay_rejects_a_nonexact_public_settlement_source() {
         .expect("settlement");
     writer.finish("test").expect("finish");
 
-    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
-        .expect_err("only exact public settlement evidence may terminate replay");
+    let error = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("only exact public settlement evidence may terminate replay");
     assert!(error.to_string().contains("exact public"), "{error}");
 }
 
@@ -655,7 +696,13 @@ fn equal_timestamp_active_lifecycle_cannot_reopen_a_closed_condition() {
         .expect("post-close snapshot");
     writer.finish("test").expect("finish");
 
-    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    let engine = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("replay");
     assert!(
         engine.snapshot("token").is_none(),
         "an Active record at the terminal timestamp cannot reopen the condition"
@@ -723,7 +770,13 @@ fn replay_gap_payload_preserves_the_sequence_repair_floor() {
         .expect("stale repair snapshot");
     writer.finish("test").expect("finish");
 
-    let engine = replay_journal_path(ReplayClock::Receive, &path, 100).expect("replay");
+    let engine = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("replay");
     assert!(
         engine.snapshot("token").is_none(),
         "a snapshot at the already-applied sequence cannot recover the journalled missing range"
@@ -764,7 +817,13 @@ fn exchange_replay_clears_its_scope_cache_after_membership() {
         .expect("post-membership snapshot");
     writer.finish("test").expect("finish");
 
-    let engine = replay_journal_path(ReplayClock::Exchange, &path, 100).expect("exchange replay");
+    let engine = replay_journal_path(
+        ReplayClock::Exchange,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("exchange replay");
     assert!(
         engine.snapshot("token").is_some(),
         "membership must invalidate an exchange-time scope cache built before admission"
@@ -807,8 +866,13 @@ fn replay_rejects_a_public_trade_stamped_after_receipt() {
         )
         .expect("future trade");
     writer.finish("test").expect("finish");
-    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
-        .expect_err("future public trade must fail replay");
+    let error = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("future public trade must fail replay");
     assert!(
         error.to_string().contains("public trade timestamp"),
         "{error}"
@@ -837,7 +901,12 @@ fn replay_rejects_a_membership_observation_ahead_of_its_journal_record() {
         .expect("membership record");
     writer.finish("test").expect("finish");
 
-    let error = replay_journal_path(ReplayClock::Receive, &path, 100)
-        .expect_err("membership cannot be observed after the local record that carries it");
+    let error = replay_journal_path(
+        ReplayClock::Receive,
+        &path,
+        100,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("membership cannot be observed after the local record that carries it");
     assert!(error.to_string().contains("membership"), "{error}");
 }

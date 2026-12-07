@@ -1,4 +1,5 @@
 use polyweather_collector::book::BookCache;
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::catalog::{parse_catalog_page, ProfileSpec};
 use polyweather_collector::coverage::{
     DeliveryLatency, LifecycleDenominatorBasis, TradeDenominatorBasis,
@@ -2293,7 +2294,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         ..pilot.clone()
     };
     let report = evaluate_readiness(&policy, &incomplete_catalog);
-    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
     assert!(report
         .reasons
         .iter()
@@ -2315,7 +2316,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         ..pilot.clone()
     };
     let report = evaluate_readiness(&policy, &incomplete_resolution_evidence);
-    assert_eq!(report.status, ReadinessStatus::DataIncomplete);
+    assert_eq!(report.status, ReadinessStatus::DataBlocked);
     assert!(report
         .reasons
         .iter()
@@ -2359,7 +2360,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
     };
     assert_eq!(
         evaluate_readiness(&policy, &missing_denominators).status,
-        ReadinessStatus::DataIncomplete
+        ReadinessStatus::DataBlocked
     );
 
     let noisy_touch = CoverageFacts {
@@ -3094,6 +3095,7 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("portfolio simulate");
     assert_eq!(report.fills.len(), 2);
@@ -3181,6 +3183,7 @@ fn portfolio_execution_applies_a_timed_replace_before_the_next_trade() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("timed replace simulation");
 
@@ -3268,6 +3271,7 @@ fn portfolio_execution_cancels_before_a_trade_received_after_the_cancel() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("timed cancel simulation");
 
@@ -3334,6 +3338,7 @@ fn replay_execution_streams_a_journal_path_without_materializing_all_records() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("stream simulate");
     assert_eq!(report.fills.len(), 1);
@@ -3394,6 +3399,7 @@ fn execution_replay_rejects_quotes_after_a_public_lifecycle_close() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     );
 
     assert!(result.is_err());
@@ -3468,6 +3474,7 @@ fn execution_replay_does_not_fill_after_a_public_lifecycle_close() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("simulation should complete without fill");
 
@@ -3529,16 +3536,19 @@ fn replay_execution_submits_after_snapshot_and_consumes_visible_queue() {
         .expect("trade");
     writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("read");
-    let report = simulate_records(SimulationSpec {
-        records: &records,
-        token_id: "yes-token",
-        side: Side::Buy,
-        price: d("0.40"),
-        size: d("5"),
-        participation: d("1"),
-        latency_ms: 0,
-        entry_at_ms: None,
-    })
+    let report = simulate_records(
+        SimulationSpec {
+            records: &records,
+            token_id: "yes-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
     .expect("simulate");
     assert_eq!(report.fills.len(), 1);
     assert_eq!(report.fills[0].size, d("5"));
@@ -3628,16 +3638,19 @@ fn execution_replay_rejects_metadata_only_target_without_membership_admission() 
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let error = simulate_records(SimulationSpec {
-        records: &records,
-        token_id: "phantom-token",
-        side: Side::Buy,
-        price: d("0.40"),
-        size: d("5"),
-        participation: d("1"),
-        latency_ms: 0,
-        entry_at_ms: None,
-    })
+    let error = simulate_records(
+        SimulationSpec {
+            records: &records,
+            token_id: "phantom-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
     .expect_err("metadata without a membership epoch must not create an executable target");
     assert!(
         error.to_string().contains("phantom-token"),
@@ -3728,16 +3741,19 @@ fn execution_replay_accepts_membership_admitted_target_events() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read");
-    let report = simulate_records(SimulationSpec {
-        records: &records,
-        token_id: "admitted-token",
-        side: Side::Buy,
-        price: d("0.40"),
-        size: d("5"),
-        participation: d("1"),
-        latency_ms: 0,
-        entry_at_ms: None,
-    })
+    let report = simulate_records(
+        SimulationSpec {
+            records: &records,
+            token_id: "admitted-token",
+            side: Side::Buy,
+            price: d("0.40"),
+            size: d("5"),
+            participation: d("1"),
+            latency_ms: 0,
+            entry_at_ms: None,
+        },
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
     .expect("membership-admitted target remains executable");
     assert_eq!(report.fills.len(), 1);
     assert_eq!(report.fills[0].token_id, "admitted-token");
@@ -3806,6 +3822,7 @@ fn execution_rejects_unknown_configured_queue_model_instead_of_using_default() {
             entry_at_ms: None,
         },
         "unknown_queue_model",
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("an unknown configured queue model must not fall back to the default");
     let message = error.to_string();
@@ -3914,6 +3931,7 @@ fn collector_append_error_evidence_is_required_for_readiness() {
     facts.collector_append_errors = None;
     let missing = evaluate_readiness(&policy, &facts);
     assert!(!missing.pilot_pass);
+    assert_eq!(missing.status, ReadinessStatus::DataBlocked);
     assert!(missing
         .reasons
         .iter()
@@ -4613,6 +4631,7 @@ fn queue_participation_must_be_a_probability() {
             entry_at_ms: None,
         },
         "public_l2_touch_conservative_v1",
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("a participation above one must not create fills larger than the public trade");
     assert!(
@@ -4632,6 +4651,7 @@ fn queue_participation_must_be_a_probability() {
             entry_at_ms: None,
         },
         "public_l2_touch_conservative_v1",
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("negative participation is not a valid queue model");
     assert!(error.to_string().contains("participation"));
@@ -4701,6 +4721,7 @@ fn execution_replay_fails_instead_of_ignoring_an_invalid_book_delta() {
             entry_at_ms: None,
         },
         "public_l2_touch_conservative_v1",
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("an invalid delta must fail the execution replay");
     assert!(
@@ -4766,14 +4787,19 @@ fn execution_replay_fails_instead_of_ignoring_an_invalid_tick_change() {
             entry_at_ms: None,
         },
         "public_l2_touch_conservative_v1",
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("an invalid tick change must fail the execution replay");
     assert!(
         error.to_string().contains("tick"),
         "the execution error must identify the invalid tick: {error}"
     );
-    let replay_error = replay_records(ReplayClock::Receive, &records)
-        .expect_err("invalid tick changes must also fail the event-time replay");
+    let replay_error = replay_records(
+        ReplayClock::Receive,
+        &records,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect_err("invalid tick changes must also fail the event-time replay");
     assert!(
         replay_error.to_string().contains("tick"),
         "the replay error must identify the invalid tick: {replay_error}"
@@ -5774,6 +5800,7 @@ fn token_filtered_replay_keeps_trade_sweep_boundaries_for_ambiguous_dedup() {
         &path,
         &["sweep-token".to_string()],
         100,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("filtered replay");
     assert_eq!(
@@ -6113,6 +6140,7 @@ fn portfolio_execution_rejects_a_settlement_timestamp_ahead_of_its_receipt() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("execution cannot observe a terminal before its local receipt");
     assert!(error.to_string().contains("future settlement"), "{error}");
@@ -6180,6 +6208,7 @@ fn portfolio_execution_rejects_a_lifecycle_timestamp_ahead_of_its_receipt() {
         d("1"),
         0,
         None,
+        ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect_err("execution cannot observe a lifecycle before its local receipt");
     assert!(error.to_string().contains("future lifecycle"), "{error}");

@@ -1,4 +1,4 @@
-use crate::book::{BookCache, BookStats, BookView};
+use crate::book::{BookCache, BookStats, BookView, ContinuityPolicy};
 use crate::journal::{EventPayload, JournalOrder, JournalRecord, OrderedJournalReader};
 use crate::membership::{MembershipJournal, MembershipReason};
 use crate::model::{
@@ -27,7 +27,12 @@ pub struct ReplaySummary {
     pub gaps: u64,
     pub touch_mismatches: u64,
     pub reconnects: u64,
+    /// Structural book presence only; use `execution_ready_tokens` for the
+    /// policy-eligible count.
     pub ready_tokens: usize,
+    /// Books that satisfy the selected continuity policy and can support a
+    /// simulated fill right now.
+    pub execution_ready_tokens: usize,
     /// Causal shard reassignment records retained by the replay. They do not
     /// mutate book state, but their presence proves a target-leg replay kept
     /// the handoff evidence instead of filtering it away.
@@ -39,6 +44,7 @@ pub struct ReplaySummary {
 #[derive(Debug, Clone)]
 pub struct ReplayEngine {
     clock: ReplayClock,
+    continuity_policy: ContinuityPolicy,
     membership: MembershipJournal,
     books: BookCache,
     trades: Vec<PublicTrade>,
@@ -144,10 +150,13 @@ pub enum ReplayError {
 
 impl ReplayEngine {
     pub fn new(clock: ReplayClock) -> Self {
+        let mut books = BookCache::new(10_000);
+        books.set_continuity_policy(ContinuityPolicy::ExchangeSequenceRequired);
         Self {
             clock,
+            continuity_policy: ContinuityPolicy::ExchangeSequenceRequired,
             membership: MembershipJournal::new(String::new(), 0),
-            books: BookCache::new(10_000),
+            books,
             trades: Vec::new(),
             public_trade_keys: HashSet::new(),
             ambiguous_high_water: BTreeMap::new(),
@@ -167,11 +176,16 @@ impl ReplayEngine {
     }
 
     /// Apply the same continuity requirement as the coverage scanner and
-    /// execution simulator. With this enabled, an unverified or mismatching
-    /// public hash/BBO book is exposed as repair-required rather than looking
-    /// replay-ready.
-    pub fn set_require_hash_verification(&mut self, required: bool) {
-        self.books.set_require_hash_verification(required);
+    /// execution simulator. Under `public_hash_bbo_resync_v1`, an unverified
+    /// or mismatching public hash/BBO book is exposed as repair-required
+    /// rather than looking replay-ready.
+    pub fn set_continuity_policy(&mut self, policy: ContinuityPolicy) {
+        self.continuity_policy = policy;
+        self.books.set_continuity_policy(policy);
+    }
+
+    pub fn continuity_policy(&self) -> ContinuityPolicy {
+        self.continuity_policy
     }
 
     pub fn process(&mut self, record: &JournalRecord) -> Result<(), ReplayError> {
@@ -445,6 +459,7 @@ impl ReplayEngine {
     pub fn summary(&self) -> ReplaySummary {
         let mut summary = self.summary.clone();
         summary.ready_tokens = self.books.stats().ready_tokens;
+        summary.execution_ready_tokens = self.books.execution_ready_tokens();
         summary.touch_mismatches = self.books.stats().touch_mismatches;
         summary.shard_rebalances = self.shard_rebalances;
         summary.last_shard_rebalance_observed_at_ms = self.last_shard_rebalance_observed_at_ms;
@@ -714,16 +729,7 @@ pub fn replay_journal_path_for_tokens(
     path: &std::path::Path,
     tokens: &[String],
     max_buffer: usize,
-) -> Result<(ReplayEngine, u64), ReplayError> {
-    replay_journal_path_for_tokens_with_hash_verification(clock, path, tokens, max_buffer, false)
-}
-
-pub fn replay_journal_path_for_tokens_with_hash_verification(
-    clock: ReplayClock,
-    path: &std::path::Path,
-    tokens: &[String],
-    max_buffer: usize,
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<(ReplayEngine, u64), ReplayError> {
     let order = match clock {
         ReplayClock::Receive => JournalOrder::Receive,
@@ -736,7 +742,7 @@ pub fn replay_journal_path_for_tokens_with_hash_verification(
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
-    engine.set_require_hash_verification(require_hash_verification);
+    engine.set_continuity_policy(continuity_policy);
     let mut total_records = 0u64;
     let mut last_received_at_ms = 0;
     for item in reader {
@@ -783,15 +789,7 @@ pub fn replay_journal_path(
     clock: ReplayClock,
     path: &std::path::Path,
     max_buffer: usize,
-) -> Result<ReplayEngine, ReplayError> {
-    replay_journal_path_with_hash_verification(clock, path, max_buffer, false)
-}
-
-pub fn replay_journal_path_with_hash_verification(
-    clock: ReplayClock,
-    path: &std::path::Path,
-    max_buffer: usize,
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<ReplayEngine, ReplayError> {
     let order = match clock {
         ReplayClock::Receive => JournalOrder::Receive,
@@ -800,7 +798,7 @@ pub fn replay_journal_path_with_hash_verification(
     let reader = OrderedJournalReader::open(path, order, max_buffer)
         .map_err(|error| ReplayError::Message(error.to_string()))?;
     let mut engine = ReplayEngine::new(clock);
-    engine.set_require_hash_verification(require_hash_verification);
+    engine.set_continuity_policy(continuity_policy);
     let mut last_received_at_ms = 0;
     for item in reader {
         let record = item.map_err(|error| ReplayError::Message(error.to_string()))?;
@@ -815,17 +813,10 @@ pub fn replay_journal_path_with_hash_verification(
 pub fn replay_records(
     clock: ReplayClock,
     records: &[JournalRecord],
-) -> Result<ReplayEngine, ReplayError> {
-    replay_records_with_hash_verification(clock, records, false)
-}
-
-pub fn replay_records_with_hash_verification(
-    clock: ReplayClock,
-    records: &[JournalRecord],
-    require_hash_verification: bool,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<ReplayEngine, ReplayError> {
     let mut engine = ReplayEngine::new(clock);
-    engine.set_require_hash_verification(require_hash_verification);
+    engine.set_continuity_policy(continuity_policy);
     let mut ordered = records.to_vec();
     ordered.sort_by_key(|record| {
         (

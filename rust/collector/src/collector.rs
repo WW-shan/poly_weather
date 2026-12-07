@@ -1548,6 +1548,7 @@ pub async fn run_collector(options: CollectorOptions) -> Result<CollectorReport,
     };
     let mut manifest = serde_json::json!({
         "schema": "polyweather.collector_manifest.v1",
+        "collector_binary": crate::provenance::Provenance::current(),
         "session_id": session_id,
         "profile": profile.name,
         "profile_sha256": profile_sha256,

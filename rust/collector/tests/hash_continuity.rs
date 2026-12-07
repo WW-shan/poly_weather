@@ -1,4 +1,5 @@
 use polyweather_collector::book::BookCache;
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::clob::parse_market_frame;
 use polyweather_collector::journal::EventPayload;
 use polyweather_collector::model::{
@@ -275,7 +276,13 @@ fn coverage_accumulates_verified_hash_and_bbo_denominators() {
         .expect("delta");
     writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("records");
-    let scan = scan_journal(&records, None, None).expect("coverage");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("coverage");
     let continuity = scan.facts.sequence_continuity;
     assert_eq!(continuity.hash_verified_snapshots, 1);
     assert_eq!(continuity.hash_verified_deltas, 1);
@@ -466,7 +473,7 @@ fn empty_rest_repair_success_is_not_continuity_evidence() {
             EventPayload::BookSnapshot(BookSnapshot {
                 token_id: "token".to_string(),
                 exchange_ts_ms: 300,
-                sequence: None,
+                sequence: Some(1),
                 hash: None,
                 market: Some("0xabc".to_string()),
                 neg_risk: Some(false),
@@ -521,7 +528,13 @@ fn empty_rest_repair_success_is_not_continuity_evidence() {
         .expect("unbacked repair claim");
     writer.finish("test").expect("finish");
     let records = read_journal(&path).expect("records");
-    let scan = scan_journal(&records, None, None).expect("coverage");
+    let scan = scan_journal(
+        &records,
+        None,
+        None,
+        ContinuityPolicy::ExchangeSequenceRequired,
+    )
+    .expect("coverage");
     assert_eq!(scan.rest_repair_events, 3);
     assert_eq!(scan.rest_repair_failed_events, 0);
     assert_eq!(scan.rest_repair_returned_token_events, 2);
@@ -565,7 +578,7 @@ fn execution_simulator_refuses_unverified_hash_book_under_public_policy() {
     };
     let mut simulator =
         ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(Decimal::ONE));
-    simulator.set_require_hash_verification(true);
+    simulator.set_continuity_policy(ContinuityPolicy::PublicHashBboResyncV1);
     simulator.register_market(&market);
     let mut unverified = snapshot();
     unverified.hash = None;
@@ -797,10 +810,7 @@ fn library_replay_entry_points_apply_hash_verification() {
     use polyweather_collector::journal::{read_journal, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
     use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg};
-    use polyweather_collector::replay::{
-        replay_journal_path_with_hash_verification, replay_records_with_hash_verification,
-        ReplayClock,
-    };
+    use polyweather_collector::replay::{replay_journal_path, replay_records, ReplayClock};
     use tempfile::tempdir;
 
     let dir = tempdir().expect("tempdir");
@@ -854,9 +864,13 @@ fn library_replay_entry_points_apply_hash_verification() {
         .expect("snapshot record");
     writer.finish("test").expect("finish");
 
-    let journal_engine =
-        replay_journal_path_with_hash_verification(ReplayClock::Receive, &journal, 100, true)
-            .expect("journal replay");
+    let journal_engine = replay_journal_path(
+        ReplayClock::Receive,
+        &journal,
+        100,
+        ContinuityPolicy::PublicHashBboResyncV1,
+    )
+    .expect("journal replay");
     assert!(
         journal_engine
             .snapshot("token")
@@ -865,8 +879,12 @@ fn library_replay_entry_points_apply_hash_verification() {
     );
 
     let records = read_journal(&journal).expect("read journal");
-    let record_engine = replay_records_with_hash_verification(ReplayClock::Receive, &records, true)
-        .expect("record replay");
+    let record_engine = replay_records(
+        ReplayClock::Receive,
+        &records,
+        ContinuityPolicy::PublicHashBboResyncV1,
+    )
+    .expect("record replay");
     assert!(
         record_engine
             .snapshot("token")
@@ -877,7 +895,7 @@ fn library_replay_entry_points_apply_hash_verification() {
 
 #[test]
 fn unverified_snapshot_cannot_back_a_rest_repair_applied_claim() {
-    use polyweather_collector::coverage::scan_journal_with_postrun_and_policy;
+    use polyweather_collector::coverage::scan_journal_with_postrun;
     use polyweather_collector::journal::{read_journal, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
     use polyweather_collector::model::{FeeSchedule, MarketMetadata, OutcomeLeg, RestRepair};
@@ -947,8 +965,14 @@ fn unverified_snapshot_cannot_back_a_rest_repair_applied_claim() {
     writer.finish("test").expect("finish");
 
     let records = read_journal(&path).expect("read journal");
-    let scan = scan_journal_with_postrun_and_policy(&records, None, None, None, true)
-        .expect("strict scan");
+    let scan = scan_journal_with_postrun(
+        &records,
+        None,
+        None,
+        None,
+        ContinuityPolicy::PublicHashBboResyncV1,
+    )
+    .expect("strict scan");
     assert_eq!(scan.rest_repair_returned_token_events, 1);
     assert_eq!(
         scan.rest_repair_applied_token_events, 0,

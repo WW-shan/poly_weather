@@ -1,4 +1,4 @@
-use crate::book::BookCache;
+use crate::book::{BookCache, ContinuityPolicy};
 use crate::journal::{
     EventPayload, JournalError, JournalOrder, JournalRecord, OrderedJournalReader,
 };
@@ -110,6 +110,11 @@ pub struct ExecutionReport {
     pub production: String,
     pub private_lifecycle: String,
     pub queue_model: String,
+    /// Continuity policy selected by the caller before any record was applied.
+    pub continuity_policy: String,
+    /// True when the policy required verified public hash/BBO context before
+    /// a book could support a simulated fill.
+    pub hash_verification_required: bool,
     /// Which binary produced this report. A simulation is evidence, so it
     /// names its own producer; see `crate::provenance`.
     pub provenance: crate::provenance::Provenance,
@@ -127,6 +132,7 @@ struct SimulatedOrder {
 pub struct ExecutionSimulator {
     book: BookCache,
     queue_model: QueueModel,
+    continuity_policy: ContinuityPolicy,
     markets: BTreeMap<String, MarketMetadata>,
     /// Union of every outcome token ever registered for a condition. An
     /// outcome-list change must not strand inventory in an older leg when an
@@ -160,9 +166,12 @@ pub enum ExecutionError {
 
 impl ExecutionSimulator {
     pub fn new(queue_model: QueueModel) -> Self {
+        let mut book = BookCache::new(10_000);
+        book.set_continuity_policy(ContinuityPolicy::ExchangeSequenceRequired);
         Self {
-            book: BookCache::new(10_000),
+            book,
             queue_model,
+            continuity_policy: ContinuityPolicy::ExchangeSequenceRequired,
             markets: BTreeMap::new(),
             condition_tokens: BTreeMap::new(),
             orders: BTreeMap::new(),
@@ -179,12 +188,12 @@ impl ExecutionSimulator {
         }
     }
 
-    /// Use the same hash-continuity fail-closed policy as the readiness gate.
-    /// Under `public_hash_bbo_resync_v1`, a book without a verified exchange
-    /// hash is not eligible for simulated fills even if its levels are
-    /// present.
-    pub fn set_require_hash_verification(&mut self, required: bool) {
-        self.book.set_require_hash_verification(required);
+    /// Use the same continuity policy as the readiness gate. Under
+    /// `public_hash_bbo_resync_v1`, a book without a verified exchange hash is
+    /// not eligible for simulated fills even if its levels are present.
+    pub fn set_continuity_policy(&mut self, policy: ContinuityPolicy) {
+        self.continuity_policy = policy;
+        self.book.set_continuity_policy(policy);
     }
 
     /// Close one Data API sweep. Rows without a canonical trade id restart
@@ -318,6 +327,16 @@ impl ExecutionSimulator {
         if view.repair_required {
             return Err(ExecutionError::Message(
                 "book requires a full-depth repair snapshot".to_string(),
+            ));
+        }
+        if view.pending_mismatch {
+            return Err(ExecutionError::Message(
+                "book has an unconfirmed touch mismatch".to_string(),
+            ));
+        }
+        if !view.execution_ready {
+            return Err(ExecutionError::Message(
+                "book is not execution-ready under the selected continuity policy".to_string(),
             ));
         }
         let tick_size = view.tick_size.ok_or_else(|| {
@@ -515,7 +534,7 @@ impl ExecutionSimulator {
                 if self
                     .book
                     .snapshot(&order.intent.token_id)
-                    .is_some_and(|view| !view.ready || view.repair_required)
+                    .is_none_or(|view| !view.execution_ready)
                 {
                     continue;
                 }
@@ -710,6 +729,8 @@ impl ExecutionSimulator {
             production: crate::PRODUCTION_STATUS.to_string(),
             private_lifecycle: crate::PRIVATE_LIFECYCLE_STATUS.to_string(),
             queue_model,
+            continuity_policy: self.continuity_policy.as_str().to_string(),
+            hash_verification_required: self.continuity_policy.requires_hash_verification(),
             provenance: crate::provenance::Provenance::current(),
         }
     }
@@ -784,6 +805,7 @@ pub fn simulate_journal_path(
     participation: Decimal,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<ExecutionReport, ExecutionError> {
     simulate_journal_path_with_queue_model(
         path,
@@ -793,6 +815,7 @@ pub fn simulate_journal_path(
         size,
         participation,
         PUBLIC_L2_TOUCH_CONSERVATIVE_V1,
+        continuity_policy,
         latency_ms,
         entry_at_ms,
     )
@@ -807,6 +830,7 @@ pub fn simulate_journal_path_with_queue_model(
     size: Decimal,
     participation: Decimal,
     queue_model: &str,
+    continuity_policy: ContinuityPolicy,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError> {
@@ -822,42 +846,6 @@ pub fn simulate_journal_path_with_queue_model(
         replace_size: None,
     }];
     simulate_journal_path_orders_with_queue_model(
-        path,
-        &orders,
-        participation,
-        queue_model,
-        latency_ms,
-        entry_at_ms,
-    )
-}
-
-/// Simulation entry point that also carries the profile's continuity policy.
-/// `public_hash_bbo_resync_v1` makes unverified books ineligible for fills.
-#[allow(clippy::too_many_arguments)]
-pub fn simulate_journal_path_with_queue_model_and_continuity(
-    path: &std::path::Path,
-    token_id: &str,
-    side: Side,
-    price: Decimal,
-    size: Decimal,
-    participation: Decimal,
-    queue_model: &str,
-    continuity_policy: &str,
-    latency_ms: u64,
-    entry_at_ms: Option<TimestampMs>,
-) -> Result<ExecutionReport, ExecutionError> {
-    let orders = vec![SimulationOrderSpec {
-        order_id: format!("simulated-order-{token_id}"),
-        token_id: token_id.to_string(),
-        side,
-        price,
-        size,
-        cancel_at_ms: None,
-        replace_at_ms: None,
-        replace_price: None,
-        replace_size: None,
-    }];
-    simulate_journal_path_orders_with_queue_model_and_continuity(
         path,
         &orders,
         participation,
@@ -874,12 +862,14 @@ pub fn simulate_journal_path_orders(
     participation: Decimal,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<ExecutionReport, ExecutionError> {
     simulate_journal_path_orders_with_queue_model(
         path,
         orders,
         participation,
         PUBLIC_L2_TOUCH_CONSERVATIVE_V1,
+        continuity_policy,
         latency_ms,
         entry_at_ms,
     )
@@ -890,35 +880,13 @@ pub fn simulate_journal_path_orders_with_queue_model(
     orders: &[SimulationOrderSpec],
     participation: Decimal,
     queue_model: &str,
+    continuity_policy: ContinuityPolicy,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError> {
     let reader = OrderedJournalReader::open(path, JournalOrder::Receive, 100_000)
         .map_err(|error| ExecutionError::Message(error.to_string()))?;
-    simulate_stream(
-        reader,
-        orders,
-        participation,
-        queue_model,
-        "exchange_sequence_required",
-        latency_ms,
-        entry_at_ms,
-    )
-}
-
-/// Portfolio simulation with an explicit continuity policy.
-pub fn simulate_journal_path_orders_with_queue_model_and_continuity(
-    path: &std::path::Path,
-    orders: &[SimulationOrderSpec],
-    participation: Decimal,
-    queue_model: &str,
-    continuity_policy: &str,
-    latency_ms: u64,
-    entry_at_ms: Option<TimestampMs>,
-) -> Result<ExecutionReport, ExecutionError> {
-    let reader = OrderedJournalReader::open(path, JournalOrder::Receive, 100_000)
-        .map_err(|error| ExecutionError::Message(error.to_string()))?;
-    simulate_stream(
+    let mut report = simulate_stream(
         reader,
         orders,
         participation,
@@ -926,55 +894,22 @@ pub fn simulate_journal_path_orders_with_queue_model_and_continuity(
         continuity_policy,
         latency_ms,
         entry_at_ms,
-    )
+    )?;
+    report.provenance = crate::provenance::Provenance::for_journal(path);
+    Ok(report)
 }
 
-pub fn simulate_records(spec: SimulationSpec<'_>) -> Result<ExecutionReport, ExecutionError> {
-    simulate_records_with_queue_model(spec, PUBLIC_L2_TOUCH_CONSERVATIVE_V1)
+pub fn simulate_records(
+    spec: SimulationSpec<'_>,
+    continuity_policy: ContinuityPolicy,
+) -> Result<ExecutionReport, ExecutionError> {
+    simulate_records_with_queue_model(spec, PUBLIC_L2_TOUCH_CONSERVATIVE_V1, continuity_policy)
 }
 
 pub fn simulate_records_with_queue_model(
     spec: SimulationSpec<'_>,
     queue_model: &str,
-) -> Result<ExecutionReport, ExecutionError> {
-    let SimulationSpec {
-        records,
-        token_id,
-        side,
-        price,
-        size,
-        participation,
-        latency_ms,
-        entry_at_ms,
-    } = spec;
-    let mut ordered = records.to_vec();
-    ordered.sort_by_key(|record| (record.received_at_ms, record.sequence));
-    let orders = vec![SimulationOrderSpec {
-        order_id: format!("simulated-order-{token_id}"),
-        token_id: token_id.to_string(),
-        side,
-        price,
-        size,
-        cancel_at_ms: None,
-        replace_at_ms: None,
-        replace_price: None,
-        replace_size: None,
-    }];
-    simulate_stream(
-        ordered.into_iter().map(Ok::<_, JournalError>),
-        &orders,
-        participation,
-        queue_model,
-        "exchange_sequence_required",
-        latency_ms,
-        entry_at_ms,
-    )
-}
-
-pub fn simulate_records_with_queue_model_and_continuity(
-    spec: SimulationSpec<'_>,
-    queue_model: &str,
-    continuity_policy: &str,
+    continuity_policy: ContinuityPolicy,
 ) -> Result<ExecutionReport, ExecutionError> {
     let SimulationSpec {
         records,
@@ -1015,7 +950,7 @@ fn simulate_stream<I, E>(
     orders: &[SimulationOrderSpec],
     participation: Decimal,
     queue_model: &str,
-    continuity_policy: &str,
+    continuity_policy: ContinuityPolicy,
     latency_ms: u64,
     entry_at_ms: Option<TimestampMs>,
 ) -> Result<ExecutionReport, ExecutionError>
@@ -1043,7 +978,7 @@ where
         .map(|order| order.token_id.clone())
         .collect::<std::collections::BTreeSet<_>>();
     let mut simulator = ExecutionSimulator::new(queue_model);
-    simulator.set_require_hash_verification(continuity_policy == "public_hash_bbo_resync_v1");
+    simulator.set_continuity_policy(continuity_policy);
     let mut token_markets: BTreeMap<String, MarketMetadata> = BTreeMap::new();
     let mut submitted = std::collections::BTreeSet::new();
     let mut lifecycle_knowledge: BTreeMap<String, LifecycleKnowledge> = BTreeMap::new();

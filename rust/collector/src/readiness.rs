@@ -641,6 +641,20 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.public_trades >= policy.full_min_public_trades
         && facts.settled_legs >= policy.full_min_settled_legs;
 
+    // Missing source evidence is different from a measured shortfall. A
+    // journal that lacks a complete catalog observation, post-run resolution
+    // evidence, append-error health, or the independent denominators cannot
+    // support any finite coverage claim; reporting it as merely INCOMPLETE
+    // would imply the missing evidence could be recovered from the journal.
+    // Threshold shortfalls (duration, ready fraction, catalog gap, latency,
+    // storage size) remain DATA_INCOMPLETE.
+    let missing_source_evidence = !facts.catalog_complete
+        || !facts.resolution_evidence_complete
+        || facts.collector_append_errors.is_none()
+        || facts.expected_public_trades == 0
+        || facts.trade_denominator_basis != TradeDenominatorBasis::IndependentSupplied
+        || facts.lifecycle_closes_expected == 0
+        || facts.lifecycle_denominator_basis != LifecycleDenominatorBasis::IndependentSupplied;
     let blocked = facts.admitted_legs == 0
         || metadata_coverage < Decimal::ONE
         || !facts.membership_monotonic
@@ -651,7 +665,8 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
             .collector_append_errors
             .is_some_and(|errors| errors > 0)
         || !facts.shard_capacity_ok
-        || !continuity_available;
+        || !continuity_available
+        || missing_source_evidence;
     let status = if blocked {
         ReadinessStatus::DataBlocked
     } else if !pilot_pass {

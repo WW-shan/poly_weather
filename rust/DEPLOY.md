@@ -176,6 +176,7 @@ For a standalone post-run scan (including an in-progress pilot journal after it
 has stopped), use:
 
 ```bash
+POLYWEATHER_COLLECTOR_BIN=data/rust/bin/<release-id>/polyweather-collector \
 PM_PROXY=socks5://127.0.0.1:10808 \
   rust/collector/scripts/coverage_with_postrun.sh \
   data/rust/pilot/weather/<session>/events.jsonl.gz \
@@ -197,6 +198,7 @@ rust/collector/scripts/monitor_full_7d.sh \
   <session> data/rust/full-v17-snapshots <collector-pid> <start-epoch-seconds>
 
 # After the process has ended at/after the 7-day deadline.
+POLYWEATHER_COLLECTOR_BIN=data/rust/bin/<release-id>/polyweather-collector \
 rust/collector/scripts/finalize_full_window.sh \
   data/rust/full-v17/weather/<session>/events.jsonl.gz \
   <session> data/rust/full-v17-snapshots \
@@ -230,10 +232,15 @@ fixed at `polyweather-full-7d` and `polyweather-monitor-7d`. Always pass a
 fresh output root; never reuse `data/rust/full`, the historical
 `data/rust/full-v2`, or the active `data/rust/full-v17`.
 
+The launch script requires an explicit immutable binary, a clean tracked
+worktree, and a pilot coverage report produced by that same binary. It has no
+old-resolver exception argument.
+
 ```bash
 mkdir -p data/rust/full-next
 tmux new-session -d -s polyweather-transition-7d \
   "cd /Users/ww/Project/poly_weather && \
+   POLYWEATHER_COLLECTOR_BIN=data/rust/bin/<release-id>/polyweather-collector \
    rust/collector/scripts/start_full_7d_after_pilot.sh \
      7008 <pilot-start-epoch> data/rust/pilot-snapshots data/rust/full-next \
      >> data/rust/full-next/transition.log 2>&1"

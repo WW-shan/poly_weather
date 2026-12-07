@@ -30,6 +30,14 @@ mod unix {
             let profile_text = "[profile]\nname = \"finalizer-test\"\n";
             fs::write(&profile, profile_text).expect("profile");
             let profile_sha256 = format!("{:x}", Sha256::digest(profile_text.as_bytes()));
+
+            let log = dir.path().join("calls.log");
+            let fake = dir.path().join("fake-collector.sh");
+            fs::write(&fake, FAKE_COLLECTOR).expect("fake collector");
+            let mut permissions = fs::metadata(&fake).expect("fake metadata").permissions();
+            permissions.set_mode(0o755);
+            fs::set_permissions(&fake, permissions).expect("fake executable");
+            let fake_sha256 = format!("{:x}", Sha256::digest(fs::read(&fake).expect("fake bytes")));
             fs::write(
                 journal
                     .parent()
@@ -37,6 +45,11 @@ mod unix {
                     .join("manifest.json"),
                 serde_json::to_vec(&serde_json::json!({
                     "schema": "polyweather.collector_manifest.v1",
+                    "collector_binary": {
+                        "binary_version": "test",
+                        "git_sha": "test",
+                        "binary_sha256": fake_sha256
+                    },
                     "session_id": "test-session",
                     "profile": "finalizer-test",
                     "profile_sha256": profile_sha256,
@@ -48,13 +61,6 @@ mod unix {
                 .expect("manifest json"),
             )
             .expect("manifest");
-
-            let log = dir.path().join("calls.log");
-            let fake = dir.path().join("fake-collector.sh");
-            fs::write(&fake, FAKE_COLLECTOR).expect("fake collector");
-            let mut permissions = fs::metadata(&fake).expect("fake metadata").permissions();
-            permissions.set_mode(0o755);
-            fs::set_permissions(&fake, permissions).expect("fake executable");
 
             Self {
                 _dir: dir,
@@ -119,6 +125,7 @@ mod unix {
 set -eu
 cmd=${1:?command}
 shift
+self_sha=$(shasum -a 256 "$0" | awk '{print $1}')
 printf '%s %s\n' "$cmd" "$*" >> "${FAKE_LOG:-/dev/null}"
 if [ "${1:-}" = "--help" ]; then
   cat <<'HELP'
@@ -160,7 +167,19 @@ arg_after() {
   return 0
 }
 
+provenance_json() {
+  events=$(arg_after --events "$@")
+  bytes=0
+  if [ -n "$events" ] && [ -f "$events" ]; then
+    bytes=$(stat -f %z "$events")
+  fi
+  printf ',"provenance":{"binary_sha256":"%s","git_sha":"test","journal_bytes":%s}' "${FAKE_PROVENANCE_BIN_SHA:-$self_sha}" "$bytes"
+}
+
 case "$cmd" in
+  build-info)
+    printf '{"schema":"polyweather.build_info.v1","binary_sha256":"%s","git_sha":"test"}\n' "$self_sha"
+    ;;
   resolution-sweep)
     out=$(arg_after --out "$@")
     cat > "$out" <<'JSON'
@@ -254,8 +273,13 @@ JSON
         tick=',"hash_context_pending_tokens":1'
         ;;
     esac
+    prov=$(provenance_json "$@")
+    policy_name=exchange_sequence_required
+    if [ "$basis" = "public_hash_bbo_resync_v1" ]; then
+      policy_name=public_hash_bbo_resync_v1
+    fi
     cat <<JSON
-{"schema":"polyweather.coverage_report.v1","profile":{"path":"$profile","sha256":"$profile_sha"},"session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"continuity_basis":"$basis","reasons":[]}$sequence$rest$tick$capacity}
+{"schema":"polyweather.coverage_report.v1","profile":{"path":"$profile","sha256":"$profile_sha"},"policy":{"continuity_policy":"$policy_name"},"session_id":"test-session","journal_verified":true,"facts":{"session_started_at_ms":1000,"session_ended_at_ms":2000},"readiness":{"status":"$status","pilot_pass":$mm_pass,"mm_pass":$mm_pass,"continuity_basis":"$basis","reasons":[]}$sequence$rest$tick$capacity$prov}
 JSON
     ;;
   denominator-sweep)
@@ -265,31 +289,58 @@ JSON
     printf '%s\n' '{"schema":"polyweather.attested_denominators.v1"}' > "$attested_path"
     ;;
   replay)
+    prov=$(provenance_json "$@")
+    profile=$(arg_after --profile "$@")
+    profile_sha=$(shasum -a 256 "$profile" | awk '{print $1}')
+    policy_name=exchange_sequence_required
+    hash_required=false
+    case "${FAKE_COVERAGE_MODE:-complete}" in
+      public-hash-*) policy_name=public_hash_bbo_resync_v1; hash_required=true ;;
+    esac
+    if [ -n "${FAKE_REPLAY_POLICY:-}" ]; then
+      policy_name=$FAKE_REPLAY_POLICY
+      hash_required=false
+      if [ "$policy_name" = "public_hash_bbo_resync_v1" ]; then
+        hash_required=true
+      fi
+    fi
+    replay_profile=',"profile":{"path":"'"$profile"'","sha256":"'"$profile_sha"'"},"continuity_policy":"'"$policy_name"'","hash_verification_required":'"$hash_required"
+    hash_summary=''
+    if [ "$hash_required" = "true" ]; then
+      hash_summary=',"hash_unverified_snapshots":0,"hash_unverified_deltas":0,"hash_mismatches":0,"hash_context_pending_tokens":0'
+    fi
     if [ "${FAKE_REPLAY_MODE:-complete}" = "wrong-session" ]; then
       printf '%s\n' '{"session_id":"other-session","status":"ok"}'
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "malformed" ]; then
       printf '%s\n' '{not-json'
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "empty" ]; then
-      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":0},"snapshots":{}}'
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":0},"snapshots":{}}'"$replay_profile"'}'
     elif [ "${FAKE_REPLAY_MODE:-complete}" = "unverified" ]; then
       printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":false,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
     else
-      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":42},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}}'
+      printf '%s\n' '{"session_id":"test-session","status":"ok","pit_safe":true,"journal_verified":true,"summary":{"records":42'"$hash_summary"'},"snapshots":{"token-a":{"ready":true,"execution_ready":true,"repair_required":false}}'"$replay_profile$prov"'}'
     fi
     ;;
   simulate-portfolio)
+    prov=$(provenance_json "$@")
+    policy_name=exchange_sequence_required
+    hash_required=false
+    case "${FAKE_COVERAGE_MODE:-complete}" in
+      public-hash-*) policy_name=public_hash_bbo_resync_v1; hash_required=true ;;
+    esac
+    portfolio_policy=',"continuity_policy":"'"$policy_name"'","hash_verification_required":'"$hash_required"
     case "${FAKE_PORTFOLIO_MODE:-complete}" in
       narrow)
-        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"open_orders":[],"unresolved_positions":0}'
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
       no-settlement)
-        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
       no-open-orders)
-        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"unresolved_positions":0}'
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
       *)
-        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0}'
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
     esac
     ;;
@@ -559,6 +610,38 @@ esac
                 "public hash mode {mode} must report {reason}"
             );
         }
+
+        let replay_policy_mismatch = fixture.run(
+            "replay-policy-mismatch",
+            &[
+                ("FAKE_COVERAGE_MODE", "public-hash-complete"),
+                ("FAKE_REPLAY_POLICY", "exchange_sequence_required"),
+            ],
+        );
+        assert!(!replay_policy_mismatch.status.success());
+        let replay_policy_report = fixture.report("replay-policy-mismatch");
+        let reasons = failure_reasons(&replay_policy_report);
+        assert!(
+            reasons.contains(&"replay-continuity-policy-mismatch"),
+            "a replay produced under another policy must fail closed: {reasons:?}"
+        );
+
+        let provenance_mismatch = fixture.run(
+            "provenance-mismatch",
+            &[(
+                "FAKE_PROVENANCE_BIN_SHA",
+                "0000000000000000000000000000000000000000000000000000000000000000",
+            )],
+        );
+        assert!(!provenance_mismatch.status.success());
+        let mismatch_report = fixture.report("provenance-mismatch");
+        let reasons = failure_reasons(&mismatch_report);
+        assert!(
+            reasons
+                .iter()
+                .any(|reason| reason.ends_with("-binary-sha256-mismatch")),
+            "a report from a different binary must fail closed: {reasons:?}"
+        );
 
         let mutated = fixture.run("profile-mutated", &[("FAKE_MUTATE_PROFILE", "1")]);
         assert!(!mutated.status.success());

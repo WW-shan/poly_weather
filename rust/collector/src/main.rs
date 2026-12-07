@@ -2,12 +2,13 @@
 
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand, ValueEnum};
+use polyweather_collector::book::ContinuityPolicy;
 use polyweather_collector::catalog::{ProfileSpec, ShardCapacity};
 use polyweather_collector::client::PublicClient;
 use polyweather_collector::collector::{run_collector, CollectorOptions};
 use polyweather_collector::coverage::{
-    measure_storage, scan_journal_path_with_postrun_and_policy,
-    scan_journal_with_postrun_and_policy, IndependentDenominators,
+    measure_storage, scan_journal_path_with_postrun, scan_journal_with_postrun,
+    IndependentDenominators,
 };
 use polyweather_collector::denominators::{
     attested_denominators_json, parse_coverage_window_json, sha256_hex,
@@ -20,8 +21,7 @@ use polyweather_collector::postrun::{
 };
 use polyweather_collector::readiness::{evaluate_readiness, ReadinessPolicy};
 use polyweather_collector::replay::{
-    replay_journal_path_for_tokens_with_hash_verification,
-    replay_journal_path_with_hash_verification, replay_records_with_hash_verification, ReplayClock,
+    replay_journal_path, replay_journal_path_for_tokens, replay_records, ReplayClock,
 };
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -56,6 +56,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Print the exact executable digest and build-time source commit.
+    BuildInfo,
     /// Fetch one public Gamma catalog snapshot.
     Catalog {
         #[arg(long, default_value = "rust/profiles/weather.toml")]
@@ -210,10 +212,6 @@ enum Command {
         coverage: PathBuf,
         #[arg(long, required = true)]
         out: PathBuf,
-        /// Record an explicit operator request for the documented pilot
-        /// exception. Never bypasses a short or broken pilot.
-        #[arg(long, default_value_t = false)]
-        allow_exception: bool,
     },
     /// Replay one condition's legs through a shared queue/fill portfolio.
     SimulatePortfolio {
@@ -363,6 +361,18 @@ async fn main() -> Result<()> {
     polyweather_collector::journal::set_allow_unverified_journal(cli.allow_unverified_journal);
     let allow_overwrite = cli.allow_overwrite;
     match cli.command {
+        Command::BuildInfo => {
+            let provenance = polyweather_collector::provenance::Provenance::current();
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "schema": "polyweather.build_info.v1",
+                    "binary_version": provenance.binary_version,
+                    "git_sha": provenance.git_sha,
+                    "binary_sha256": provenance.binary_sha256,
+                }))?
+            );
+        }
         Command::Catalog {
             profile,
             out,
@@ -739,42 +749,38 @@ async fn main() -> Result<()> {
                 ClockArg::Receive => ReplayClock::Receive,
                 ClockArg::Exchange => ReplayClock::Exchange,
             };
-            let profile = load_profile(&profile.unwrap_or_else(default_profile_path))?;
-            let require_hash_verification =
-                profile.continuity_policy == "public_hash_bbo_resync_v1";
-            let (engine, input_records) =
-                if events.len() == 1 && events[0].is_file() && at_ms.is_none() {
-                    if token.is_empty() {
-                        let engine = replay_journal_path_with_hash_verification(
-                            replay_clock,
-                            &events[0],
-                            100_000,
-                            require_hash_verification,
-                        )?;
-                        let records = engine.summary().records;
-                        (engine, records)
-                    } else {
-                        replay_journal_path_for_tokens_with_hash_verification(
-                            replay_clock,
-                            &events[0],
-                            &token,
-                            100_000,
-                            require_hash_verification,
-                        )?
-                    }
+            let profile_path = profile.unwrap_or_else(default_profile_path);
+            let profile_sha256 = sha256_file(&profile_path)?;
+            let profile = load_profile(&profile_path)?;
+            let continuity_policy = profile_continuity_policy(&profile)?;
+            let require_hash_verification = continuity_policy.requires_hash_verification();
+            let (engine, input_records) = if events.len() == 1
+                && events[0].is_file()
+                && at_ms.is_none()
+            {
+                if token.is_empty() {
+                    let engine =
+                        replay_journal_path(replay_clock, &events[0], 100_000, continuity_policy)?;
+                    let records = engine.summary().records;
+                    (engine, records)
                 } else {
-                    let records = load_records(&events)?;
-                    let filtered = filter_records(&records, clock, at_ms);
-                    let count = filtered.len() as u64;
-                    (
-                        replay_records_with_hash_verification(
-                            replay_clock,
-                            &filtered,
-                            require_hash_verification,
-                        )?,
-                        count,
-                    )
-                };
+                    replay_journal_path_for_tokens(
+                        replay_clock,
+                        &events[0],
+                        &token,
+                        100_000,
+                        continuity_policy,
+                    )?
+                }
+            } else {
+                let records = load_records(&events)?;
+                let filtered = filter_records(&records, clock, at_ms);
+                let count = filtered.len() as u64;
+                (
+                    replay_records(replay_clock, &filtered, continuity_policy)?,
+                    count,
+                )
+            };
             let snapshots = token
                 .iter()
                 .map(|token| {
@@ -786,8 +792,10 @@ async fn main() -> Result<()> {
                                 "shard": view.shard,
                                 "generation": view.generation,
                                 "ready": view.ready,
-                                "execution_ready": view.ready && !view.repair_required,
+                                "execution_ready": view.execution_ready,
                                 "repair_required": view.repair_required,
+                                "bbo_verified": view.bbo_verified,
+                                "pending_mismatch": view.pending_mismatch,
                                 "version": view.version,
                                 "best_bid": view.best_bid.map(|v| v.to_string()),
                                 "best_ask": view.best_ask.map(|v| v.to_string()),
@@ -818,6 +826,10 @@ async fn main() -> Result<()> {
                 } else {
                     "journal terminated with SessionEnd and passed the hash/sequence checks"
                 },
+                "profile": {
+                    "path": profile_path.to_string_lossy(),
+                    "sha256": profile_sha256,
+                },
                 "continuity_policy": profile.continuity_policy,
                 "hash_verification_required": require_hash_verification,
                 "records": input_records,
@@ -830,7 +842,7 @@ async fn main() -> Result<()> {
                     "touch_mismatches": engine.summary().touch_mismatches,
                     "reconnects": engine.summary().reconnects,
                     "ready_tokens": engine.summary().ready_tokens,
-                    "execution_ready_tokens": engine.execution_ready_tokens(),
+                    "execution_ready_tokens": engine.summary().execution_ready_tokens,
                     "hash_verified_snapshots": engine.book_stats().hash_verified_snapshots,
                     "hash_unverified_snapshots": engine.book_stats().hash_unverified_snapshots,
                     "hash_verified_deltas": engine.book_stats().hash_verified_deltas,
@@ -929,8 +941,7 @@ async fn main() -> Result<()> {
             let profile_path = profile.clone();
             let profile_sha256 = sha256_file(&profile_path)?;
             let profile = load_profile(&profile)?;
-            let require_hash_verification =
-                profile.continuity_policy == "public_hash_bbo_resync_v1";
+            let continuity_policy = profile_continuity_policy(&profile)?;
             let postrun = resolutions
                 .as_deref()
                 .map(PostrunResolutionEvidence::load)
@@ -949,13 +960,13 @@ async fn main() -> Result<()> {
                 verify_postrun_journal_binding(postrun, &events[0])?;
             }
             let mut scan = if events.len() == 1 && events[0].is_file() {
-                scan_journal_path_with_postrun_and_policy(
+                scan_journal_path_with_postrun(
                     &events[0],
                     independent.as_ref(),
                     None,
                     100_000,
                     postrun.as_ref(),
-                    require_hash_verification,
+                    continuity_policy,
                 )?
             } else {
                 let records = load_records(&events)?;
@@ -973,12 +984,12 @@ async fn main() -> Result<()> {
                     )
                     .max(0) as u64;
                 let storage = measure_storage(&events, records.len() as u64, duration_ms).ok();
-                scan_journal_with_postrun_and_policy(
+                scan_journal_with_postrun(
                     &records,
                     independent.as_ref(),
                     storage,
                     postrun.as_ref(),
-                    require_hash_verification,
+                    continuity_policy,
                 )?
             };
             if let Some(first) = events.first() {
@@ -1029,6 +1040,8 @@ async fn main() -> Result<()> {
                     "path": profile_path.to_string_lossy(),
                     "sha256": profile_sha256,
                 },
+                "continuity_policy": scan.continuity_policy,
+                "hash_verification_required": scan.hash_verification_required,
                 "membership_epochs": scan.membership_epochs,
                 "catalog_polls": scan.catalog_polls,
                 "catalog_incomplete_polls": scan.catalog_incomplete_polls,
@@ -1088,6 +1101,7 @@ async fn main() -> Result<()> {
                     "touch_mismatches": scan.replay.touch_mismatches,
                     "reconnects": scan.replay.reconnects,
                     "ready_tokens": scan.replay.ready_tokens,
+                    "execution_ready_tokens": scan.replay.execution_ready_tokens,
                     "shard_rebalances": scan.replay.shard_rebalances,
                     "last_shard_rebalance_observed_at_ms": scan.replay.last_shard_rebalance_observed_at_ms,
                 },
@@ -1225,7 +1239,7 @@ async fn main() -> Result<()> {
                 SideArg::Sell => polyweather_collector::model::Side::Sell,
             };
             let report = if events.len() == 1 && events[0].is_file() {
-                polyweather_collector::execution::simulate_journal_path_with_queue_model_and_continuity(
+                polyweather_collector::execution::simulate_journal_path_with_queue_model(
                     &events[0],
                     &token,
                     side,
@@ -1233,13 +1247,13 @@ async fn main() -> Result<()> {
                     size,
                     participation,
                     &profile.queue_model,
-                    &profile.continuity_policy,
+                    profile_continuity_policy(&profile)?,
                     latency_ms,
                     entry_at_ms,
                 )?
             } else {
                 let records = load_records(&events)?;
-                polyweather_collector::execution::simulate_records_with_queue_model_and_continuity(
+                polyweather_collector::execution::simulate_records_with_queue_model(
                     polyweather_collector::execution::SimulationSpec {
                         records: &records,
                         token_id: &token,
@@ -1251,16 +1265,12 @@ async fn main() -> Result<()> {
                         entry_at_ms,
                     },
                     &profile.queue_model,
-                    &profile.continuity_policy,
+                    profile_continuity_policy(&profile)?,
                 )?
             };
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
-        Command::LaunchDecision {
-            coverage,
-            out,
-            allow_exception,
-        } => {
+        Command::LaunchDecision { coverage, out } => {
             let bytes = std::fs::read(&coverage)
                 .with_context(|| format!("read coverage report {}", coverage.display()))?;
             let report: serde_json::Value = serde_json::from_slice(&bytes)
@@ -1302,22 +1312,15 @@ async fn main() -> Result<()> {
                 );
                 pilot_pass = false;
             }
-            let decision =
-                polyweather_collector::launch::decide_launch(pilot_pass, &reasons, allow_exception);
+            let decision = polyweather_collector::launch::decide_launch(pilot_pass, &reasons);
             let doc = serde_json::json!({
                 "schema": "polyweather.full_launch_decision.v1",
                 "pilot_coverage": coverage.display().to_string(),
                 "pilot_pass": pilot_pass,
                 "pilot_status": readiness.get("status"),
                 "pilot_reasons": reasons,
-                "allow_exception": allow_exception,
-                "pilot_exception": if decision
-                    == polyweather_collector::launch::LaunchDecision::StartFullWithPilotException
-                {
-                    Some("old_non_rotating_resolution_worker")
-                } else {
-                    None
-                },
+                "allow_exception": false,
+                "pilot_exception": null,
                 "decision": decision.as_str(),
                 "pnl_status": polyweather_collector::PNL_STATUS,
                 "production": polyweather_collector::PRODUCTION_STATUS,
@@ -1359,15 +1362,16 @@ async fn main() -> Result<()> {
                     },
                 )
                 .collect::<Vec<_>>();
-            let report = polyweather_collector::execution::simulate_journal_path_orders_with_queue_model_and_continuity(
-                &events[0],
-                &orders,
-                participation,
-                &profile.queue_model,
-                &profile.continuity_policy,
-                latency_ms,
-                entry_at_ms,
-            )?;
+            let report =
+                polyweather_collector::execution::simulate_journal_path_orders_with_queue_model(
+                    &events[0],
+                    &orders,
+                    participation,
+                    &profile.queue_model,
+                    profile_continuity_policy(&profile)?,
+                    latency_ms,
+                    entry_at_ms,
+                )?;
             println!("{}", serde_json::to_string_pretty(&report)?);
         }
     }
@@ -1403,6 +1407,13 @@ fn load_profile(path: &Path) -> Result<ProfileSpec> {
     let raw = std::fs::read_to_string(path)
         .with_context(|| format!("read profile {}", path.display()))?;
     ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))
+}
+
+fn profile_continuity_policy(profile: &ProfileSpec) -> Result<ContinuityPolicy> {
+    profile
+        .continuity_policy
+        .parse()
+        .map_err(|error: String| anyhow::anyhow!(error))
 }
 
 /// Hash a file without loading it into memory. Post-run provenance binds the

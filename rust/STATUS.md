@@ -4,6 +4,19 @@ Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
+- **Source update 2026-12-08 (ADR-085/087):** every evidence-producing
+  replay/coverage/execution library entry point now requires an explicit
+  `ContinuityPolicy`; `exchange_sequence_required` is a real sequence gate,
+  and execution refuses books with an unconfirmed touch mismatch or without
+  verified public hash/BBO evidence under `public_hash_bbo_resync_v1`.
+  Missing catalog, post-run resolution, append-error, or independent
+  denominator evidence is now classified `DATA_BLOCKED` rather than merely
+  `DATA_INCOMPLETE`. Evidence scripts require an immutable
+  `POLYWEATHER_COLLECTOR_BIN`, reject `target/` paths, verify `build-info`,
+  bind the pilot scan/profile/launch/collector manifest to the same binary and
+  git commit, and expose no old-resolver launch exception. This is source
+  hardening; it does not make any existing run MM-ready.
+
 - **Source update 2026-12-08 (ADR-080/084):** the current source adds a
   fail-closed `public_hash_bbo_resync_v1` continuity basis for the public
   feed's `sequence: null` shape. It reconstructs the exchange orderbook-summary
@@ -25,7 +38,7 @@ Status date: 2026-12-08.
 
 - **Source verification 2026-12-08 (ADR-080/084):** `cargo fmt --all -- --check`,
   `cargo clippy --all-targets -- -D warnings`, and `cargo test --all-targets`
-  passed with 449 tests. New tests cover catalog admission ordering,
+  passed with 454 tests. New tests cover catalog admission ordering,
   contradictory catalog-complete evidence, empty/unbacked/initial-only REST
   repair evidence, unverified snapshot repair-backing refusal, public-hash
   finalizer branches, initial tick/metadata hash-context changes, execution
@@ -42,6 +55,15 @@ Status date: 2026-12-08.
   ends `execution_ready=false`/`repair_required=true` because the historical
   journal predates the complete public hash context. This is correct
   fail-closed behavior, not a completed-window replay pass.
+- **Source verification 2026-12-08 (ADR-085/087):** `cargo fmt --all --
+  --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
+  --all-targets` passed with 454 tests after the typed-policy, immutable-binary,
+  readiness-classification, and finalizer-provenance changes. The tests include
+  unsequenced-policy rejection, pending-touch execution refusal, replay policy
+  mismatch rejection, mutable-binary script refusal, and collector-manifest
+  binary binding. These remain source-level checks, not a completed-window
+  `MM_BACKTEST_READY` claim.
+
 
 - **Current source release (2026-12-08):** clean commit `39c593ae` builds
   `data/rust/bin/39c593ae-bee22e6c/polyweather-collector`, SHA-256

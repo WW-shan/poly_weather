@@ -3,7 +3,7 @@ use crate::model::{
     TimestampMs,
 };
 use rust_decimal::Decimal;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, VecDeque};
@@ -11,6 +11,59 @@ use std::hash::{Hash, Hasher};
 use thiserror::Error;
 
 const MAX_CAUSAL_SERVER_REGRESSION_MS: i64 = 1_000;
+
+/// Continuity evidence policy for public L2 books.
+///
+/// The type is deliberately explicit at every evidence-producing API
+/// boundary. A caller must choose either the exchange-sequence requirement or
+/// the verified public hash/BBO fallback; there is no silent "verification
+/// off" default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContinuityPolicy {
+    #[serde(rename = "exchange_sequence_required")]
+    ExchangeSequenceRequired,
+    #[serde(rename = "public_hash_bbo_resync_v1")]
+    PublicHashBboResyncV1,
+}
+
+impl ContinuityPolicy {
+    pub fn from_name(value: &str) -> Option<Self> {
+        match value {
+            "exchange_sequence_required" => Some(Self::ExchangeSequenceRequired),
+            "public_hash_bbo_resync_v1" => Some(Self::PublicHashBboResyncV1),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ExchangeSequenceRequired => "exchange_sequence_required",
+            Self::PublicHashBboResyncV1 => "public_hash_bbo_resync_v1",
+        }
+    }
+
+    pub const fn requires_hash_verification(self) -> bool {
+        matches!(self, Self::PublicHashBboResyncV1)
+    }
+}
+
+impl std::fmt::Display for ContinuityPolicy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl std::str::FromStr for ContinuityPolicy {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::from_name(value).ok_or_else(|| {
+            format!(
+                "unsupported continuity_policy {value:?}; expected exchange_sequence_required or public_hash_bbo_resync_v1"
+            )
+        })
+    }
+}
 
 /// A public `price_change` update can be split across several websocket
 /// frames. Each frame carries the final touch, so the intermediate frames
@@ -63,6 +116,15 @@ pub struct BookView {
     pub tick_size: Option<Decimal>,
     pub min_order_size: Option<Decimal>,
     pub fee_schedule: Option<FeeSchedule>,
+    /// True when the current book state has an exchange BBO that matched the
+    /// reconstructed touch (a verified full-depth snapshot counts).
+    pub bbo_verified: bool,
+    /// A touch mismatch is currently inside its debounce window. Execution is
+    /// not allowed to consume a debounced but unconfirmed touch.
+    pub pending_mismatch: bool,
+    /// The cache's selected continuity policy allows this book to support a
+    /// simulated fill right now.
+    pub execution_ready: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,6 +255,9 @@ struct BookState {
     /// A tick-size change occurred and no later verified snapshot/delta has
     /// covered the new hash context yet.
     hash_context_pending_verification: bool,
+    /// True when the latest snapshot/delta supplied a matching exchange BBO
+    /// (or a verified full-depth snapshot established the touch).
+    bbo_verified: bool,
 }
 
 impl BookState {
@@ -232,6 +297,7 @@ impl BookState {
             last_trade_ts_ms: None,
             hash_verified: false,
             hash_context_pending_verification: false,
+            bbo_verified: false,
         }
     }
 }
@@ -256,6 +322,9 @@ pub struct BookCache {
     /// When true, a book without a verified exchange hash is not
     /// execution-ready. Used by `public_hash_bbo_resync_v1`.
     require_hash_verification: bool,
+    /// When true, a book without an exchange sequence on its snapshot/deltas
+    /// is not execution-ready. Used by `exchange_sequence_required`.
+    require_exchange_sequence: bool,
     states: BTreeMap<String, BookState>,
     pending: BTreeMap<String, VecDeque<PendingDelta>>,
     stats: BookStats,
@@ -266,6 +335,7 @@ impl BookCache {
         Self {
             pending_limit: pending_limit.max(1),
             require_hash_verification: false,
+            require_exchange_sequence: false,
             states: BTreeMap::new(),
             pending: BTreeMap::new(),
             stats: BookStats::default(),
@@ -277,6 +347,15 @@ impl BookCache {
     /// requirement instead of merely being counted as unverified evidence.
     pub fn set_require_hash_verification(&mut self, required: bool) {
         self.require_hash_verification = required;
+    }
+
+    /// Apply one typed continuity policy to the book cache. The two policy
+    /// flags are independent: exchange-sequence enforcement must not be
+    /// silently satisfied by the public hash fallback.
+    pub fn set_continuity_policy(&mut self, policy: ContinuityPolicy) {
+        self.require_hash_verification = policy.requires_hash_verification();
+        self.require_exchange_sequence =
+            matches!(policy, ContinuityPolicy::ExchangeSequenceRequired);
     }
 
     pub fn register(
@@ -548,6 +627,7 @@ impl BookCache {
         }
         state.ready = true;
         state.repair_required = false;
+        state.bbo_verified = false;
         state.repair_sequence_floor = None;
         state.repair_sequence_gap_ts_ms = None;
         state.pending_mismatch = None;
@@ -560,6 +640,7 @@ impl BookCache {
                     self.stats.hash_verified_snapshots.saturating_add(1);
                 state.hash_verified = true;
                 state.hash_context_pending_verification = false;
+                state.bbo_verified = true;
             }
             Some(false) => {
                 self.stats.hash_mismatches = self.stats.hash_mismatches.saturating_add(1);
@@ -570,11 +651,19 @@ impl BookCache {
             None => {
                 self.stats.hash_unverified_snapshots =
                     self.stats.hash_unverified_snapshots.saturating_add(1);
-                state.hash_verified = !self.require_hash_verification;
+                state.hash_verified = false;
+                // A full-depth snapshot still establishes the touch even when
+                // the exchange hash is unavailable; hash policy controls
+                // whether that state can be execution-ready separately.
+                state.bbo_verified = true;
                 if self.require_hash_verification {
                     reason = Some("snapshot_hash_unverified".to_string());
                 }
             }
+        }
+        if self.require_exchange_sequence && snapshot.sequence.is_none() {
+            state.repair_required = true;
+            reason = Some("snapshot_sequence_missing".to_string());
         }
 
         let pending = self.pending.remove(&snapshot.token_id).unwrap_or_default();
@@ -938,18 +1027,22 @@ impl BookCache {
                 None => {
                     self.stats.hash_unverified_deltas =
                         self.stats.hash_unverified_deltas.saturating_add(1);
-                    state.hash_verified = !self.require_hash_verification;
+                    state.hash_verified = false;
                     false
                 }
             },
             None => {
                 self.stats.hash_unverified_deltas =
                     self.stats.hash_unverified_deltas.saturating_add(1);
-                state.hash_verified = !self.require_hash_verification;
+                state.hash_verified = false;
                 false
             }
         };
         let mismatch = !touch_matches(state, delta.best_bid, delta.best_ask);
+        state.bbo_verified = delta.best_bid.is_some() && delta.best_ask.is_some() && !mismatch;
+        if self.require_exchange_sequence && delta.sequence.is_none() {
+            state.repair_required = true;
+        }
         if delta.best_bid.is_some() && delta.best_ask.is_some() && !mismatch {
             self.stats.bbo_verified_deltas = self.stats.bbo_verified_deltas.saturating_add(1);
         }
@@ -1212,7 +1305,8 @@ impl BookCache {
             generation: state.generation,
             ready: state.ready,
             repair_required: state.repair_required
-                || (self.require_hash_verification && !state.hash_verified),
+                || (self.require_hash_verification && !state.hash_verified)
+                || (self.require_exchange_sequence && state.exchange_sequence.is_none()),
             version: state.version,
             best_bid: bids.first().map(|level| level.price),
             best_ask: asks.first().map(|level| level.price),
@@ -1224,7 +1318,18 @@ impl BookCache {
             tick_size: state.tick_size,
             min_order_size: state.min_order_size,
             fee_schedule: state.fee_schedule.clone(),
+            bbo_verified: state.bbo_verified,
+            pending_mismatch: state.pending_mismatch.is_some(),
+            execution_ready: self.state_execution_ready(state),
         })
+    }
+
+    fn state_execution_ready(&self, state: &BookState) -> bool {
+        state.ready
+            && !state.repair_required
+            && state.pending_mismatch.is_none()
+            && (!self.require_hash_verification || (state.hash_verified && state.bbo_verified))
+            && (!self.require_exchange_sequence || state.exchange_sequence.is_some())
     }
 
     /// Number of books that can actually be used by the execution simulator
@@ -1234,11 +1339,7 @@ impl BookCache {
     pub fn execution_ready_tokens(&self) -> usize {
         self.states
             .values()
-            .filter(|state| {
-                state.ready
-                    && !state.repair_required
-                    && !(self.require_hash_verification && !state.hash_verified)
-            })
+            .filter(|state| self.state_execution_ready(state))
             .count()
     }
 
