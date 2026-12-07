@@ -767,6 +767,7 @@ fn replay_cli_applies_the_profile_hash_continuity_policy() {
         report["continuity_policy"],
         Value::String("public_hash_bbo_resync_v1".to_string())
     );
+    assert_eq!(report["journal_verified"], Value::Bool(true));
     assert_eq!(report["hash_verification_required"], Value::Bool(true));
     assert_eq!(
         report["snapshots"]["token"]["repair_required"],

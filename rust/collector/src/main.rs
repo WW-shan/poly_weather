@@ -812,6 +812,12 @@ async fn main() -> Result<()> {
                 "schema": "polyweather.replay_report.v1",
                 "clock": clock_name,
                 "pit_safe": matches!(clock, ClockArg::Receive),
+                "journal_verified": !cli.allow_unverified_journal,
+                "journal_verification_note": if cli.allow_unverified_journal {
+                    "journal was read with --allow-unverified-journal; it is not completed-window evidence"
+                } else {
+                    "journal terminated with SessionEnd and passed the hash/sequence checks"
+                },
                 "continuity_policy": profile.continuity_policy,
                 "hash_verification_required": require_hash_verification,
                 "records": input_records,
