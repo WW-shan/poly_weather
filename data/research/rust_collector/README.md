@@ -345,3 +345,15 @@ portfolio attempt on the same journal was refused as `REFUSED_REPAIR_REQUIRED_BO
 (`2026-12-08_b7eadf92_v15_portfolio_replay_fail_closed.json`, SHA-256
 `c6d9d536b37b96f48af094dd4deaf49fbbedb0a720ac916f293608f4ea488bf3`). These
 are enforcement and historical diagnostics, not completed-window MM evidence.
+
+`2026-12-08_0509e7f6_v17_window_snapshot.json` (SHA-256
+`4c54c4df82bd511559ccaae06113233fe0d3b810c9dca60d460984a3d3b24e7c`) is a
+read-only APFS-clone snapshot of the still-running v17 journal taken at
+2026-12-08 10:07 CST by the final `0509e7f6` candidate. The 4.83 GB clone
+scanned in 214.01 seconds and is `IN_PROGRESS_NOT_COMPLETE`/`DATA_BLOCKED`:
+45,188,426 records, 6,406 admitted legs, 584 legs never became usable, 9,751
+gaps, 370,881 cross-shard unmatched deltas, 1,421,334 reconnects, 47 seconds of
+maximum unresolved gap, and execution-ready tokens=0 under the current
+public-hash policy. The live v17 status independently showed repeated websocket
+HTTP 429 handshakes. This confirms the old run is diagnostic-only and must not
+be treated as a pilot or MM-ready dataset.

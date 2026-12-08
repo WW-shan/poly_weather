@@ -91,6 +91,17 @@ Status date: 2026-12-08.
   These remain source-level checks, not a completed-window
   `MM_BACKTEST_READY` claim.
 
+- **Live v17 diagnostic snapshot (2026-12-08):** the final candidate
+  `0509e7f6` scanned a read-only APFS clone of the running v17 journal
+  (`data/research/rust_collector/2026-12-08_0509e7f6_v17_window_snapshot.json`,
+  SHA-256
+  `4c54c4df82bd511559ccaae06113233fe0d3b810c9dca60d460984a3d3b24e7c`) in
+  214.01 seconds. It is `IN_PROGRESS_NOT_COMPLETE`/`DATA_BLOCKED`: 6,406
+  admitted legs, 584 never-ready legs, 9,751 gaps, 370,881 cross-shard
+  unmatched deltas, 1,421,334 reconnects, and zero execution-ready tokens under
+  the public-hash policy. The live status also reports repeated websocket HTTP
+  429 handshakes. v17 remains historical diagnostic evidence only.
+
 
 - **Post-ADR-087 clean-build candidate (2026-12-08):** commit
   `a70c9c4aa29c0264ef8498ae49b2551ec8c4a8c1` built
