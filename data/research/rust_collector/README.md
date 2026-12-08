@@ -357,3 +357,13 @@ maximum unresolved gap, and execution-ready tokens=0 under the current
 public-hash policy. The live v17 status independently showed repeated websocket
 HTTP 429 handshakes. This confirms the old run is diagnostic-only and must not
 be treated as a pilot or MM-ready dataset.
+
+`2026-12-08_53e5c9de_v17_window_snapshot_with_health.json` (SHA-256
+`42477d44f6a7b91ca219f4d9d839bdcf0e17a2384bf9a8265e9ddc571de8fad2`) is the
+post-sibling-copy live v17 scan. It scanned 4.84 GB in 208.29 seconds and now
+reports `collector_append_errors=0`; the old v17 status still has no
+`shard_capacity` object (`shard_capacity_ok=false`). The snapshot remains
+`DATA_BLOCKED`: 6,406 legs, 584 never-ready legs, 9,751 gaps, 370,881 unmatched
+cross-shard deltas, 1,495,733 reconnects, zero execution-ready tokens, and
+derived-only trade/lifecycle denominators. This validates sibling propagation,
+not MM readiness.

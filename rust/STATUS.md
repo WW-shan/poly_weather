@@ -93,6 +93,15 @@ Status date: 2026-12-08.
   These remain source-level checks, not a completed-window
   `MM_BACKTEST_READY` claim.
 
+- **Live v17 sibling-health check (2026-12-08):** the final `53e5c9de` candidate
+  rescanned v17 with the updated immutable scan directory and recorded
+  `data/research/rust_collector/2026-12-08_53e5c9de_v17_window_snapshot_with_health.json`
+  (SHA-256
+  `42477d44f6a7b91ca219f4d9d839bdcf0e17a2384bf9a8265e9ddc571de8fad2`).
+  `collector_append_errors=0` now survives clone scanning; the legacy v17
+  status has no shard-capacity object, so `shard_capacity_ok=false` remains.
+  The snapshot is still `DATA_BLOCKED` and is not pilot evidence.
+
 - **Live v17 diagnostic snapshot (2026-12-08):** the final candidate
   `0509e7f6` scanned a read-only APFS clone of the running v17 journal
   (`data/research/rust_collector/2026-12-08_0509e7f6_v17_window_snapshot.json`,
