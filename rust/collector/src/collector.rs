@@ -4994,6 +4994,11 @@ fn write_json_atomic(path: &Path, value: &serde_json::Value) -> Result<(), Colle
 
 #[cfg(test)]
 mod tests {
+    // The FIFO failure tests intentionally hold one process-wide guard across
+    // async test bodies so their blocking reader/writer handshakes cannot
+    // deadlock when the test harness runs them in parallel.
+    #![allow(clippy::await_holding_lock)]
+
     use super::{
         apply_repair_books, catalog_poll_event, end_of_window_drain, event_is_for_shard,
         failed_catalog_poll_event, fill_missing_metadata_from_known, last_error_report,
@@ -5560,7 +5565,7 @@ mod tests {
     #[tokio::test]
     async fn a_failed_rebalance_append_leaves_the_live_topology_untouched() {
         use super::{rebalance_shards, ShardHandle, ShardRebalanceReason};
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -6393,13 +6398,22 @@ mod tests {
     use super::{commit_catalog_membership, CatalogMembershipCommit};
 
     #[cfg(unix)]
-    fn broken_pipe_journal_writer() -> (tempfile::TempDir, JournalWriter) {
+    static BROKEN_PIPE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn broken_pipe_journal_writer() -> (
+        std::sync::MutexGuard<'static, ()>,
+        tempfile::TempDir,
+        JournalWriter,
+    ) {
         use std::ffi::CString;
         use std::fs::File;
         use std::os::unix::ffi::OsStrExt;
         use std::sync::mpsc;
         use std::thread;
 
+        let guard = BROKEN_PIPE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("events.jsonl");
         let path_bytes = CString::new(path.as_os_str().as_bytes()).expect("fifo path");
@@ -6420,7 +6434,7 @@ mod tests {
         opened_rx.recv().expect("wait for reader");
         close_tx.send(()).expect("close reader");
         reader.join().expect("join fifo reader");
-        (dir, writer)
+        (guard, dir, writer)
     }
 
     #[cfg(unix)]
@@ -7675,7 +7689,7 @@ mod tests {
             exchange_ts_ms: 100,
             source: "test".to_string(),
         };
-        let (_broken_dir, broken) = broken_pipe_journal_writer();
+        let (_fifo_guard, _broken_dir, broken) = broken_pipe_journal_writer();
         let broken = Arc::new(Mutex::new(broken));
         let append_errors = Arc::new(AtomicU64::new(0));
         let last_error = Arc::new(Mutex::new(VecDeque::new()));
@@ -7765,7 +7779,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_gap_append_still_clears_the_disconnected_token_from_readiness() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let token = "token-gap".to_string();
         let tokens = vec![token.clone()];
@@ -7858,7 +7872,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_gap_append_is_counted_and_surfaced() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let token = "token-gap".to_string();
         let tokens = vec![token.clone()];
@@ -7909,7 +7923,7 @@ mod tests {
         };
         assert_eq!(reconciliation.metadata_changes.len(), 1);
 
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -7961,7 +7975,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_snapshot_append_does_not_mark_the_token_ready() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let ready_tokens = Arc::new(tokio::sync::RwLock::new(BTreeSet::new()));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -8032,7 +8046,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn checked_append_failure_is_counted_and_surfaced() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let last_error = Arc::new(tokio::sync::Mutex::new(VecDeque::new()));
@@ -8067,7 +8081,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_reconnect_append_is_not_counted_as_a_written_event() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -8156,7 +8170,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_repair_snapshot_append_keeps_the_book_unready() {
-        let (_dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, _dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -8212,7 +8226,7 @@ mod tests {
     #[cfg(unix)]
     #[tokio::test]
     async fn failed_trade_append_does_not_mark_the_trade_seen_or_write_a_record() {
-        let (dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));
@@ -8408,7 +8422,7 @@ mod tests {
             },
         ];
         let active = BTreeSet::from(["token".to_string()]);
-        let (dir, writer) = broken_pipe_journal_writer();
+        let (_fifo_guard, dir, writer) = broken_pipe_journal_writer();
         let writer = Arc::new(tokio::sync::Mutex::new(writer));
         let append_errors = Arc::new(AtomicU64::new(0));
         let event_count = Arc::new(AtomicU64::new(0));

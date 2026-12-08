@@ -3023,6 +3023,10 @@ Decision:
   book-health projection per event. It no longer copies full bid/ask depth or
   recomputes population gauges for every snapshot/delta; full `BookView` depth
   is reserved for the selected replay output and final evidence.
+- The immutable scan directory also receives the source journal's
+  `status.json` and `manifest.json` siblings before coverage runs. Coverage
+  therefore retains append-error and shard-capacity evidence even though it
+  never scans the mutable source path.
 
 Consequences: scan evidence is bound to exact bytes rather than to a stable
 size alone, and a report can no longer mix one session's or one policy's

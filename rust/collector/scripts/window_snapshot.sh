@@ -52,19 +52,28 @@ fi
 
 OUT_DIR=$(dirname "$OUT")
 mkdir -p "$OUT_DIR"
-CLONE="$OUT_DIR/.clone-$LABEL-$$.jsonl.gz"
+SCAN_DIR="$OUT_DIR/.window-scan-$LABEL-$$"
+CLONE="$SCAN_DIR/events.jsonl.gz"
 RAW="$OUT_DIR/.raw-$LABEL-$$.json"
 TIME="$OUT_DIR/.time-$LABEL-$$.txt"
 SHA_FILE="$OUT_DIR/.sha-$LABEL-$$.txt"
 cleanup() {
-  python3 -c 'import os,sys
-for p in sys.argv[1:]:
+  python3 -c 'import os,sys,shutil
+for p in sys.argv[2:]:
     try: os.unlink(p)
-    except FileNotFoundError: pass' "$CLONE" "$RAW" "$TIME" "$SHA_FILE"
+    except FileNotFoundError: pass
+shutil.rmtree(sys.argv[1], ignore_errors=True)' "$SCAN_DIR" "$RAW" "$TIME" "$SHA_FILE"
 }
 trap cleanup EXIT INT TERM
 
 CAPTURED=$(date '+%Y-%m-%dT%H:%M:%S%z')
+mkdir -p "$SCAN_DIR"
+SOURCE_DIR=$(cd "$(dirname "$JOURNAL")" && pwd)
+for sibling in status.json manifest.json; do
+  if [[ -f "$SOURCE_DIR/$sibling" ]]; then
+    cp "$SOURCE_DIR/$sibling" "$SCAN_DIR/$sibling"
+  fi
+done
 cp -c "$JOURNAL" "$CLONE"
 chmod a-w "$CLONE"
 SIZE=$(stat -f %z "$CLONE")

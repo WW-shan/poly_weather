@@ -22,7 +22,9 @@ Status date: 2026-12-08.
   scan-input mutation. The coverage hot path now uses O(1) counter and health
   projections instead of cloning full book depth and recomputing population
   gauges on every event; the pre-fix v15 scan had consumed 3,925 seconds
-  without finishing before it was stopped for this fix.
+  without finishing before it was stopped for this fix. The scan directory also
+  carries the source `status.json`/`manifest.json` siblings so append-error and
+  shard-capacity evidence survive immutable-clone scanning.
   This is source hardening; it does not make any existing run MM-ready.
 
 - **Source update 2026-12-08 (ADR-080/084):** the current source adds a
@@ -85,7 +87,7 @@ Status date: 2026-12-08.
 
 - **Source verification 2026-12-08 (ADR-088):** `cargo fmt --all --
   --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
-  --all-targets` passed with 461 tests after profile-byte provenance, immutable
+  --all-targets` passed with 462 tests after profile-byte provenance, immutable
   clone scanning, post-scan SHA-256 checks, scanner git binding, schema/session
   checks, explicit unverified labeling, and O(1) coverage health projections.
   These remain source-level checks, not a completed-window

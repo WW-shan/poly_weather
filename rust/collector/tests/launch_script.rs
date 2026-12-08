@@ -434,6 +434,31 @@ impl EvidenceScanFixture {
         let journal = dir.path().join("events.jsonl.gz");
         fs::write(&journal, b"fixture journal bytes").expect("journal");
         let journal_bytes = fs::metadata(&journal).expect("journal metadata").len();
+        fs::write(
+            dir.path().join("status.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_status.v1",
+                "session_id": "fixture-session",
+                "status": "stopped",
+                "append_errors": 0,
+                "parse_errors": 0
+            }))
+            .expect("status json"),
+        )
+        .expect("status");
+        fs::write(
+            dir.path().join("manifest.json"),
+            serde_json::to_vec(&serde_json::json!({
+                "schema": "polyweather.collector_manifest.v1",
+                "session_id": "fixture-session",
+                "status": "stopped",
+                "stop_reason": "duration_complete",
+                "append_errors": 0,
+                "parse_errors": 0
+            }))
+            .expect("manifest json"),
+        )
+        .expect("manifest");
 
         let fake = dir.path().join("fake-collector.sh");
         fs::write(&fake, FAKE_EVIDENCE_COLLECTOR).expect("fake collector");
@@ -542,6 +567,12 @@ case "$cmd" in
     done
     [ -n "$events" ] || exit 2
     [ -n "$profile" ] || exit 2
+    if [ "${FAKE_REQUIRE_SIBLING_STATUS:-0}" = "1" ]; then
+      status_path="$(dirname "$events")/status.json"
+      [ -f "$status_path" ] || { echo "missing copied collector status: $status_path" >&2; exit 9; }
+      status_session=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("session_id", ""))' "$status_path")
+      [ "$status_session" = "${FAKE_SESSION:?}" ] || { echo "copied collector status session mismatch" >&2; exit 9; }
+    fi
     journal_bytes=$(stat -f %z "$events")
     profile_sha=$(shasum -a 256 "$profile" | awk '{print $1}')
     if [ "${FAKE_REWRITE_SCAN_INPUT:-0}" = "1" ]; then
@@ -653,6 +684,19 @@ fn evidence_scripts_accept_complete_provenance_and_write_compact_reports() {
                 .map(str::len),
             Some(64),
             "{name} must report the exact scanned journal SHA-256"
+        );
+    }
+}
+
+#[test]
+fn evidence_scripts_preserve_sibling_collector_health_evidence() {
+    for name in ["coverage_with_postrun.sh", "window_snapshot.sh"] {
+        let fixture = EvidenceScanFixture::new(name);
+        let output = fixture.run(&[("FAKE_REQUIRE_SIBLING_STATUS", "1")]);
+        assert!(
+            output.status.success(),
+            "{name} did not expose copied collector siblings to coverage: {}",
+            stderr(&output)
         );
     }
 }

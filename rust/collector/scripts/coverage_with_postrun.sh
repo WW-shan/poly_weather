@@ -71,16 +71,21 @@ fi
 # post-run resolution evidence still names the completed source journal; a
 # temporary source-path alias lets coverage verify the same bytes under the
 # snapshot path without weakening the persisted evidence.
-CLONE="$OUT_DIR/.postrun-journal-$SESSION-$$.jsonl.gz"
-CLONE_RESOLUTIONS="$OUT_DIR/.postrun-resolutions-$SESSION-$$.json"
+SCAN_DIR="$OUT_DIR/.postrun-scan-$SESSION-$$"
+CLONE="$SCAN_DIR/events.jsonl.gz"
+CLONE_RESOLUTIONS="$SCAN_DIR/postrun-resolutions.json"
 cleanup() {
-  python3 -c 'import os,sys
-for p in sys.argv[1:]:
-    try: os.unlink(p)
-    except FileNotFoundError: pass' "$CLONE" "$CLONE_RESOLUTIONS"
+  python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' "$SCAN_DIR"
 }
 trap cleanup EXIT INT TERM
 
+mkdir -p "$SCAN_DIR"
+SOURCE_DIR=$(cd "$(dirname "$JOURNAL")" && pwd)
+for sibling in status.json manifest.json; do
+  if [[ -f "$SOURCE_DIR/$sibling" ]]; then
+    cp "$SOURCE_DIR/$sibling" "$SCAN_DIR/$sibling"
+  fi
+done
 cp -c "$JOURNAL" "$CLONE"
 chmod a-w "$CLONE"
 JOURNAL_BYTES=$(stat -f %z "$CLONE")
