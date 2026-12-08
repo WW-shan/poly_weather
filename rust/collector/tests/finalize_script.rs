@@ -173,7 +173,8 @@ provenance_json() {
   if [ -n "$events" ] && [ -f "$events" ]; then
     bytes=$(stat -f %z "$events")
   fi
-  printf ',"provenance":{"binary_sha256":"%s","git_sha":"test","journal_bytes":%s}' "${FAKE_PROVENANCE_BIN_SHA:-$self_sha}" "$bytes"
+  printf ',"provenance":{"binary_sha256":"%s","git_sha":"%s","journal_bytes":%s}' \
+    "${FAKE_PROVENANCE_BIN_SHA:-$self_sha}" "${FAKE_PROVENANCE_GIT_SHA:-test}" "$bytes"
 }
 
 case "$cmd" in
@@ -641,6 +642,20 @@ esac
                 .iter()
                 .any(|reason| reason.ends_with("-binary-sha256-mismatch")),
             "a report from a different binary must fail closed: {reasons:?}"
+        );
+
+        let git_mismatch = fixture.run(
+            "git-provenance-mismatch",
+            &[("FAKE_PROVENANCE_GIT_SHA", "different-build")],
+        );
+        assert!(!git_mismatch.status.success());
+        let git_mismatch_report = fixture.report("git-provenance-mismatch");
+        let reasons = failure_reasons(&git_mismatch_report);
+        assert!(
+            reasons
+                .iter()
+                .any(|reason| reason.ends_with("-git-sha-mismatch")),
+            "contradictory scanner git provenance must fail closed: {reasons:?}"
         );
 
         let mutated = fixture.run("profile-mutated", &[("FAKE_MUTATE_PROFILE", "1")]);

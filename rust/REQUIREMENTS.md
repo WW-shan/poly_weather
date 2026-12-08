@@ -27,6 +27,7 @@ coverage evaluator against a completed window.
 | Fail-closed replay and session binding | `JournalReader` session check, replay/execution error propagation, post-run resolution health, unverified downgrade | mixed-session, invalid snapshot/delta/tick, post-run missing/invalid, and unverified-journal tests | implemented |
 | Independent denominators | `denominator-sweep`, typed `IndependentDenominators`, window-scoped trade re-sweep, hash-bound attested file | denominator/unit and mock-pagination tests; 24h attestation evidence; session/window mismatch tests | implemented; bare counts cannot reach the library as independent |
 | Post-run boundary resolutions | `resolution-sweep`, separate `postrun=true` evidence, exact source-journal SHA-256/byte binding, session-bound coverage merge | postrun unit tests, binding tests, and public smoke evidence | implemented; never backdated into replay; unbound historical evidence cannot authorize a new final attestation |
+| Immutable evidence binding | one-read profile digest and parse, APFS scan clone, post-scan SHA-256, scanner binary/git/profile/session/schema/readiness binding | CLI and script tests, including same-size mutation and unverified-state labeling | implemented; source-verified only until a completed-window finalizer run exists |
 | Rust migration state | `MIGRATION_ANALYZE.json`, `MAP.md`, `DESIGN.md` | rust-anything map; Python collector kept as differential oracle | new-app path accepted; whole-app port rejected |
 
 ## Readiness milestones

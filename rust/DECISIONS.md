@@ -2950,9 +2950,10 @@ Decision:
   `launch-provenance.json`, and never passes the historical
   `--allow-exception` flag.
 - The finalizer verifies that coverage, replay, and portfolio reports name its
-  exact binary digest and journal byte size, that replay/portfolio policy and
-  profile hashes match coverage, and that the collector manifest names the same
-  collector binary and git commit.
+  exact binary digest, git provenance, and journal byte size; that the
+  coverage and window-scan wrappers saw the selected profile and exact scanned
+  bytes; that replay/portfolio policy and profile hashes match coverage; and
+  that the collector manifest names the same collector binary and git commit.
 
 Consequences: a pilot scan, launch decision, seven-day collector, and final
 scan cannot silently cross a binary replacement. Historical exceptions must be
@@ -2982,3 +2983,45 @@ but does not meet the configured policy.
 Consequences: a scan without the evidence needed to make any finite coverage
 claim cannot be presented as merely “not long enough.” It must be repaired or
 re-collected. Neither status is `MM_BACKTEST_READY`.
+
+## ADR-088: Bind every scan to immutable bytes and its parsed profile
+
+Status: accepted (2026-12-08)
+
+Context: ADR-086 made evidence scripts compare a scanner digest against the
+selected binary, but `coverage_with_postrun.sh` and `window_snapshot.sh` could
+still scan a mutable path whose content changed after a size was read. A
+profile digest could also be computed from one read while a second read
+selected the continuity policy and thresholds actually used. `window_snapshot`
+did not check session identity, schema, or verification state before wrapping
+arbitrary scanner output, and an explicitly allowed unverified scan could be
+written with the same top-level status as a verified scan.
+
+Decision:
+
+- Replay and coverage CLI paths read profile bytes once, hash those exact
+  bytes, and parse that same UTF-8 text; there is no separate profile-read
+  window between the reported digest and the executed profile.
+- `coverage_with_postrun.sh` takes an APFS copy-on-write clone of the
+  completed journal. It verifies that the canonical post-run resolution
+  evidence names the original journal and has the same size/SHA-256 as the
+  clone, creates a transient source-path alias for that clone, scans the
+  immutable clone with post-run resolutions, and refuses the result unless the
+  clone is byte-identical before and after the scan. The canonical resolution
+  evidence retains the original journal path; the report records the scanned
+  clone size and SHA-256.
+- Both scan wrappers require `polyweather.coverage_report.v1`, the requested
+  session, an explicit verified/unverified state, a policy object, and the
+  required readiness fields. `coverage_with_postrun.sh` labels an explicitly
+  allowed unverified scan as `POSTRUN_SCAN_UNVERIFIED` and propagates that
+  state to the top level. `window_snapshot.sh` is a live clone by definition,
+  hashes its clone before and after the scan, and requires `journal_verified`
+  to remain false.
+- The finalizer refuses report provenance when `binary_sha256`, `git_sha`, or
+  `journal_bytes` does not match the immutable scanner and completed journal.
+
+Consequences: scan evidence is bound to exact bytes rather than to a stable
+size alone, and a report can no longer mix one session's or one policy's
+artifact with another. This closes accidental content replacement and TOCTOU
+paths in the evidence wrappers; it does not create a signed evidence format or
+make an unverified historical scan a completion claim.

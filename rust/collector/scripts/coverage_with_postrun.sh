@@ -48,11 +48,15 @@ if [[ "$BIN_GIT_SHA" == "unknown" ]]; then
 fi
 mkdir -p "$OUT_DIR"
 
+PM_ALLOW_UNVERIFIED=${PM_ALLOW_UNVERIFIED:-0}
+UNVERIFIED_FLAG=()
+if [[ "$PM_ALLOW_UNVERIFIED" == "1" ]]; then
+  UNVERIFIED_FLAG=(--allow-unverified-journal)
+fi
+
 RESOLUTIONS="$OUT_DIR/postrun-resolutions.json"
 SWEEP_ARGS=(resolution-sweep --events "$JOURNAL" --out "$RESOLUTIONS")
-if [[ "${PM_ALLOW_UNVERIFIED:-0}" == "1" ]]; then
-  SWEEP_ARGS+=(--allow-unverified-journal)
-fi
+SWEEP_ARGS+=("${UNVERIFIED_FLAG[@]}")
 if [[ -n "$PROXY" ]]; then
   SWEEP_ARGS+=(--proxy "$PROXY")
 fi
@@ -63,48 +67,142 @@ if [[ ! -f "$RESOLUTIONS" ]]; then
     > "$OUT_DIR/postrun-resolution.log" 2> "$OUT_DIR/postrun-resolution.time"
 fi
 
-# A journal written before the SessionEnd marker existed cannot be proven
-# complete. PM_ALLOW_UNVERIFIED=1 reads it anyway; the report then carries
-# journal_verified=false and its figures are not completeness evidence.
-PM_ALLOW_UNVERIFIED=${PM_ALLOW_UNVERIFIED:-0}
-UNVERIFIED_FLAG=()
-if [[ "$PM_ALLOW_UNVERIFIED" == "1" ]]; then
-  UNVERIFIED_FLAG=(--allow-unverified-journal)
-fi
+# Scan a copy-on-write snapshot rather than a mutable path. The canonical
+# post-run resolution evidence still names the completed source journal; a
+# temporary source-path alias lets coverage verify the same bytes under the
+# snapshot path without weakening the persisted evidence.
+CLONE="$OUT_DIR/.postrun-journal-$SESSION-$$.jsonl.gz"
+CLONE_RESOLUTIONS="$OUT_DIR/.postrun-resolutions-$SESSION-$$.json"
+cleanup() {
+  python3 -c 'import os,sys
+for p in sys.argv[1:]:
+    try: os.unlink(p)
+    except FileNotFoundError: pass' "$CLONE" "$CLONE_RESOLUTIONS"
+}
+trap cleanup EXIT INT TERM
 
-/usr/bin/time -l nice -n 10 "$BIN" coverage \
-  --events "$JOURNAL" --profile "$PROFILE" --resolutions "$RESOLUTIONS" \
-  "${UNVERIFIED_FLAG[@]}" \
-  > "$OUT_DIR/postrun-coverage.json" 2> "$OUT_DIR/postrun-coverage.time"
+cp -c "$JOURNAL" "$CLONE"
+chmod a-w "$CLONE"
+JOURNAL_BYTES=$(stat -f %z "$CLONE")
+JOURNAL_SHA=$(shasum -a 256 "$CLONE" | awk '{print $1}')
 
-python3 - "$JOURNAL" "$SESSION" "$RESOLUTIONS" "$OUT_DIR/postrun-coverage.json" \
-  "$OUT_DIR/postrun-report.json" "$BIN" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE" "$PROFILE_SHA" <<'PY'
+python3 - "$JOURNAL" "$CLONE" "$RESOLUTIONS" "$CLONE_RESOLUTIONS" \
+  "$SESSION" "$JOURNAL_BYTES" "$JOURNAL_SHA" <<'PY'
 import json
 import sys
 from pathlib import Path
 
-(journal, session, resolutions, coverage_path, report_path,
- bin_path, bin_sha, bin_git_sha, profile_path, profile_sha) = sys.argv[1:11]
+journal, clone, resolutions, clone_resolutions, session, clone_bytes, clone_sha = sys.argv[1:8]
+source = Path(journal).resolve()
+evidence = json.loads(Path(resolutions).read_text())
+if evidence.get("schema") != "polyweather.postrun_resolution_evidence.v1":
+    raise SystemExit("post-run resolution evidence schema mismatch")
+if evidence.get("postrun") is not True:
+    raise SystemExit("post-run resolution evidence is not marked postrun=true")
+if evidence.get("session_id") != session:
+    raise SystemExit("post-run resolution evidence session mismatch")
+recorded = evidence.get("source_journal")
+if not isinstance(recorded, str) or Path(recorded).resolve() != source:
+    raise SystemExit("post-run resolutions do not name the selected source journal")
+if evidence.get("source_journal_bytes") != int(clone_bytes):
+    raise SystemExit("post-run resolutions source journal bytes do not match the immutable clone")
+recorded_sha = evidence.get("source_journal_sha256")
+if not isinstance(recorded_sha, str) or recorded_sha.lower() != clone_sha:
+    raise SystemExit("post-run resolutions source journal sha256 does not match the immutable clone")
+evidence["source_journal"] = str(Path(clone).resolve())
+Path(clone_resolutions).write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+PY
+
+/usr/bin/time -l nice -n 10 "$BIN" coverage \
+  --events "$CLONE" --profile "$PROFILE" --resolutions "$CLONE_RESOLUTIONS" \
+  "${UNVERIFIED_FLAG[@]}" \
+  > "$OUT_DIR/postrun-coverage.json" 2> "$OUT_DIR/postrun-coverage.time"
+
+POST_JOURNAL_BYTES=$(stat -f %z "$CLONE")
+POST_JOURNAL_SHA=$(shasum -a 256 "$CLONE" | awk '{print $1}')
+if [[ "$POST_JOURNAL_BYTES" != "$JOURNAL_BYTES" || "$POST_JOURNAL_SHA" != "$JOURNAL_SHA" ]]; then
+  echo "journal sha256 changed during scan: before=$JOURNAL_SHA after=$POST_JOURNAL_SHA" >&2
+  exit 3
+fi
+
+python3 - "$JOURNAL" "$CLONE" "$SESSION" "$RESOLUTIONS" "$OUT_DIR/postrun-coverage.json" \
+  "$OUT_DIR/postrun-report.json" "$BIN" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE" "$PROFILE_SHA" \
+  "$JOURNAL_BYTES" "$JOURNAL_SHA" "$PM_ALLOW_UNVERIFIED" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+(journal, scan_journal, session, resolutions, coverage_path, report_path,
+ bin_path, bin_sha, bin_git_sha, profile_path, profile_sha,
+ journal_bytes, journal_sha, allow_unverified) = sys.argv[1:15]
 coverage = json.loads(Path(coverage_path).read_text())
+if coverage.get("schema") != "polyweather.coverage_report.v1":
+    raise SystemExit(
+        "coverage schema mismatch: expected polyweather.coverage_report.v1, got %r"
+        % coverage.get("schema")
+    )
 if coverage.get("session_id") != session:
     raise SystemExit(
         "coverage session mismatch: expected %r, got %r"
         % (session, coverage.get("session_id"))
+    )
+journal_verified = coverage.get("journal_verified")
+if not isinstance(journal_verified, bool):
+    raise SystemExit("coverage journal_verified must be an explicit boolean")
+if not journal_verified and allow_unverified != "1":
+    raise SystemExit(
+        "coverage journal is not verified; use PM_ALLOW_UNVERIFIED=1 only for diagnostic evidence"
     )
 provenance = coverage.get("provenance")
 if not isinstance(provenance, dict) or provenance.get("binary_sha256") != bin_sha:
     raise SystemExit(
         "coverage provenance binary_sha256 does not match the immutable scanner"
     )
+if provenance.get("git_sha") != bin_git_sha:
+    raise SystemExit(
+        "coverage provenance git_sha does not match the immutable scanner"
+    )
+if provenance.get("journal_bytes") != int(journal_bytes):
+    raise SystemExit(
+        "coverage provenance journal_bytes does not match the scanned journal"
+    )
+coverage_profile = coverage.get("profile")
+if not isinstance(coverage_profile, dict) or coverage_profile.get("sha256") != profile_sha:
+    raise SystemExit("coverage profile sha256 does not match the selected profile")
+policy = coverage.get("policy")
+if not isinstance(policy, dict) or not isinstance(policy.get("continuity_policy"), str):
+    raise SystemExit("coverage continuity policy is missing")
+readiness = coverage.get("readiness")
+if (
+    not isinstance(readiness, dict)
+    or not isinstance(readiness.get("status"), str)
+    or not isinstance(readiness.get("pilot_pass"), bool)
+    or not isinstance(readiness.get("mm_pass"), bool)
+    or not isinstance(readiness.get("reasons"), list)
+):
+    raise SystemExit("coverage readiness object is missing required fields")
+status = "POSTRUN_SCAN" if journal_verified else "POSTRUN_SCAN_UNVERIFIED"
 doc = {
     "schema": "polyweather.postrun_coverage_report.v1",
-    "status": "POSTRUN_SCAN",
+    "status": status,
     "session_id": session,
     "journal": journal,
+    "scanned_journal": {
+        "kind": "apfs_clone_of_source_journal",
+        "bytes": int(journal_bytes),
+        "sha256": journal_sha,
+        "note": "The clone stayed byte-identical before and after the coverage scan.",
+    },
     "resolution_evidence": resolutions,
     "profile": {"path": profile_path, "sha256": profile_sha},
     "scanner_binary": {"path": bin_path, "sha256": bin_sha, "git_sha": bin_git_sha},
-    "readiness": coverage.get("readiness"),
+    "journal_verified": journal_verified,
+    "journal_verification_note": (
+        "journal terminated with SessionEnd and passed verification"
+        if journal_verified
+        else "PM_ALLOW_UNVERIFIED=1 diagnostic scan; not completeness evidence"
+    ),
+    "readiness": readiness,
     "coverage": coverage,
     "note": "Post-run evidence is separate from the event-time journal and is never backdated into replay.",
     "pnl_status": "PNL_PENDING",

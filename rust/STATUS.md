@@ -4,7 +4,7 @@ Status date: 2026-12-08.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 
-- **Source update 2026-12-08 (ADR-085/087):** every evidence-producing
+- **Source update 2026-12-08 (ADR-085/087/088):** every evidence-producing
   replay/coverage/execution library entry point now requires an explicit
   `ContinuityPolicy`; `exchange_sequence_required` is a real sequence gate,
   and execution refuses books with an unconfirmed touch mismatch or without
@@ -14,8 +14,13 @@ Status date: 2026-12-08.
   `DATA_INCOMPLETE`. Evidence scripts require an immutable
   `POLYWEATHER_COLLECTOR_BIN`, reject `target/` paths, verify `build-info`,
   bind the pilot scan/profile/launch/collector manifest to the same binary and
-  git commit, and expose no old-resolver launch exception. This is source
-  hardening; it does not make any existing run MM-ready.
+  git commit, and expose no old-resolver launch exception. ADR-088 also reads
+  and hashes profile text in one operation, scans an immutable APFS clone and
+  refuses the result unless its SHA-256 is byte-identical before and after the
+  scan, rejects mismatched session/schema/verification/readiness state, labels
+  explicit unverified post-run scans separately, and refuses a same-size
+  scan-input mutation.
+  This is source hardening; it does not make any existing run MM-ready.
 
 - **Source update 2026-12-08 (ADR-080/084):** the current source adds a
   fail-closed `public_hash_bbo_resync_v1` continuity basis for the public
@@ -57,12 +62,22 @@ Status date: 2026-12-08.
   fail-closed behavior, not a completed-window replay pass.
 - **Source verification 2026-12-08 (ADR-085/087):** `cargo fmt --all --
   --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
-  --all-targets` passed with 454 tests after the typed-policy, immutable-binary,
-  readiness-classification, and finalizer-provenance changes. The tests include
-  unsequenced-policy rejection, pending-touch execution refusal, replay policy
-  mismatch rejection, mutable-binary script refusal, and collector-manifest
-  binary binding. These remain source-level checks, not a completed-window
+  --all-targets` passed with 455 tests after the typed-policy, immutable-binary,
+  readiness-classification, finalizer-provenance, and scan input-binding
+  changes. The tests include unsequenced-policy rejection, pending-touch
+  execution refusal, replay policy mismatch rejection, mutable-binary script
+  refusal, collector-manifest binary binding, and rejection of coverage output
+  whose journal size, profile SHA, or scanner git provenance differs from the
+  selected scan inputs.
+  These remain source-level checks, not a completed-window
   `MM_BACKTEST_READY` claim.
+
+- **Source verification 2026-12-08 (ADR-088):** `cargo fmt --all --
+  --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
+  --all-targets` passed with 460 tests after profile-byte provenance, immutable
+  clone scanning, post-scan SHA-256 checks, scanner git binding, schema/session
+  checks, and explicit unverified labeling. These remain source-level checks,
+  not a completed-window `MM_BACKTEST_READY` claim.
 
 
 - **Post-ADR-087 clean-build candidate (2026-12-08):** commit

@@ -399,3 +399,330 @@ fn every_evidence_script_refuses_an_implicit_or_mutable_binary() {
         );
     }
 }
+
+struct EvidenceScanFixture {
+    _dir: TempDir,
+    script: PathBuf,
+    profile: PathBuf,
+    fake: PathBuf,
+    journal: PathBuf,
+    out: PathBuf,
+    journal_bytes: u64,
+    postrun: bool,
+}
+
+impl EvidenceScanFixture {
+    fn new(script_name: &str) -> Self {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let scripts = dir.path().join("root/rust/collector/scripts");
+        let profiles = dir.path().join("root/rust/profiles");
+        fs::create_dir_all(&scripts).expect("scripts dir");
+        fs::create_dir_all(&profiles).expect("profiles dir");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("scripts")
+            .join(script_name);
+        let script = scripts.join(script_name);
+        fs::copy(source, &script).expect("copy script");
+        let mut permissions = fs::metadata(&script)
+            .expect("script metadata")
+            .permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&script, permissions).expect("script executable");
+
+        let profile = profiles.join("weather.toml");
+        fs::write(&profile, "name = \"script-provenance-test\"\n").expect("profile");
+        let journal = dir.path().join("events.jsonl.gz");
+        fs::write(&journal, b"fixture journal bytes").expect("journal");
+        let journal_bytes = fs::metadata(&journal).expect("journal metadata").len();
+
+        let fake = dir.path().join("fake-collector.sh");
+        fs::write(&fake, FAKE_EVIDENCE_COLLECTOR).expect("fake collector");
+        let mut permissions = fs::metadata(&fake).expect("fake metadata").permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(&fake, permissions).expect("fake executable");
+
+        let out = dir.path().join("reports/scan.json");
+        let postrun = script_name == "coverage_with_postrun.sh";
+        Self {
+            _dir: dir,
+            script,
+            profile,
+            fake,
+            journal,
+            out,
+            journal_bytes,
+            postrun,
+        }
+    }
+
+    fn run(&self, extra_env: &[(&str, &str)]) -> Output {
+        let mut command = Command::new("/bin/zsh");
+        command
+            .arg(&self.script)
+            .arg(&self.journal)
+            .arg(&self.out)
+            .args(["fixture-label", "fixture-session"])
+            .env("POLYWEATHER_COLLECTOR_BIN", &self.fake)
+            .env("POLYWEATHER_PROFILE", &self.profile)
+            .env("FAKE_GIT_SHA", "0123456789abcdef0123456789abcdef01234567")
+            .env("FAKE_SESSION", "fixture-session")
+            .env("PM_PROXY", "");
+        // coverage_with_postrun.sh takes <journal> <session> <out> [profile],
+        // while window_snapshot.sh takes <journal> <out> <label> <session>.
+        if self.postrun {
+            command = Command::new("/bin/zsh");
+            command
+                .arg(&self.script)
+                .arg(&self.journal)
+                .arg("fixture-session")
+                .arg(self.out.parent().expect("report parent"))
+                .arg(&self.profile)
+                .env("POLYWEATHER_COLLECTOR_BIN", &self.fake)
+                .env("POLYWEATHER_PROFILE", &self.profile)
+                .env("FAKE_GIT_SHA", "0123456789abcdef0123456789abcdef01234567")
+                .env("FAKE_SESSION", "fixture-session")
+                .env("PM_PROXY", "");
+        }
+        for (key, value) in extra_env {
+            command.env(key, value);
+        }
+        command.output().expect("run evidence script")
+    }
+
+    fn report_path(&self) -> PathBuf {
+        if self.postrun {
+            self.out
+                .parent()
+                .expect("report parent")
+                .join("postrun-report.json")
+        } else {
+            self.out.clone()
+        }
+    }
+}
+
+const FAKE_EVIDENCE_COLLECTOR: &str = r#"#!/bin/sh
+set -eu
+cmd=${1:?command}
+shift
+self_sha=$(shasum -a 256 "$0" | awk '{print $1}')
+case "$cmd" in
+  build-info)
+    printf '{"schema":"polyweather.build_info.v1","binary_sha256":"%s","git_sha":"%s"}\n' \
+      "$self_sha" "${FAKE_GIT_SHA:?}"
+    ;;
+  resolution-sweep)
+    events=""
+    out=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --events) shift; events=${1:-} ;;
+        --out) shift; out=${1:-} ;;
+      esac
+      shift
+    done
+    [ -n "$events" ] || exit 2
+    [ -n "$out" ] || exit 2
+    source_bytes=$(stat -f %z "$events")
+    source_sha=$(shasum -a 256 "$events" | awk '{print $1}')
+    printf '{"schema":"polyweather.postrun_resolution_evidence.v1","postrun":true,"sweep_complete":true,"session_id":"%s","source_journal":"%s","source_journal_sha256":"%s","source_journal_bytes":%s,"admitted_conditions":0,"swept_conditions":0,"conditions":[]}\n' \
+      "${FAKE_SESSION:?}" "$events" "$source_sha" "$source_bytes" > "$out"
+    ;;
+  coverage)
+    events=""
+    profile=""
+    allow_unverified=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --events) shift; events=${1:-} ;;
+        --profile) shift; profile=${1:-} ;;
+        --allow-unverified-journal) allow_unverified=1 ;;
+      esac
+      shift
+    done
+    [ -n "$events" ] || exit 2
+    [ -n "$profile" ] || exit 2
+    journal_bytes=$(stat -f %z "$events")
+    profile_sha=$(shasum -a 256 "$profile" | awk '{print $1}')
+    if [ "${FAKE_REWRITE_SCAN_INPUT:-0}" = "1" ]; then
+      python3 - "$events" <<'PY'
+import os
+import sys
+
+path = sys.argv[1]
+with open(path, "rb") as handle:
+    size = len(handle.read())
+os.chmod(path, 0o600)
+with open(path, "wb") as handle:
+    handle.write(b"X" * size)
+PY
+    fi
+    journal_verified=true
+    if [ "$allow_unverified" = "1" ]; then
+      journal_verified=false
+    fi
+    journal_verified=${FAKE_JOURNAL_VERIFIED:-$journal_verified}
+    printf '{"schema":"%s","session_id":"%s","journal_verified":%s,"policy":{"continuity_policy":"public_hash_bbo_resync_v1"},"provenance":{"binary_sha256":"%s","git_sha":"%s","journal_bytes":%s},"profile":{"sha256":"%s"},"readiness":{"status":"DATA_INCOMPLETE","pilot_pass":false,"mm_pass":false,"reasons":[]}}\n' \
+      "${FAKE_SCHEMA:-polyweather.coverage_report.v1}" "${FAKE_SESSION:?}" "$journal_verified" \
+      "$self_sha" "${FAKE_PROVENANCE_GIT_SHA:-$FAKE_GIT_SHA}" \
+      "${FAKE_JOURNAL_BYTES:-$journal_bytes}" "${FAKE_PROFILE_SHA:-$profile_sha}"
+    ;;
+  *)
+    echo "unexpected command: $cmd" >&2
+    exit 64
+    ;;
+esac
+"#;
+
+#[test]
+fn evidence_scripts_bind_the_scanned_bytes_and_profile() {
+    for name in ["coverage_with_postrun.sh", "window_snapshot.sh"] {
+        let fixture = EvidenceScanFixture::new(name);
+        let wrong_bytes = fixture.journal_bytes.saturating_add(1).to_string();
+        let output = fixture.run(&[("FAKE_JOURNAL_BYTES", wrong_bytes.as_str())]);
+        assert!(
+            !output.status.success(),
+            "{name} accepted wrong journal bytes"
+        );
+        assert!(
+            stderr(&output).contains("journal_bytes"),
+            "{name} must reject mismatched journal bytes, got: {}",
+            stderr(&output)
+        );
+
+        let fixture = EvidenceScanFixture::new(name);
+        let wrong_profile = "f".repeat(64);
+        let output = fixture.run(&[("FAKE_PROFILE_SHA", wrong_profile.as_str())]);
+        assert!(
+            !output.status.success(),
+            "{name} accepted wrong profile SHA"
+        );
+        assert!(
+            stderr(&output).contains("profile sha256"),
+            "{name} must reject a mismatched profile, got: {}",
+            stderr(&output)
+        );
+
+        let fixture = EvidenceScanFixture::new(name);
+        let output = fixture.run(&[(
+            "FAKE_PROVENANCE_GIT_SHA",
+            "ffffffffffffffffffffffffffffffffffffffff",
+        )]);
+        assert!(!output.status.success(), "{name} accepted wrong git SHA");
+        assert!(
+            stderr(&output).contains("git_sha"),
+            "{name} must reject a mismatched scanner git SHA, got: {}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
+fn evidence_scripts_accept_complete_provenance_and_write_compact_reports() {
+    for name in ["coverage_with_postrun.sh", "window_snapshot.sh"] {
+        let fixture = EvidenceScanFixture::new(name);
+        let output = fixture.run(&[]);
+        assert!(
+            output.status.success(),
+            "{name} rejected valid provenance: stdout={} stderr={}",
+            String::from_utf8_lossy(&output.stdout),
+            stderr(&output)
+        );
+        let report: serde_json::Value =
+            serde_json::from_slice(&fs::read(fixture.report_path()).expect("compact report"))
+                .expect("compact report json");
+        assert_eq!(
+            report.get("session_id").and_then(serde_json::Value::as_str),
+            Some("fixture-session")
+        );
+        let scanned = if name == "coverage_with_postrun.sh" {
+            report.get("scanned_journal")
+        } else {
+            report.get("source")
+        }
+        .expect("scanned journal evidence");
+        assert_eq!(
+            scanned.get("bytes").and_then(serde_json::Value::as_u64),
+            Some(fixture.journal_bytes),
+            "{name} must report the exact scanned byte count"
+        );
+        assert_eq!(
+            scanned
+                .get("sha256")
+                .and_then(serde_json::Value::as_str)
+                .map(str::len),
+            Some(64),
+            "{name} must report the exact scanned journal SHA-256"
+        );
+    }
+}
+
+#[test]
+fn evidence_scripts_reject_wrong_session_schema_or_verification_state() {
+    let coverage = EvidenceScanFixture::new("coverage_with_postrun.sh");
+    let output = coverage.run(&[("FAKE_SESSION", "other-session")]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("session mismatch"));
+
+    for name in ["coverage_with_postrun.sh", "window_snapshot.sh"] {
+        let fixture = EvidenceScanFixture::new(name);
+        let output = fixture.run(&[("FAKE_SCHEMA", "not-a-coverage-report")]);
+        assert!(!output.status.success());
+        assert!(
+            stderr(&output).contains("coverage schema mismatch"),
+            "{name} must reject an unknown artifact schema, got: {}",
+            stderr(&output)
+        );
+    }
+
+    let coverage = EvidenceScanFixture::new("coverage_with_postrun.sh");
+    let output = coverage.run(&[("FAKE_JOURNAL_VERIFIED", "false")]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("journal is not verified"));
+
+    let window = EvidenceScanFixture::new("window_snapshot.sh");
+    let output = window.run(&[("FAKE_JOURNAL_VERIFIED", "true")]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("live snapshot must be unverified"));
+}
+
+#[test]
+fn evidence_scripts_reject_a_same_size_scan_input_mutation() {
+    for name in ["coverage_with_postrun.sh", "window_snapshot.sh"] {
+        let fixture = EvidenceScanFixture::new(name);
+        let output = fixture.run(&[("FAKE_REWRITE_SCAN_INPUT", "1")]);
+        assert!(
+            !output.status.success(),
+            "{name} accepted mutated scan bytes"
+        );
+        assert!(
+            stderr(&output).contains("journal sha256 changed during scan"),
+            "{name} must reject a same-size scan-input mutation, got: {}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
+fn unverified_postrun_scan_is_explicitly_labelled() {
+    let fixture = EvidenceScanFixture::new("coverage_with_postrun.sh");
+    let output = fixture.run(&[("PM_ALLOW_UNVERIFIED", "1")]);
+    assert!(
+        output.status.success(),
+        "explicit unverified scan failed: {}",
+        stderr(&output)
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(fixture.report_path()).expect("postrun report"))
+            .expect("postrun json");
+    assert_eq!(
+        report
+            .get("journal_verified")
+            .and_then(serde_json::Value::as_bool),
+        Some(false)
+    );
+    assert_eq!(
+        report.get("status").and_then(serde_json::Value::as_str),
+        Some("POSTRUN_SCAN_UNVERIFIED")
+    );
+}

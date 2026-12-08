@@ -66,6 +66,7 @@ trap cleanup EXIT INT TERM
 
 CAPTURED=$(date '+%Y-%m-%dT%H:%M:%S%z')
 cp -c "$JOURNAL" "$CLONE"
+chmod a-w "$CLONE"
 SIZE=$(stat -f %z "$CLONE")
 shasum -a 256 "$CLONE" > "$SHA_FILE"
 SHA=$(awk '{print $1}' "$SHA_FILE")
@@ -74,6 +75,13 @@ SHA=$(awk '{print $1}' "$SHA_FILE")
 # point-in-time scan; status remains IN_PROGRESS_NOT_COMPLETE below.
 /usr/bin/time -l "$BIN" coverage --events "$CLONE" --profile "$PROFILE" \
   --allow-unverified-journal > "$RAW" 2> "$TIME"
+
+POST_SIZE=$(stat -f %z "$CLONE")
+POST_SHA=$(shasum -a 256 "$CLONE" | awk '{print $1}')
+if [[ "$POST_SIZE" != "$SIZE" || "$POST_SHA" != "$SHA" ]]; then
+  echo "journal sha256 changed during scan: before=$SHA after=$POST_SHA" >&2
+  exit 3
+fi
 
 python3 - "$RAW" "$TIME" "$SIZE" "$SHA" "$SESSION" "$LABEL" "$CAPTURED" "$OUT" \
   "$BIN" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE" "$PROFILE_SHA" <<'PY'
@@ -84,9 +92,40 @@ from pathlib import Path
 (raw, time_path, size, sha, session, label, captured, out,
  bin_path, bin_sha, bin_git_sha, profile_path, profile_sha) = sys.argv[1:14]
 scan = json.loads(Path(raw).read_text())
+if scan.get("schema") != "polyweather.coverage_report.v1":
+    raise SystemExit(
+        "coverage schema mismatch: expected polyweather.coverage_report.v1, got %r"
+        % scan.get("schema")
+    )
+if scan.get("session_id") != session:
+    raise SystemExit(
+        "coverage session mismatch: expected %r, got %r"
+        % (session, scan.get("session_id"))
+    )
+if scan.get("journal_verified") is not False:
+    raise SystemExit("coverage live snapshot must be unverified")
 provenance = scan.get("provenance")
 if not isinstance(provenance, dict) or provenance.get("binary_sha256") != bin_sha:
     raise SystemExit("coverage provenance binary_sha256 does not match the immutable scanner")
+if provenance.get("git_sha") != bin_git_sha:
+    raise SystemExit("coverage provenance git_sha does not match the immutable scanner")
+if provenance.get("journal_bytes") != int(size):
+    raise SystemExit("coverage provenance journal_bytes does not match the immutable clone")
+scan_profile = scan.get("profile")
+if not isinstance(scan_profile, dict) or scan_profile.get("sha256") != profile_sha:
+    raise SystemExit("coverage profile sha256 does not match the selected profile")
+policy = scan.get("policy")
+if not isinstance(policy, dict) or not isinstance(policy.get("continuity_policy"), str):
+    raise SystemExit("coverage continuity policy is missing")
+readiness = scan.get("readiness")
+if (
+    not isinstance(readiness, dict)
+    or not isinstance(readiness.get("status"), str)
+    or not isinstance(readiness.get("pilot_pass"), bool)
+    or not isinstance(readiness.get("mm_pass"), bool)
+    or not isinstance(readiness.get("reasons"), list)
+):
+    raise SystemExit("coverage readiness object is missing required fields")
 wall = None
 rss = None
 for line in Path(time_path).read_text().splitlines():
@@ -111,8 +150,10 @@ doc = {
         "kind": "point_in_time_apfs_clone_of_live_journal",
         "bytes": int(size),
         "sha256": sha,
-        "note": "The source journal continued growing after this immutable clone.",
+        "note": "The source journal continued growing after this immutable clone; the clone stayed byte-identical before and after the scan.",
     },
+    "journal_verified": False,
+    "journal_verification_note": "Live point-in-time clone intentionally uses --allow-unverified-journal and is never completeness evidence.",
     "scan": scan,
     "profile": {"path": profile_path, "sha256": profile_sha},
     "scanner_binary": {"path": bin_path, "sha256": bin_sha, "git_sha": bin_git_sha},

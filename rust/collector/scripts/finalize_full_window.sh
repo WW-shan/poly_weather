@@ -444,6 +444,16 @@ def provenance_failure(stage, report, artifact_name):
             "artifact_error": "report binary_sha256 %r does not match finalizer binary %s"
             % (provenance.get("binary_sha256"), binary_sha),
         }
+    if provenance.get("git_sha") != bin_git_sha:
+        return {
+            "stage": stage,
+            "reason": "%s-git-sha-mismatch" % stage,
+            "exit_code": stage_exit[stage],
+            "bin_exit_code": 0,
+            "artifact": str(artifact),
+            "artifact_error": "report git_sha %r does not match finalizer binary git_sha %s"
+            % (provenance.get("git_sha"), bin_git_sha),
+        }
     if provenance.get("journal_bytes") != size:
         return {
             "stage": stage,

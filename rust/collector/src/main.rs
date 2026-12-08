@@ -750,8 +750,7 @@ async fn main() -> Result<()> {
                 ClockArg::Exchange => ReplayClock::Exchange,
             };
             let profile_path = profile.unwrap_or_else(default_profile_path);
-            let profile_sha256 = sha256_file(&profile_path)?;
-            let profile = load_profile(&profile_path)?;
+            let (profile, profile_sha256) = load_profile_with_sha256(&profile_path)?;
             let continuity_policy = profile_continuity_policy(&profile)?;
             let require_hash_verification = continuity_policy.requires_hash_verification();
             let (engine, input_records) = if events.len() == 1
@@ -939,8 +938,7 @@ async fn main() -> Result<()> {
                 })
                 .transpose()?;
             let profile_path = profile.clone();
-            let profile_sha256 = sha256_file(&profile_path)?;
-            let profile = load_profile(&profile)?;
+            let (profile, profile_sha256) = load_profile_with_sha256(&profile_path)?;
             let continuity_policy = profile_continuity_policy(&profile)?;
             let postrun = resolutions
                 .as_deref()
@@ -1404,9 +1402,19 @@ fn default_profile_path() -> PathBuf {
 }
 
 fn load_profile(path: &Path) -> Result<ProfileSpec> {
-    let raw = std::fs::read_to_string(path)
-        .with_context(|| format!("read profile {}", path.display()))?;
-    ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))
+    Ok(load_profile_with_sha256(path)?.0)
+}
+
+/// Read and parse one profile byte-for-byte so the reported digest identifies
+/// exactly the text whose policy and thresholds were executed.
+fn load_profile_with_sha256(path: &Path) -> Result<(ProfileSpec, String)> {
+    let bytes = std::fs::read(path).with_context(|| format!("read profile {}", path.display()))?;
+    let digest = format!("{:x}", Sha256::digest(&bytes));
+    let raw = String::from_utf8(bytes)
+        .with_context(|| format!("profile is not valid UTF-8: {}", path.display()))?;
+    let profile =
+        ProfileSpec::from_toml_str(&raw).map_err(|error| anyhow::anyhow!(error.to_string()))?;
+    Ok((profile, digest))
 }
 
 fn profile_continuity_policy(profile: &ProfileSpec) -> Result<ContinuityPolicy> {
@@ -1883,7 +1891,7 @@ mod tests {
     use super::{
         collect_exit_is_success, collector_append_errors_from_siblings,
         collector_shard_capacity_from_siblings, ensure_no_records_after_terminal, filter_records,
-        sha256_file, verify_postrun_journal_binding, ClockArg,
+        load_profile_with_sha256, sha256_file, verify_postrun_journal_binding, ClockArg,
     };
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
@@ -2035,6 +2043,16 @@ mod tests {
             verify_postrun_journal_binding(&evidence, &journal).is_err(),
             "missing digest must not be treated as a pass"
         );
+    }
+
+    #[test]
+    fn profile_provenance_is_derived_from_the_same_bytes_that_are_parsed() {
+        let dir = tempdir().expect("tempdir");
+        let profile = dir.path().join("profile.toml");
+        let bytes = include_bytes!("../../profiles/weather.toml");
+        std::fs::write(&profile, bytes).expect("profile");
+        let (_, digest) = load_profile_with_sha256(&profile).expect("profile");
+        assert_eq!(digest, sha256_file(&profile).expect("digest"));
     }
 
     #[test]
