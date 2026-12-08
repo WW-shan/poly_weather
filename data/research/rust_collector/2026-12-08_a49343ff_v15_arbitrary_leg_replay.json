@@ -1,0 +1,364 @@
+{
+  "clock": "receive",
+  "continuity_policy": "public_hash_bbo_resync_v1",
+  "hash_verification_required": true,
+  "journal_verification_note": "journal terminated with SessionEnd and passed the hash/sequence checks",
+  "journal_verified": true,
+  "pit_safe": true,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "profile": {
+    "path": "rust/profiles/weather.toml",
+    "sha256": "c69a417fa9728c43fc4ccc2e5bc15830b795ccb3baca82cead3031d1cc496a4e"
+  },
+  "provenance": {
+    "binary_sha256": "941d869fea0cda1c50abc7894bcb9953084be61bba53dcbf8a2aa3efc4148fee",
+    "binary_version": "0.1.0",
+    "git_sha": "a49343ff1a88040856ffdba33734808912b9370b",
+    "journal_bytes": 9882973496
+  },
+  "records": 89856057,
+  "schema": "polyweather.replay_report.v1",
+  "session_id": "677480bdb5f34edaaa64a09740d03fbf",
+  "session_id_note": null,
+  "snapshots": {
+    "1084306971810425896278338986798252890708393785861676361628980434538940335104": {
+      "asks": [
+        {
+          "price": "0.29",
+          "size": "60"
+        },
+        {
+          "price": "0.31",
+          "size": "26"
+        },
+        {
+          "price": "0.34",
+          "size": "10"
+        },
+        {
+          "price": "0.35",
+          "size": "85.17"
+        },
+        {
+          "price": "0.36",
+          "size": "9.79"
+        },
+        {
+          "price": "0.37",
+          "size": "15"
+        },
+        {
+          "price": "0.38",
+          "size": "111"
+        },
+        {
+          "price": "0.39",
+          "size": "5"
+        },
+        {
+          "price": "0.41",
+          "size": "10"
+        },
+        {
+          "price": "0.44",
+          "size": "10"
+        },
+        {
+          "price": "0.46",
+          "size": "50"
+        },
+        {
+          "price": "0.49",
+          "size": "5.12"
+        },
+        {
+          "price": "0.53",
+          "size": "9"
+        },
+        {
+          "price": "0.58",
+          "size": "40"
+        },
+        {
+          "price": "0.59",
+          "size": "100"
+        },
+        {
+          "price": "0.6",
+          "size": "5"
+        },
+        {
+          "price": "0.61",
+          "size": "5.12"
+        },
+        {
+          "price": "0.62",
+          "size": "5.26"
+        },
+        {
+          "price": "0.63",
+          "size": "5.4"
+        },
+        {
+          "price": "0.64",
+          "size": "5.55"
+        },
+        {
+          "price": "0.65",
+          "size": "5.71"
+        },
+        {
+          "price": "0.66",
+          "size": "5.88"
+        },
+        {
+          "price": "0.67",
+          "size": "6.06"
+        },
+        {
+          "price": "0.68",
+          "size": "6.25"
+        },
+        {
+          "price": "0.69",
+          "size": "6.45"
+        },
+        {
+          "price": "0.7",
+          "size": "61.66"
+        },
+        {
+          "price": "0.71",
+          "size": "6.89"
+        },
+        {
+          "price": "0.72",
+          "size": "7.14"
+        },
+        {
+          "price": "0.73",
+          "size": "7.4"
+        },
+        {
+          "price": "0.74",
+          "size": "7.69"
+        },
+        {
+          "price": "0.75",
+          "size": "8"
+        },
+        {
+          "price": "0.76",
+          "size": "8.33"
+        },
+        {
+          "price": "0.77",
+          "size": "8.69"
+        },
+        {
+          "price": "0.78",
+          "size": "9.09"
+        },
+        {
+          "price": "0.79",
+          "size": "9.52"
+        },
+        {
+          "price": "0.8",
+          "size": "15"
+        },
+        {
+          "price": "0.81",
+          "size": "5.26"
+        },
+        {
+          "price": "0.82",
+          "size": "5.55"
+        },
+        {
+          "price": "0.83",
+          "size": "5.88"
+        },
+        {
+          "price": "0.84",
+          "size": "6.25"
+        },
+        {
+          "price": "0.85",
+          "size": "6.66"
+        },
+        {
+          "price": "0.86",
+          "size": "7.14"
+        },
+        {
+          "price": "0.87",
+          "size": "211.69"
+        },
+        {
+          "price": "0.88",
+          "size": "8.33"
+        },
+        {
+          "price": "0.89",
+          "size": "9.09"
+        },
+        {
+          "price": "0.9",
+          "size": "10"
+        },
+        {
+          "price": "0.91",
+          "size": "11.11"
+        },
+        {
+          "price": "0.92",
+          "size": "12.5"
+        },
+        {
+          "price": "0.93",
+          "size": "14.28"
+        },
+        {
+          "price": "0.94",
+          "size": "51.66"
+        },
+        {
+          "price": "0.95",
+          "size": "26"
+        },
+        {
+          "price": "0.96",
+          "size": "25"
+        },
+        {
+          "price": "0.97",
+          "size": "39.33"
+        },
+        {
+          "price": "0.98",
+          "size": "3050"
+        },
+        {
+          "price": "0.99",
+          "size": "1050"
+        }
+      ],
+      "bbo_verified": true,
+      "best_ask": "0.29",
+      "best_bid": "0.28",
+      "bids": [
+        {
+          "price": "0.28",
+          "size": "40"
+        },
+        {
+          "price": "0.27",
+          "size": "752.91"
+        },
+        {
+          "price": "0.26",
+          "size": "1799.21"
+        },
+        {
+          "price": "0.24",
+          "size": "5.09"
+        },
+        {
+          "price": "0.23",
+          "size": "56.88"
+        },
+        {
+          "price": "0.22",
+          "size": "12.61"
+        },
+        {
+          "price": "0.21",
+          "size": "33.9"
+        },
+        {
+          "price": "0.2",
+          "size": "60"
+        },
+        {
+          "price": "0.19",
+          "size": "46"
+        },
+        {
+          "price": "0.18",
+          "size": "58.88"
+        },
+        {
+          "price": "0.17",
+          "size": "82.35"
+        },
+        {
+          "price": "0.16",
+          "size": "20.75"
+        },
+        {
+          "price": "0.14",
+          "size": "120.28"
+        },
+        {
+          "price": "0.06",
+          "size": "20"
+        },
+        {
+          "price": "0.05",
+          "size": "10"
+        },
+        {
+          "price": "0.03",
+          "size": "25"
+        },
+        {
+          "price": "0.02",
+          "size": "10"
+        },
+        {
+          "price": "0.01",
+          "size": "20"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796592642378,
+      "execution_ready": false,
+      "generation": 1,
+      "min_order_size": "5",
+      "pending_mismatch": false,
+      "ready": true,
+      "received_ts_ms": 1796592643978,
+      "repair_required": true,
+      "shard": 978,
+      "tick_size": "0.01",
+      "token_id": "1084306971810425896278338986798252890708393785861676361628980434538940335104",
+      "version": 21487
+    }
+  },
+  "summary": {
+    "bbo_verified_deltas": 21349,
+    "canonical_public_trades": 24,
+    "duplicate_public_trades": 0,
+    "execution_ready_tokens": 0,
+    "future_observed_events": 0,
+    "gaps": 1,
+    "hash_context_pending_tokens": 0,
+    "hash_mismatches": 0,
+    "hash_unverified_deltas": 21365,
+    "hash_unverified_snapshots": 121,
+    "hash_verified_deltas": 0,
+    "hash_verified_snapshots": 0,
+    "last_received_at_ms": 1796611675616,
+    "last_shard_rebalance_observed_at_ms": 1796611374421,
+    "lifecycle_conditions": 560,
+    "out_of_scope_events": 0,
+    "ready_tokens": 1,
+    "reconnects": 220651,
+    "records": 343040,
+    "settlements": 560,
+    "shard_rebalances": 271,
+    "touch_mismatches": 16
+  }
+}

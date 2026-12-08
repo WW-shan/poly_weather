@@ -62,7 +62,13 @@ Status date: 2026-12-08.
   It is `pit_safe=true` and `journal_verified=true`, but the selected old leg
   ends `execution_ready=false`/`repair_required=true` because the historical
   journal predates the complete public hash context. This is correct
-  fail-closed behavior, not a completed-window replay pass.
+  fail-closed behavior, not a completed-window replay pass. The post-ADR-088
+  candidate at commit `a49343ff` reproduces that arbitrary-leg replay at
+  `data/research/rust_collector/2026-12-08_a49343ff_v15_arbitrary_leg_replay.json`
+  (SHA-256
+  `4913e9359182025e81bd7a002778759a8fe95cd63b87fcc41ef8fb0be7d5c7b8`) and
+  refuses a two-leg portfolio simulation on the same journal because the book
+  requires a full-depth repair snapshot.
 - **Source verification 2026-12-08 (ADR-085/087):** `cargo fmt --all --
   --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
   --all-targets` passed with 455 tests after the typed-policy, immutable-binary,

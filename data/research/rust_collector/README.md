@@ -302,3 +302,30 @@ scan consumed 3,925 seconds without finishing because the hot path recomputed
 population gauges and cloned full book depth for every applied event. ADR-088
 replaces those per-event calls with O(1) counter/status projections; this
 timing file is a performance baseline, not a coverage or readiness report.
+
+The 2026-12-08 ADR-088 candidate `a49343ff` (binary SHA-256
+`941d869fea0cda1c50abc7894bcb9953084be61bba53dcbf8a2aa3efc4148fee`) rescanned
+the archived v15 journal in 429.5 seconds. `2026-12-08_a49343ff_v15_coverage.json`
+(SHA-256
+`b16cf5614d3c438fa14d813c6ddf5268cde8f9fc8838eaaeaea54ff56c8fae3b`) confirms
+5,884 admitted legs and a completed catalog observation, but reports
+`DATA_BLOCKED`: the 1,472,447 ms maximum catalog gap exceeds 120 s, post-run
+resolution evidence is incomplete, shard capacity was exceeded, 6,014 sequence
+gaps exist, no applied snapshot/delta carries an exchange sequence, the public
+hash/BBO fallback is unavailable, independent trade/lifecycle denominators are
+absent, the pilot is below 24 h, and the full window is below 7d. The earlier
+ADR-088 performance baseline is `2026-12-08_v15_coverage_pre_adr088_aborted.time`
+(3,925 seconds before the O(1) health-projection fix).
+
+`2026-12-08_a49343ff_v15_arbitrary_leg_replay.json` (SHA-256
+`4913e9359182025e81bd7a002778759a8fe95cd63b87fcc41ef8fb0be7d5c7b8`) is the
+candidate's receive-clock arbitrary-leg replay of 89,856,057 input records. It is
+`pit_safe=true` and `journal_verified=true`, but the selected historical leg
+has `execution_ready=false` with one gap, 121 unverified snapshots, and 21,365
+unverified deltas under `public_hash_bbo_resync_v1`. This demonstrates the
+fail-closed replay path, not MM-ready data.
+
+`2026-12-08_a49343ff_v15_portfolio_replay_fail_closed.json` records the same
+candidate refusing a two-leg public-L2 portfolio simulation on v15 because the
+book requires a full-depth repair snapshot. The old v15 portfolio evidence is
+historical and is not a current execution-readiness claim.

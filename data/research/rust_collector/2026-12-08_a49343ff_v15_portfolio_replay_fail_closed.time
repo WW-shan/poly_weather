@@ -1,0 +1,19 @@
+Error: execution error: book requires a full-depth repair snapshot
+        0.42 real         0.40 user         0.01 sys
+           128991232  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8486  page reclaims
+                   3  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   4  voluntary context switches
+                  79  involuntary context switches
+          7576194105  instructions retired
+          1775976978  cycles elapsed
+           122520152  peak memory footprint
