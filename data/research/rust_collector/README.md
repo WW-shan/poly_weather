@@ -295,3 +295,10 @@ v2 sweep covers 2,920/2,920 conditions and finds 561/561 closed conditions
 inside the 11h51 journal window with exact `closedTime` + one-1/rest-0
 settlement; 572/572 total closed conditions are exact when 11 post-window
 closes are included. This is postrun evidence, not event-time replay data.
+
+`2026-12-08_v15_coverage_pre_adr088_aborted.time` is the diagnostic timing of
+an interrupted current-source coverage scan over the 9.88 GB v15 journal. The
+scan consumed 3,925 seconds without finishing because the hot path recomputed
+population gauges and cloned full book depth for every applied event. ADR-088
+replaces those per-event calls with O(1) counter/status projections; this
+timing file is a performance baseline, not a coverage or readiness report.

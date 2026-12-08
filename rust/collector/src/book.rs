@@ -127,6 +127,14 @@ pub struct BookView {
     pub execution_ready: bool,
 }
 
+/// O(1) health view for high-volume scanners that do not need full depth.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BookStatus {
+    pub ready: bool,
+    pub repair_required: bool,
+    pub execution_ready: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApplyResult {
     pub applied: bool,
@@ -1304,9 +1312,7 @@ impl BookCache {
             shard: state.shard,
             generation: state.generation,
             ready: state.ready,
-            repair_required: state.repair_required
-                || (self.require_hash_verification && !state.hash_verified)
-                || (self.require_exchange_sequence && state.exchange_sequence.is_none()),
+            repair_required: self.state_repair_required(state),
             version: state.version,
             best_bid: bids.first().map(|level| level.price),
             best_ask: asks.first().map(|level| level.price),
@@ -1322,6 +1328,29 @@ impl BookCache {
             pending_mismatch: state.pending_mismatch.is_some(),
             execution_ready: self.state_execution_ready(state),
         })
+    }
+
+    /// Cheap health projection used by the streaming coverage scan. Unlike
+    /// [`Self::snapshot`], it does not clone the full bid/ask depth.
+    pub fn book_status(&self, token_id: &str) -> Option<BookStatus> {
+        let state = self.states.get(token_id)?;
+        Some(BookStatus {
+            ready: state.ready,
+            repair_required: self.state_repair_required(state),
+            execution_ready: self.state_execution_ready(state),
+        })
+    }
+
+    /// O(1) copy of the aggregate counters. [`Self::stats`] additionally
+    /// recomputes population gauges across every registered token.
+    pub fn counters(&self) -> BookStats {
+        self.stats.clone()
+    }
+
+    fn state_repair_required(&self, state: &BookState) -> bool {
+        state.repair_required
+            || (self.require_hash_verification && !state.hash_verified)
+            || (self.require_exchange_sequence && state.exchange_sequence.is_none())
     }
 
     fn state_execution_ready(&self, state: &BookState) -> bool {

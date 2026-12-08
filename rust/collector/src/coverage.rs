@@ -1343,14 +1343,14 @@ where
                     continue;
                 };
                 coverage.settle_ready(record.received_at_ms);
-                let stats_before_snapshot = books.stats();
+                let stats_before_snapshot = books.counters();
                 let apply_result = books.apply_snapshot(
                     snapshot,
                     record.received_at_ms,
                     record.shard.unwrap_or(0),
                     record.generation,
                 );
-                let stats_after_snapshot = books.stats();
+                let stats_after_snapshot = books.counters();
                 let queued_applied = stats_after_snapshot
                     .applied_queued_deltas
                     .saturating_sub(stats_before_snapshot.applied_queued_deltas);
@@ -1437,8 +1437,8 @@ where
                 match apply_result {
                     Ok(result) if result.applied && result.gap.is_none() => {
                         let repair_required = books
-                            .snapshot(&snapshot.token_id)
-                            .map(|view| view.repair_required)
+                            .book_status(&snapshot.token_id)
+                            .map(|status| status.repair_required)
                             .unwrap_or(false);
                         // Read `repair_required` *before* crediting ready time:
                         // a book that just turned repair_required must close its
@@ -1509,8 +1509,8 @@ where
                 // this covers every other outcome so the repair interval and
                 // the `repair_required` flag stay current.
                 let repair_required = books
-                    .snapshot(&snapshot.token_id)
-                    .map(|view| view.repair_required)
+                    .book_status(&snapshot.token_id)
+                    .map(|status| status.repair_required)
                     .unwrap_or(false);
                 coverage.update_repair(
                     repair_required,
@@ -1523,7 +1523,7 @@ where
                     out_of_scope += 1;
                     continue;
                 };
-                let stats_before_delta = books.stats();
+                let stats_before_delta = books.counters();
                 match books.apply_delta(
                     delta,
                     record.received_at_ms,
@@ -1555,7 +1555,7 @@ where
                             sequence_continuity.bbo_present_deltas =
                                 sequence_continuity.bbo_present_deltas.saturating_add(1);
                         }
-                        let stats_after_delta = books.stats();
+                        let stats_after_delta = books.counters();
                         sequence_continuity.hash_verified_deltas =
                             sequence_continuity.hash_verified_deltas.saturating_add(
                                 stats_after_delta
@@ -1580,15 +1580,15 @@ where
                                     .bbo_verified_deltas
                                     .saturating_sub(stats_before_delta.bbo_verified_deltas),
                             );
-                        if let Some(view) = books.snapshot(&delta.token_id) {
+                        if let Some(status) = books.book_status(&delta.token_id) {
                             // A touch mismatch is a repair/execution signal, not a
                             // missing-data gap: the full-depth book and all deltas
                             // are still present. Execution refuses repair_required
                             // books, and the separate mismatch ratio gate remains.
-                            if view.ready {
+                            if status.ready {
                                 coverage.mark_book_usable(
                                     true,
-                                    view.repair_required,
+                                    status.repair_required,
                                     record.received_at_ms,
                                 );
                             } else {
@@ -1625,7 +1625,7 @@ where
                                 delta.exchange_ts_ms,
                                 reason,
                             );
-                        } else if let Some(view) = books.snapshot(&delta.token_id) {
+                        } else if let Some(status) = books.book_status(&delta.token_id) {
                             // Non-applied, no gap: stale, idempotent,
                             // cross-shard duplicate, or a server-time
                             // regression. The regression case flips
@@ -1634,8 +1634,8 @@ where
                             // credited as ready. Stale duplicates read back a
                             // usable book and keep their existing interval.
                             coverage.mark_book_usable(
-                                view.ready,
-                                view.repair_required,
+                                status.ready,
+                                status.repair_required,
                                 record.received_at_ms,
                             );
                         }
@@ -1651,8 +1651,8 @@ where
                     }
                 }
                 let repair_required = books
-                    .snapshot(&delta.token_id)
-                    .map(|view| view.repair_required)
+                    .book_status(&delta.token_id)
+                    .map(|status| status.repair_required)
                     .unwrap_or(false);
                 coverage.update_repair(
                     repair_required,
@@ -1945,13 +1945,13 @@ where
                         record.generation,
                     ) {
                         Ok(result) if result.applied => {
-                            if let Some(view) = books.snapshot(&change.token_id) {
+                            if let Some(status) = books.book_status(&change.token_id) {
                                 // A tick change can make existing levels
                                 // unaligned. Execution refuses such a book,
                                 // so credit only the still-usable prefix.
                                 coverage.mark_book_usable(
-                                    view.ready,
-                                    view.repair_required,
+                                    status.ready,
+                                    status.repair_required,
                                     record.received_at_ms,
                                 );
                             }
@@ -1968,8 +1968,8 @@ where
                         }
                     }
                     let repair_required = books
-                        .snapshot(&change.token_id)
-                        .map(|view| view.repair_required)
+                        .book_status(&change.token_id)
+                        .map(|status| status.repair_required)
                         .unwrap_or(false);
                     coverage.update_repair(
                         repair_required,

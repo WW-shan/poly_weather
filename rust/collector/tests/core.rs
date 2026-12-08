@@ -401,6 +401,33 @@ fn book_requires_a_snapshot_and_full_depth_is_retained() {
 }
 
 #[test]
+fn cheap_book_health_views_match_the_full_snapshot_and_stats() {
+    let mut cache = BookCache::new(8);
+    cache.register("health-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("health-token", 1_000, Some(10)), 1_000, 0, 1)
+        .expect("snapshot");
+
+    let status = cache.book_status("health-token").expect("status");
+    let view = cache.snapshot("health-token").expect("view");
+    assert_eq!(status.ready, view.ready);
+    assert_eq!(status.repair_required, view.repair_required);
+
+    let counters = cache.counters();
+    let stats = cache.stats();
+    assert_eq!(counters.gaps, stats.gaps);
+    assert_eq!(counters.touch_mismatches, stats.touch_mismatches);
+    assert_eq!(
+        counters.hash_verified_snapshots,
+        stats.hash_verified_snapshots
+    );
+    assert_eq!(
+        counters.hash_unverified_deltas,
+        stats.hash_unverified_deltas
+    );
+}
+
+#[test]
 fn duplicate_feed_from_a_non_owning_shard_is_ignored_without_a_gap() {
     let mut cache = BookCache::new(8);
     cache.register("dup-token", 0, 1, Some(d("0.01")), Some(d("5")), None);

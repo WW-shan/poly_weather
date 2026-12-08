@@ -19,7 +19,10 @@ Status date: 2026-12-08.
   refuses the result unless its SHA-256 is byte-identical before and after the
   scan, rejects mismatched session/schema/verification/readiness state, labels
   explicit unverified post-run scans separately, and refuses a same-size
-  scan-input mutation.
+  scan-input mutation. The coverage hot path now uses O(1) counter and health
+  projections instead of cloning full book depth and recomputing population
+  gauges on every event; the pre-fix v15 scan had consumed 3,925 seconds
+  without finishing before it was stopped for this fix.
   This is source hardening; it does not make any existing run MM-ready.
 
 - **Source update 2026-12-08 (ADR-080/084):** the current source adds a
@@ -74,10 +77,11 @@ Status date: 2026-12-08.
 
 - **Source verification 2026-12-08 (ADR-088):** `cargo fmt --all --
   --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
-  --all-targets` passed with 460 tests after profile-byte provenance, immutable
+  --all-targets` passed with 461 tests after profile-byte provenance, immutable
   clone scanning, post-scan SHA-256 checks, scanner git binding, schema/session
-  checks, and explicit unverified labeling. These remain source-level checks,
-  not a completed-window `MM_BACKTEST_READY` claim.
+  checks, explicit unverified labeling, and O(1) coverage health projections.
+  These remain source-level checks, not a completed-window
+  `MM_BACKTEST_READY` claim.
 
 
 - **Post-ADR-087 clean-build candidate (2026-12-08):** commit

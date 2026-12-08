@@ -3019,6 +3019,10 @@ Decision:
   to remain false.
 - The finalizer refuses report provenance when `binary_sha256`, `git_sha`, or
   `journal_bytes` does not match the immutable scanner and completed journal.
+- The streaming coverage path reads O(1) aggregate counters and an O(1)
+  book-health projection per event. It no longer copies full bid/ask depth or
+  recomputes population gauges for every snapshot/delta; full `BookView` depth
+  is reserved for the selected replay output and final evidence.
 
 Consequences: scan evidence is bound to exact bytes rather than to a stable
 size alone, and a report can no longer mix one session's or one policy's
