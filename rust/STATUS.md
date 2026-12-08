@@ -68,7 +68,9 @@ Status date: 2026-12-08.
   (SHA-256
   `4913e9359182025e81bd7a002778759a8fe95cd63b87fcc41ef8fb0be7d5c7b8`) and
   refuses a two-leg portfolio simulation on the same journal because the book
-  requires a full-depth repair snapshot.
+  requires a full-depth repair snapshot. The final `b7eadf92` candidate records
+  the same optimized coverage, arbitrary-leg replay, and portfolio refusal at
+  the corresponding `b7eadf92` research-evidence paths.
 - **Source verification 2026-12-08 (ADR-085/087):** `cargo fmt --all --
   --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test
   --all-targets` passed with 455 tests after the typed-policy, immutable-binary,

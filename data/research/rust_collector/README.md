@@ -329,3 +329,19 @@ fail-closed replay path, not MM-ready data.
 candidate refusing a two-leg public-L2 portfolio simulation on v15 because the
 book requires a full-depth repair snapshot. The old v15 portfolio evidence is
 historical and is not a current execution-readiness claim.
+
+The final candidate for manual restart is commit `b7eadf92`
+(`data/research/rust_collector/2026-12-08_b7eadf92_candidate_build.json`,
+binary SHA-256
+`b04b1aafb862d4b3c1489e5182bf8bba9302525395ef5344e8a2adabd2cbcb48`, 12,837,928
+bytes). It rescanned v15 in 424.52 seconds
+(`2026-12-08_b7eadf92_v15_coverage.json`, SHA-256
+`ec55c7f03c87eee50e198980289be003e0f50f4f33e60d455c47ea96814354f7`), with
+the same `DATA_BLOCKED` verdict. Its arbitrary-leg receive-clock replay
+(`2026-12-08_b7eadf92_v15_arbitrary_leg_replay.json`, SHA-256
+`2c630af2912f4e78d303d78331e16213ae2a6f2625308381211f2b20110e8edb`) is
+`journal_verified=true`, `pit_safe=true`, but `execution_ready=false`. The two-leg
+portfolio attempt on the same journal was refused as `REFUSED_REPAIR_REQUIRED_BOOK`
+(`2026-12-08_b7eadf92_v15_portfolio_replay_fail_closed.json`, SHA-256
+`c6d9d536b37b96f48af094dd4deaf49fbbedb0a720ac916f293608f4ea488bf3`). These
+are enforcement and historical diagnostics, not completed-window MM evidence.

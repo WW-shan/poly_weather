@@ -1,0 +1,20 @@
+{
+  "binary_path": "data/rust/bin/b7eadf92-b04b1aaf/polyweather-collector",
+  "binary_sha256": "b04b1aafb862d4b3c1489e5182bf8bba9302525395ef5344e8a2adabd2cbcb48",
+  "boundaries": {
+    "pnl_status": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO"
+  },
+  "build_info": {
+    "binary_sha256": "b04b1aafb862d4b3c1489e5182bf8bba9302525395ef5344e8a2adabd2cbcb48",
+    "binary_version": "0.1.0",
+    "git_sha": "b7eadf920892892506fbfb95aa656fc13971882b",
+    "schema": "polyweather.build_info.v1"
+  },
+  "bytes": 12837928,
+  "date": "2026-12-08",
+  "git_sha": "b7eadf920892892506fbfb95aa656fc13971882b",
+  "schema": "polyweather.candidate_build.v1",
+  "status": "clean_worktree_release_candidate_not_launched"
+}

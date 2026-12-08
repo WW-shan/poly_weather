@@ -1,0 +1,20 @@
+{
+  "description": "Current final candidate refused to create a public-L2 multi-leg portfolio report from the historical v15 journal because every applied book failed the public_hash_bbo_resync_v1 execution-readiness check. This is enforcement evidence, not a completed portfolio replay.",
+  "error": "execution error: book requires a full-depth repair snapshot",
+  "git_sha": "b7eadf920892892506fbfb95aa656fc13971882b",
+  "journal": "data/rust/full-v15/weather/677480bdb5f34edaaa64a09740d03fbf/events.jsonl.gz",
+  "latency_ms": 0,
+  "order_count": 2,
+  "participation": "1",
+  "peak_rss_bytes": 128860160,
+  "pnl_status": "PNL_PENDING",
+  "private_lifecycle": "DATA_BLOCKED",
+  "production": "NO-GO",
+  "profile": "rust/profiles/weather.toml",
+  "result": "fail_closed",
+  "scanner_binary": "data/rust/bin/b7eadf92-b04b1aaf/polyweather-collector",
+  "scanner_binary_sha256": "b04b1aafb862d4b3c1489e5182bf8bba9302525395ef5344e8a2adabd2cbcb48",
+  "schema": "polyweather.portfolio_replay_fail_closed.v1",
+  "status": "REFUSED_REPAIR_REQUIRED_BOOK",
+  "wall_seconds": 0.42
+}
