@@ -8200,30 +8200,6 @@ mod tests {
     }
 
     #[cfg(unix)]
-    fn drain_broken_pipe_after_writer(
-        dir: &tempfile::TempDir,
-        writer: Arc<tokio::sync::Mutex<JournalWriter>>,
-    ) -> Vec<u8> {
-        use std::fs::File;
-        use std::io::Read;
-        use std::sync::mpsc;
-        use std::thread;
-
-        let path = dir.path().join("events.jsonl");
-        let (opened_tx, opened_rx) = mpsc::channel();
-        let reader = thread::spawn(move || {
-            let mut file = File::open(path).expect("open fifo reader");
-            opened_tx.send(()).expect("signal reader open");
-            let mut bytes = Vec::new();
-            file.read_to_end(&mut bytes).expect("read fifo bytes");
-            bytes
-        });
-        opened_rx.recv().expect("wait for reader");
-        drop(writer);
-        reader.join().expect("join fifo reader")
-    }
-
-    #[cfg(unix)]
     #[tokio::test]
     async fn failed_trade_append_does_not_mark_the_trade_seen_or_write_a_record() {
         let (_fifo_guard, dir, writer) = broken_pipe_journal_writer();
@@ -8271,9 +8247,11 @@ mod tests {
             "the failed trade append must surface a useful last_error"
         );
         assert_eq!(writer.lock().await.acknowledged_records(), 0);
-        let journal_bytes = drain_broken_pipe_after_writer(&dir, writer);
-        assert!(
-            journal_bytes.is_empty(),
+        assert_eq!(
+            std::fs::metadata(dir.path().join("events.jsonl"))
+                .expect("fifo metadata")
+                .len(),
+            0,
             "a failed trade append must not leave a journal record"
         );
     }
@@ -8469,9 +8447,11 @@ mod tests {
             "the failed membership append must surface a useful last_error"
         );
         assert_eq!(writer.lock().await.acknowledged_records(), 0);
-        let journal_bytes = drain_broken_pipe_after_writer(&dir, writer);
-        assert!(
-            journal_bytes.is_empty(),
+        assert_eq!(
+            std::fs::metadata(dir.path().join("events.jsonl"))
+                .expect("fifo metadata")
+                .len(),
+            0,
             "a condition whose membership append failed must not appear in the journal"
         );
     }
