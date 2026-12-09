@@ -687,15 +687,24 @@ async fn main() -> Result<()> {
                 &std::fs::read(&postrun)
                     .with_context(|| "read post-run evidence for attestation hash")?,
             );
-            let combined_source_sha256 =
-                attested_source_sha256(&trade_export_sha256, &postrun_sha256);
             let source = format!(
-                "independent public Data API condition re-sweep ({}) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; session={}; window={}..{}",
+                "independent public Data API condition re-sweep ({}) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; expected_public_trades={}; lifecycle_closes={lifecycle_closes}; session={}; window={}..{}",
                 export.conditions.len(),
+                export.unique_trades,
                 journal_session,
                 window.started_at_ms,
                 window.ended_at_ms
             );
+            let combined_source_sha256 = attested_source_sha256(AttestedSourceHash {
+                source: &source,
+                trade_export_sha256: &trade_export_sha256,
+                postrun_sha256: &postrun_sha256,
+                observed_at_ms: generated_at_ms,
+                expected_public_trades: export.unique_trades,
+                lifecycle_closes,
+                session_id: &journal_session,
+                window,
+            });
             let mut attested = attested_denominators_json(
                 &source,
                 &combined_source_sha256,
@@ -992,6 +1001,7 @@ async fn main() -> Result<()> {
             };
             if let Some(first) = events.first() {
                 scan.facts.collector_append_errors = collector_append_errors_from_siblings(first);
+                scan.facts.collector_parse_errors = collector_parse_errors_from_siblings(first);
                 // Capacity evidence is required for a collector-produced
                 // journal. An old session without the object is unknown, not
                 // a pass; readiness must fail closed.
@@ -1051,6 +1061,7 @@ async fn main() -> Result<()> {
                 "postrun_invalid_conditions": scan.postrun_invalid_conditions,
                 "resolution_evidence_complete": scan.facts.resolution_evidence_complete,
                 "collector_append_errors": scan.facts.collector_append_errors,
+                "collector_parse_errors": scan.facts.collector_parse_errors,
                 "shard_capacity": scan.shard_capacity,
                 "shard_capacity_ok": scan.facts.shard_capacity_ok,
                 "membership_tokens": scan.shard_capacity.map(|capacity| capacity.membership_tokens),
@@ -1297,17 +1308,33 @@ async fn main() -> Result<()> {
                 .unwrap_or_default();
             let journal_verified = report
                 .get("journal_verified")
+                .or_else(|| {
+                    report
+                        .get("scan")
+                        .and_then(|scan| scan.get("journal_verified"))
+                })
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false);
-            if !journal_verified
-                && !reasons
+            if !journal_verified {
+                if !reasons
                     .iter()
                     .any(|reason| reason.starts_with("journal has no terminal SessionEnd"))
-            {
-                reasons.push(
-                    "journal has no terminal SessionEnd; unverified pilot evidence cannot authorize a full window"
-                        .to_string(),
-                );
+                {
+                    reasons.push(
+                        "journal has no terminal SessionEnd; unverified pilot evidence cannot authorize a full window"
+                            .to_string(),
+                    );
+                }
+                pilot_pass = false;
+            }
+            let pilot_status = readiness
+                .get("status")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            if pilot_pass && !matches!(pilot_status, "DATA_COMPLETE" | "MM_BACKTEST_READY") {
+                reasons.push(format!(
+                    "pilot readiness status {pilot_status:?} is not a passing data status"
+                ));
                 pilot_pass = false;
             }
             let decision = polyweather_collector::launch::decide_launch(pilot_pass, &reasons);
@@ -1489,6 +1516,35 @@ fn collector_append_errors_from_siblings(journal_path: &Path) -> Option<u64> {
         }
         if let Some(errors) = value
             .get("append_errors")
+            .and_then(serde_json::Value::as_u64)
+        {
+            return Some(errors);
+        }
+    }
+    None
+}
+
+/// Read the collector's own parse-error counter from the session directory.
+/// A hash-valid journal cannot prove that every public frame was understood.
+fn collector_parse_errors_from_siblings(journal_path: &Path) -> Option<u64> {
+    let parent = journal_path.parent()?;
+    for name in ["manifest.json", "status.json"] {
+        let path = parent.join(name);
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let schema = value
+            .get("schema")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        if !schema.starts_with("polyweather.collector_") {
+            continue;
+        }
+        if let Some(errors) = value
+            .get("parse_errors")
             .and_then(serde_json::Value::as_u64)
         {
             return Some(errors);
@@ -1770,13 +1826,35 @@ struct AttestedDenominators {
     window: DenominatorWindow,
 }
 
+struct AttestedSourceHash<'a> {
+    source: &'a str,
+    trade_export_sha256: &'a str,
+    postrun_sha256: &'a str,
+    observed_at_ms: i64,
+    expected_public_trades: u64,
+    lifecycle_closes: u64,
+    session_id: &'a str,
+    window: DenominatorWindow,
+}
+
 const ATTESTED_DENOMINATORS_SCHEMA: &str = "polyweather.attested_denominators.v1";
 const ATTESTED_INDEPENDENT_SOURCE_PREFIX: &str = "independent public Data API condition re-sweep";
 
-fn attested_source_sha256(trade_export_sha256: &str, postrun_sha256: &str) -> String {
+fn attested_source_sha256(binding: AttestedSourceHash<'_>) -> String {
     sha256_hex(
-        format!("trade_export_sha256={trade_export_sha256}\npostrun_sha256={postrun_sha256}\n")
-            .as_bytes(),
+        format!(
+            "source={}\ntrade_export_sha256={}\npostrun_sha256={}\nobserved_at_ms={}\nexpected_public_trades={}\nlifecycle_closes={}\nsession_id={}\nwindow_started_at_ms={}\nwindow_ended_at_ms={}\n",
+            binding.source,
+            binding.trade_export_sha256,
+            binding.postrun_sha256,
+            binding.observed_at_ms,
+            binding.expected_public_trades,
+            binding.lifecycle_closes,
+            binding.session_id,
+            binding.window.started_at_ms,
+            binding.window.ended_at_ms
+        )
+        .as_bytes(),
     )
 }
 
@@ -1807,8 +1885,16 @@ fn load_attested_denominators(path: &Path) -> Result<AttestedDenominators> {
     {
         bail!("attested denominators must carry lowercase-or-uppercase 64-hex SHA-256 values");
     }
-    let expected_source_sha256 =
-        attested_source_sha256(&value.trade_export_sha256, &value.postrun_evidence_sha256);
+    let expected_source_sha256 = attested_source_sha256(AttestedSourceHash {
+        source: &value.source,
+        trade_export_sha256: &value.trade_export_sha256,
+        postrun_sha256: &value.postrun_evidence_sha256,
+        observed_at_ms: value.observed_at_ms,
+        expected_public_trades: value.expected_public_trades,
+        lifecycle_closes: value.lifecycle_closes,
+        session_id: &value.session_id,
+        window: value.window,
+    });
     if value.source_sha256 != expected_source_sha256 {
         bail!(
             "attested denominator source hash does not bind its trade export and post-run evidence"
@@ -1886,13 +1972,14 @@ mod tests {
     use super::{apply_max_conditions, parse_order_arg, sweep_is_complete, write_or_print};
     use super::{
         attested_source_sha256, downgrade_unverified_readiness, load_attested_denominators,
-        validate_attested_scope, ATTESTED_DENOMINATORS_SCHEMA,
+        validate_attested_scope, AttestedSourceHash, ATTESTED_DENOMINATORS_SCHEMA,
     };
     use super::{
         collect_exit_is_success, collector_append_errors_from_siblings,
         collector_shard_capacity_from_siblings, ensure_no_records_after_terminal, filter_records,
         load_profile_with_sha256, sha256_file, verify_postrun_journal_binding, ClockArg,
     };
+    use polyweather_collector::denominators::DenominatorWindow;
     use polyweather_collector::journal::{read_journal, EventPayload, JournalWriter};
     use polyweather_collector::membership::{MembershipJournal, MembershipReason};
     use polyweather_collector::model::{
@@ -2144,7 +2231,7 @@ mod tests {
         ended_at_ms: i64,
     ) {
         let source = format!(
-            "independent public Data API condition re-sweep (1) + Gamma postrun evidence; session={session_id}; window={started_at_ms}..{ended_at_ms}"
+            "independent public Data API condition re-sweep (1) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; expected_public_trades=10; lifecycle_closes=2; session={session_id}; window={started_at_ms}..{ended_at_ms}"
         );
         std::fs::write(
             path,
@@ -2174,7 +2261,22 @@ mod tests {
         let path = dir.path().join("attested.json");
         let trade_export_sha256 = "11".repeat(32);
         let postrun_sha256 = "22".repeat(32);
-        let source_sha256 = attested_source_sha256(&trade_export_sha256, &postrun_sha256);
+        let source = format!(
+            "independent public Data API condition re-sweep (1) + Gamma postrun evidence; trade_export_sha256={trade_export_sha256}; postrun_sha256={postrun_sha256}; expected_public_trades=10; lifecycle_closes=2; session=session-a; window=1000..2000"
+        );
+        let source_sha256 = attested_source_sha256(AttestedSourceHash {
+            source: &source,
+            trade_export_sha256: &trade_export_sha256,
+            postrun_sha256: &postrun_sha256,
+            observed_at_ms: 3_000,
+            expected_public_trades: 10,
+            lifecycle_closes: 2,
+            session_id: "session-a",
+            window: DenominatorWindow {
+                started_at_ms: 1_000,
+                ended_at_ms: 2_000,
+            },
+        });
         write_test_attestation(
             &path,
             &trade_export_sha256,
@@ -2204,6 +2306,46 @@ mod tests {
         assert!(
             load_attested_denominators(&path).is_err(),
             "a source hash that does not bind its declared exports must be refused"
+        );
+    }
+
+    #[test]
+    fn attested_denominator_counts_are_bound_into_the_source_hash() {
+        let dir = tempdir().expect("temp dir");
+        let path = dir.path().join("attested-counts.json");
+        let trade_export_sha256 = "11".repeat(32);
+        let postrun_sha256 = "22".repeat(32);
+        let source = "independent public Data API condition re-sweep (1) + Gamma postrun evidence";
+        let doc = serde_json::json!({
+            "schema": ATTESTED_DENOMINATORS_SCHEMA,
+            "source": source,
+            "source_sha256": attested_source_sha256(AttestedSourceHash {
+                source,
+                trade_export_sha256: &trade_export_sha256,
+                postrun_sha256: &postrun_sha256,
+                observed_at_ms: 3_000,
+                expected_public_trades: 10,
+                lifecycle_closes: 2,
+                session_id: "session-a",
+                window: DenominatorWindow { started_at_ms: 1_000, ended_at_ms: 2_000 },
+            }),
+            "observed_at_ms": 3_000,
+            "expected_public_trades": 10,
+            "lifecycle_closes": 2,
+            "trade_export_sha256": trade_export_sha256,
+            "postrun_evidence_sha256": postrun_sha256,
+            "session_id": "session-a",
+            "window": {"started_at_ms": 1_000, "ended_at_ms": 2_000},
+        });
+        std::fs::write(&path, serde_json::to_vec(&doc).expect("json")).expect("write");
+        load_attested_denominators(&path).expect("valid count-bound attestation");
+
+        let mut tampered = doc;
+        tampered["expected_public_trades"] = serde_json::json!(11);
+        std::fs::write(&path, serde_json::to_vec(&tampered).expect("json")).expect("write");
+        assert!(
+            load_attested_denominators(&path).is_err(),
+            "changing an attested count without changing its source hash must be refused"
         );
     }
 

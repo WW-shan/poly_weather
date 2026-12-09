@@ -528,18 +528,56 @@ fn parse_catalog_market(
     observed_at_ms: TimestampMs,
     market: &serde_json::Value,
 ) -> Result<Option<MarketMetadata>, CatalogError> {
+    let condition_id = market
+        .get("conditionId")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    if condition_id.is_empty() {
+        // Gamma retains zombie "active" rows from long-expired events with no
+        // condition id and no CLOB token list. They are not tradeable markets
+        // and must not inflate the universe. A row that carries token ids but
+        // no condition id is a different defect and is quarantined.
+        let has_tokens = market.get("clobTokenIds").is_some_and(|value| match value {
+            serde_json::Value::String(raw) => !raw.trim().is_empty() && raw.trim() != "[]",
+            serde_json::Value::Array(items) => !items.is_empty(),
+            _ => false,
+        });
+        if has_tokens {
+            return Err(CatalogError::Catalog(
+                "active market row lacks conditionId but carries clobTokenIds".to_string(),
+            ));
+        }
+        return Ok(None);
+    }
+    // `active` and `closed` define whether the condition belongs in the
+    // universe. Missing or mistyped values are unknown, not false: defaulting
+    // them to false silently dropped real active conditions while the catalog
+    // poll still looked complete.
     let active = market
         .get("active")
         .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false);
+        .ok_or_else(|| {
+            CatalogError::Catalog(format!(
+                "condition {condition_id} lacks a boolean active field"
+            ))
+        })?;
     let closed = market
         .get("closed")
         .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false);
+        .ok_or_else(|| {
+            CatalogError::Catalog(format!(
+                "condition {condition_id} lacks a boolean closed field"
+            ))
+        })?;
+    // `acceptingOrders=false` is a point-in-time tradability state, not a
+    // reason to omit an active condition. Missing evidence is unknown and
+    // must fail closed for execution rather than defaulting to true.
     let accepting = market
         .get("acceptingOrders")
         .and_then(serde_json::Value::as_bool)
-        .unwrap_or(true);
+        .unwrap_or(false);
     if !market_is_admitted(profile, active, closed) {
         return Ok(None);
     }
@@ -581,29 +619,6 @@ fn parse_catalog_market(
                 .parse::<f64>()
                 .unwrap_or(0.0)
     {
-        return Ok(None);
-    }
-    let condition_id = market
-        .get("conditionId")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
-    if condition_id.is_empty() {
-        // Gamma retains zombie "active" rows from long-expired events with no
-        // condition id and no CLOB token list. They are not tradeable markets
-        // and must not inflate the universe. A row that carries token ids but
-        // no condition id is a different defect and is quarantined.
-        let has_tokens = market.get("clobTokenIds").is_some_and(|value| match value {
-            serde_json::Value::String(raw) => !raw.trim().is_empty() && raw.trim() != "[]",
-            serde_json::Value::Array(items) => !items.is_empty(),
-            _ => false,
-        });
-        if has_tokens {
-            return Err(CatalogError::Catalog(
-                "active market row lacks conditionId but carries clobTokenIds".to_string(),
-            ));
-        }
         return Ok(None);
     }
     let token_ids = parse_string_list(market.get("clobTokenIds"), "clobTokenIds")?;

@@ -190,6 +190,10 @@ pub struct CoverageFacts {
     /// health record was available, so a journal-only scan cannot prove that
     /// every intended event was persisted.
     pub collector_append_errors: Option<u64>,
+    /// Collector-reported parse/protocol errors. A hash-valid journal can
+    /// still be missing events the collector could not parse; missing or
+    /// non-zero evidence blocks readiness.
+    pub collector_parse_errors: Option<u64>,
     pub unresolved_gap_seconds: u64,
     pub book_delta_events: u64,
     /// Successful and failed periodic full-depth REST repairs. The public
@@ -427,6 +431,16 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
                 .to_string(),
         ),
     }
+    match facts.collector_parse_errors {
+        Some(0) => {}
+        Some(errors) => reasons.push(format!(
+            "collector reported {errors} journal parse error(s); events may be missing from the journal"
+        )),
+        None => reasons.push(
+            "collector parse-error evidence is missing; journal-only completeness is unverified"
+                .to_string(),
+        ),
+    }
     if !facts.shard_capacity_ok {
         reasons.push(
             "collector websocket shard capacity was exceeded: the peak subscribed-token count is above max_websocket_shards * shard_size, so the measured per-connection budget was not met"
@@ -584,6 +598,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         && facts.catalog_max_gap_ms <= policy.max_catalog_gap_seconds.saturating_mul(1_000)
         && facts.resolution_evidence_complete
         && facts.collector_append_errors == Some(0)
+        && facts.collector_parse_errors == Some(0)
         && facts.shard_capacity_ok
         && facts.replay_pass
         && facts.replay_fidelity_pass
@@ -651,6 +666,7 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
     let missing_source_evidence = !facts.catalog_complete
         || !facts.resolution_evidence_complete
         || facts.collector_append_errors.is_none()
+        || facts.collector_parse_errors.is_none()
         || facts.expected_public_trades == 0
         || facts.trade_denominator_basis != TradeDenominatorBasis::IndependentSupplied
         || facts.lifecycle_closes_expected == 0
@@ -663,6 +679,9 @@ pub fn evaluate_readiness(policy: &ReadinessPolicy, facts: &CoverageFacts) -> Re
         || facts.out_of_scope_events > 0
         || facts
             .collector_append_errors
+            .is_some_and(|errors| errors > 0)
+        || facts
+            .collector_parse_errors
             .is_some_and(|errors| errors > 0)
         || !facts.shard_capacity_ok
         || !continuity_available

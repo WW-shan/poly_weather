@@ -80,6 +80,14 @@ impl Fixture {
 
         let coverage = dir.path().join("pilot/final-coverage-24h.json");
         fs::create_dir_all(coverage.parent().expect("coverage parent")).expect("pilot dir");
+        fs::write(
+            coverage
+                .parent()
+                .expect("coverage parent")
+                .join("pilot-session.txt"),
+            "test-session\n",
+        )
+        .expect("pilot session binding");
         write_coverage(&coverage, &profile_sha, &binary_sha, &head_sha);
 
         let out = dir.path().join("full-next");
@@ -128,6 +136,8 @@ impl Fixture {
 fn write_coverage(path: &Path, profile_sha: &str, binary_sha: &str, git_sha: &str) {
     let doc = serde_json::json!({
         "schema": "polyweather.coverage_report.v1",
+        "session_id": "test-session",
+        "journal_verified": true,
         "profile": {"path": "weather.toml", "sha256": profile_sha},
         "provenance": {
             "binary_version": "test",
@@ -225,6 +235,65 @@ fn dry_run_binds_pilot_scan_binary_profile_and_new_collector_to_one_provenance()
     assert!(
         fixture.out.join("launch-decision.json").exists(),
         "launch decision must be written before dry-run exit"
+    );
+}
+
+#[test]
+fn pilot_coverage_must_bind_the_current_session_and_verified_journal() {
+    let fixture = Fixture::new();
+    let original: serde_json::Value =
+        serde_json::from_slice(&fs::read(&fixture.coverage).expect("coverage"))
+            .expect("coverage json");
+
+    let mut wrong_session = original.clone();
+    wrong_session["session_id"] = serde_json::json!("old-session");
+    fs::write(
+        &fixture.coverage,
+        serde_json::to_vec(&wrong_session).expect("wrong session json"),
+    )
+    .expect("write wrong session");
+    let output = fixture.run(&[], &[("FAKE_GIT_SHA", fixture.head_sha.as_str())]);
+    assert!(
+        !output.status.success(),
+        "a stale pilot session must not launch"
+    );
+    assert!(
+        stderr(&output).contains("session"),
+        "the refusal must name the session mismatch: {}",
+        stderr(&output)
+    );
+
+    let mut unverified = original.clone();
+    unverified["journal_verified"] = serde_json::json!(false);
+    fs::write(
+        &fixture.coverage,
+        serde_json::to_vec(&unverified).expect("unverified json"),
+    )
+    .expect("write unverified");
+    let output = fixture.run(&[], &[("FAKE_GIT_SHA", fixture.head_sha.as_str())]);
+    assert!(
+        !output.status.success(),
+        "an unverified pilot journal must not launch"
+    );
+
+    fs::write(
+        &fixture.coverage,
+        serde_json::to_vec(&original).expect("restore json"),
+    )
+    .expect("restore coverage");
+    let status = Command::new("touch")
+        .args([
+            "-t",
+            "202001010000",
+            fixture.coverage.to_str().expect("coverage path"),
+        ])
+        .status()
+        .expect("touch coverage");
+    assert!(status.success());
+    let output = fixture.run(&[], &[("FAKE_GIT_SHA", fixture.head_sha.as_str())]);
+    assert!(
+        !output.status.success(),
+        "a pilot report older than the pilot start must not launch"
     );
 }
 

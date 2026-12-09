@@ -176,8 +176,12 @@ Store compact reviewed evidence under `data/research/rust_collector/`:
 2. arbitrary-leg receive-time replay result (token, records, readiness, peak
    RSS);
 3. at least one multi-leg portfolio replay with partial fills, inventory,
-   latency, cancel/replace, fees, settlement, and `own_fill_exact=false`; a
-   single filled leg is not a completed two-sided hedge and must say so;
+   non-zero latency, cancel/replace, fees, settlement, and
+   `own_fill_exact=false`; the report must carry
+   `partial_fill_orders>=1`, `cancelled_orders>=1`, `replaced_orders>=1`,
+   `fee_schedule_orders>=1`, a positive configured latency, and the exact
+   `public_l2_touch_conservative_v1` queue model. A single filled leg is not a
+   completed two-sided hedge and must say so;
 4. retention decision and measured daily/7-day storage growth;
 5. explicit statement of any denominator or evidence limitation.
 
@@ -191,7 +195,10 @@ re-hashes the journal and profile after all scans and records SHA-256 for every
 stage artifact. It refuses wrong-session or malformed stage output and
 portfolio evidence with open orders, unresolved inventory, fewer than two
 filled outcome legs, no exact public settlement event, a missing
-`portfolio_complete`, or any `own_fill_exact=true` claim. A diagnostic or
+`portfolio_complete`, any `own_fill_exact=true` claim, missing partial/cancel/
+replace/fee evidence, or a zero-latency portfolio scenario. It also refuses
+missing or non-zero collector parse-error evidence, because a hash-valid
+journal is not proof that no public frame was dropped. A diagnostic or
 `DATA_INCOMPLETE` scan cannot be named a completed MM backtest window.
 
 All formal finalizer evidence must come from one continuous

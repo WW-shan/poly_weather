@@ -80,6 +80,10 @@ pub struct OpenOrder {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ExecutionReport {
+    /// Journal session this report replayed, when it came from a streaming
+    /// journal rather than a directly-constructed simulator.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
     pub fills: Vec<Fill>,
     pub inventory: BTreeMap<String, Decimal>,
     /// Gross sale receipts minus purchase payments. This is not equity: the
@@ -115,6 +119,21 @@ pub struct ExecutionReport {
     /// True when the policy required verified public hash/BBO context before
     /// a book could support a simulated fill.
     pub hash_verification_required: bool,
+    /// Number of distinct simulated orders submitted (including replacement
+    /// submissions of the same order id, which are counted once).
+    pub submitted_orders: usize,
+    /// Number of distinct orders that received at least one fill smaller than
+    /// the remaining quantity at that instant.
+    pub partial_fill_orders: usize,
+    /// Number of distinct orders cancelled by the simulator.
+    pub cancelled_orders: usize,
+    /// Number of distinct orders repriced by a successful replace.
+    pub replaced_orders: usize,
+    /// Distinct configured submit latencies, in milliseconds. A non-zero
+    /// entry is required when latency sensitivity is part of the evidence.
+    pub order_latencies_ms: Vec<u64>,
+    /// Number of distinct orders submitted with a point-in-time fee schedule.
+    pub fee_schedule_orders: usize,
     /// Which binary produced this report. A simulation is evidence, so it
     /// names its own producer; see `crate::provenance`.
     pub provenance: crate::provenance::Provenance,
@@ -156,6 +175,13 @@ pub struct ExecutionSimulator {
     /// inside one sweep, so the simulator mirrors the replay deduplicator.
     ambiguous_high_water: BTreeMap<String, u64>,
     sweep_occurrences: BTreeMap<String, u64>,
+    session_id: Option<String>,
+    submitted_orders: std::collections::BTreeSet<String>,
+    partial_fill_orders: std::collections::BTreeSet<String>,
+    cancelled_orders: std::collections::BTreeSet<String>,
+    replaced_orders: std::collections::BTreeSet<String>,
+    order_latencies_ms: std::collections::BTreeSet<u64>,
+    fee_schedule_orders: std::collections::BTreeSet<String>,
 }
 
 #[derive(Debug, Error)]
@@ -185,6 +211,13 @@ impl ExecutionSimulator {
             public_trade_keys: HashSet::new(),
             ambiguous_high_water: BTreeMap::new(),
             sweep_occurrences: BTreeMap::new(),
+            session_id: None,
+            submitted_orders: std::collections::BTreeSet::new(),
+            partial_fill_orders: std::collections::BTreeSet::new(),
+            cancelled_orders: std::collections::BTreeSet::new(),
+            replaced_orders: std::collections::BTreeSet::new(),
+            order_latencies_ms: std::collections::BTreeSet::new(),
+            fee_schedule_orders: std::collections::BTreeSet::new(),
         }
     }
 
@@ -395,6 +428,11 @@ impl ExecutionSimulator {
                 .sum(),
         };
         let fee_schedule = market.fee_schedule.clone();
+        self.submitted_orders.insert(order.order_id.clone());
+        self.order_latencies_ms.insert(order.latency_ms);
+        if fee_schedule.is_some() {
+            self.fee_schedule_orders.insert(order.order_id.clone());
+        }
         self.orders.insert(
             order.order_id.clone(),
             SimulatedOrder {
@@ -417,6 +455,7 @@ impl ExecutionSimulator {
             .is_some_and(|cancel| at_ms >= cancel)
         {
             self.orders.remove(order_id);
+            self.cancelled_orders.insert(order_id.to_string());
             return true;
         }
         false
@@ -465,6 +504,7 @@ impl ExecutionSimulator {
         }
         // Reuse submit validation so a replace cannot bypass any submit gate.
         self.submit_order(intent.clone())?;
+        self.replaced_orders.insert(order_id.to_string());
         let remaining = new_size - filled;
         if remaining <= Decimal::ZERO {
             // Fully filled: nothing is left resting at the venue.
@@ -569,6 +609,9 @@ impl ExecutionSimulator {
                 let fill_size = order.remaining.min(available * participation);
                 if fill_size <= Decimal::ZERO {
                     continue;
+                }
+                if fill_size < order.remaining {
+                    self.partial_fill_orders.insert(order_id.clone());
                 }
                 let maker = true;
                 let fee = order
@@ -710,6 +753,7 @@ impl ExecutionSimulator {
             .count();
         let execution_complete = open_orders.is_empty();
         ExecutionReport {
+            session_id: self.session_id.clone(),
             fills: self.fills.clone(),
             inventory: self.inventory.clone(),
             cash: self.cash,
@@ -731,6 +775,12 @@ impl ExecutionSimulator {
             queue_model,
             continuity_policy: self.continuity_policy.as_str().to_string(),
             hash_verification_required: self.continuity_policy.requires_hash_verification(),
+            submitted_orders: self.submitted_orders.len(),
+            partial_fill_orders: self.partial_fill_orders.len(),
+            cancelled_orders: self.cancelled_orders.len(),
+            replaced_orders: self.replaced_orders.len(),
+            order_latencies_ms: self.order_latencies_ms.iter().copied().collect(),
+            fee_schedule_orders: self.fee_schedule_orders.len(),
             provenance: crate::provenance::Provenance::current(),
         }
     }
@@ -1004,6 +1054,9 @@ where
 
     for item in records {
         let record = item.map_err(|error| ExecutionError::Message(error.to_string()))?;
+        if simulator.session_id.is_none() {
+            simulator.session_id = Some(record.session_id.clone());
+        }
         apply_scheduled_order_actions(
             &mut simulator,
             orders,

@@ -535,10 +535,16 @@ impl BookCache {
         // wholesale, so it is safe to accept a provably newer snapshot from a
         // different shard. That is the path that recovers a token after the
         // public feed reassigns it without a generation bump.
-        let provably_newer = match (state.exchange_sequence, snapshot.sequence) {
-            (Some(last), Some(next)) => next > last,
-            _ => false,
-        };
+        // A sequence is owner-connection evidence. Comparing it across shards
+        // lets an older cross-shard snapshot with a numerically higher
+        // per-connection sequence overwrite newer depth. Only a same-owner
+        // sequence can prove freshness; cross-shard handoff requires a
+        // strictly newer exchange timestamp.
+        let provably_newer = shard == state.shard
+            && match (state.exchange_sequence, snapshot.sequence) {
+                (Some(last), Some(next)) => next > last,
+                _ => false,
+            };
         let newer_timestamp = state
             .exchange_ts_ms
             .is_some_and(|last| snapshot.exchange_ts_ms > last);
@@ -1227,11 +1233,19 @@ impl BookCache {
             if let Some((expires_at, evidence_exchange_ts)) = earliest_cross_expiry {
                 promoted.push((state.token_id.clone(), expires_at, evidence_exchange_ts));
             }
-            if let Some(pending) = &state.pending_mismatch {
+            if let Some(pending) = state.pending_mismatch.take() {
                 let promoted_at = pending.since_ms.saturating_add(MISMATCH_DEBOUNCE_MS);
                 if now_ms >= promoted_at {
                     state.repair_required = true;
                     promoted.push((state.token_id.clone(), promoted_at, pending.exchange_ts_ms));
+                } else {
+                    // This is the end-of-stream flush: no later event can
+                    // confirm or resolve the pending touch. Keeping the leg
+                    // execution-ready would let coverage report replay
+                    // fidelity while execution refuses the book. Promote the
+                    // mismatch at the scan end instead.
+                    state.repair_required = true;
+                    promoted.push((state.token_id.clone(), now_ms, pending.exchange_ts_ms));
                 }
             }
         }

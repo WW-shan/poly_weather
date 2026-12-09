@@ -32,6 +32,11 @@ esac
 PROXY=${PM_PROXY:-socks5://127.0.0.1:10808}
 EXPECTED_END=$((PILOT_START_EPOCH + 24 * 60 * 60))
 COVERAGE="$PILOT_OUT/final-coverage-24h.json"
+PILOT_SESSION=${POLYWEATHER_PILOT_SESSION:-}
+
+file_mtime() {
+  stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null
+}
 
 [[ -f "$PROFILE" ]] || { echo "profile not found: $PROFILE" >&2; exit 2; }
 [[ -x "$BIN" ]] || { echo "collector binary not executable: $BIN" >&2; exit 2; }
@@ -69,6 +74,14 @@ print(git_sha)' "$BUILD_INFO" "$BIN_SHA" "$HEAD_SHA") || {
 
 mkdir -p "$FULL_OUT"
 echo "transition start $(date -Iseconds) pid=$PILOT_PID expected_end=$EXPECTED_END bin=$BIN binary_sha256=$BIN_SHA git_sha=$BIN_GIT_SHA profile_sha256=$PROFILE_SHA" >> "$FULL_OUT/transition.log"
+
+if [[ -z "$PILOT_SESSION" && -f "$PILOT_OUT/pilot-session.txt" ]]; then
+  PILOT_SESSION=$(tr -d '[:space:]' < "$PILOT_OUT/pilot-session.txt")
+fi
+if [[ -z "$PILOT_SESSION" ]]; then
+  echo "LAUNCH_GATE_REFUSED reason=pilot-session-binding-missing exit=9 detail=set POLYWEATHER_PILOT_SESSION or write $PILOT_OUT/pilot-session.txt at=$(date -Iseconds)" >> "$FULL_OUT/transition.log"
+  exit 9
+fi
 
 # Every refusal is logged with a stable, greppable prefix and a distinct exit
 # code, so an operator can tell from transition.log alone which check stopped
@@ -163,6 +176,11 @@ if [[ "$COVERAGE_READY" != "1" ]]; then
   refuse never-stabilized 10 "coverage report kept changing size; it never completed"
 fi
 
+COVERAGE_MTIME=$(file_mtime "$COVERAGE" || true)
+if [[ -z "$COVERAGE_MTIME" || "$COVERAGE_MTIME" -lt $((PILOT_START_EPOCH - 300)) ]]; then
+  refuse stale-coverage 9 "coverage mtime=${COVERAGE_MTIME:-missing} predates pilot start $PILOT_START_EPOCH"
+fi
+
 # --- Validate the report before any decision is made ----------------------
 # launch-decision does fail closed on malformed input, but a bare failure is
 # not diagnosable from the log. This pre-check names the refusal reason and
@@ -179,7 +197,7 @@ fi
 # launch-decision's filter_map(as_str), which would weaken the exception
 # check, so element types are validated too.
 set +e
-COVERAGE_VERDICT=$(python3 - "$COVERAGE" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE_SHA" <<'PY'
+COVERAGE_VERDICT=$(python3 - "$COVERAGE" "$BIN_SHA" "$BIN_GIT_SHA" "$PROFILE_SHA" "$PILOT_SESSION" <<'PY'
 import json
 import os
 import sys
@@ -188,6 +206,7 @@ path = sys.argv[1]
 expected_bin_sha = sys.argv[2]
 expected_git_sha = sys.argv[3]
 expected_profile_sha = sys.argv[4]
+expected_session = sys.argv[5]
 
 try:
     size = os.path.getsize(path)
@@ -210,6 +229,22 @@ if not isinstance(report, dict):
     print("UNPARSEABLE top-level value is %s, not a JSON object" % type(report).__name__)
     raise SystemExit(0)
 
+problems = []
+
+if report.get("schema") != "polyweather.coverage_report.v1":
+    problems.append(
+        "schema must be polyweather.coverage_report.v1, got %r" % (report.get("schema"),)
+    )
+
+if report.get("session_id") != expected_session:
+    problems.append(
+        "session_id %r does not match pilot session %r"
+        % (report.get("session_id"), expected_session)
+    )
+
+if report.get("journal_verified") is not True:
+    problems.append("journal_verified must be true for a pilot launch decision")
+
 readiness = report.get("readiness")
 if readiness is None:
     scan = report.get("scan")
@@ -219,8 +254,6 @@ if readiness is None:
 if not isinstance(readiness, dict):
     print("MISSING no readiness object at 'readiness' or 'scan.readiness'")
     raise SystemExit(0)
-
-problems = []
 
 pilot_pass = readiness.get("pilot_pass")
 if not isinstance(pilot_pass, bool):
@@ -271,6 +304,9 @@ else:
             "provenance.git_sha %r does not match clean HEAD %s"
             % (provenance.get("git_sha"), expected_git_sha)
         )
+    journal_bytes = provenance.get("journal_bytes")
+    if not isinstance(journal_bytes, int) or journal_bytes <= 0:
+        problems.append("provenance.journal_bytes must be a positive integer")
 
 if problems:
     print("MISSING " + "; ".join(problems))

@@ -1,6 +1,34 @@
 # Implementation status
 
-Status date: 2026-12-08.
+Status date: 2026-12-09.
+
+## Source update 2026-12-09 (ADR-089)
+
+A second independent review found and closed nine fail-open or mechanically
+broken evidence paths. `ExecutionReport` now carries the journal session and
+explicit submitted/partial-fill/cancel/replace/fee-schedule/latency evidence;
+the finalizer requires all of it and a positive `PM_PORTFOLIO_LATENCY_MS`.
+`launch-decision` now refuses an unverified journal or a `pilot_pass=true`
+report whose status is not `DATA_COMPLETE`/`MM_BACKTEST_READY`, and the
+pilot-to-7d script binds the pilot coverage to the current session and mtime.
+Readiness now requires explicit `parse_errors=0`; catalog rows with a
+conditionId require explicit `active`/`closed`, and missing `acceptingOrders`
+defaults to false. An unexpired touch mismatch at end of stream is promoted,
+cross-shard sequence numbers no longer overwrite newer timestamps, and the
+attested-denominator hash binds both counts, session, window, observed time,
+and the export/post-run digests. The finalizer also re-hashes the current
+export and post-run files and cross-checks their counts.
+
+Verification: `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D
+warnings`, and `cargo test --all-targets` pass with 472 tests. This is source
+verification, not a completed window.
+
+The live v17 process remains untouched and is now more than two days into its
+run: 50,461,947 events, 9,596 registered tokens, 5,455 ready tokens, zero
+append/parse errors, and continuing HTTP 429 handshakes. It is still
+`DATA_BLOCKED` diagnostic evidence: its old binary predates the ADR-075/080/089
+gates, and its registered population exceeds the measured 6,000-token
+capacity. No existing run is a candidate MM window.
 
 ## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
 

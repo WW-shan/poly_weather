@@ -127,7 +127,9 @@ this unit. Use a separate reviewed change for any additional source.
   --events data/rust/pilot/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
   --denominators data/research/rust_collector/attested-denominators.json \
-  --resolutions data/rust/pilot/weather/<session>/postrun-resolutions.json
+  --resolutions data/rust/pilot/weather/<session>/postrun-resolutions.json \
+  > data/rust/pilot-snapshots/final-coverage-24h.json
+printf '%s\n' '<session>' > data/rust/pilot-snapshots/pilot-session.txt
 
 # v6 seven-day run (substitute the launched session path).
 ./rust/collector/target/release/polyweather-collector resolution-sweep \
@@ -141,17 +143,23 @@ this unit. Use a separate reviewed change for any additional source.
   --resolutions data/rust/full-v17/weather/<session>/postrun-resolutions.json
 ```
 
-`--denominators` is mandatory whenever either expected count is supplied. The
-file must name an independent source and bind it by hash:
+`--denominators` is mandatory whenever either expected count is supplied.
+Generate the file with `denominator-sweep`; do not hand-author or edit its
+counts. The source hash binds the source text, both artifact digests, observed
+time, both counts, session, and journal window:
 
 ```json
 {
   "schema": "polyweather.attested_denominators.v1",
-  "source": "independent public trade/lifecycle export",
-  "source_sha256": "<sha256 of that export>",
+  "source": "independent public Data API condition re-sweep (...) + Gamma postrun evidence; trade_export_sha256=...; postrun_sha256=...; expected_public_trades=54562; lifecycle_closes=1216; session=<session>; window=<start>..<end>",
+  "source_sha256": "<canonical binding of all fields above>",
   "observed_at_ms": 1796370512824,
   "expected_public_trades": 54562,
-  "lifecycle_closes": 1216
+  "lifecycle_closes": 1216,
+  "trade_export_sha256": "<sha256 of the independent trade export>",
+  "postrun_evidence_sha256": "<sha256 of the post-run resolutions>",
+  "session_id": "<journal session>",
+  "window": {"started_at_ms": 0, "ended_at_ms": 0}
 }
 ```
 
@@ -162,10 +170,16 @@ readiness reports `DATA_INCOMPLETE` or `DATA_BLOCKED`.
 ./rust/collector/target/release/polyweather-collector simulate-portfolio \
   --events data/rust/full-v17/weather/<session>/events.jsonl.gz \
   --profile rust/profiles/weather.toml \
-  --order '<yes-token>:sell:<price>:<size>' \
-  --order '<no-token>:sell:<price>:<size>' \
-  --participation 1 --latency-ms 0
+  --order '<yes-token>:sell:<price>:<size>:<cancel-at-ms>:_:_:_' \
+  --order '<no-token>:sell:<price>:<size>:_:<replace-at-ms>:<replace-price>:<replace-size>' \
+  --participation 0.5 --latency-ms 250
 ```
+
+The two orders must exercise both a cancel and a replace after at least a
+partial fill, and both legs must remain populated until exact settlement. The
+finalizer refuses a portfolio report with `partial_fill_orders=0`,
+`cancelled_orders=0`, `replaced_orders=0`, a zero latency, a missing fee
+schedule, or a queue model other than `public_l2_touch_conservative_v1`.
 
 Post-run resolution evidence is marked `postrun=true` and is never inserted
 into the event-time journal or replay clock. `finalize_full_window.sh` accepts
@@ -199,11 +213,13 @@ rust/collector/scripts/monitor_full_7d.sh \
 
 # After the process has ended at/after the 7-day deadline.
 POLYWEATHER_COLLECTOR_BIN=data/rust/bin/<release-id>/polyweather-collector \
+PM_PORTFOLIO_LATENCY_MS=250 \
+PM_PORTFOLIO_PARTICIPATION=0.5 \
 rust/collector/scripts/finalize_full_window.sh \
   data/rust/full-v17/weather/<session>/events.jsonl.gz \
   <session> data/rust/full-v17-snapshots \
-  '<token-a>:buy:<maker-price>:<size>' \
-  '<token-b>:sell:<maker-price>:<size>'
+  '<token-a>:sell:<maker-price>:<size>:<cancel-at-ms>:_:_:_' \
+  '<token-b>:sell:<maker-price>:<size>:_:<replace-at-ms>:<replace-price>:<replace-size>'
 ```
 
 The portfolio simulator refuses marketable taker orders; choose maker prices
@@ -234,7 +250,12 @@ fresh output root; never reuse `data/rust/full`, the historical
 
 The launch script requires an explicit immutable binary, a clean tracked
 worktree, and a pilot coverage report produced by that same binary. It has no
-old-resolver exception argument.
+old-resolver exception argument. It also requires the current pilot session to
+be bound explicitly: either create
+`data/rust/pilot-snapshots/pilot-session.txt` containing the session id or set
+`POLYWEATHER_PILOT_SESSION`. The coverage report must be a
+`polyweather.coverage_report.v1` with `journal_verified=true` and an mtime not
+earlier than the pilot start; a reused old report is refused.
 
 ```bash
 mkdir -p data/rust/full-next

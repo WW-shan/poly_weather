@@ -45,9 +45,90 @@ fn profile() -> PathBuf {
 fn passing_coverage_report(path: &Path) {
     std::fs::write(
         path,
-        br#"{"schema":"polyweather.coverage_report.v1","journal_verified":true,"readiness":{"status":"pass","pilot_pass":true,"reasons":[]}}"#,
+        br#"{"schema":"polyweather.coverage_report.v1","journal_verified":true,"readiness":{"status":"DATA_COMPLETE","pilot_pass":true,"mm_pass":false,"reasons":[]}}"#,
     )
     .expect("write coverage report");
+}
+
+fn coverage_report(path: &Path, doc: &serde_json::Value) {
+    std::fs::write(path, serde_json::to_vec(doc).expect("coverage json"))
+        .expect("write coverage report");
+}
+
+#[test]
+fn launch_decision_never_accepts_an_unverified_journal_even_if_the_report_claims_pilot_pass() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let coverage = dir.path().join("coverage.json");
+    coverage_report(
+        &coverage,
+        &serde_json::json!({
+            "schema": "polyweather.coverage_report.v1",
+            "journal_verified": false,
+            "readiness": {
+                "status": "DATA_COMPLETE",
+                "pilot_pass": true,
+                "mm_pass": false,
+                "reasons": ["journal has no terminal SessionEnd marker"]
+            }
+        }),
+    );
+    let out = dir.path().join("launch-decision.json");
+    let output = bin()
+        .args([
+            "launch-decision",
+            "--coverage",
+            coverage.to_str().expect("coverage path"),
+            "--out",
+            out.to_str().expect("out path"),
+        ])
+        .output()
+        .expect("run launch-decision");
+    assert!(
+        !output.status.success(),
+        "an unverified journal must never authorize a seven-day launch"
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&out).expect("decision output"))
+            .expect("decision JSON");
+    assert_eq!(report.get("pilot_pass"), Some(&serde_json::json!(false)));
+    assert_eq!(
+        report.get("decision"),
+        Some(&serde_json::json!("BLOCKED_PILOT_GATE"))
+    );
+}
+
+#[test]
+fn launch_decision_requires_a_passing_data_status_not_just_the_boolean() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let coverage = dir.path().join("coverage.json");
+    coverage_report(
+        &coverage,
+        &serde_json::json!({
+            "schema": "polyweather.coverage_report.v1",
+            "journal_verified": true,
+            "readiness": {
+                "status": "DATA_INCOMPLETE",
+                "pilot_pass": true,
+                "mm_pass": false,
+                "reasons": []
+            }
+        }),
+    );
+    let out = dir.path().join("launch-decision.json");
+    let output = bin()
+        .args([
+            "launch-decision",
+            "--coverage",
+            coverage.to_str().expect("coverage path"),
+            "--out",
+            out.to_str().expect("out path"),
+        ])
+        .output()
+        .expect("run launch-decision");
+    assert!(
+        !output.status.success(),
+        "a contradictory pilot_pass=true under DATA_INCOMPLETE must fail closed"
+    );
 }
 
 #[test]

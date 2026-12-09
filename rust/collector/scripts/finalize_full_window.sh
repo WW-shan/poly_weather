@@ -35,6 +35,8 @@ ORDER_B=${5:?second maker order}
 RESOLUTIONS=${6:-}
 PROXY=${PM_PROXY:-}
 ALLOW_UNVERIFIED=${PM_ALLOW_UNVERIFIED:-0}
+PORTFOLIO_PARTICIPATION=${PM_PORTFOLIO_PARTICIPATION:-1}
+PORTFOLIO_LATENCY_MS=${PM_PORTFOLIO_LATENCY_MS:-0}
 REPLAY_TOKEN=${ORDER_A%%:*}
 
 EXIT_PREFLIGHT=11
@@ -50,6 +52,12 @@ EXIT_UNVERIFIED=18
 [[ -n "$ORDER_A" && -n "$ORDER_B" && "$ORDER_A" == *:*:*:* && "$ORDER_B" == *:*:*:* ]] || {
   echo "two <token>:<buy|sell>:<price>:<size> orders required" >&2; exit 2;
 }
+[[ -n "${ORDER_A%%:*}" && -n "${ORDER_B%%:*}" ]] || {
+  echo "portfolio order token ids must be non-empty" >&2; exit 2;
+}
+case "$PORTFOLIO_LATENCY_MS" in
+  ''|*[!0-9]*) echo "PM_PORTFOLIO_LATENCY_MS must be a non-negative integer" >&2; exit 2 ;;
+esac
 [[ "${ORDER_A%%:*}" != "${ORDER_B%%:*}" ]] || {
   echo "the two portfolio orders must target different outcome legs" >&2; exit 2;
 }
@@ -121,7 +129,7 @@ COVERAGE_PRE_ARGS=(coverage --events "$JOURNAL" --profile "$PROFILE" "${UNVERIFI
 REPLAY_ARGS=(replay --events "$JOURNAL" --profile "$PROFILE" --token "$REPLAY_TOKEN" --clock receive "${UNVERIFIED_FLAG[@]}")
 PORTFOLIO_ARGS=(simulate-portfolio --events "$JOURNAL" --profile "$PROFILE" \
   --order "$ORDER_A" --order "$ORDER_B" \
-  --participation 1 --latency-ms 0 "${UNVERIFIED_FLAG[@]}")
+  --participation "$PORTFOLIO_PARTICIPATION" --latency-ms "$PORTFOLIO_LATENCY_MS" "${UNVERIFIED_FLAG[@]}")
 SWEEP_ARGS=()
 DENOMINATOR_ARGS=()
 COVERAGE_PRE="$OUT_DIR/final-coverage-pre-denominator.json"
@@ -297,7 +305,7 @@ python3 - "$OUT_DIR" "$SIZE" "$SHA" "$SESSION" "$RESOLUTIONS" \
   "$EXIT_DENOMINATOR" "$EXIT_POSTRUN" "$EXIT_MANIFEST" "$JOURNAL" "$EXIT_UNVERIFIED" \
   "$BIN_SHA" "$POST_SIZE" "$POST_SHA" "$JOURNAL_MUTATED" \
   "$PROFILE" "$PROFILE_SHA" "$POST_PROFILE_SHA" "$PROFILE_MUTATED" "$REPLAY_TOKEN" \
-  "$BIN_GIT_SHA" <<'PY' || REPORT_STATUS=$?
+  "$BIN_GIT_SHA" "$PORTFOLIO_LATENCY_MS" <<'PY' || REPORT_STATUS=$?
 import json
 import hashlib
 import sys
@@ -344,6 +352,7 @@ post_profile_sha = sys.argv[31]
 profile_mutated = sys.argv[32] == "1"
 replay_token = sys.argv[33]
 bin_git_sha = sys.argv[34]
+portfolio_latency_ms = int(sys.argv[35])
 
 def sha256_file(path):
     try:
@@ -596,6 +605,90 @@ else:
                     "bin_exit_code": 0,
                     "artifact": str(artifact),
                     "artifact_error": "denominator artifact is empty",
+                })
+    if (
+        denominator_status == 0
+        and denominator_export.is_file()
+        and attested_denominators.is_file()
+        and resolutions
+        and Path(resolutions).is_file()
+    ):
+        try:
+            attested_doc = json.loads(attested_denominators.read_text())
+            export_doc = json.loads(denominator_export.read_text())
+            postrun_doc = json.loads(Path(resolutions).read_text())
+        except Exception as exc:
+            failures.append({
+                "stage": "denominator-sweep",
+                "reason": "denominator-artifact-unparseable",
+                "exit_code": stage_exit["denominator-sweep"],
+                "bin_exit_code": 0,
+                "artifact": str(attested_denominators),
+                "artifact_error": str(exc),
+            })
+        else:
+            expected_export_sha = attested_doc.get("trade_export_sha256")
+            actual_export_sha = sha256_file(denominator_export)
+            if expected_export_sha != actual_export_sha:
+                failures.append({
+                    "stage": "denominator-sweep",
+                    "reason": "denominator-export-binding-mismatch",
+                    "exit_code": stage_exit["denominator-sweep"],
+                    "bin_exit_code": 0,
+                    "artifact": str(denominator_export),
+                    "artifact_error": "attested trade_export_sha256 %r does not match current export %r" % (expected_export_sha, actual_export_sha),
+                })
+            expected_postrun_sha = attested_doc.get("postrun_evidence_sha256")
+            actual_postrun_sha = sha256_file(Path(resolutions))
+            if expected_postrun_sha != actual_postrun_sha:
+                failures.append({
+                    "stage": "denominator-sweep",
+                    "reason": "denominator-postrun-binding-mismatch",
+                    "exit_code": stage_exit["denominator-sweep"],
+                    "bin_exit_code": 0,
+                    "artifact": str(resolutions),
+                    "artifact_error": "attested postrun_evidence_sha256 %r does not match current post-run evidence %r" % (expected_postrun_sha, actual_postrun_sha),
+                })
+            if export_doc.get("sweep_complete") is not True or export_doc.get("incomplete_conditions") != 0:
+                failures.append({
+                    "stage": "denominator-sweep",
+                    "reason": "denominator-export-incomplete",
+                    "exit_code": stage_exit["denominator-sweep"],
+                    "bin_exit_code": 0,
+                    "artifact": str(denominator_export),
+                    "artifact_error": "trade export must be complete with zero incomplete conditions",
+                })
+            if export_doc.get("unique_trades") != attested_doc.get("expected_public_trades"):
+                failures.append({
+                    "stage": "denominator-sweep",
+                    "reason": "denominator-count-mismatch",
+                    "exit_code": stage_exit["denominator-sweep"],
+                    "bin_exit_code": 0,
+                    "artifact": str(attested_denominators),
+                    "artifact_error": "attested expected_public_trades %r does not match export unique_trades %r" % (attested_doc.get("expected_public_trades"), export_doc.get("unique_trades")),
+                })
+            window = export_doc.get("window") if isinstance(export_doc.get("window"), dict) else {}
+            started_at_ms = window.get("started_at_ms")
+            ended_at_ms = window.get("ended_at_ms")
+            closed_within = 0
+            conditions = postrun_doc.get("conditions")
+            if isinstance(conditions, list) and isinstance(started_at_ms, int) and isinstance(ended_at_ms, int):
+                for condition in conditions:
+                    if (
+                        isinstance(condition, dict)
+                        and condition.get("closed") is True
+                        and isinstance(condition.get("closed_time_ms"), int)
+                        and started_at_ms <= condition["closed_time_ms"] <= ended_at_ms
+                    ):
+                        closed_within += 1
+            if closed_within != attested_doc.get("lifecycle_closes"):
+                failures.append({
+                    "stage": "denominator-sweep",
+                    "reason": "denominator-lifecycle-count-mismatch",
+                    "exit_code": stage_exit["denominator-sweep"],
+                    "bin_exit_code": 0,
+                    "artifact": str(attested_denominators),
+                    "artifact_error": "attested lifecycle_closes %r does not match post-run closes within the window %d" % (attested_doc.get("lifecycle_closes"), closed_within),
                 })
 
 manifest_path = journal_path.parent / "manifest.json"
@@ -1304,6 +1397,56 @@ if portfolio_failure is None:
                 "artifact": str(out / "final-portfolio.json"),
                 "artifact_error": "portfolio evidence must fill at least two distinct outcome legs, got %r" % sorted(fill_tokens),
             })
+
+    action_problems = []
+    if portfolio.get("queue_model") != "public_l2_touch_conservative_v1":
+        action_problems.append(
+            "queue_model must be public_l2_touch_conservative_v1, got %r"
+            % (portfolio.get("queue_model"),)
+        )
+    for field, minimum in (
+        ("submitted_orders", 2),
+        ("partial_fill_orders", 1),
+        ("cancelled_orders", 1),
+        ("replaced_orders", 1),
+        ("fee_schedule_orders", 1),
+    ):
+        value = portfolio.get(field)
+        if type(value) is not int or value < minimum:
+            action_problems.append("%s must be an integer >= %d, got %r" % (field, minimum, value))
+    latencies = portfolio.get("order_latencies_ms")
+    if not isinstance(latencies, list) or any(type(value) is not int or value < 0 for value in latencies):
+        action_problems.append("order_latencies_ms must be a list of non-negative integers")
+    elif portfolio_latency_ms <= 0:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-latency-not-exercised",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "PM_PORTFOLIO_LATENCY_MS must be greater than zero for MM evidence",
+        })
+    elif portfolio_latency_ms not in latencies:
+        action_problems.append(
+            "order_latencies_ms %r does not include the configured PM_PORTFOLIO_LATENCY_MS=%d"
+            % (latencies, portfolio_latency_ms)
+        )
+    try:
+        fees = PyDecimal(str(portfolio.get("fees")))
+    except (InvalidOperation, ValueError):
+        action_problems.append("fees must be a decimal value")
+    else:
+        if fees < 0:
+            action_problems.append("fees must be non-negative")
+    if action_problems:
+        failures.append({
+            "stage": "portfolio",
+            "reason": "portfolio-action-evidence-missing",
+            "exit_code": stage_exit["portfolio"],
+            "bin_exit_code": 0,
+            "artifact": str(out / "final-portfolio.json"),
+            "artifact_error": "; ".join(action_problems),
+        })
 
 if journal_mutated:
     failures.append({

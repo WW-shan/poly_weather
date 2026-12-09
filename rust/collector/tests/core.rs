@@ -223,6 +223,50 @@ fn profile_parses_generic_outcome_legs_and_never_infers_missing_fees() {
 }
 
 #[test]
+fn catalog_requires_explicit_active_closed_and_defaults_missing_accepting_orders_to_false() {
+    let profile = ProfileSpec::from_toml_str(include_str!("../../profiles/weather.toml"))
+        .expect("profile parses");
+    let base = json!({
+        "conditionId": "0xambiguity",
+        "slug": "highest-temperature-test",
+        "question": "Will the test pass?",
+        "active": true,
+        "closed": false,
+        "acceptingOrders": true,
+        "outcomes": ["YES", "NO"],
+        "clobTokenIds": ["yes-token", "no-token"]
+    });
+    for missing in ["active", "closed"] {
+        let mut market = base.clone();
+        market.as_object_mut().expect("object").remove(missing);
+        let page = json!([{ "slug": "weather-event", "markets": [market] }]);
+        let parsed =
+            parse_catalog_page(&profile, &page, 1_000, "source-hash").expect("page still parses");
+        assert!(
+            parsed.markets.is_empty(),
+            "a market missing {missing} must not be silently admitted"
+        );
+        assert!(
+            !parsed.conflicting_conditions.is_empty(),
+            "a market missing {missing} must be quarantined, not dropped"
+        );
+    }
+
+    let mut missing_accepting = base;
+    missing_accepting
+        .as_object_mut()
+        .expect("object")
+        .remove("acceptingOrders");
+    let page = json!([{ "slug": "weather-event", "markets": [missing_accepting] }]);
+    let parsed = parse_catalog_page(&profile, &page, 1_001, "source-hash").expect("page parses");
+    assert_eq!(parsed.markets.len(), 1);
+    assert!(
+        !parsed.markets[0].accepting_orders,
+        "missing acceptingOrders is unknown and must fail closed for execution"
+    );
+}
+
+#[test]
 fn a_non_weather_profile_parses_and_admits_all_outcome_legs() {
     let profile = ProfileSpec::from_toml_str(
         r#"
@@ -706,6 +750,45 @@ fn a_newer_cross_shard_snapshot_can_take_ownership_after_reassignment() {
 }
 
 #[test]
+fn a_cross_shard_snapshot_with_only_a_higher_sequence_cannot_overwrite_newer_state() {
+    let mut cache = BookCache::new(8);
+    cache.register(
+        "sequence-authority-token",
+        0,
+        1,
+        Some(d("0.01")),
+        Some(d("5")),
+        None,
+    );
+    cache
+        .apply_snapshot(
+            &snapshot("sequence-authority-token", 1_000, Some(10)),
+            1_000,
+            44,
+            1,
+        )
+        .expect("owner snapshot");
+
+    // Sequence numbers are connection/owner evidence. A different shard's
+    // higher number is not proof that an older exchange timestamp is newer
+    // state; accepting it would let stale depth overwrite the owning book.
+    let result = cache
+        .apply_snapshot(
+            &snapshot("sequence-authority-token", 900, Some(11)),
+            1_100,
+            8,
+            2,
+        )
+        .expect("cross-shard candidate");
+    assert!(!result.applied);
+    assert_eq!(result.reason.as_deref(), Some("cross_shard_snapshot"));
+    let view = cache.snapshot("sequence-authority-token").expect("view");
+    assert_eq!(view.shard, 44);
+    assert_eq!(view.exchange_ts_ms, Some(1_000));
+    assert_eq!(view.exchange_sequence, Some(10));
+}
+
+#[test]
 fn a_lower_generation_delta_from_the_owner_is_stale_not_a_gap() {
     let mut cache = BookCache::new(8);
     cache.register("old-gen-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
@@ -1079,6 +1162,36 @@ fn a_transient_touch_mismatch_is_debounced() {
         "a mismatch resolved within the debounce window must not require a repair"
     );
     assert_eq!(cache.stats().touch_mismatches, 1);
+}
+
+#[test]
+fn end_of_stream_promotes_an_unexpired_touch_mismatch() {
+    let mut cache = BookCache::new(8);
+    cache.register("eof-token", 0, 1, Some(d("0.01")), Some(d("5")), None);
+    cache
+        .apply_snapshot(&snapshot("eof-token", 1_000, Some(1)), 1_000, 0, 1)
+        .expect("snapshot");
+    let mut mismatched = delta("eof-token", 1_010, None);
+    mismatched.changes[0].price = d("0.45");
+    mismatched.changes[0].size = d("11");
+    mismatched.best_bid = Some(d("0.40"));
+    mismatched.best_ask = Some(d("0.44"));
+    cache
+        .apply_delta(&mismatched, 1_010, 0, 1)
+        .expect("mismatch");
+    let view = cache.snapshot("eof-token").expect("view");
+    assert!(view.pending_mismatch);
+    assert!(!view.execution_ready);
+
+    // The journal ends before the 250 ms debounce expires. There is no later
+    // event that could confirm the touch, so the final scan must fail closed.
+    cache.flush_pending_mismatches(1_050);
+    let view = cache.snapshot("eof-token").expect("view");
+    assert!(
+        view.repair_required,
+        "an unexpired mismatch at end of stream must become repair-required"
+    );
+    assert!(!view.execution_ready);
 }
 
 #[test]
@@ -2140,6 +2253,7 @@ fn readiness_distinguishes_pilot_from_full_mm_readiness() {
         unready_at_end_legs: 0,
         out_of_scope_events: 0,
         collector_append_errors: Some(0),
+        collector_parse_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         rest_repair_events: 10,
@@ -3125,12 +3239,89 @@ fn portfolio_execution_streams_multiple_legs_and_clears_by_exact_settlement() {
         ContinuityPolicy::ExchangeSequenceRequired,
     )
     .expect("portfolio simulate");
+    assert_eq!(
+        report.session_id.as_deref(),
+        Some("portfolio-execution-session"),
+        "a streaming portfolio report must name the journal session it replayed"
+    );
+    assert_eq!(report.submitted_orders, 2);
+    assert_eq!(report.partial_fill_orders, 0);
+    assert_eq!(report.cancelled_orders, 0);
+    assert_eq!(report.replaced_orders, 0);
+    assert_eq!(report.fee_schedule_orders, 2);
+    assert_eq!(report.order_latencies_ms, vec![0]);
+    assert_eq!(
+        report.queue_model,
+        polyweather_collector::execution::PUBLIC_L2_TOUCH_CONSERVATIVE_V1
+    );
     assert_eq!(report.fills.len(), 2);
     assert_eq!(report.inventory.get("token-1"), Some(&Decimal::ZERO));
     assert_eq!(report.inventory.get("token-1-no"), Some(&Decimal::ZERO));
     assert_eq!(report.unresolved_positions, 0);
     assert_eq!(report.cash, d("1"));
     assert_eq!(report.pnl_status, "PNL_PENDING");
+}
+
+#[test]
+fn execution_report_exposes_partial_fill_cancel_replace_latency_and_fee_evidence() {
+    let mut sim = ExecutionSimulator::new(QueueModel::public_l2_touch_conservative(d("1")));
+    sim.register_market(&market("c-actions", "actions-token"));
+    for token in ["actions-token", "actions-token-no"] {
+        sim.apply_snapshot(&snapshot(token, 1_000, Some(1)), 1_000, 0, 1)
+            .expect("book");
+    }
+
+    sim.submit_order(OrderIntent {
+        order_id: "partial-order".to_string(),
+        condition_id: "c-actions".to_string(),
+        token_id: "actions-token".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("10"),
+        created_at_ms: 1_010,
+        latency_ms: 250,
+        cancel_at_ms: None,
+    })
+    .expect("partial order");
+    let fills = sim
+        .on_public_trade(
+            &PublicTrade {
+                token_id: "actions-token".to_string(),
+                exchange_ts_ms: 1_300,
+                price: d("0.40"),
+                size: d("10"),
+                side: Side::Sell,
+                trade_id: Some("partial-fill".to_string()),
+                source: polyweather_collector::model::PublicTradeSource::DataApi,
+            },
+            1_300,
+        )
+        .expect("partial trade");
+    assert_eq!(fills.len(), 1);
+    sim.replace_order("partial-order", d("0.39"), d("10"), 1_400)
+        .expect("replace");
+
+    sim.submit_order(OrderIntent {
+        order_id: "cancel-order".to_string(),
+        condition_id: "c-actions".to_string(),
+        token_id: "actions-token-no".to_string(),
+        side: Side::Buy,
+        price: d("0.40"),
+        size: d("5"),
+        created_at_ms: 1_410,
+        latency_ms: 500,
+        cancel_at_ms: Some(2_000),
+    })
+    .expect("cancel order");
+    assert!(sim.cancel_order("cancel-order", 2_000));
+
+    let report = sim.report();
+    assert_eq!(report.submitted_orders, 2);
+    assert_eq!(report.partial_fill_orders, 1);
+    assert_eq!(report.cancelled_orders, 1);
+    assert_eq!(report.replaced_orders, 1);
+    assert_eq!(report.fee_schedule_orders, 2);
+    assert_eq!(report.order_latencies_ms, vec![250, 500]);
 }
 
 #[test]
@@ -3895,6 +4086,7 @@ fn denominator_facts() -> CoverageFacts {
         unready_at_end_legs: 0,
         out_of_scope_events: 0,
         collector_append_errors: Some(0),
+        collector_parse_errors: Some(0),
         unresolved_gap_seconds: 0,
         book_delta_events: 10_000,
         rest_repair_events: 10,
@@ -3971,6 +4163,35 @@ fn collector_append_error_evidence_is_required_for_readiness() {
         .reasons
         .iter()
         .any(|reason| reason.contains("2 journal append error")));
+}
+
+#[test]
+fn collector_parse_error_evidence_is_required_for_readiness() {
+    let policy = denominator_policy();
+    let mut facts = denominator_facts();
+
+    facts.collector_parse_errors = None;
+    let missing = evaluate_readiness(&policy, &facts);
+    assert!(!missing.pilot_pass);
+    assert_eq!(missing.status, ReadinessStatus::DataBlocked);
+    assert!(missing
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("parse-error evidence is missing")));
+
+    facts.collector_parse_errors = Some(1);
+    let failed = evaluate_readiness(&policy, &facts);
+    assert_eq!(failed.status, ReadinessStatus::DataBlocked);
+    assert!(failed
+        .reasons
+        .iter()
+        .any(|reason| reason.contains("1 journal parse error")));
+
+    facts.collector_parse_errors = Some(0);
+    assert_eq!(
+        evaluate_readiness(&policy, &facts).status,
+        ReadinessStatus::DataComplete
+    );
 }
 
 #[test]

@@ -3033,3 +3033,60 @@ size alone, and a report can no longer mix one session's or one policy's
 artifact with another. This closes accidental content replacement and TOCTOU
 paths in the evidence wrappers; it does not create a signed evidence format or
 make an unverified historical scan a completion claim.
+
+## ADR-089: Fail-closed cross-checks for pilot launch, catalog, EOF books, and portfolio evidence
+
+Status: accepted (2026-12-09)
+
+Context: a second independent review of the current source found several
+fail-open edges that were not covered by the earlier tests. The most serious
+was mechanical: `ExecutionReport` did not carry a journal session id, while
+`finalize_full_window.sh` required one from every stage report. A perfectly
+valid portfolio simulation would therefore be rejected by the finalizer. The
+pilot transition also accepted a stable but stale `final-coverage-24h.json`
+without binding it to the current pilot session, and `launch-decision` could
+trust `pilot_pass=true` from an unverified or contradictory report.
+
+Decision:
+
+- `ExecutionReport` carries the journal `session_id` when it came from a
+  streaming replay. It also exposes distinct submitted, partial-fill,
+  cancelled, replaced, fee-schedule, and configured-latency evidence. The
+  finalizer requires a positive `PM_PORTFOLIO_LATENCY_MS` and
+  `partial_fill_orders >= 1`, `cancelled_orders >= 1`, `replaced_orders >= 1`,
+  `fee_schedule_orders >= 1`, at least two submitted orders, the exact
+  `public_l2_touch_conservative_v1` queue model, and a decimal `fees` field.
+- `launch-decision` unconditionally sets `pilot_pass=false` when the journal is
+  not verified, and requires a passing data status (`DATA_COMPLETE` or
+  `MM_BACKTEST_READY`) even when the report's boolean says otherwise.
+- `start_full_7d_after_pilot.sh` binds the pilot coverage to a non-empty
+  session id supplied by `POLYWEATHER_PILOT_SESSION` or
+  `$PILOT_OUT/pilot-session.txt`, requires `schema=polyweather.coverage_report.v1`,
+  `journal_verified=true`, positive journal bytes, and an mtime not earlier
+  than the pilot start. A reused report from a previous run is refused.
+- `parse_errors` is now part of `CoverageFacts`, just like `append_errors`.
+  Missing or non-zero parse-error evidence is `DATA_BLOCKED`; a hash-valid
+  journal cannot by itself prove that every public frame was understood.
+- Catalog rows with a conditionId must carry explicit boolean `active` and
+  `closed` values. Missing or mistyped values quarantine the row instead of
+  silently omitting a possibly active condition. Missing `acceptingOrders`
+  defaults to false for execution; it never defaults to true.
+- The end-of-stream touch-mismatch flush promotes a pending mismatch even when
+  its 250 ms debounce has not expired. There is no later event that could
+  confirm or resolve it, so coverage must not credit replay fidelity while
+  execution would refuse the book.
+- A cross-shard snapshot's sequence number is not treated as freshness proof.
+  Only a same-owner sequence can prove freshness; a different owner must carry
+  a strictly newer exchange timestamp or be refused and repaired by REST.
+- The attested-denominator source hash binds the source text, trade-export and
+  post-run digests, observed time, both counts, session id, and window. The
+  finalizer additionally re-hashes the current export and post-run files,
+  requires the export to be complete, and cross-checks both counts. Editing an
+  attested count without regenerating the attestation fails closed.
+
+Consequences: the new checks close the mechanical finalizer rejection, stale
+pilot authorization, unverified launch, silent parse loss, ambiguous catalog
+admission, EOF mismatch credit, cross-shard sequence overwrite, and
+unbound-denominator risks. They do not create a completed window. The current
+v17 session remains `DATA_BLOCKED`, and a fresh post-ADR-089 pilot/full run is
+still required before any `MM_BACKTEST_READY` claim.

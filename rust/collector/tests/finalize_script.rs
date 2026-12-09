@@ -91,6 +91,7 @@ mod unix {
                 .env("POLYWEATHER_PROFILE", &self.profile)
                 .env("FAKE_LOG", &self.log)
                 .env("PM_PROXY", "")
+                .env("PM_PORTFOLIO_LATENCY_MS", "250")
                 .env("PM_ALLOW_UNVERIFIED", "0");
             for (key, value) in extra_env {
                 command.env(key, value);
@@ -286,8 +287,13 @@ JSON
   denominator-sweep)
     export_path=$(arg_after --out-export "$@")
     attested_path=$(arg_after --out-attested "$@")
-    printf '%s\n' '{"unique_trades":7}' > "$export_path"
-    printf '%s\n' '{"schema":"polyweather.attested_denominators.v1"}' > "$attested_path"
+    postrun_path=$(arg_after --postrun "$@")
+    printf '%s\n' '{"schema":"polyweather.independent_trade_denominator_export.v1","session_id":"test-session","window":{"started_at_ms":1000,"ended_at_ms":2000},"unique_trades":7,"sweep_complete":true,"incomplete_conditions":0,"conditions":[],"rows":[]}' > "$export_path"
+    export_sha=$(shasum -a 256 "$export_path" | awk '{print $1}')
+    postrun_sha=$(shasum -a 256 "$postrun_path" | awk '{print $1}')
+    source="independent public Data API condition re-sweep (1) + Gamma postrun evidence; trade_export_sha256=$export_sha; postrun_sha256=$postrun_sha; expected_public_trades=7; lifecycle_closes=0; session=test-session; window=1000..2000"
+    source_sha=$(printf '%s\n' "$source" | shasum -a 256 | awk '{print $1}')
+    printf '%s\n' '{"schema":"polyweather.attested_denominators.v1","source":"'"$source"'","source_sha256":"'"$source_sha"'","observed_at_ms":3000,"expected_public_trades":7,"lifecycle_closes":0,"trade_export_sha256":"'"$export_sha"'","postrun_evidence_sha256":"'"$postrun_sha"'","session_id":"test-session","window":{"started_at_ms":1000,"ended_at_ms":2000}}' > "$attested_path"
     ;;
   replay)
     prov=$(provenance_json "$@")
@@ -330,9 +336,13 @@ JSON
       public-hash-*) policy_name=public_hash_bbo_resync_v1; hash_required=true ;;
     esac
     portfolio_policy=',"continuity_policy":"'"$policy_name"'","hash_verification_required":'"$hash_required"
+    portfolio_actions=',"queue_model":"public_l2_touch_conservative_v1","submitted_orders":2,"partial_fill_orders":1,"cancelled_orders":1,"replaced_orders":1,"order_latencies_ms":[250],"fee_schedule_orders":2,"fees":"0"'
     case "${FAKE_PORTFOLIO_MODE:-complete}" in
       narrow)
         printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
+        ;;
+      no-actions)
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
       no-settlement)
         printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
@@ -341,7 +351,7 @@ JSON
         printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"unresolved_positions":0'"$portfolio_policy$prov"'}'
         ;;
       *)
-        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_policy$prov"'}'
+        printf '%s\n' '{"session_id":"test-session","status":"ok","fills":[{"token_id":"token-a","own_fill_exact":false},{"token_id":"token-b","own_fill_exact":false}],"inventory":{},"execution_complete":true,"portfolio_complete":true,"settlement_events":[{"condition_id":"condition","winning_token_id":"token-a","resolved_at_ms":2000,"source":"gamma_closedTime_uma_resolved"}],"settled_positions":2,"open_orders":[],"unresolved_positions":0'"$portfolio_actions$portfolio_policy$prov"'}'
         ;;
     esac
     ;;
@@ -664,6 +674,41 @@ esac
             failure_reasons(&fixture.report("profile-mutated"))
                 .contains(&"profile-mutated-during-finalization"),
             "a profile changed during finalization must invalidate the scan"
+        );
+    }
+
+    #[test]
+    fn finalizer_requires_latency_partial_fill_cancel_replace_and_fee_evidence() {
+        let fixture = Fixture::new();
+
+        let happy = fixture.run("actions-happy", &[("PM_PORTFOLIO_LATENCY_MS", "250")]);
+        assert!(
+            happy.status.success(),
+            "a complete action-evidence portfolio must pass: stdout={} stderr={}",
+            String::from_utf8_lossy(&happy.stdout),
+            String::from_utf8_lossy(&happy.stderr)
+        );
+
+        let no_actions = fixture.run(
+            "actions-missing",
+            &[
+                ("FAKE_PORTFOLIO_MODE", "no-actions"),
+                ("PM_PORTFOLIO_LATENCY_MS", "250"),
+            ],
+        );
+        assert!(!no_actions.status.success());
+        assert!(
+            failure_reasons(&fixture.report("actions-missing"))
+                .contains(&"portfolio-action-evidence-missing"),
+            "a portfolio without partial/cancel/replace/fee evidence must fail closed"
+        );
+
+        let zero_latency = fixture.run("actions-zero-latency", &[("PM_PORTFOLIO_LATENCY_MS", "0")]);
+        assert!(!zero_latency.status.success());
+        assert!(
+            failure_reasons(&fixture.report("actions-zero-latency"))
+                .contains(&"portfolio-latency-not-exercised"),
+            "an MM finalizer must not accept a zero-latency portfolio scenario"
         );
     }
 }
