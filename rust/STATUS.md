@@ -55,6 +55,16 @@ compact coverage evidence, and hash are retained under
 `DATA_BLOCKED` evidence because its old binary predates the hard connection
 budget and the current continuity gates.
 
+Full feasibility analysis: `docs/MM_DATA_FEASIBILITY_2026-12-09.md`.
+Cleanup reduced `data/rust/` from 361 MB to 160 MB by removing 17 unreferenced
+historical binaries, smoke output, and transient monitor/timing/error logs;
+referenced binaries and compact pilot evidence remain. A second cleanup
+removed 134,860,557 bytes of stale legacy Python runtime state, raw HTTP cache,
+orphan startup streams, and generated Python/pytest caches. `data/tape` remains
+about 3.5 GB because current target/universe research still reads it; it is not
+an MM-ready L2 tape. There is no active collector process, tmux session, cron
+job, or weather LaunchAgent.
+
 ## Historical verdict (v17, DATA_BLOCKED, 2026-12-07)
 
 - **Source update 2026-12-08 (ADR-085/087/088):** every evidence-producing

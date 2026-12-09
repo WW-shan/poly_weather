@@ -79,6 +79,7 @@ def test_select_intervals_uses_latest_complete_retry(tmp_path):
     assert settle.select_intervals([failed, complete]) == [(100, 200, complete)]
 
 
+@pytest.mark.skipif(not H090.exists(), reason='historical H090 observer was purged')
 def test_settle_requires_two_identical_passes(tmp_path):
     source = _source(tmp_path, [_record(100, 200)])
     rows = {(100, 200): [_row(150, '0xa')]}
@@ -103,6 +104,7 @@ def test_settle_requires_two_identical_passes(tmp_path):
     assert manifest['revalidated_artifact'] is True
 
 
+@pytest.mark.skipif(not H090.exists(), reason='historical H090 observer was purged')
 def test_settle_changed_union_is_data_incomplete(tmp_path):
     source = _source(tmp_path, [_record(100, 200)])
     rows = {(100, 200): [_row(150, '0xa')]}

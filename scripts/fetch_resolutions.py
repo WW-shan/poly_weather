@@ -66,10 +66,15 @@ def fetch_winner(cond, tries=2):
     url = 'https://clob.polymarket.com/markets/' + cond
     status = 'error'
     for attempt in range(tries):
-        r = subprocess.run(
-            ['curl', '-sSL', '--max-time', '15', '-x', PROXY,
-             '-H', 'Accept: application/json', url],
-            capture_output=True, text=True)
+        try:
+            r = subprocess.run(
+                ['curl', '-sSL', '--max-time', '15', '-x', PROXY,
+                 '-H', 'Accept: application/json', url],
+                capture_output=True, text=True, timeout=20)
+        except (subprocess.TimeoutExpired, OSError):
+            status = 'error'
+            time.sleep(0.4 * (attempt + 1))
+            continue
         try:
             d = json.loads(r.stdout)
         except Exception:

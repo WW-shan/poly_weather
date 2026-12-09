@@ -8,6 +8,7 @@ import preflight_h082_inputs as pf
 
 REPO = Path(__file__).resolve().parent.parent
 PREREG = REPO / 'data/research/target_behavior_replication_2026-11-04/continuous/target_behavior_replication_20261108T1224Z/artifacts/stage_dl_h082_h073_forward_evaluator_amendment_2_20261116T103533Z/PREREG_AMENDMENT_2.json'
+pytestmark = pytest.mark.skipif(not PREREG.exists(), reason='historical H082 artifact was purged')
 
 
 def _sha(path):

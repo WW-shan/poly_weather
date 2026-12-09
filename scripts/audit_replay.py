@@ -268,12 +268,15 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
         except (TypeError, ValueError):
             continue
         fills_by_cycle[cycle_ts].append(fill)
-    settles_by_cycle = collections.defaultdict(list)
+    settle_events = []
     for event in settle_log:
         try:
-            settles_by_cycle[int(float(event.get('ts')))].append(event)
+            settle_ts = float(event.get('ts'))
         except (TypeError, ValueError):
             continue
+        settle_events.append((settle_ts, event))
+    settle_events.sort(key=lambda item: item[0])
+    settle_index = 0
 
     cash = exposure
     positions = collections.defaultdict(lambda: dict(
@@ -324,8 +327,13 @@ def rebuild_intraday_equity(start, end, cycle, book_age, exposure, fills,
         cash -= size * price
 
     for now in range(int(start), int(end), cycle):
-        # Paper/live settle before the next interval's prints.
-        for event in settles_by_cycle.get(now, ()):
+        # Paper/live settle before the next interval's prints.  Settlement
+        # observations can arrive between cycle boundaries; apply each one at
+        # the first cycle at or after its timestamp rather than dropping it.
+        while (settle_index < len(settle_events)
+               and settle_events[settle_index][0] <= now + 1e-9):
+            event = settle_events[settle_index][1]
+            settle_index += 1
             cond = str(event.get('cond') or '').lower()
             p = positions.get(cond)
             win = event.get('winner') or {}

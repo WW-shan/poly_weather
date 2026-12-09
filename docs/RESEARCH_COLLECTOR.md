@@ -1,5 +1,13 @@
 # Weather research collector and local backtest loop
 
+> **Historical reference only (updated 2026-12-09).** The Python collector
+> described here is not installed or running. The current collection boundary
+> is the Rust collector in `rust/collector`; see
+> `docs/MM_DATA_FEASIBILITY_2026-12-09.md`. The stale `data/lake` runtime
+> state and transient `data/tape/l2/.startup_*` streams were removed during
+> cleanup. The code remains for provenance and differential comparison, not
+> as an active deployment target.
+
 ## The operating rule
 
 There is exactly **one** long-running collector entry point:

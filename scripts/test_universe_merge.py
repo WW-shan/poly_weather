@@ -100,7 +100,7 @@ def test_universe_uses_accepting_orders(monkeypatch):
     def market(cid, end, accepting, closed=False):
         return dict(active=True, closed=closed, acceptingOrders=accepting,
                     endDate=end, volume24hr=1000, conditionId=cid,
-                    groupItemTitle=cid, slug=cid,
+                    groupItemTitle=cid, slug='highest-temperature-' + cid,
                     clobTokenIds=json.dumps(['y' + cid, 'n' + cid]),
                     orderPriceMinTickSize=0.001)
 
@@ -110,7 +110,7 @@ def test_universe_uses_accepting_orders(monkeypatch):
         market('0xclosed', '2999-01-01T00:00:00Z', True, closed=True),
         market('0xnoaccept', '2999-01-01T00:00:00Z', False),
     ]}
-    monkeypatch.setattr(recorder, 'get_events', lambda force=False: [ev])
+    monkeypatch.setattr(recorder, 'get_events', lambda force=False, **_kwargs: [ev])
     rows = recorder.universe(min_vol=0, force=True, closed_cids=closed)
     assert [r['conditionId'] for r in rows] == ['0xopen'], rows
     assert rows[0]['accepting'] is True
@@ -122,7 +122,7 @@ def test_universe_rejects_nonfinite_volume_and_tick(monkeypatch):
     def market(cid, vol, tick):
         return dict(active=True, closed=False, acceptingOrders=True,
                     endDate='2999-01-01T00:00:00Z', volume24hr=vol,
-                    conditionId=cid, groupItemTitle=cid, slug=cid,
+                    conditionId=cid, groupItemTitle=cid, slug='highest-temperature-' + cid,
                     clobTokenIds=json.dumps(['y' + cid, 'n' + cid]),
                     orderPriceMinTickSize=tick)
 
@@ -134,11 +134,12 @@ def test_universe_rejects_nonfinite_volume_and_tick(monkeypatch):
     ]}
     no_slug = market('0xnoslug', 100, 0.001)
     no_slug.pop('slug')
+    no_slug['question'] = 'highest-temperature-no-slug'
     ev['markets'].append(no_slug)
-    monkeypatch.setattr(recorder, 'get_events', lambda force=False: [ev])
+    monkeypatch.setattr(recorder, 'get_events', lambda force=False, **_kwargs: [ev])
     rows = recorder.universe(min_vol=50, force=True)
     assert [r['conditionId'] for r in rows] == ['0xgood', '0xnoslug'], rows
-    assert rows[1]['slug'] == '0xnoslug', rows[1]
+    assert rows[1]['slug'] == 'highest-temperature-no-slug', rows[1]
     print("universe: invalid volume/tick/tokens rejected: OK")
 
 def test_dedup_and_stability():

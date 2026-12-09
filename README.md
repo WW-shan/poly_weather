@@ -3,6 +3,17 @@
 Polymarket 天气预测市场的量化研究。参考账户
 `0x496f76BD5Cf4c2819C710aE90Ed1C84B2dc6FA5D`。
 
+> **2026-12-09 当前采集边界（取代下文所有“运行中 collector”表述）：**
+> 通用 Rust collector 当前未运行，也没有候选 MM 窗口。全量 weather、
+> `shard_size=50` 和 `min_volume_24h=1000` 流动性子集都在严格的
+> public-hash/BBO continuity 门失败；问题不是采集天数不足，而是公开 L2
+> 没有 exchange sequence，且 fallback 无法验证每一个已应用的盘口事件。
+> 当前标签保持 **`DATA_BLOCKED` / `PNL_PENDING` / `NO-GO`**。详见
+> `docs/MM_DATA_FEASIBILITY_2026-12-09.md` 和 `rust/README.md`。
+> 旧 Python collector、launchd/systemd supervisor、锁、raw HTTP cache 和
+> 一次性 startup stream 均未运行，且相关运行时垃圾已清理；保留的
+> `data/tape` 只服务现有 target/universe 研究，不能冒充完整 MM tape。
+
 > **2026-11-06 20:2x CST 当前边界（研究暂停 + 资源归档清理）：**
 > 研究执行已暂停，**不得自动重启** recorder / sweeper / watchdog /
 > paper probe。Stage AL 链上成交后 paper-copy 重试为 **`DATA_INCOMPLETE`**：

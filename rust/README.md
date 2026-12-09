@@ -19,6 +19,8 @@ Raw journals were retired under a hash-bound manifest; see
 `data/research/rust_collector/retired_raw/`. PnL remains `PNL_PENDING` and
 production remains `NO-GO`.
 
+Measured feasibility: `docs/MM_DATA_FEASIBILITY_2026-12-09.md`.
+
 ## Non-negotiable boundaries
 
 - Public, read-only data only.

@@ -24,9 +24,10 @@ sudo -u polyweather .venv/bin/pip install --upgrade pip
 sudo -u polyweather .venv/bin/pip install -r requirements.txt
 ```
 
-The historical macOS launchd job used
-`deploy/com.polyweather.research-collector.plist`; it is not loaded. The
-historical Linux systemd unit ran the same entrypoint:
+The historical macOS launchd job file has been removed during cleanup; it is
+not installed or loaded. The legacy `data/lake` runtime state and transient
+L2 startup streams were also removed. The historical Linux systemd unit ran
+the same entrypoint:
 
 ```ini
 [Unit]

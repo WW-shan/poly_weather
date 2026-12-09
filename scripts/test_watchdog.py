@@ -11,6 +11,8 @@ Covers the three failure modes that matter for an unattended desk:
 Run: python3 scripts/test_watchdog.py
 """
 import json, os, sys, tempfile
+import pytest
+from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import watchdog
@@ -520,6 +522,7 @@ def test_target_like_candidate_is_registered_once_with_frozen_limits():
         assert flag in argv, flag
 
 
+@pytest.mark.skipif(not Path('data/research/target_replication_2026-10-30').is_dir(), reason='historical target-replication artifacts were purged')
 def test_target_like_v4_argv_binds_state_config_without_prereg():
     import target_replication_gate as gate
     cand = 'shadow_target_like_q8090_low5070_v4'
@@ -537,6 +540,7 @@ def test_target_like_v4_argv_binds_state_config_without_prereg():
         'data/tape/gt.jsonl,data/tape/trades.jsonl')
 
 
+@pytest.mark.skipif(not Path('data/research/target_replication_2026-10-30').is_dir(), reason='historical target-replication artifacts were purged')
 def test_target_like_prereg_is_byte_locked_to_watchdog_argv():
     import target_replication_gate as gate
     cand = 'shadow_target_like_q8090_low5070_v4'

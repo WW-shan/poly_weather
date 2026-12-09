@@ -197,7 +197,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
     # together do not lock the initiation edge.  Pair completion below can
     # still bid only the opposite leg at a valid cap.  With no inventory this
     # early exit is unchanged.
-    if (edge < min_edge
+    if (edge + 1e-12 < min_edge
             and (not allow_pair_below_init or (iy <= 1e-9 and inn <= 1e-9))
             and not no_cont_possible):
         if not (allow_single_leg and (allow_yes != allow_no)):
@@ -360,7 +360,7 @@ def quote_bucket(b, cfg, inv=None, p_yes=None, p_alt=None):
             allow_no = False
         elif pair_no and not pair_yes:
             allow_yes = False
-    if not (pair_yes or pair_no) and edge < min_edge:
+    if not (pair_yes or pair_no) and edge + 1e-12 < min_edge:
         if no_cont_ok:
             # no_continuation is permission to keep the held-NO side at the
             # touch, not permission to emit a losing two-leg pair.  If the

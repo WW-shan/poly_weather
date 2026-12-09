@@ -22,6 +22,7 @@ on).  A pinned date goes stale the moment its cohort settles in production,
 which is exactly when the next rehearsal is wanted.
 """
 import os, sys, io, json, time, glob, shutil, hashlib, tempfile, argparse, contextlib
+import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pmlib, shadow, reconcile_settle, preregister_settle, adjudicate, cohort_mark, equity_curve
@@ -284,6 +285,7 @@ def main():
         shutil.rmtree(d)
 
 
+@pytest.mark.skipif(not os.path.isdir(B_STATE), reason='historical live shadow state was purged')
 def test_default_rehearsal_uses_current_b():
     assert DEFAULT_SRC == B_STATE
     assert os.path.isdir(B_STATE)

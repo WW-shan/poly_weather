@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Focused regressions for the active-data scanner."""
+import glob
 import json
 import time
 import os
@@ -176,6 +177,7 @@ def test_extra_asset_map_corruption_fails_closed(tmp_path):
         aad.load_extra_asset_map((str(path),))
 
 
+@pytest.mark.skipif(not glob.glob('data/research/end_horizon/paper_live_parity_current_*.json'), reason='current parity snapshot absent')
 def test_default_parity_is_current_when_available():
     assert os.path.basename(aad.DEFAULT_PARITY).startswith(
         'paper_live_parity_current_')
