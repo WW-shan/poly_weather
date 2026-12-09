@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 1513588,
+  "last_error": "shard 41 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 37 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 13 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 25 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; trade sweep: 4 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 102783 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5908,
+  "registered_tokens": 5908,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "7d69c994c34049089e3c1568c8cc55f9",
+  "status": "stopped",
+  "updated_at_ms": 1796556612045
+}

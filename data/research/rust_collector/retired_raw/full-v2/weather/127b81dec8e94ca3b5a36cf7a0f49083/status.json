@@ -1,0 +1,16 @@
+{
+  "append_errors": 0,
+  "events": 37256351,
+  "last_error": "trade sweep: 0x0243616a622be21de18e91583ff1ac79cc000b00000000000000000000000000: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x024e983a2a4cc847929b4324db107ec1c5000b00000000000000000000000a00: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x025cb41dd380635c7d2c8bb66befb2e841000b00000000000000000000000a00: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x026860faca13b016d9ceb5b17c3d64ae11000b00000000000000000000000600: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x026b80712f41e36ca1035cf8fcd726d6a1000b00000000000000000000000300: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x028187914a79268df2e6af6ac8691622ed000b00000000000000000000000800: public api transport error: Data API trades returned HTTP 500 Internal Server Error; trade sweep: 0x028f912969a510a019da5c0537e33d7630000b00000000000000000000000700: public api transport error: Data API trades returned HTTP 500 Internal Server Error; shard 9 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 6082,
+  "registered_tokens": 6082,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "127b81dec8e94ca3b5a36cf7a0f49083",
+  "status": "interrupted",
+  "stop_reason": "superseded_by_audit_adr_066",
+  "stopped_at_ms": 1796545283647,
+  "updated_at_ms": 1796542961217
+}

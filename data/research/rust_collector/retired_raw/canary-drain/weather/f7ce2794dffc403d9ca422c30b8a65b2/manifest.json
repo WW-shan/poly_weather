@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 5368709120,
+  "ended_at_ms": 1796439305134,
+  "journal_path": "data/rust/canary-drain/weather/f7ce2794dffc403d9ca422c30b8a65b2/events.jsonl.gz",
+  "last_error": "trade sweep: 11 trade(s) arrived below the since_ms checkpoint and were dropped; trade sweep: 9 trade(s) arrived below the since_ms checkpoint and were dropped",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 6,
+  "records": 142,
+  "registered_tokens": 6,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "f7ce2794dffc403d9ca422c30b8a65b2",
+  "started_at_ms": 1796439196028,
+  "status": "stopped",
+  "stop_reason": "duration_complete",
+  "storage": {
+    "bytes_per_event": "1059.774647887323943661971831",
+    "compressed_bytes": 11642,
+    "events": 142,
+    "growth_bytes_per_day": 9219188,
+    "logical_bytes": 150488,
+    "projected_14d_bytes": 129068632,
+    "projected_7d_bytes": 64534316
+  }
+}

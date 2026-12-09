@@ -1,0 +1,29 @@
+{
+  "ended_at_ms": 1796270278566,
+  "journal_path": "data/rust/full-compressed-canary/weather/66aa8f15af1d4b23a8797b28a09b785b/events.jsonl.gz",
+  "last_error": null,
+  "membership_epochs": 1,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 4518,
+  "records": 1326891,
+  "registered_tokens": 4518,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "66aa8f15af1d4b23a8797b28a09b785b",
+  "started_at_ms": 1796269851306,
+  "status": "stopped",
+  "stop_reason": "duration_complete",
+  "storage": {
+    "bytes_per_event": "595.6663523982000028638373461",
+    "compressed_bytes": 126758752,
+    "events": 1326891,
+    "growth_bytes_per_day": 25633001387,
+    "logical_bytes": 790384322,
+    "projected_14d_bytes": 358862019418
+  }
+}

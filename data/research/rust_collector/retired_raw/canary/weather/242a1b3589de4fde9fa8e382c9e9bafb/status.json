@@ -1,0 +1,12 @@
+{
+  "events": 531,
+  "last_error": null,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 80,
+  "registered_tokens": 80,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "242a1b3589de4fde9fa8e382c9e9bafb",
+  "status": "stopped",
+  "updated_at_ms": 1796267592427
+}

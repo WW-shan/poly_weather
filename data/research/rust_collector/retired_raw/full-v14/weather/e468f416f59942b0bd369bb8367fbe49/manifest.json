@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796569075203,
+  "journal_path": "data/rust/full-v14/weather/e468f416f59942b0bd369bb8367fbe49/events.jsonl.gz",
+  "last_error": "shard 326 latency watchdog: sustained delivery latency 13541ms; reconnecting; shard 259 latency watchdog: sustained delivery latency 15374ms; reconnecting; shard 327 latency watchdog: sustained delivery latency 13793ms; reconnecting; shard 299 latency watchdog: sustained delivery latency 21749ms; reconnecting; shard 273 latency watchdog: sustained delivery latency 10756ms; reconnecting; shard 326 latency watchdog: sustained delivery latency 21274ms; reconnecting; shard 327 latency watchdog: sustained delivery latency 23996ms; reconnecting; trade sweep: 94026 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5884,
+  "records": 15133546,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "e468f416f59942b0bd369bb8367fbe49",
+  "started_at_ms": 1796564190669,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "690.80608133744728433111446584",
+    "compressed_bytes": 1636933879,
+    "events": 15133546,
+    "growth_bytes_per_day": 28954878222,
+    "logical_bytes": 10454345609,
+    "projected_14d_bytes": 405368295108,
+    "projected_7d_bytes": 202684147554
+  }
+}

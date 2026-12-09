@@ -1,0 +1,12 @@
+{
+  "events": 777678,
+  "last_error": "trade sweep: 0x02a44ef99c7f6c3552253a3f842ddb7dfa000b00000000000000000000000900: public api transport error: Data API trades returned HTTP 500 Internal Server Error",
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 4540,
+  "registered_tokens": 4540,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "2abf3e289a9b401087d37c412a4dcafa",
+  "status": "stopped",
+  "updated_at_ms": 1796268265151
+}

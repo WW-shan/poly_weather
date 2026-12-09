@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796564126134,
+  "journal_path": "data/rust/full-v13/weather/b33d9f72fd1240cda3417d620059abdf/events.jsonl.gz",
+  "last_error": "shard 94 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 186 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 80 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 240 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 296 latency watchdog: sustained delivery latency 18438ms; reconnecting; shard 283 latency watchdog: sustained delivery latency 12175ms; reconnecting; trade sweep: 12 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 55796 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5884,
+  "records": 5389805,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "b33d9f72fd1240cda3417d620059abdf",
+  "started_at_ms": 1796562489313,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "689.97208062258282071429300318",
+    "compressed_bytes": 577935849,
+    "events": 5389805,
+    "growth_bytes_per_day": 30506486264,
+    "logical_bytes": 3718814970,
+    "projected_14d_bytes": 427090807696,
+    "projected_7d_bytes": 213545403848
+  }
+}

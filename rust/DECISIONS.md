@@ -3090,3 +3090,74 @@ admission, EOF mismatch credit, cross-shard sequence overwrite, and
 unbound-denominator risks. They do not create a completed window. The current
 v17 session remains `DATA_BLOCKED`, and a fresh post-ADR-089 pilot/full run is
 still required before any `MM_BACKTEST_READY` claim.
+
+## ADR-090: Stop full-universe collector optimization and pivot to diagnostic/target research
+
+Status: accepted (2026-12-09)
+
+Context: the post-ADR-089 collector was exercised on the current public
+weather universe. The evidence now separates two independent failures.
+
+1. The full active weather universe is larger than the measured local
+   subscription/activity budget. The 2026-12-09 catalog observed 2,922 active
+   markets and 5,844 outcome legs. v18 admitted 5,846 legs, stayed below the
+   nominal `240 * 25 = 6,000` token capacity, but still recorded
+   `activity_infeasible=true`: the local activity planner needed more than the
+   240 connection slots to isolate measured ten-second peaks. It produced 33
+   shard rebalances, 85 reconnects, 1,551 legs unready at the end, 215,831
+   public-hash mismatches, and 26,013 sequence-gap events. Its verdict is
+   `DATA_BLOCKED`.
+2. Raising `shard_size` does not fix the problem. A 7m11s canary with
+   `shard_size=50` reached 5,846 legs but again recorded
+   `activity_infeasible=true`, 13 rebalances, 2,279 legs unready at the end,
+   146,760 hash mismatches, and WebSocket resets. It is also `DATA_BLOCKED`.
+3. Reducing the universe does not by itself make the public feed replayable
+   under the strict public-hash/BBO policy. A 10-minute `min_volume_24h=1000`
+   canary (263 markets, 526 legs, a deliberate `LIQUID_SUBSET`) passed the
+   capacity gate (`peak_subscribed_tokens=532`, `activity_infeasible=false`)
+   but still recorded 109,693 hash mismatches, 683 sequence-gap events, 230
+   legs unready at the end, and one failed REST repair. It is `DATA_BLOCKED`.
+
+The catalog scan gives the size ladder for any future subset work:
+`min_volume_24h=0` = 2,922 markets / 5,844 legs;
+`min_volume_24h=100` = 1,069 / 2,138;
+`min_volume_24h=1000` = 263 / 526;
+`min_volume_24h=10000` = 3 / 6. These are point-in-time catalog counts, not
+claims that the selected markets have enough trades or settlement evidence.
+
+Decision:
+
+- Stop treating all-active weather as the next MM-ready collection target.
+  Do not spend more time tuning shard size, connection counts, or activity
+  packing against the current public feed. Global repacking could address the
+  capacity arithmetic, but it cannot manufacture an exchange sequence or make
+  out-of-order public hash checks pass.
+- Stop claiming that a liquid subset is a shortcut to strict MM readiness.
+  `min_volume_24h=1000` remains a useful reproducible research scope, but its
+  canary is `LIQUID_SUBSET` / `DATA_BLOCKED`, not full weather and not
+  `MM_BACKTEST_READY`.
+- Preserve the collector as a public-data ingestion, coverage, replay, and
+  execution-research tool. Its deterministic core remains useful; the
+  unresolved limitation is the source contract, not a reason to weaken the
+  continuity gates.
+- Pivot the active research direction to the existing target/behavior and
+  market-structure work, where public trades, wallet activity, resolution
+  evidence, and diagnostic replay can be evaluated without asserting exact
+  private queue or fill.
+- If MM research is resumed, require a materially different ordered data
+  source or an independently justified continuity mechanism. Do not lower
+  `max_touch_mismatch_fraction`, accept non-zero hash mismatches, drop
+  unready legs, or relabel a subset as full weather to obtain a pass.
+- Retire raw journals under the hash-bound manifest
+  `data/research/rust_collector/retired_raw/2026-12-09_retired_raw_manifest.json`.
+  Keep the compact manifest/status/coverage evidence and the three failure
+  reports:
+  `2026-12-09_v18_capacity_failure.json`,
+  `2026-12-09_shard50_canary_failure.json`, and
+  `2026-12-09_liquid_subset_canary_failure.json`.
+
+Consequences: there is no active full-window collector and no
+`MM_BACKTEST_READY` claim. The current public L2 path is
+`DATA_BLOCKED`; PnL remains `PNL_PENDING` and production remains `NO-GO`.
+Further work should improve research questions and evidence quality, not
+continue a collection loop whose measured failure mode is now known.

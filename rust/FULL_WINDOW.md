@@ -1,18 +1,27 @@
 # Seven-day full-MM data window (pre-registered)
 
-Status: **v17 process running, data verdict DATA_BLOCKED**. Session
-`fd40d4262b7f4400bec577a7f28f11af` started 2026-12-07 11:22:03 CST and is
-expected to stop on 2026-12-14 11:22:03 CST, but its binary predates ADR-075's
-hard websocket-shard budget. Live evidence (checkpoint SHA-256
-`75a18897865c15b9e7b983bf0124fcd0aae643de0741ad95d9e041c364dcd6d4`) shows
-repeated HTTP 429 handshakes and 774 unready tokens at the 8h45m checkpoint.
-It is not a candidate MM
-window even if it reaches seven calendar days. The post-ADR-080 source must be
-rebuilt and manually restarted by the user for a new run. The new source can
-use only the explicit `public_hash_bbo_resync_v1` fallback when the public feed
-leaves exchange `sequence` null; it does not claim an exact exchange sequence
-or private own queue. A fresh seven-day run and its final evidence are still
-required before any MM-readiness claim.
+Status: **stopped; no active full-MM window**. The all-active weather route
+was closed by ADR-090 on 2026-12-09 after three measured failures:
+
+- v18 (5,846 legs, `shard_size=25`) had `activity_infeasible=true`, 33 shard
+  rebalances, 85 reconnects, 1,551 legs unready at the end, 215,831 public-hash
+  mismatches, and 26,013 sequence-gap events.
+- A `shard_size=50` canary failed with `activity_infeasible=true`, 2,279 legs
+  unready at the end, and 146,760 hash mismatches.
+- A `min_volume_24h=1000` `LIQUID_SUBSET` canary passed the capacity gate but
+  still had 109,693 hash mismatches, 683 sequence-gap events, 230 legs unready
+  at the end, and one failed REST repair. It is not full weather and is not
+  MM-ready.
+
+The current public feed has no exchange sequence. The explicit
+`public_hash_bbo_resync_v1` fallback did not verify every applied book event,
+so no existing journal can be promoted to `MM_BACKTEST_READY`. Do not start
+another full-window run by tuning shard size or relaxing continuity gates.
+The active research direction is target/behavior and diagnostic
+market-structure work; a future MM attempt requires a materially different
+ordered data source or an independently justified continuity mechanism. Raw
+journals were retired under the hash-bound manifest at
+`data/research/rust_collector/retired_raw/2026-12-09_retired_raw_manifest.json`.
 The historical 24-hour pilot was scanned by the v4 release binary and
 returned `DATA_COMPLETE` for the pilot threshold; its journal has no
 `SessionEnd`, so current-source unverified handling would report
@@ -209,17 +218,19 @@ final part carries the terminal marker, but `finalize_full_window.sh` and
 members is fine; a restart begins a new session and cannot be silently
 concatenated into the same seven-day chain.
 
-Raw journals remain under ignored `data/rust/` and are never committed.
+Historical raw journals are retired under the ignored `data/rust/` boundary
+and are never committed. Their exact sizes and SHA-256 hashes, plus compact
+manifest/status/coverage evidence, are recorded in
+`data/research/rust_collector/retired_raw/2026-12-09_retired_raw_manifest.json`.
 
 ## Retention
 v15 measured 20.08 GB/day compressed over 11h49m, a seven-day projection of
-about 140.59 GB. The active v17 run starts with 251 GiB free and the collector
-stops itself if free space falls below 40 GiB. Keep v17 first; keep v15 and
-the completed historical pilot while they fit inside the reserve. Remove
-interrupted historical full journals only under an explicit, recorded
-retention decision after compact coverage/replay evidence and a hash-bound
-sample have been preserved. Never prune silently and never delete the
-research/execution/settlement/audit code or reports.
+about 140.59 GB. The historical raw journals have now been removed after the
+hash-bound retirement manifest was written; no collector is writing a new raw
+journal. Keep the compact evidence, snapshots, and target research under
+`data/tape`. Do not recreate the old full-window loop without a new ordered
+data-source decision. Never prune the research/execution/settlement/audit code
+or reports.
 
 ## Blocked and pending facts
 

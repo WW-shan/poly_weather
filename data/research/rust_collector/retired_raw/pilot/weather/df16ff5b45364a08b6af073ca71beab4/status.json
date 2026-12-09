@@ -1,0 +1,12 @@
+{
+  "events": 230458558,
+  "last_error": "public api protocol error: catalog parse error: conflicting duplicate condition 0x02e5fb0a92b912df1d767478efebfde62c000b00000000000000000000000000",
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 6640,
+  "registered_tokens": 7378,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "df16ff5b45364a08b6af073ca71beab4",
+  "status": "running",
+  "updated_at_ms": 1796370469550
+}

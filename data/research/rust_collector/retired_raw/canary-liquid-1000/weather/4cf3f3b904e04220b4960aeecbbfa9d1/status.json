@@ -1,0 +1,31 @@
+{
+  "append_errors": 0,
+  "events": 549790,
+  "last_error": "shard 16 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 21 socket: WebSocket protocol error: Connection reset without closing handshake; trade sweep: 42186 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; shard 29 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 57 socket: WebSocket protocol error: Connection reset without closing handshake; shard 11 socket: WebSocket protocol error: Connection reset without closing handshake; trade sweep: 42206 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; trade sweep: 42228 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_tokens": 532,
+  "parse_errors": 0,
+  "peak_subscribed_tokens": 532,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 530,
+  "registered_tokens": 532,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "4cf3f3b904e04220b4960aeecbbfa9d1",
+  "shard_capacity": {
+    "activity_infeasible": false,
+    "capacity_tokens": 6000,
+    "effective_max_tokens_per_shard": 25,
+    "evidence_complete": true,
+    "infeasible": false,
+    "max_websocket_shards": 240,
+    "membership_tokens": 532,
+    "peak_subscribed_tokens": 532,
+    "registered_tokens": 532,
+    "retirement_failed": false,
+    "shard_size": 25,
+    "subscribed_tokens": 530
+  },
+  "status": "stopped",
+  "subscribed_tokens": 530,
+  "updated_at_ms": 1796814238438
+}

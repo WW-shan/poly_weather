@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 5063927,
+  "last_error": "shard 5 latency watchdog: sustained delivery latency 18811ms; reconnecting; shard 15 latency watchdog: sustained delivery latency 25020ms; reconnecting; shard 12 latency watchdog: sustained delivery latency 14444ms; reconnecting; shard 51 latency watchdog: sustained delivery latency 19833ms; reconnecting; shard 5 latency watchdog: sustained delivery latency 34304ms; reconnecting; shard 19 REST repair: missing requested books: 1156899961201479874478730729709217721768588867042293603793131475911128908800, 1156899961201479874478730729709217721768588867042293603793131475911128908801; shard 5 latency watchdog: sustained delivery latency 24643ms; reconnecting; trade sweep: 63685 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5884,
+  "registered_tokens": 5886,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "6bd84c294b5c448e99ecbe841b6a4c01",
+  "status": "stopped",
+  "updated_at_ms": 1796559642169
+}

@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 15133546,
+  "last_error": "shard 326 latency watchdog: sustained delivery latency 13541ms; reconnecting; shard 259 latency watchdog: sustained delivery latency 15374ms; reconnecting; shard 327 latency watchdog: sustained delivery latency 13793ms; reconnecting; shard 299 latency watchdog: sustained delivery latency 21749ms; reconnecting; shard 273 latency watchdog: sustained delivery latency 10756ms; reconnecting; shard 326 latency watchdog: sustained delivery latency 21274ms; reconnecting; shard 327 latency watchdog: sustained delivery latency 23996ms; reconnecting; trade sweep: 94026 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5884,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "e468f416f59942b0bd369bb8367fbe49",
+  "status": "stopped",
+  "updated_at_ms": 1796569075214
+}

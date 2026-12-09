@@ -1,0 +1,527 @@
+{
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "provenance": {
+    "binary_version": "0.1.0",
+    "git_sha": "unknown",
+    "journal_bytes": 11056958029
+  },
+  "records": 105088431,
+  "schema": "polyweather.replay_report.v1",
+  "session_id": "6932bf6122014a95992324a1f452120d",
+  "session_id_note": null,
+  "snapshots": {
+    "1137738406462184600628624526270019670193407475511063179318463020645604131584": {
+      "asks": [
+        {
+          "price": "0.043",
+          "size": "20"
+        },
+        {
+          "price": "0.044",
+          "size": "5"
+        },
+        {
+          "price": "0.054",
+          "size": "5"
+        },
+        {
+          "price": "0.064",
+          "size": "5"
+        },
+        {
+          "price": "0.074",
+          "size": "5"
+        },
+        {
+          "price": "0.09",
+          "size": "32"
+        },
+        {
+          "price": "0.164",
+          "size": "10"
+        },
+        {
+          "price": "0.165",
+          "size": "16"
+        },
+        {
+          "price": "0.174",
+          "size": "10.02"
+        },
+        {
+          "price": "0.398",
+          "size": "75"
+        },
+        {
+          "price": "0.399",
+          "size": "20"
+        },
+        {
+          "price": "0.54",
+          "size": "10.86"
+        },
+        {
+          "price": "0.699",
+          "size": "50"
+        },
+        {
+          "price": "0.7",
+          "size": "5"
+        },
+        {
+          "price": "0.74",
+          "size": "19.23"
+        },
+        {
+          "price": "0.8",
+          "size": "5"
+        },
+        {
+          "price": "0.81",
+          "size": "5.26"
+        },
+        {
+          "price": "0.82",
+          "size": "5.55"
+        },
+        {
+          "price": "0.83",
+          "size": "5.88"
+        },
+        {
+          "price": "0.84",
+          "size": "6.25"
+        },
+        {
+          "price": "0.85",
+          "size": "6.66"
+        },
+        {
+          "price": "0.86",
+          "size": "7.14"
+        },
+        {
+          "price": "0.87",
+          "size": "7.69"
+        },
+        {
+          "price": "0.88",
+          "size": "8.33"
+        },
+        {
+          "price": "0.89",
+          "size": "54.54"
+        },
+        {
+          "price": "0.9",
+          "size": "10"
+        },
+        {
+          "price": "0.91",
+          "size": "21.11"
+        },
+        {
+          "price": "0.92",
+          "size": "12.5"
+        },
+        {
+          "price": "0.93",
+          "size": "14.28"
+        },
+        {
+          "price": "0.94",
+          "size": "16.66"
+        },
+        {
+          "price": "0.95",
+          "size": "20"
+        },
+        {
+          "price": "0.96",
+          "size": "25"
+        },
+        {
+          "price": "0.97",
+          "size": "39.33"
+        },
+        {
+          "price": "0.98",
+          "size": "300"
+        },
+        {
+          "price": "0.99",
+          "size": "100"
+        },
+        {
+          "price": "0.998",
+          "size": "250"
+        },
+        {
+          "price": "0.999",
+          "size": "130"
+        }
+      ],
+      "best_ask": "0.043",
+      "best_bid": "0.002",
+      "bids": [
+        {
+          "price": "0.002",
+          "size": "17.35"
+        },
+        {
+          "price": "0.001",
+          "size": "110"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528777773,
+      "generation": 4,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528778047,
+      "repair_required": true,
+      "shard": 14,
+      "tick_size": "0.001",
+      "token_id": "1137738406462184600628624526270019670193407475511063179318463020645604131584",
+      "version": 40877
+    },
+    "1137738406462184600628624526270019670193407475511063179318463020645604131585": {
+      "asks": [
+        {
+          "price": "0.998",
+          "size": "17.35"
+        },
+        {
+          "price": "0.999",
+          "size": "110"
+        }
+      ],
+      "best_ask": "0.998",
+      "best_bid": "0.957",
+      "bids": [
+        {
+          "price": "0.957",
+          "size": "20"
+        },
+        {
+          "price": "0.956",
+          "size": "5"
+        },
+        {
+          "price": "0.946",
+          "size": "5"
+        },
+        {
+          "price": "0.936",
+          "size": "5"
+        },
+        {
+          "price": "0.926",
+          "size": "5"
+        },
+        {
+          "price": "0.91",
+          "size": "32"
+        },
+        {
+          "price": "0.836",
+          "size": "10"
+        },
+        {
+          "price": "0.835",
+          "size": "16"
+        },
+        {
+          "price": "0.826",
+          "size": "10.02"
+        },
+        {
+          "price": "0.602",
+          "size": "75"
+        },
+        {
+          "price": "0.601",
+          "size": "20"
+        },
+        {
+          "price": "0.46",
+          "size": "10.86"
+        },
+        {
+          "price": "0.301",
+          "size": "50"
+        },
+        {
+          "price": "0.3",
+          "size": "5"
+        },
+        {
+          "price": "0.26",
+          "size": "19.23"
+        },
+        {
+          "price": "0.2",
+          "size": "5"
+        },
+        {
+          "price": "0.19",
+          "size": "5.26"
+        },
+        {
+          "price": "0.18",
+          "size": "5.55"
+        },
+        {
+          "price": "0.17",
+          "size": "5.88"
+        },
+        {
+          "price": "0.16",
+          "size": "6.25"
+        },
+        {
+          "price": "0.15",
+          "size": "6.66"
+        },
+        {
+          "price": "0.14",
+          "size": "7.14"
+        },
+        {
+          "price": "0.13",
+          "size": "7.69"
+        },
+        {
+          "price": "0.12",
+          "size": "8.33"
+        },
+        {
+          "price": "0.11",
+          "size": "54.54"
+        },
+        {
+          "price": "0.1",
+          "size": "10"
+        },
+        {
+          "price": "0.09",
+          "size": "21.11"
+        },
+        {
+          "price": "0.08",
+          "size": "12.5"
+        },
+        {
+          "price": "0.07",
+          "size": "14.28"
+        },
+        {
+          "price": "0.06",
+          "size": "16.66"
+        },
+        {
+          "price": "0.05",
+          "size": "20"
+        },
+        {
+          "price": "0.04",
+          "size": "25"
+        },
+        {
+          "price": "0.03",
+          "size": "39.33"
+        },
+        {
+          "price": "0.02",
+          "size": "300"
+        },
+        {
+          "price": "0.01",
+          "size": "100"
+        },
+        {
+          "price": "0.002",
+          "size": "250"
+        },
+        {
+          "price": "0.001",
+          "size": "130"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528777773,
+      "generation": 4,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528778047,
+      "repair_required": true,
+      "shard": 14,
+      "tick_size": "0.001",
+      "token_id": "1137738406462184600628624526270019670193407475511063179318463020645604131585",
+      "version": 40877
+    },
+    "50150726561908742242252202892760835292035687892925458576708130177868866055532": {
+      "asks": [
+        {
+          "price": "0.95",
+          "size": "141.27"
+        },
+        {
+          "price": "0.96",
+          "size": "136"
+        }
+      ],
+      "best_ask": "0.95",
+      "best_bid": "0.61",
+      "bids": [
+        {
+          "price": "0.61",
+          "size": "136.21"
+        },
+        {
+          "price": "0.6",
+          "size": "42.5"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528795102,
+      "generation": 5,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528795302,
+      "repair_required": true,
+      "shard": 45,
+      "tick_size": "0.01",
+      "token_id": "50150726561908742242252202892760835292035687892925458576708130177868866055532",
+      "version": 1149
+    },
+    "58085523425913012211411093504670024471901887515850139416949134416052589357417": {
+      "asks": [
+        {
+          "price": "0.39",
+          "size": "136.21"
+        },
+        {
+          "price": "0.4",
+          "size": "42.5"
+        }
+      ],
+      "best_ask": "0.39",
+      "best_bid": "0.05",
+      "bids": [
+        {
+          "price": "0.05",
+          "size": "141.27"
+        },
+        {
+          "price": "0.04",
+          "size": "136"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528795102,
+      "generation": 6,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528795301,
+      "repair_required": true,
+      "shard": 46,
+      "tick_size": "0.01",
+      "token_id": "58085523425913012211411093504670024471901887515850139416949134416052589357417",
+      "version": 1149
+    },
+    "697016890987900999444378422483343644672358527893718332735968108379402928128": {
+      "asks": [
+        {
+          "price": "0.99",
+          "size": "20"
+        },
+        {
+          "price": "0.999",
+          "size": "135"
+        }
+      ],
+      "best_ask": "0.99",
+      "best_bid": "0.97",
+      "bids": [
+        {
+          "price": "0.97",
+          "size": "20"
+        },
+        {
+          "price": "0.01",
+          "size": "20"
+        },
+        {
+          "price": "0.001",
+          "size": "130"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528784654,
+      "generation": 4,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528784913,
+      "repair_required": true,
+      "shard": 47,
+      "tick_size": "0.001",
+      "token_id": "697016890987900999444378422483343644672358527893718332735968108379402928128",
+      "version": 895
+    },
+    "697016890987900999444378422483343644672358527893718332735968108379402928129": {
+      "asks": [
+        {
+          "price": "0.03",
+          "size": "20"
+        },
+        {
+          "price": "0.99",
+          "size": "20"
+        },
+        {
+          "price": "0.999",
+          "size": "130"
+        }
+      ],
+      "best_ask": "0.03",
+      "best_bid": "0.01",
+      "bids": [
+        {
+          "price": "0.01",
+          "size": "20"
+        },
+        {
+          "price": "0.001",
+          "size": "135"
+        }
+      ],
+      "exchange_sequence": null,
+      "exchange_ts_ms": 1796528784654,
+      "generation": 4,
+      "min_order_size": "5",
+      "ready": true,
+      "received_ts_ms": 1796528784913,
+      "repair_required": true,
+      "shard": 47,
+      "tick_size": "0.001",
+      "token_id": "697016890987900999444378422483343644672358527893718332735968108379402928129",
+      "version": 894
+    }
+  },
+  "summary": {
+    "canonical_public_trades": 5,
+    "duplicate_public_trades": 0,
+    "future_observed_events": 0,
+    "gaps": 12,
+    "last_received_at_ms": 1796528795302,
+    "lifecycle_conditions": 0,
+    "out_of_scope_events": 0,
+    "ready_tokens": 6,
+    "reconnects": 240,
+    "records": 97742,
+    "settlements": 0,
+    "touch_mismatches": 1076
+  }
+}

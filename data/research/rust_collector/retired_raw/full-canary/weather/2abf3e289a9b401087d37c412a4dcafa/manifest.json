@@ -1,0 +1,29 @@
+{
+  "ended_at_ms": 1796268260830,
+  "journal_path": "data/rust/full-canary/weather/2abf3e289a9b401087d37c412a4dcafa/events.jsonl",
+  "last_error": "trade sweep: 0x02a44ef99c7f6c3552253a3f842ddb7dfa000b00000000000000000000000900: public api transport error: Data API trades returned HTTP 500 Internal Server Error",
+  "membership_epochs": 1,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 4540,
+  "records": 777678,
+  "registered_tokens": 4540,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "2abf3e289a9b401087d37c412a4dcafa",
+  "started_at_ms": 1796267953102,
+  "status": "stopped",
+  "stop_reason": "duration_complete",
+  "storage": {
+    "bytes_per_event": "598.48736623641147107157461057",
+    "compressed_bytes": 58679752,
+    "events": 777678,
+    "growth_bytes_per_day": 130677713991,
+    "logical_bytes": 465430458,
+    "projected_14d_bytes": 1829487995874
+  }
+}

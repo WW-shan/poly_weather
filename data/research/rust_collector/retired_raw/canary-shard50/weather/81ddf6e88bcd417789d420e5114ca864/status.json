@@ -1,0 +1,31 @@
+{
+  "append_errors": 0,
+  "events": 1152511,
+  "last_error": "shard 38 latency watchdog: sustained delivery latency 16362ms; reconnecting; shard 61 latency watchdog: sustained delivery latency 10125ms; reconnecting; shard 116 socket: WebSocket protocol error: Connection reset without closing handshake; shard 125 socket: WebSocket protocol error: Connection reset without closing handshake; shard 186 socket: WebSocket protocol error: Connection reset without closing handshake; trade sweep: 11 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 62778 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_tokens": 5846,
+  "parse_errors": 0,
+  "peak_subscribed_tokens": 5846,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5844,
+  "registered_tokens": 5846,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "81ddf6e88bcd417789d420e5114ca864",
+  "shard_capacity": {
+    "activity_infeasible": true,
+    "capacity_tokens": 12000,
+    "effective_max_tokens_per_shard": 50,
+    "evidence_complete": true,
+    "infeasible": true,
+    "max_websocket_shards": 240,
+    "membership_tokens": 5846,
+    "peak_subscribed_tokens": 5846,
+    "registered_tokens": 5846,
+    "retirement_failed": false,
+    "shard_size": 50,
+    "subscribed_tokens": 5844
+  },
+  "status": "stopped",
+  "subscribed_tokens": 5844,
+  "updated_at_ms": 1796812568065
+}

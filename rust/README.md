@@ -10,6 +10,15 @@ public trades, lifecycle metadata, and replayable journals. Weather-specific
 selection belongs in the profile, not in the book, WAL, replay, coverage, or
 execution simulator.
 
+Current status (2026-12-09): there is no active collector and no candidate
+MM-ready window. ADR-090 stopped full-universe weather collection after v18,
+`shard_size=50`, and a `min_volume_24h=1000` liquid subset all failed the
+strict public-hash/BBO continuity gate. The collector remains useful for
+public-data ingestion, diagnostic coverage, replay, and execution research.
+Raw journals were retired under a hash-bound manifest; see
+`data/research/rust_collector/retired_raw/`. PnL remains `PNL_PENDING` and
+production remains `NO-GO`.
+
 ## Non-negotiable boundaries
 
 - Public, read-only data only.

@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 7319701,
+  "last_error": "shard 43 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; public api json error: error decoding response body; trade sweep: 0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000400: public api json error: error decoding response body; trade sweep: 0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000500: public api transport error: Data API trades: error sending request for url (https://data-api.polymarket.com/v2/trades?limit=1000&condition=0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000500&takerOnly=true); trade sweep: 0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000700: public api transport error: Data API trades: error sending request for url (https://data-api.polymarket.com/v2/trades?limit=1000&condition=0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000700&takerOnly=true); trade sweep: 0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000600: public api transport error: Data API trades: error sending request for url (https://data-api.polymarket.com/v2/trades?limit=1000&condition=0x02ea5f95109b61b0fbb96e7749292038fd000b00000000000000000000000600&takerOnly=true); trade sweep: 1 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 59754 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5714,
+  "registered_tokens": 5714,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "7d8afc63a6c24607b5bfb7e45d2f4d8c",
+  "status": "stopped",
+  "updated_at_ms": 1796548262690
+}

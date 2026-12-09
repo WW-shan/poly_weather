@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 3086320,
+  "last_error": "shard 73 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 249 latency watchdog: sustained delivery latency 23228ms; reconnecting; shard 93 latency watchdog: sustained delivery latency 13933ms; reconnecting; shard 249 latency watchdog: sustained delivery latency 18663ms; reconnecting; shard 250 latency watchdog: sustained delivery latency 17495ms; reconnecting; shard 148 latency watchdog: sustained delivery latency 6185ms; reconnecting; trade sweep: 8 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 92080 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5884,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "867bc3ccba1142b087ca3cf891f01c3d",
+  "status": "stopped",
+  "updated_at_ms": 1796562189242
+}

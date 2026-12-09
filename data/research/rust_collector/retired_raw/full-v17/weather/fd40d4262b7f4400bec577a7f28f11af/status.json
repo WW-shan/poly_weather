@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 51360550,
+  "last_error": "shard 1454 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1438 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1453 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1283 connect: websocket handshake: HTTP error: 429 Too Many Requests; trade sweep: 10 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 62228 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; shard 738 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1443 connect: websocket handshake: HTTP error: 429 Too Many Requests",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 8058,
+  "registered_tokens": 9882,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "fd40d4262b7f4400bec577a7f28f11af",
+  "status": "stopped",
+  "updated_at_ms": 1796810548322
+}

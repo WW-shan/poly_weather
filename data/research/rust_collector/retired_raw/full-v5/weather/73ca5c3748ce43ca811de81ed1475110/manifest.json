@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796556024375,
+  "journal_path": "data/rust/full-v5/weather/73ca5c3748ce43ca811de81ed1475110/events.jsonl.gz",
+  "last_error": "trade sweep: 121622 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; trade sweep: 82075 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5908,
+  "records": 2968559,
+  "registered_tokens": 5908,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "73ca5c3748ce43ca811de81ed1475110",
+  "started_at_ms": 1796554923284,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "691.35278092838983493338013494",
+    "compressed_bytes": 314037797,
+    "events": 2968559,
+    "growth_bytes_per_day": 24641801323,
+    "logical_bytes": 2052321520,
+    "projected_14d_bytes": 344985218522,
+    "projected_7d_bytes": 172492609261
+  }
+}

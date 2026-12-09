@@ -1,0 +1,45 @@
+{
+  "full_catalog": {
+    "leg_count": 5844,
+    "market_count": 2922,
+    "observed_at_ms": 1796813070423,
+    "source_sha256": "66c489bf4d591adbcc8b7d4d92d6749a970096f4244953d190876df63c2687e0"
+  },
+  "generated_at_local": "2026-12-09",
+  "interpretation": "min_volume_24h=1000 yields 526 legs, within the measured 240*25 subscription capacity; it is a LIQUID_SUBSET, not the full active weather universe.",
+  "profile": "rust/profiles/weather.toml",
+  "schema": "polyweather.weather_catalog_volume_scan.v1",
+  "source_catalog_bytes": 3436463,
+  "source_catalog_path": "data/research/rust_collector/2026-12-09_weather_catalog/catalog.json",
+  "source_catalog_sha256": "dc0c3d0bf1c42e0e73b331691fb3a6d560b85dcfc2feb5bd4cadc12be814b550",
+  "volume_thresholds": [
+    {
+      "leg_count": 5844,
+      "market_count": 2922,
+      "min_volume_24h": "0",
+      "observed_at_ms": 1796813070423,
+      "source_sha256": "66c489bf4d591adbcc8b7d4d92d6749a970096f4244953d190876df63c2687e0"
+    },
+    {
+      "leg_count": 2138,
+      "market_count": 1069,
+      "min_volume_24h": "100",
+      "observed_at_ms": 1796813130969,
+      "source_sha256": "66c489bf4d591adbcc8b7d4d92d6749a970096f4244953d190876df63c2687e0"
+    },
+    {
+      "leg_count": 526,
+      "market_count": 263,
+      "min_volume_24h": "1000",
+      "observed_at_ms": 1796813146099,
+      "source_sha256": "66c489bf4d591adbcc8b7d4d92d6749a970096f4244953d190876df63c2687e0"
+    },
+    {
+      "leg_count": 6,
+      "market_count": 3,
+      "min_volume_24h": "10000",
+      "observed_at_ms": 1796813160368,
+      "source_sha256": "66c489bf4d591adbcc8b7d4d92d6749a970096f4244953d190876df63c2687e0"
+    }
+  ]
+}

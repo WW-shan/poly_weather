@@ -1,8 +1,29 @@
 # Rust collector research evidence
 
 This directory contains compact, reviewed evidence for the generic Rust
-collector. Raw journals remain under `data/rust/` (gitignored) and are never
-committed.
+collector. Raw journals are gitignored and are never committed.
+
+## 2026-12-09 retirement and research pivot
+
+The all-active weather collection route was stopped by ADR-090. Historical raw
+journals were deleted after their exact byte counts and SHA-256 hashes were
+recorded in
+`retired_raw/2026-12-09_retired_raw_manifest.json`; compact
+manifest/status/coverage evidence remains in `retired_raw/`. The three
+hash-bound failure reports are `2026-12-09_v18_capacity_failure.json`,
+`2026-12-09_shard50_canary_failure.json`, and
+`2026-12-09_liquid_subset_canary_failure.json`.
+
+The v18 full-universe run and the `shard_size=50` canary both hit
+`activity_infeasible=true`. The `min_volume_24h=1000` liquid subset passed the
+capacity gate but still failed strict public-hash/BBO continuity: 109,693 hash
+mismatches, 683 sequence-gap events, 230 legs unready at the end, and one
+failed REST repair. No current public L2 journal is `MM_BACKTEST_READY`.
+`2026-12-09_weather_catalog/` preserves the point-in-time catalog and the
+tested volume ladder. The active research direction is target/behavior and
+diagnostic market-structure work; do not restart full-universe collection
+without a new ordered data source or an independently justified continuity
+decision.
 
 The first smoke files are transport/readiness evidence only. The full-universe
 canary adds bounded-connection, compressed-WAL, trade-sweep, exact-resolution,

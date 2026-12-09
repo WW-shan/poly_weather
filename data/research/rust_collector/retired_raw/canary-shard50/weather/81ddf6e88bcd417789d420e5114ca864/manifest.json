@@ -1,0 +1,56 @@
+{
+  "append_errors": 0,
+  "collector_binary": {
+    "binary_sha256": "39ba857e705583749e3cc3866d57cb694b80ddb62994e1e89a8be0206fc7c80d",
+    "binary_version": "0.1.0",
+    "git_sha": "e8d0eb8a8169083fade704058a4767feb69b7713"
+  },
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796812568027,
+  "journal_path": "data/rust/canary-shard50/weather/81ddf6e88bcd417789d420e5114ca864/events.jsonl.gz",
+  "last_error": "shard 38 latency watchdog: sustained delivery latency 16362ms; reconnecting; shard 61 latency watchdog: sustained delivery latency 10125ms; reconnecting; shard 116 socket: WebSocket protocol error: Connection reset without closing handshake; shard 125 socket: WebSocket protocol error: Connection reset without closing handshake; shard 186 socket: WebSocket protocol error: Connection reset without closing handshake; trade sweep: 11 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 62778 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "membership_tokens": 5846,
+  "parse_errors": 0,
+  "peak_subscribed_tokens": 5846,
+  "profile": "weather",
+  "profile_sha256": "6e83c9c537bfb08e604e75f5da05ffd8d879018cf11eab3d3a870d6c6cff35df",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5844,
+  "records": 1152511,
+  "registered_tokens": 5846,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "81ddf6e88bcd417789d420e5114ca864",
+  "shard_capacity": {
+    "activity_infeasible": true,
+    "capacity_tokens": 12000,
+    "effective_max_tokens_per_shard": 50,
+    "evidence_complete": true,
+    "infeasible": true,
+    "max_websocket_shards": 240,
+    "membership_tokens": 5846,
+    "peak_subscribed_tokens": 5846,
+    "registered_tokens": 5846,
+    "retirement_failed": false,
+    "shard_size": 50,
+    "subscribed_tokens": 5844
+  },
+  "started_at_ms": 1796812124646,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "712.45457006484102971685302787",
+    "compressed_bytes": 125267176,
+    "events": 1152511,
+    "growth_bytes_per_day": 24410346871,
+    "logical_bytes": 821111729,
+    "projected_14d_bytes": 341744856194,
+    "projected_7d_bytes": 170872428097
+  },
+  "subscribed_tokens": 5844
+}

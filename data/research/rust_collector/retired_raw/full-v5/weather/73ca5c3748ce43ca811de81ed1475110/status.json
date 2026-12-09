@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 2968559,
+  "last_error": "trade sweep: 121622 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; trade sweep: 82075 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 5908,
+  "registered_tokens": 5908,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "73ca5c3748ce43ca811de81ed1475110",
+  "status": "stopped",
+  "updated_at_ms": 1796556024387
+}

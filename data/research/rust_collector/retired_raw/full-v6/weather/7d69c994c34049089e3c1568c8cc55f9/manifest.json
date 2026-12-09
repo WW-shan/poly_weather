@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796556612033,
+  "journal_path": "data/rust/full-v6/weather/7d69c994c34049089e3c1568c8cc55f9/events.jsonl.gz",
+  "last_error": "shard 41 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 37 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 13 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 25 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; trade sweep: 4 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 102783 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5908,
+  "records": 1513588,
+  "registered_tokens": 5908,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "7d69c994c34049089e3c1568c8cc55f9",
+  "started_at_ms": 1796556058148,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "694.2891354846893606450368264",
+    "compressed_bytes": 159573670,
+    "events": 1513588,
+    "growth_bytes_per_day": 24891746640,
+    "logical_bytes": 1050867704,
+    "projected_14d_bytes": 348484452960,
+    "projected_7d_bytes": 174242226480
+  }
+}

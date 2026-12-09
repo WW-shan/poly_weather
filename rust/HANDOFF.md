@@ -1,6 +1,6 @@
 # Handoff
 
-Status date: 2026-12-08.
+Status date: 2026-12-09.
 
 ## Current state
 
@@ -11,42 +11,48 @@ exact Gamma settlement polling, durable compressed WAL with a hash chain and
 `SessionEnd`, streaming ordered replay, single-leg and multi-leg execution
 simulation, and a coverage/readiness evaluator.
 
-**v17 seven-day collection is running.** Session
-`fd40d4262b7f4400bec577a7f28f11af`, output `data/rust/full-v17`, started
-2026-12-07 11:22:03 CST, expected end 2026-12-14 11:22:03 CST. PID `37155`,
-tmux `polyweather-full-7d-v17`, monitor `polyweather-monitor-7d-v17`. The
-release binary is
-`data/rust/bin/ed0864e9-2b3a885b/polyweather-collector`, SHA-256
-`2b3a885bf5a38750dc4786dea0ba0feafc59d8922d9259c0f9c49a981814ce41`,
-built from clean commit `ed0864e9` (`git_sha=ed0864e9`). **This binary is
-known DATA_BLOCKED:** it predates the hard websocket-shard budget, exact-close
-subscription retirement (ADR-078), and the ADR-079/ADR-080/081 continuity
-gates;
-its live status has repeated HTTP 429 handshakes plus hundreds of unready legs.
-Do not promote this session from elapsed time or a clean `SessionEnd`. The user
-will manually rebuild and restart from the current source. The current source
-can use the verified `public_hash_bbo_resync_v1` fallback when the public CLOB
-feed sends `sequence: null`; it does not claim exact exchange sequence or
-private own queue. A fresh completed run and final evidence are still required.
+**There is no active collector, monitor, cron job, or weather LaunchAgent.**
+The all-active weather route was stopped by ADR-090 after measured failures at
+both capacity and continuity:
 
-Do not start any other collector or monitor. The only long-running processes
-should be the v17 collector, its `caffeinate` parent, and its single monitor.
-No cron job or weather LaunchAgent is installed.
+- v18: 5,846 legs, `activity_infeasible=true`, 33 rebalances, 85 reconnects,
+  1,551 legs unready at the end, 215,831 hash mismatches, 26,013 sequence-gap
+  events.
+- `shard_size=50` canary: `activity_infeasible=true`, 2,279 legs unready at the
+  end, 146,760 hash mismatches, and WebSocket resets.
+- `min_volume_24h=1000` `LIQUID_SUBSET`: capacity passed at 532 peak legs, but
+  109,693 hash mismatches, 683 sequence-gap events, 230 legs unready at the
+  end, and one failed REST repair. It is not full weather and not MM-ready.
 
-**Current-source replay audit (2026-12-08):** the archived v15 journal was
-replayed with the current release: `89,856,057` records, `pit_safe=true`,
-`journal_verified=true`, but the selected old leg is `execution_ready=false`
-and `repair_required=true` because v15 predates complete public hash context.
-Evidence: `data/research/rust_collector/2026-12-08_v15_current_source_replay.json`
-(SHA-256 `d244bc49aefd2b3f0665915140ffd57d9596cedfef1f3d527463d46a5d618061`).
-This is fail-closed diagnostic evidence, not a completed-window replay pass.
+All three are `DATA_BLOCKED`. The public feed has no exchange sequence, and the
+`public_hash_bbo_resync_v1` fallback did not verify every applied event even on
+the reduced universe. Do not restart a full-window run by tuning shard size or
+relaxing continuity gates. A future MM attempt needs a materially different
+ordered source or an independently justified continuity mechanism.
 
-**Current source release (2026-12-08):** clean commit `39c593ae` builds
-`data/rust/bin/39c593ae-bee22e6c/polyweather-collector`, SHA-256
-`bee22e6c8e73e2541d134092cb4f483091e6e374f736a3e3489d9ccb1b2f2ab8`.
-This is the candidate binary for a fresh post-ADR-084 run; v17 remains
-historical `DATA_BLOCKED` evidence. The current source passes 449 tests plus
-fmt and clippy, but no real window has yet passed the readiness gate.
+Raw historical journals were retired under the hash-bound manifest at
+`data/research/rust_collector/retired_raw/2026-12-09_retired_raw_manifest.json`;
+compact manifest/status/coverage evidence remains in that directory. The three
+failure reports are `2026-12-09_v18_capacity_failure.json`,
+`2026-12-09_shard50_canary_failure.json`, and
+`2026-12-09_liquid_subset_canary_failure.json`. The catalog volume scan is
+under `2026-12-09_weather_catalog/`.
+
+The latest verified source state is commit `e8d0eb8a` with the immutable
+binary `data/rust/bin/e8d0eb8a-39ba857e/polyweather-collector` (SHA-256
+`39ba857e705583749e3cc3866d57cb694b80ddb62994e1e89a8be0206fc7c80d`).
+`cargo fmt`, clippy, and 472 tests pass. This is source verification, not a
+completed window.
+
+The historical v17 session `fd40d4262b7f4400bec577a7f28f11af` was stopped
+cleanly with SIGTERM and its raw journal retired. It remains historical
+`DATA_BLOCKED` evidence. Do not promote it from elapsed time, and do not start
+another collector without a new data-source/continuity decision.
+
+The active research direction is target/behavior and diagnostic
+market-structure work. Keep `data/tape`, target research, execution, queue,
+settlement, audit, replay, and reporting code. PnL remains `PNL_PENDING` and
+production remains `NO-GO`.
 
 ## Why v17 exists
 

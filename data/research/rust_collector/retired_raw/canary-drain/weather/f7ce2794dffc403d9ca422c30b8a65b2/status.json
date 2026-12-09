@@ -1,0 +1,14 @@
+{
+  "append_errors": 0,
+  "events": 142,
+  "last_error": "trade sweep: 11 trade(s) arrived below the since_ms checkpoint and were dropped; trade sweep: 9 trade(s) arrived below the since_ms checkpoint and were dropped",
+  "parse_errors": 0,
+  "pnl_status": "PNL_PENDING",
+  "production": "NO-GO",
+  "ready_tokens": 6,
+  "registered_tokens": 6,
+  "schema": "polyweather.collector_status.v1",
+  "session_id": "f7ce2794dffc403d9ca422c30b8a65b2",
+  "status": "stopped",
+  "updated_at_ms": 1796439305144
+}

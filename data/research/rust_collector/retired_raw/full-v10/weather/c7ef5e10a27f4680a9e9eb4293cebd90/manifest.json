@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796561035619,
+  "journal_path": "data/rust/full-v10/weather/c7ef5e10a27f4680a9e9eb4293cebd90/events.jsonl.gz",
+  "last_error": "shard 13 latency watchdog: sustained delivery latency 7570ms; reconnecting; shard 13 latency watchdog: sustained delivery latency 12899ms; reconnecting; shard 166 socket: IO error: peer closed connection without sending TLS close_notify: https://docs.rs/rustls/latest/rustls/manual/_03_howto/index.html#unexpected-eof; shard 13 latency watchdog: sustained delivery latency 9900ms; reconnecting; shard 21 latency watchdog: sustained delivery latency 7560ms; reconnecting; trade sweep: 120354 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; shard 21 latency watchdog: sustained delivery latency 11474ms; reconnecting; trade sweep: 23165 trade(s) arrived below the since_ms checkpoint and were excluded from this pass",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5884,
+  "records": 3639238,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "c7ef5e10a27f4680a9e9eb4293cebd90",
+  "started_at_ms": 1796559662657,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "692.26153139750684071775465084",
+    "compressed_bytes": 386448575,
+    "events": 3639238,
+    "growth_bytes_per_day": 24319068466,
+    "logical_bytes": 2519304471,
+    "projected_14d_bytes": 340466958524,
+    "projected_7d_bytes": 170233479262
+  }
+}

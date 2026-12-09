@@ -23,14 +23,39 @@ Verification: `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D
 warnings`, and `cargo test --all-targets` pass with 472 tests. This is source
 verification, not a completed window.
 
-The live v17 process remains untouched and is now more than two days into its
-run: 50,461,947 events, 9,596 registered tokens, 5,455 ready tokens, zero
-append/parse errors, and continuing HTTP 429 handshakes. It is still
-`DATA_BLOCKED` diagnostic evidence: its old binary predates the ADR-075/080/089
-gates, and its registered population exceeds the measured 6,000-token
-capacity. No existing run is a candidate MM window.
+## Current verdict 2026-12-09 (ADR-090)
 
-## Current verdict (v17 running, DATA_BLOCKED, 2026-12-07)
+There is no active collector and no candidate MM window. The full active
+weather route is stopped after measured failures at both the capacity and
+continuity layers:
+
+- v18 admitted 5,846 legs, recorded `activity_infeasible=true`, 33 shard
+  rebalances, 85 reconnects, 1,551 legs unready at the end, 215,831 public-hash
+  mismatches, and 26,013 sequence-gap events. Verdict: `DATA_BLOCKED`.
+- A `shard_size=50` canary failed with `activity_infeasible=true`, 13
+  rebalances, 2,279 legs unready at the end, 146,760 hash mismatches, and
+  WebSocket resets. Verdict: `DATA_BLOCKED`.
+- A `min_volume_24h=1000` `LIQUID_SUBSET` canary (532 peak legs) passed the
+  capacity gate but still had 109,693 hash mismatches, 683 sequence-gap
+  events, 230 legs unready at the end, and one failed REST repair. Verdict:
+  `DATA_BLOCKED`; it is not full weather and not MM-ready.
+
+The 2026-12-09 catalog scan measured 2,922 active weather markets / 5,844 legs.
+The tested volume ladder was 1,069 / 2,138 at `min_volume_24h=100`, 263 / 526
+at `=1000`, and 3 / 6 at `=10000`. Capacity is not the only blocker: the
+public feed has no exchange sequence, and the public-hash/BBO fallback does
+not verify every applied book event even on the liquid subset. We are pivoting
+to target/behavior and diagnostic market-structure research rather than
+continuing shard tuning.
+
+The historical v17 process was stopped cleanly with SIGTERM and its raw journal
+was retired with the other historical journals. Its final status, manifest,
+compact coverage evidence, and hash are retained under
+`data/research/rust_collector/retired_raw/`. It remains historical
+`DATA_BLOCKED` evidence because its old binary predates the hard connection
+budget and the current continuity gates.
+
+## Historical verdict (v17, DATA_BLOCKED, 2026-12-07)
 
 - **Source update 2026-12-08 (ADR-085/087/088):** every evidence-producing
   replay/coverage/execution library entry point now requires an explicit

@@ -1,0 +1,96 @@
+# Generic profile definition; the core collector does not hardcode weather.
+name = "weather"
+category = "weather"
+tag_slug = "weather"
+slug_contains = []
+question_contains = []
+include_active = true
+include_closed = false
+# The first profile intentionally admits every active weather condition,
+# including both/all outcome legs. Volume is recorded but is not an admission
+# gate; it is a later profile/research decision.
+min_volume_24h = "0"
+catalog_poll_seconds = 30
+max_catalog_gap_seconds = 120
+# Pause after a complete condition-scoped Data API trade sweep.
+trade_poll_seconds = 30
+trade_sweep_workers = 4
+trade_page_limit = 1000
+trade_max_pages_per_condition = 10
+trade_overlap_seconds = 120
+trade_requests_per_second = 8
+# Tokens per websocket connection. Measured 2026-12-06 through the local
+# proxy: a connection delivering more than about 60 KB/s (~90 price_change
+# frames/s) falls into a per-connection backlog that grows until the
+# connection is replaced, and replacing it does not help because the new
+# connection is over the same limit (ADR-069). With 100 tokens the busiest
+# shard ran at 102-165 frames/s and 25-100% of its frames were late; 25 tokens
+# puts the busiest shard near 40 frames/s. 240 concurrent connections from
+# this host were verified to connect and stream.
+shard_size = 50
+# The 2026-12-06 ramp verified 240 concurrent connections from this host and
+# proxy. The activity planner must never grow beyond that measured budget:
+# v17 reached 751 planned shards, only ~25 could stay connected, and readiness
+# collapsed to 98.9% with 242 never-ready legs.
+max_websocket_shards = 240
+# Shard planning is driven by the *peak* ten-second activity bucket, not the
+# average over the rebalance interval (ADR-071). v14 showed that a ten-minute
+# average hid short bursts: a shard could average well under 40 frames/s and
+# still hit 100+ frames/s for a minute when a market neared expiry. The limit
+# below is per-token book-delta records in one 10 s bucket; a multi-token
+# frame produces one record per token, so summing records is a conservative
+# upper bound on frames. 800 records / 10 s cannot exceed 80 frames/s.
+shard_activity_limit = 800
+# Check every 30 s; retire only after two consecutive over-limit checks. A
+# single burst must not start a reconnect wave.
+rebalance_seconds = 30
+# A shard that trips the latency watchdog twice in 30 minutes is split into
+# connections of at most this many tokens; reconnecting the same assignment
+# has already been demonstrated not to fix its backlog.
+latency_split_shard_size = 5
+# Bound the connection ramp; healthy shards remain connected after the permit
+# is released. Reconnects pass through the same gate.
+# Connection ramp. With about 240 shards the old 4-way/100 ms gate left the
+# last shard's first snapshot ~97 s after membership, over the 90 s startup
+# gate (v12 measurement). 16 concurrent connects with a 25 ms stagger finish
+# the ramp in roughly 15 s; 240 simultaneous connections from this host were
+# verified to connect and stream (ADR-069).
+connect_concurrency = 16
+connect_stagger_ms = 25
+resolution_poll_seconds = 10
+# Full-depth REST reconciliation bounds silent deep-book drift. The public
+# market channel has no per-delta exchange sequence; BBO reconciliation catches
+# touch errors on every delta, while this periodic full snapshot repairs any
+# remaining deep-level divergence. Set 0 only for a reduced-volume smoke test.
+book_resync_seconds = 240
+# The public market channel has no exchange sequence. Use the explicit
+# public-L2 basis: every applied snapshot and delta must reconstruct the
+# exchange orderbook-summary SHA-1, BBO must match, and periodic full-depth
+# REST resyncs must succeed with zero failures. This never claims exact
+# exchange sequence or private own-queue/fill.
+continuity_policy = "public_hash_bbo_resync_v1"
+# Delivery-latency watchdog (ADR-068). Measured 2026-12-06: most public
+# websocket connections deliver price_change frames within 200-500 ms of the
+# exchange timestamp, but a minority enter a backlog state whose latency grows
+# linearly until that connection is replaced (538 s after 43 min in v3, which
+# never reconnected; 261 s on one v4 connection). A shard whose frames keep
+# arriving at least `latency_watchdog_ms` late for `latency_watchdog_dwell_ms`
+# is reconnected; the cost is one journaled `latency_watchdog` gap plus a REST
+# repair, which is already modelled, instead of silently stale books. With
+# small shards this is a backstop, not the primary control.
+latency_watchdog_ms = 5000
+latency_watchdog_dwell_ms = 30000
+ready_timeout_seconds = 90
+pilot_min_hours = 24
+full_min_days = 7
+full_min_active_events = 20
+full_min_public_trades = 500
+full_min_settled_legs = 100
+min_leg_ready_fraction = "0.995"
+max_unresolved_gap_seconds = 300
+min_trade_coverage = "0.95"
+# Public BBO checks are diagnostic evidence: the initial dump and a live
+# price_change can race, producing a transient touch mismatch. Require the
+# long-run mismatch ratio to stay below 0.5% and report it on every scan.
+max_touch_mismatch_fraction = "0.005"
+queue_model = "public_l2_touch_conservative_v1"

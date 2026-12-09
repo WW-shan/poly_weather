@@ -1,0 +1,33 @@
+{
+  "append_errors": 0,
+  "disk_reserve_bytes": 42949672960,
+  "ended_at_ms": 1796611675616,
+  "journal_path": "data/rust/full-v15/weather/677480bdb5f34edaaa64a09740d03fbf/events.jsonl.gz",
+  "last_error": "shard 353 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 883 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1038 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 202 connect: websocket handshake: HTTP error: 429 Too Many Requests; trade sweep: 6 condition(s) were interrupted by shutdown before reaching the checkpoint boundary; trade sweep: 21524 trade(s) arrived below the since_ms checkpoint and were excluded from this pass; shard 1134 connect: websocket handshake: HTTP error: 429 Too Many Requests; shard 1255 connect: websocket handshake: HTTP error: 429 Too Many Requests",
+  "membership_epochs": 1,
+  "parse_errors": 0,
+  "profile": "weather",
+  "readiness_boundary": {
+    "pnl": "PNL_PENDING",
+    "private_lifecycle": "DATA_BLOCKED",
+    "production": "NO-GO",
+    "public_l2_only": true
+  },
+  "ready_tokens": 5296,
+  "records": 89856057,
+  "registered_tokens": 5884,
+  "schema": "polyweather.collector_manifest.v1",
+  "session_id": "677480bdb5f34edaaa64a09740d03fbf",
+  "started_at_ms": 1796569138814,
+  "status": "stopped",
+  "stop_reason": "interrupted",
+  "storage": {
+    "bytes_per_event": "689.89094813051945958412130192",
+    "compressed_bytes": 9882973496,
+    "events": 89856057,
+    "growth_bytes_per_day": 20074120994,
+    "logical_bytes": 61990880359,
+    "projected_14d_bytes": 281037693916,
+    "projected_7d_bytes": 140518846958
+  }
+}
